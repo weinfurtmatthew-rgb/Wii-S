@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
+import app.wiis.emulator.art.readCapped
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -217,7 +218,7 @@ fun httpText(url: String): String {
     try {
         val code = conn.responseCode
         if (code != 200) throw RaHttpException(code)
-        return conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        return conn.inputStream.use { it.readCapped(conn.contentLengthLong).toString(Charsets.UTF_8) }
     } finally {
         conn.disconnect()
     }

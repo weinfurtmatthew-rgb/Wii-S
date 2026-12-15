@@ -26,11 +26,73 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
+
+/** What asking every provider about one game came to. */
+sealed interface ArtLookup {
+    data class Hit(val providerId: String, val bytes: ByteArray) : ArtLookup
+    /** Every provider answered, and none has it: worth remembering as a miss. */
+    data object None : ArtLookup
+    /** At least one provider failed (offline, busy, too big) and none had it: not a miss. */
+    data object Failed : ArtLookup
+}
+
+/** Asks [providers] in order; the first image wins. A provider that throws makes the result [ArtLookup.Failed] unless a later one hits. */
+internal suspend fun lookupArt(
+    providers: List<ArtProvider>,
+    game: Game,
+    system: SystemDef?,
+    onError: (ArtProvider, Exception) -> Unit = { _, _ -> },
+): ArtLookup {
+    var failed = false
+    for (provider in providers) {
+        try {
+            val bytes = provider.find(game, system)
+            if (bytes != null && bytes.isNotEmpty()) return ArtLookup.Hit(provider.id, bytes)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+            onError(provider, e)
+        }
+    }
+    return if (failed) ArtLookup.Failed else ArtLookup.None
+}
+
+/** Writes [bytes] to a .tmp file beside [target], then renames it over, so a crash never leaves half a file. */
+fun writeAtomically(target: File, bytes: ByteArray) {
+    target.parentFile?.mkdirs()
+    val tmp = File(target.parentFile, target.name + ".tmp")
+    tmp.writeBytes(bytes)
+    if (!tmp.renameTo(target)) {
+        target.delete()
+        if (!tmp.renameTo(target)) { tmp.delete(); throw java.io.IOException("Couldn't save ${target.name}") }
+    }
+}
+
+/** Largest download any provider or font fetch will accept. */
+const val MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024
+
+/** Reads a response body, refusing anything over [limit] (by Content-Length first, then while reading). */
+fun java.io.InputStream.readCapped(declaredLength: Long = -1, limit: Int = MAX_DOWNLOAD_BYTES): ByteArray {
+    if (declaredLength > limit) throw java.io.IOException("Too big to download")
+    val out = ByteArrayOutputStream()
+    val buf = ByteArray(16 * 1024)
+    var total = 0
+    while (true) {
+        val n = read(buf)
+        if (n < 0) break
+        total += n
+        if (total > limit) throw java.io.IOException("Too big to download")
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
+}
 
 /** One place box art can come from. Returns image bytes, or null when it has nothing for this game. */
 interface ArtProvider {
@@ -115,21 +177,19 @@ class ArtRepository(
                 launch {
                     gate.withPermit {
                         val system = registry.system(game.systemId)
-                        var hit: Pair<String, ByteArray>? = null
-                        for (provider in active) {
-                            val bytes = runCatching { provider.find(game, system) }
-                                .onFailure { e -> _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}") }
-                                .getOrNull()
-                            if (bytes != null && bytes.isNotEmpty()) { hit = provider.id to bytes; break }
+                        val outcome = lookupArt(active, game, system) { provider, e ->
+                            _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
                         }
+                        val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }
                         synchronized(this@ArtRepository) {
-                            index = if (hit != null) {
-                                val file = fileFor(game)
-                                file.parentFile?.mkdirs()
-                                file.writeBytes(hit.second)
-                                index.copy(found = index.found + (game.uri to hit.first), missed = index.missed - game.uri)
-                            } else {
-                                index.copy(missed = index.missed + (game.uri to System.currentTimeMillis()))
+                            index = when {
+                                hit != null -> {
+                                    writeAtomically(fileFor(game), hit.second)
+                                    index.copy(found = index.found + (game.uri to hit.first), missed = index.missed - game.uri)
+                                }
+                                // A provider that failed (offline, 429, 5xx, too big) didn't say "none": try again next time.
+                                outcome is ArtLookup.Failed -> index
+                                else -> index.copy(missed = index.missed + (game.uri to System.currentTimeMillis()))
                             }
                             _status.value = _status.value.copy(checked = _status.value.checked + 1)
                         }
@@ -181,10 +241,7 @@ class ArtRepository(
     }.getOrDefault(ArtIndex())
 
     private fun saveIndex() {
-        val text = json.encodeToString(ArtIndex.serializer(), index)
-        val tmp = File(dir, "index.json.tmp")
-        tmp.writeText(text)
-        tmp.renameTo(indexFile)
+        writeAtomically(indexFile, json.encodeToString(ArtIndex.serializer(), index).toByteArray())
     }
 
     companion object {
@@ -267,7 +324,7 @@ class LocalArtFolder(private val resolver: ContentResolver, private val treeUri:
                 n == SystemDetector.normalize(system.id) || system.folders.any { SystemDetector.normalize(it) == n }
             }
         } ?: entries.first()
-        return resolver.openInputStream(preferred.uri)?.use { it.readBytes() }
+        return resolver.openInputStream(preferred.uri)?.use { it.readCapped() }
     }
 
     private fun buildIndex(): Map<String, List<Entry>> {
@@ -314,7 +371,7 @@ internal fun httpGet(url: String, userAgent: String = "Wii-S launcher"): ByteArr
     }
     try {
         return when (conn.responseCode) {
-            200 -> conn.inputStream.use { it.readBytes() }
+            200 -> conn.inputStream.use { it.readCapped(conn.contentLengthLong) }
             404, 410 -> null
             else -> throw java.io.IOException("HTTP ${conn.responseCode}")
         }

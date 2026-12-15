@@ -139,7 +139,7 @@ internal fun steamGridGet(url: String, key: String?): ByteArray? {
     }
     try {
         return when (val code = conn.responseCode) {
-            200 -> conn.inputStream.use { it.readBytes() }
+            200 -> conn.inputStream.use { it.readCapped(conn.contentLengthLong) }
             404 -> null
             401, 403 -> throw IOException("SteamGridDB didn't accept the API key")
             429 -> throw IOException("SteamGridDB is busy (too many requests); try again later")

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import app.wiis.emulator.art.readCapped
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -72,7 +73,19 @@ class FontRepository(context: Context, private val scope: CoroutineScope) {
             ?: error("unknown family")
         for ((weight, url) in parseCss(css)) {
             val target = File(folder, "$weight.ttf")
-            if (!target.exists()) getBytes(url)?.let { target.writeBytes(it) }
+            if (!target.exists()) getBytes(url)?.let { saveFont(target, it) }
+        }
+    }
+
+    /** Writes to .tmp, checks it is a font that loads, then renames it into place; a bad file is dropped. */
+    private fun saveFont(target: File, bytes: ByteArray) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        try {
+            tmp.writeBytes(bytes)
+            if (!looksLikeFont(bytes) || runCatching { android.graphics.Typeface.Builder(tmp).build() }.getOrNull() == null) return
+            if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
+        } finally {
+            tmp.delete()
         }
     }
 
@@ -86,13 +99,19 @@ class FontRepository(context: Context, private val scope: CoroutineScope) {
             setRequestProperty("User-Agent", "Wii-S launcher")
         }
         try {
-            return if (conn.responseCode == 200) conn.inputStream.use { it.readBytes() } else null
+            return if (conn.responseCode == 200) conn.inputStream.use { it.readCapped(conn.contentLengthLong) } else null
         } finally {
             conn.disconnect()
         }
     }
 
     companion object {
+        /** TrueType / OpenType files start with one of these four bytes. */
+        fun looksLikeFont(b: ByteArray): Boolean = b.size > 12 && (
+            (b[0].toInt() == 0 && b[1].toInt() == 1 && b[2].toInt() == 0 && b[3].toInt() == 0) ||
+                String(b, 0, 4, Charsets.ISO_8859_1) in setOf("true", "OTTO", "ttcf")
+            )
+
         /**
          * weight -> TrueType URL; the last face per weight wins (the Latin subset comes last).
          *

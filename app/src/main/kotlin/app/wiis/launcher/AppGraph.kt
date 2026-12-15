@@ -267,13 +267,29 @@ class AppGraph(val context: Application) {
         return uri in next
     }
 
+    /** Reads [file]; one that exists but won't parse is kept as `<name>.bad` (not silently lost) and null comes back. */
+    private fun <T> loadJsonFile(file: File, serializer: kotlinx.serialization.KSerializer<T>): T? {
+        if (!file.exists()) return null
+        return try {
+            collectionsJson.decodeFromString(serializer, file.readText())
+        } catch (e: Exception) {
+            runCatching { file.copyTo(File(file.parentFile, file.name + ".bad"), overwrite = true) }
+            null
+        }
+    }
+
+    /** Writes in order on one IO thread: to .tmp, then renamed into place, never on the main thread. */
+    private val writer = Dispatchers.IO.limitedParallelism(1)
+
+    private fun saveJsonFile(file: File, text: String) {
+        scope.launch(writer) { runCatching { app.wiis.emulator.art.writeAtomically(file, text.toByteArray()) } }
+    }
+
     // ---- Collections (device-level: the series you kept, renamed or hid, and your own) ----
 
     private val collectionsJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val collectionsFile = File(context.filesDir, "collections.json")
-    private val _collections = MutableStateFlow(
-        runCatching { collectionsJson.decodeFromString(CollectionsFile.serializer(), collectionsFile.readText()) }.getOrDefault(CollectionsFile()),
-    )
+    private val _collections = MutableStateFlow(loadJsonFile(collectionsFile, CollectionsFile.serializer()) ?: CollectionsFile())
 
     /** What you did with collections; the series themselves are found in the library's titles. */
     val collections: StateFlow<CollectionsFile> = _collections.asStateFlow()
@@ -281,15 +297,13 @@ class AppGraph(val context: Application) {
     fun editCollections(change: (CollectionsFile) -> CollectionsFile) {
         val next = change(_collections.value)
         _collections.value = next
-        runCatching { collectionsFile.writeText(collectionsJson.encodeToString(CollectionsFile.serializer(), next)) }
+        saveJsonFile(collectionsFile, collectionsJson.encodeToString(CollectionsFile.serializer(), next))
     }
 
     // ---- The page below Home (device-level: your tiles and where they are) ----
 
     private val boardFile = File(context.filesDir, "board.json")
-    private val _board = MutableStateFlow(
-        runCatching { collectionsJson.decodeFromString(BoardFile.serializer(), boardFile.readText()) }.getOrDefault(BoardFile()),
-    )
+    private val _board = MutableStateFlow(loadJsonFile(boardFile, BoardFile.serializer()) ?: BoardFile())
 
     /** The tiles below Home, in their saved order (see Board). Empty and not yet seeded on a first start. */
     val board: StateFlow<BoardFile> = _board.asStateFlow()
@@ -298,7 +312,7 @@ class AppGraph(val context: Application) {
         val next = change(_board.value)
         if (next == _board.value) return
         _board.value = next
-        runCatching { boardFile.writeText(collectionsJson.encodeToString(BoardFile.serializer(), next)) }
+        saveJsonFile(boardFile, collectionsJson.encodeToString(BoardFile.serializer(), next))
     }
 
     // ---- Widgets (device-level: your HTML widgets folder, and the Android widgets on the page) ----
@@ -374,6 +388,16 @@ class SharedState {
     private val _rescans = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val rescans: SharedFlow<Unit> = _rescans.asSharedFlow()
     fun requestRescan() { _rescans.tryEmit(Unit) }
+
+    /** The bottom screen's Play button: the top screen's view model launches the game the same way its own tiles do. */
+    private val _launches = MutableSharedFlow<Game>(extraBufferCapacity = 1)
+    val launches: SharedFlow<Game> = _launches.asSharedFlow()
+    fun requestLaunch(game: Game) { _launches.tryEmit(game) }
+
+    /** The bottom screen's Pin button: the view model toggles the pin and refreshes the top screen's row. */
+    private val _pinToggles = MutableSharedFlow<Game>(extraBufferCapacity = 1)
+    val pinToggles: SharedFlow<Game> = _pinToggles.asSharedFlow()
+    fun requestTogglePin(game: Game) { _pinToggles.tryEmit(game) }
 
     /** The bottom screen's app-drawer button asks the top screen to show Apps. */
     private val _openApps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

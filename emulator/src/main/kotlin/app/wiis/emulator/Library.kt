@@ -28,12 +28,16 @@ data class LibrarySnapshot(
     val unrecognized: Map<String, Int> = emptyMap(),
     /** A few example paths of unrecognised files, to diagnose folder naming. */
     val unrecognizedExamples: List<String> = emptyList(),
+    /** The last scan hit the file or depth limit, so some games may be missing. */
+    val truncated: Boolean = false,
 )
 
 data class ScanResult(
     val games: List<Game>,
     val unrecognized: Map<String, Int>,
     val unrecognizedExamples: List<String>,
+    /** True when the walk stopped at the file or folder-depth limit, so some games may be missing. */
+    val truncated: Boolean = false,
 )
 
 /** Persists the last scan as JSON so the library is instant on cold start. Room comes later if queries need it. */
@@ -43,6 +47,10 @@ class LibraryStore(private val file: File) {
     fun load(): LibrarySnapshot? = runCatching {
         if (file.exists()) json.decodeFromString(LibrarySnapshot.serializer(), file.readText()) else null
     }.getOrNull()
+
+    /** Whether [next] should replace [old]: an empty scan never wipes a library that had games, unless [asked] and the folder was readable. */
+    fun shouldReplace(old: LibrarySnapshot?, next: ScanResult, asked: Boolean): Boolean =
+        next.games.isNotEmpty() || old == null || old.games.isEmpty() || asked
 
     fun save(snapshot: LibrarySnapshot) {
         val tmp = File(file.parentFile, file.name + ".tmp")
@@ -62,20 +70,26 @@ class RomScanner(
     private val maxFiles: Int = 50_000,
 ) {
     fun scan(treeUri: Uri, onProgress: (Int) -> Unit = {}): ScanResult {
-        val authority = treeUri.authority ?: return ScanResult(emptyList(), emptyMap(), emptyList())
+        val authority = treeUri.authority ?: throw java.io.IOException("The games folder can't be read")
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val games = ArrayList<Game>()
         val unrecognized = HashMap<String, Int>()
         val examples = ArrayList<String>()
         val exampleExts = HashSet<String>()
         var visited = 0
+        var truncated = false
 
         fun walk(docId: String, folders: List<String>, depth: Int) {
-            if (depth > maxDepth || visited >= maxFiles) return
+            if (visited >= maxFiles) { truncated = true; return }
+            if (depth > maxDepth) { truncated = true; return }
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
             val here = ArrayList<Game>()
-            resolver.query(children, PROJECTION, null, null, null)?.use { c ->
-                while (c.moveToNext() && visited < maxFiles) {
+            val cursor = resolver.query(children, PROJECTION, null, null, null)
+            // A folder we can't list at the root means the scan can't be trusted; deeper, just skip it.
+            if (cursor == null && depth == 0) throw java.io.IOException("The games folder can't be read")
+            cursor?.use { c ->
+                while (c.moveToNext()) {
+                    if (visited >= maxFiles) { truncated = true; break }
                     visited++
                     val id = c.getString(0)
                     val name = c.getString(1) ?: continue
@@ -122,6 +136,7 @@ class RomScanner(
             games = games.sortedWith(compareBy({ it.systemId }, { it.title.lowercase() })),
             unrecognized = unrecognized,
             unrecognizedExamples = examples,
+            truncated = truncated,
         )
     }
 

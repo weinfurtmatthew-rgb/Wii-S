@@ -153,6 +153,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 local.update { it.withBoard(graph.board.value) }
             }
         }
+        viewModelScope.launch { graph.shared.launches.collect { launchGame(it) } }
+        viewModelScope.launch { graph.shared.pinToggles.collect { togglePin(it, fromRow = false) } }
         viewModelScope.launch { graph.shared.openApps.collect { selectSection(Section.Apps) } }
         viewModelScope.launch { graph.pins.collect { pins -> local.update { it.copy(pinned = Pins.resolve(pins, games)) } } }
         viewModelScope.launch { graph.shared.openSystemPage.collect { page -> openSettings(page) } }
@@ -570,9 +572,16 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             scanning = false
             lastScanAt = SystemClock.elapsedRealtime()
             result.onSuccess { r ->
+                val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
+                // A scan that finds nothing never wipes a library that had games (a folder that
+                // is briefly unreadable looks like that), unless you asked for it just now.
+                if (!graph.libraryStore.shouldReplace(old, r, asked = !silent)) {
+                    local.update { it.copy(library = LibraryStatus.Ready) }
+                    return@onSuccess
+                }
                 withContext(Dispatchers.IO) {
                     graph.libraryStore.save(
-                        LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples),
+                        LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated),
                     )
                 }
                 val added = r.games.size - games.size
@@ -626,9 +635,21 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         launchGame(game)
     }
 
+    private var launching = false
+
     fun launchGame(game: Game, choice: EmulatorChoice? = null) {
         local.update { it.copy(picker = null) }
-        when (val r = graph.launcher.launch(game, choice)) {
+        if (launching) return
+        launching = true
+        viewModelScope.launch {
+            // Off the main thread: some emulators read the ROM file's first line while the launch is built.
+            val r = try { withContext(Dispatchers.IO) { graph.launcher.launch(game, choice) } } finally { launching = false }
+            onLaunchResult(game, r)
+        }
+    }
+
+    private fun onLaunchResult(game: Game, r: LaunchResult) {
+        when (r) {
             is LaunchResult.Launched -> {
                 _events.tryEmit(UiEvent.Launch)
                 graph.shared.startSession(Session(game, r.emulator.name, r.emulator.usesBothScreens, System.currentTimeMillis()))

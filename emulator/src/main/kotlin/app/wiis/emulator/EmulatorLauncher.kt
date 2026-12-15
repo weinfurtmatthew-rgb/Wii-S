@@ -59,6 +59,8 @@ class EmulatorLauncher(private val context: Context, private val registry: Emula
             LaunchResult.Failed(def, "Activity not found: ${spec.packageName}/${spec.activity}")
         } catch (e: SecurityException) {
             LaunchResult.Failed(def, "Emulator refused the launch: ${e.message}")
+        } catch (e: Exception) {
+            LaunchResult.Failed(def, "Couldn't open it${e.message?.let { ": $it" } ?: ""}")
         }
     }
 

@@ -94,6 +94,42 @@ class LaunchSmokeTest {
         }
     }
 
+    /** The bottom screen's Pin button goes through the same view model as the top screen's X. */
+    @Test fun `the bottom screen's pin request pins and unpins through the view model`() {
+        seedLibrary(app, pins = 0)
+        val graph = app.graph
+        val vm = HomeViewModel(graph)
+        val watch = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { vm.state.collect {} }
+        run(1500)
+        val game = graph.currentGames()[0]
+        graph.shared.requestTogglePin(game)
+        run(300)
+        org.junit.Assert.assertEquals(listOf(game.uri), vm.state.value.pinned.map { it.uri })
+        graph.shared.requestTogglePin(game)
+        run(300)
+        org.junit.Assert.assertTrue(vm.state.value.pinned.isEmpty())
+        watch.cancel()
+    }
+
+    /** Details for a game with an installed emulator: Play and Pin, light and dark. */
+    @Config(qualifiers = "w538dp-h468dp-land-xhdpi")
+    @Test fun `bottom details show Play and Pin`() {
+        seedLibrary(app)
+        val graph = app.graph
+        val game = graph.currentGames().first { it.systemId == "nds" }
+        val pm = shadowOf(app.packageManager)
+        pm.addActivityIfNotPresent(android.content.ComponentName("me.magnum.melonds", "me.magnum.melonds.ui.emulator.EmulatorActivity"))
+        graph.shared.setFocus(Focus.OnGame(game))
+        for ((appearance, name) in listOf("theme" to "light", "dark" to "dark")) {
+            graph.setAppearance(appearance)
+            ActivityScenario.launch<CompanionActivity>(Intent(app, CompanionActivity::class.java)).use { s ->
+                run(1500)
+                s.onActivity { a -> draw(a, save = "bottom-details-play-pin-$name") }
+            }
+        }
+        graph.setAppearance("theme")
+    }
+
     // The Thor's density decides how many dp its screens have: 1920 × 1080 px is 833 × 468 dp at
     // 369 dpi, 731 × 411 at 420 dpi, 686 × 386 at 448 dpi and 960 × 540 at 320 dpi.
     @Config(qualifiers = "w731dp-h411dp-land-xxhdpi")

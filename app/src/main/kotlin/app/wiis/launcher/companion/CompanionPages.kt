@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -168,16 +169,21 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
 private fun PageDots(pages: List<CompanionPage>, state: PagerState) {
     val style = LocalWiis.current
     val scope = rememberCoroutineScope()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         pages.indices.forEach { i ->
             val on = state.currentPage == i
+            // 44 dp to tap, the dot itself keeps its size.
             Box(
-                Modifier
-                    .size(width = if (on) 18.dp else 8.dp, height = 8.dp)
-                    .clip(CircleShape)
-                    .background(style.text.copy(alpha = if (on) 0.85f else 0.25f))
-                    .clickable { scope.launch { state.animateScrollToPage(i) } },
-            )
+                Modifier.size(width = 44.dp, height = 44.dp).clickable { scope.launch { state.animateScrollToPage(i) } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(width = if (on) 18.dp else 8.dp, height = 8.dp)
+                        .clip(CircleShape)
+                        .background(style.text.copy(alpha = if (on) 0.85f else 0.25f)),
+                )
+            }
         }
     }
 }
@@ -366,7 +372,7 @@ private fun PlayChart(week: Week, history: History, modifier: Modifier) {
                 Text("Play time", style = cardTitle(style), maxLines = 1, softWrap = false)
                 Spacer(Modifier.weight(1f))
                 Row(
-                    Modifier.clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp)).clickable { menu = !menu }.padding(start = 10.dp, end = 6.dp, top = 3.dp, bottom = 3.dp),
+                    Modifier.height(44.dp).clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp)).clickable { menu = !menu }.padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -380,7 +386,7 @@ private fun PlayChart(week: Week, history: History, modifier: Modifier) {
             // Tapping anywhere else on the card closes the menu.
             Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null) { menu = false })
             Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 14.dp).width(150.dp)
+                Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 14.dp).width(150.dp)
                     .clip(RoundedCornerShape(12.dp)).background(style.glassFill.copy(alpha = 1f)).glassBox(style, RoundedCornerShape(12.dp)).padding(4.dp),
             ) {
                 RANGES.forEach { (key, label) ->
@@ -389,8 +395,8 @@ private fun PlayChart(week: Week, history: History, modifier: Modifier) {
                         label,
                         style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (on) style.tabActiveText else style.glassText),
                         maxLines = 1,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) style.tabActiveFill else Color.Transparent)
-                            .clickable { range = key; menu = false }.padding(horizontal = 10.dp, vertical = 7.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).background(if (on) style.tabActiveFill else Color.Transparent)
+                            .clickable { range = key; menu = false }.padding(horizontal = 10.dp).wrapContentHeight(Alignment.CenterVertically),
                     )
                 }
             }
@@ -818,7 +824,7 @@ private fun FilterChips(options: List<Triple<String, String, PageIcon>>, current
             val on = key == current
             val fg = if (on) style.tabActiveText else style.glassTextMuted
             Row(
-                Modifier.height(30.dp).clip(shape).then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
+                Modifier.height(44.dp).clip(shape).then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
                     .clickable { onPick(key) }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -904,11 +910,12 @@ fun EmptyPage(title: String, text: String, action: String? = null, onAction: () 
         if (text.isNotEmpty()) Text(text, style = style.label, textAlign = TextAlign.Center)
         if (action != null) {
             Spacer(Modifier.height(6.dp))
-            Text(
-                action,
-                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = style.tabActiveText),
-                modifier = Modifier.clip(CircleShape).background(style.tabActiveFill).clickable(onClick = onAction).padding(horizontal = 18.dp, vertical = 10.dp),
-            )
+            Box(
+                Modifier.heightIn(min = 44.dp).clip(CircleShape).background(style.tabActiveFill).clickable(onClick = onAction).padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(action, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = style.tabActiveText))
+            }
         }
     }
 }

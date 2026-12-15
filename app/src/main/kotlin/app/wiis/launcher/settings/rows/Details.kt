@@ -393,24 +393,27 @@ private fun WidgetsDetail() {
     Note("Android widgets: Select › Add a tile here… › Android widgets. Android asks once whether Wii-S may show them.")
 }
 
+private data class GamesInfo(val folder: String?, val games: Int, val systems: Int, val truncated: Boolean)
+
 @Composable
 private fun GamesDetail() {
     val host = LocalSettingsHost.current
     val graph = host.graph
     val messages by host.session.messages.collectAsStateWithLifecycle()
-    val info by produceState<Triple<String?, Int, Int>?>(null, messages) {
+    val info by produceState<GamesInfo?>(null, messages) {
         value = withContext(Dispatchers.IO) {
             val lib = runCatching { graph.libraryStore.load() }.getOrNull()
             val root = graph.prefs.getString(HomeViewModel.KEY_ROOT, null)
-            Triple(root?.let { folderName(android.net.Uri.parse(it)) }, lib?.games?.size ?: 0, lib?.games?.map { it.systemId }?.toSet()?.size ?: 0)
+            GamesInfo(root?.let { folderName(android.net.Uri.parse(it)) }, lib?.games?.size ?: 0, lib?.games?.map { it.systemId }?.toSet()?.size ?: 0, lib?.truncated == true)
         }
     }
-    info?.let { (folder, games, systems) ->
+    info?.let { (folder, games, systems, truncated) ->
         SettingFact("Folder", folder ?: "None yet")
         if (folder != null) SettingFact("Found", "$games game${if (games == 1) "" else "s"} for $systems system${if (systems == 1) "" else "s"}")
+        if (folder != null && truncated) Note("The folder is very big, so some games may be missing. Pick a folder closer to your games.")
     }
-    SettingButton(if (info?.first == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("roms")) }, primary = info?.first == null)
-    if (info?.first != null) SettingButton("Look for new games", onClick = { graph.shared.requestRescan(); host.say("games", "Looking for new games…") }, primary = true)
+    SettingButton(if (info?.folder == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("roms")) }, primary = info?.folder == null)
+    if (info?.folder != null) SettingButton("Look for new games", onClick = { graph.shared.requestRescan(); host.say("games", "Looking for new games…") }, primary = true)
 }
 
 @Composable

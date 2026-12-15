@@ -6,6 +6,7 @@ import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import app.wiis.emulator.art.readCapped
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -24,7 +25,9 @@ class RemoteImages(private val dir: File) {
             val file = File(dir, sha1(url))
             if (!file.exists()) {
                 val bytes = runCatching { fetch(url) }.getOrNull() ?: return@withContext null
-                file.writeBytes(bytes)
+                val tmp = File(dir, file.name + ".tmp")
+                tmp.writeBytes(bytes)
+                if (!tmp.renameTo(file)) { tmp.delete(); return@withContext null }
             }
             decode(file, sizePx)?.also { memory.put(key, it) }
         }
@@ -37,7 +40,7 @@ class RemoteImages(private val dir: File) {
             setRequestProperty("User-Agent", "Wii-S launcher")
         }
         try {
-            return if (conn.responseCode == 200) conn.inputStream.use { it.readBytes() } else null
+            return if (conn.responseCode == 200) conn.inputStream.use { it.readCapped(conn.contentLengthLong) } else null
         } finally {
             conn.disconnect()
         }

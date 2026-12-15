@@ -381,6 +381,7 @@ private fun GameDetails(game: Game, style: WiisStyle) {
         ) {
             Text(game.title, style = style.heading, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Facts(game, style)
+            PlayAndPin(game)
         }
         else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             CoverPanel(game, style, Modifier.fillMaxHeight().width(220.dp))
@@ -388,7 +389,30 @@ private fun GameDetails(game: Game, style: WiisStyle) {
                 SystemBadge(game.systemId, style, style.systemColor(game.systemId))
                 Text(game.title, style = style.heading, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Facts(game, style)
+                PlayAndPin(game)
             }
+        }
+    }
+}
+
+/**
+ * Play and Pin/Unpin under the facts. Both ask the top screen's view model, so they go the same way
+ * (and make the same sounds) as the tiles there. Play shows only when an installed emulator can open the game.
+ */
+@Composable
+private fun PlayAndPin(game: Game) {
+    val graph = LocalContext.current.graph
+    val pins by graph.pins.collectAsStateWithLifecycle()
+    val pinned = game.uri in pins
+    val launchable = remember(game.systemId) {
+        graph.launcher.choicesFor(game.systemId).any { c -> graph.registry.emulator(c.emulator)?.let(graph.launcher::installedTarget) != null }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(app.wiis.launcher.settings.controls.LocalTouchScreen provides true) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (launchable) {
+                app.wiis.launcher.settings.controls.SettingButton("Play", onClick = { graph.shared.requestLaunch(game) }, modifier = Modifier.weight(1f), primary = true, fullWidth = false)
+            }
+            app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false)
         }
     }
 }
