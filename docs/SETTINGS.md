@@ -9,7 +9,7 @@ The owner's answers (2026-12-14):
 - **Bottom screen:** two things, both wanted.
   - While Settings is open on top, the bottom screen shows hints only (changed 2026-12-15, your answer: no copy of the top screen): where you are, what the controller does, a large Back, and the keyboard when a text popup is open.
   - At any time, a Quick settings page on the bottom screen, swiped to like Stats and Achievements.
-- **Animations (2026-12-15):** panels fold out, pages flip. See "Animations" below.
+- **Animations (2026-12-15, revised):** the small panels balloon out of the status pill, Home flips to Settings like a card, pages slide. See "Animations" below.
 - The owner's references are three images of a Switch-style concept:
   - Big rounded cards with line drawings, each card showing a grey list of what it holds.
   - Inside a card: a breadcrumb, a list of rows with chevrons, and a detail pane on the right with an explanation, a drawing and one full-width button.
@@ -25,7 +25,7 @@ The owner's answers (2026-12-14):
 | Top screen | `SettingsScreen(route, onClose, onPickRomFolder)` (settings/SettingsScreen.kt), drawn by HeroHome over everything when `state.settings != null` |
 | Quick panel (top) | `QuickPanel(onClose, onOpenSettings)` (settings/quick/QuickPanel.kt). HeroHome already opens it when Start is held for `motion.holdMs`; a short press opens Settings when Start is let go |
 | Bottom hints | `SettingsBottom(route)` (settings/SettingsBottom.kt). CompanionScreen shows it instead of everything else while `shared.settings != null` (the keyboard instead while a text popup is open) |
-| Motion | `SettingsMotion.kt`: `MotionLevel` (Off, Calm, Normal), `LocalSettingsMotion` (tests override it), `FlipHost`, `FadeHost`, `FoldHost`, `foldLayer`, `flipLayer` |
+| Motion | `SettingsMotion.kt`: `MotionLevel` (Off, Calm, Normal), `LocalSettingsMotion` (tests override it), `CardFlip`, `SlideHost`, `FadeHost`, `BalloonHost`, `balloonLayer`, `PillTouchTarget` (the status pill's button), `LocalQuickLink` |
 | Bottom keyboard | `BottomKeyboard(entry)` (settings/keyboard/BottomKeyboard.kt). CompanionScreen shows it while `shared.text != null` |
 | Bottom Quick page | `QuickPage()` (settings/quick/QuickPage.kt), the last page of the bottom pager (`CompanionPage.Quick`) |
 | Drawings | `ILLUSTRATIONS` and `Illustration(...)` (core/designsystem Illustrations.kt), 160 × 120 grid. Row icons are `TILE_ICON_PATHS` (Icons.kt). Both are mirrored in design/workbench.html |
@@ -149,7 +149,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 
 **Look**
 - A glass panel 320 dp wide.
-- It is full height minus 16 dp margins, at the right edge, and folds out from its right edge (see Animations); instant with Motion Off.
+- It is full height minus 16 dp margins, at the right edge, and balloons out of the status pill (see Animations); instant with Motion Off. Tapping the status pill opens it too.
 - Home stays visible and dimmed 25% to the left of it.
 
 **Contents, top to bottom**
@@ -232,7 +232,7 @@ The UI never pretends to do these. Instead it offers the hand-off described:
 - a confirm popup;
 - the quick panel;
 - the bottom hints screen (landing, a card, a page, a choice popup, the keyboard; light and dark), with every touch target at least 44 dp;
-- settings-motion-*: a page flip (forward, back, between cards), a fold in and out, Calm, and Off, with the animation clock paused and stepped by hand;
+- settings-motion-*: a page slide (forward, back, between cards), the balloon in and out (and B during it), Home flipping to Settings and back, the quick panel from the pill, Calm, and Off, with the animation clock paused and stepped by hand; plus a test that tapping the status pill opens the quick panel;
 - the bottom Quick page;
 - light and dark for the landing page and a card.
 
@@ -241,7 +241,7 @@ The UI never pretends to do these. Instead it offers the hand-off described:
 - L1/R1 between cards.
 - Hold Start → quick panel → B.
 - The bottom screen's Back and Done moving or closing Settings, and a route moved with `by = Bottom` moving the top focus;
-- B pressed again while a popup is still folding away steps back at once.
+- B pressed again while a popup is still deflating steps back at once.
 
 **Unit tests** for:
 - `SettingsRoute.back` and `forOldPage`;
@@ -253,25 +253,27 @@ The UI never pretends to do these. Instead it offers the hand-off described:
 
 ## Animations
 
-Panels fold, pages flip (the owner's words, 2026-12-15). All values are proposals in DESIGN.md › Settings motion.
+Revised 2026-12-15 (the owner's words: "balloon out instead of folding out", "Home flips to Settings, pages slide"). All values are proposals in DESIGN.md › Settings motion.
 
 **Where**
-- **Fold out:** the quick panel (from its right edge), choice popups, confirm popups and the password (text) popup (from their top edge). The dim fades with them. They fold back on close.
-- **Flip ("slide and flip"):** opening a card from the landing page, moving between the three cards with L1/R1, going to a deeper page and back. The old page slides off sideways while the new one turns in (`graphicsLayer` `rotationY` with a camera distance). Forward (deeper, next card) comes from the right; back (B, previous card) from the left. Only the page area moves: the header and the hint bar stay.
-- **Cross-fade, not a flip:** the detail pane changing as focus moves between rows.
+- **Balloon:** the quick panel, choice popups, confirm popups and the password (text) popup inflate from the status pill (Wi-Fi, battery, clock) at the top right. They start as a speck at the pill (scale 0, transform origin at the pill's centre relative to the panel's own bounds), grow with a springy overshoot like a balloon inflating, and settle. Closing deflates back into the pill, quicker and without overshoot. The dim fades with them. Popups opened inside Settings inflate from the pill in Settings' header (each pill reports its bounds; with no pill, the top right corner).
+- **Home flips to Settings:** opening Settings (Start tapped, the Select menu entry, a row of the quick panel) turns the whole top screen over about its vertical axis like a card, Home on the front and Settings on the back (`rotationY` with a camera distance; the faces swap at 90 degrees, so the back is never mirrored). Closing Settings turns it back to Home, the other way.
+- **Slide:** inside Settings, going from the landing page into a card, moving between the three cards with L1/R1 and going to a deeper page and back slide horizontally (forward, deeper or next card, comes from the right; back from the left). No rotation. Only the page area moves: the header and the hint bar stay.
+- **Cross-fade, not a slide:** the detail pane changing as focus moves between rows.
+- **The status pill is a button:** tapping it on Home or in Settings' header opens the quick panel (same as holding Start). Its touch area is at least 44 dp tall, it has the label "Quick settings", and it is never reachable with the controller (the controller holds Start).
 
 **The Motion setting** (Wii-S › Clock, hints & motion):
 
 | Choice | What happens |
 |---|---|
 | Off | No animation; everything is instant |
-| Calm | A short soft fade with a small slide, about 250 ms; no 3D |
-| Normal | Fold out and slide-and-flip, about 400 to 500 ms, soft ease |
+| Calm | A quick fade with a small scale from the pill (no overshoot); Home to Settings is a fade; pages a short slide and fade. About 160 to 250 ms; no 3D |
+| Normal | Balloon with overshoot, the Home flip and the page slide, about 220 to 640 ms |
 
 - Stored with the device's other choices. The old Reduce motion switch's value keeps working: on is Calm, off is Normal.
 - Until you choose, Android's "remove animations" counts as Off, else the theme's own `reduceMotion` counts as Calm, else Normal.
 
 **Never in the way**
-- A popup or panel that is folding away takes no focus, keys or taps; B pressed again goes back one more step at once.
-- A page that is flipping away takes no focus. Each page remembers its own focus.
+- A popup or panel that is deflating takes no focus, keys or taps; B pressed again goes back one more step at once. The same for Settings while it flips away to Home.
+- A page that is sliding away takes no focus. Each page remembers its own focus.
 - Tests provide `LocalSettingsMotion` (Off for the usual screenshots); `settings-motion-*` pause the test clock and step it by hand.

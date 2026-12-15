@@ -216,52 +216,60 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .dock-hints .m-hints { padding-top: 0; gap: 14px; justify-content: flex-start !important; }
 @keyframes quickIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* Settings motion: panels fold out, pages flip (proposal: docs/DESIGN.md, Settings motion). Strength: Off / Calm / Normal. */
+/* Settings motion (proposal: docs/DESIGN.md, Settings motion): the small panels balloon out of the status pill, Home flips over to Settings like a card, pages slide. Strength: Off / Calm / Normal. */
 .fx { display: contents; }
-.fx .m-scrim { perspective: 1400px; }
 .fx.in .m-scrim { animation: fxFadeIn var(--fx-ms) linear var(--fx-delay) both; }
 .fx.out .m-scrim { animation: fxFadeOut var(--fx-ms) linear var(--fx-delay) both; pointer-events: none; }
-.fx.popup.normal .m-popup { transform-origin: 50% 0; }
-.fx.popup.normal.in .m-popup { animation: fxPopIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both, fxOpIn calc(var(--fx-ms) * .625) ease-out var(--fx-delay) both; }
-.fx.popup.normal.out .m-popup { animation: fxPopOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both, fxOpOut var(--fx-ms) ease-in var(--fx-delay) both; }
-.fx.panel.normal .m-popup { transform-origin: 100% 50%; }
-.fx.panel.normal.in .m-popup { animation: fxPanelIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both, fxOpIn calc(var(--fx-ms) * .625) ease-out var(--fx-delay) both; }
-.fx.panel.normal.out .m-popup { animation: fxPanelOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both, fxOpOut var(--fx-ms) ease-in var(--fx-delay) both; }
-.fx.popup.calm.in .m-popup { animation: fxCalmPopIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
-.fx.popup.calm.out .m-popup { animation: fxCalmPopOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
-.fx.panel.calm.in .m-popup { animation: fxCalmPanelIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
-.fx.panel.calm.out .m-popup { animation: fxCalmPanelOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
+/* The balloon: scale 0 to 1 from the pill (--fx-ox/--fx-oy are set from the pill's centre), a springy overshoot going in, a quick deflate going out. */
+.fx .m-popup { transform-origin: var(--fx-ox, 100%) var(--fx-oy, 0px); }
+.fx.normal.in .m-popup { animation: fxBalloonIn var(--fx-ms) cubic-bezier(.34, 1.56, .64, 1) var(--fx-delay) both, fxOpIn calc(var(--fx-ms) * .12) linear var(--fx-delay) both; }
+.fx.normal.out .m-popup { animation: fxBalloonOut var(--fx-ms) cubic-bezier(.4, 0, 1, 1) var(--fx-delay) both, fxOpOutLate var(--fx-ms) linear var(--fx-delay) both; pointer-events: none; }
+.fx.calm.in .m-popup { animation: fxCalmIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
+.fx.calm.out .m-popup { animation: fxCalmOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both; pointer-events: none; }
 @keyframes fxFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fxFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fxOpIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes fxOpOut { from { opacity: 1; } to { opacity: 0; } }
-@keyframes fxPopIn { from { transform: rotateX(-38deg) scaleY(.62); } to { transform: none; } }
-@keyframes fxPopOut { from { transform: none; } to { transform: rotateX(-38deg) scaleY(.62); } }
-@keyframes fxPanelIn { from { transform: rotateY(68deg) scaleX(.55); } to { transform: none; } }
-@keyframes fxPanelOut { from { transform: none; } to { transform: rotateY(68deg) scaleX(.55); } }
-@keyframes fxCalmPopIn { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes fxCalmPopOut { from { transform: none; opacity: 1; } to { transform: scale(.96); opacity: 0; } }
-@keyframes fxCalmPanelIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes fxCalmPanelOut { from { transform: none; opacity: 1; } to { transform: translateX(24px); opacity: 0; } }
-/* The page area: the old page slides off sideways while the new one turns in; only this area moves. */
-.st-stage { position: relative; height: 100%; perspective: 2000px; }
+@keyframes fxOpOutLate { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fxBalloonIn { from { transform: scale(0); } to { transform: none; } }
+@keyframes fxBalloonOut { from { transform: none; } to { transform: scale(0); } }
+@keyframes fxCalmIn { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fxCalmOut { from { transform: none; opacity: 1; } to { transform: scale(.85); opacity: 0; } }
+/* The status pill is a button: its hit area is at least 44px tall (the pill itself is about 32), and the controller never focuses it. */
+.status-pill[data-pill] { cursor: pointer; position: relative; }
+.status-pill[data-pill]::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+/* Home flips to Settings: the whole top screen turns about its vertical axis like a card, Home on the front, Settings on the back (not mirrored). */
+.cf { position: absolute; inset: 0; pointer-events: none; }
+.cf-s { position: absolute; inset: 0; perspective: 1800px; }
+.cf-card { position: absolute; inset: 0; transform-style: preserve-3d; }
+.cf-face { position: absolute; inset: 0; backface-visibility: hidden; }
+.cf-back { transform: rotateY(180deg); }
+.cf.normal .cf-s { animation: fxCardShrink var(--cf-ms) linear var(--cf-delay) both; }
+.cf.normal.opening .cf-card { animation: fxCardOpen var(--cf-ms) var(--fx-ease) var(--cf-delay) both; }
+.cf.normal.closing .cf-card { animation: fxCardClose var(--cf-ms) var(--fx-ease) var(--cf-delay) both; }
+@keyframes fxCardOpen { from { transform: rotateY(0deg); } to { transform: rotateY(180deg); } }
+@keyframes fxCardClose { from { transform: rotateY(180deg); } to { transform: rotateY(0deg); } }
+@keyframes fxCardShrink { 0% { transform: scale(1); animation-timing-function: ease-out; } 50% { transform: scale(.78); animation-timing-function: ease-in; } 100% { transform: scale(1); } }
+.cf.calm .cf-card { transform: none; }
+.cf.calm .cf-back { transform: none; backface-visibility: visible; }
+.cf.calm.opening .cf-back { animation: fxFadeIn var(--cf-ms) var(--fx-ease) var(--cf-delay) both; }
+.cf.calm.closing .cf-back { animation: fxFadeOut var(--cf-ms) var(--fx-ease) var(--cf-delay) both; }
+/* The page area: the old page slides off sideways while the new one slides in; only this area moves. */
+.st-stage { position: relative; height: 100%; }
 .st-stage.moving { overflow: clip; overflow-clip-margin: 16px; }
 .st-layer { height: 100%; animation-duration: var(--fx-ms); animation-delay: var(--fx-delay); animation-timing-function: var(--fx-ease); animation-fill-mode: both; }
 .st-layer.old { position: absolute; inset: 0; pointer-events: none; }
-.st-layer.new.fwd { transform-origin: 0 50%; animation-name: fxFlipInF, fxFlipOpIn; }
-.st-layer.new.back { transform-origin: 100% 50%; animation-name: fxFlipInB, fxFlipOpIn; }
-.st-layer.old.fwd { transform-origin: 100% 50%; animation-name: fxFlipOutF, fxFlipOpOut; }
-.st-layer.old.back { transform-origin: 0 50%; animation-name: fxFlipOutB, fxFlipOpOut; }
+.st-layer.new.fwd { animation-name: fxSlideInF; }
+.st-layer.new.back { animation-name: fxSlideInB; }
+.st-layer.old.fwd { animation-name: fxSlideOutF; }
+.st-layer.old.back { animation-name: fxSlideOutB; }
 .st-layer.calm.fwd.new { animation-name: fxCalmInF, fxCalmOpIn; }
 .st-layer.calm.back.new { animation-name: fxCalmInB, fxCalmOpIn; }
 .st-layer.calm.fwd.old { animation-name: fxCalmOutF, fxCalmOpOut; }
 .st-layer.calm.back.old { animation-name: fxCalmOutB, fxCalmOpOut; }
-@keyframes fxFlipInF { from { transform: translateX(30%) rotateY(62deg); } to { transform: none; } }
-@keyframes fxFlipInB { from { transform: translateX(-30%) rotateY(-62deg); } to { transform: none; } }
-@keyframes fxFlipOutF { from { transform: none; } to { transform: translateX(-55%) rotateY(-22deg); } }
-@keyframes fxFlipOutB { from { transform: none; } to { transform: translateX(55%) rotateY(22deg); } }
-@keyframes fxFlipOpIn { 0%, 22% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes fxFlipOpOut { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes fxSlideInF { from { transform: translateX(100%); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes fxSlideInB { from { transform: translateX(-100%); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes fxSlideOutF { from { transform: none; opacity: 1; } to { transform: translateX(-100%); opacity: .4; } }
+@keyframes fxSlideOutB { from { transform: none; opacity: 1; } to { transform: translateX(100%); opacity: .4; } }
 @keyframes fxCalmInF { from { transform: translateX(24px); } to { transform: none; } }
 @keyframes fxCalmInB { from { transform: translateX(-24px); } to { transform: none; } }
 @keyframes fxCalmOutF { from { transform: none; } to { transform: translateX(-24px); } }
@@ -1011,7 +1019,7 @@ function hintsHtml(list) {
   }).join("")}</div>`;
 }
 
-function renderTop() {
+function renderTopInner() {
   if (mock.settings) return renderSettingsTop();
   if (theme.layout.games === "hero") return renderHeroTop();
   const t = theme, pad = t.spacing.screenPadding;
@@ -1712,7 +1720,7 @@ function heroHeaderHtml(next) {
   const lb = (s) => `<span class="lb" style="background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">${s}</span>`;
   const textColor = css(t.glass.text);
   const status = h.statusPill
-    ? `<span class="status-pill" style="${glassCss("border-radius:99px;")}font-family:${fontStack(t.type.bodyFont)};font-size:${Math.round(t.type.clockSize * 0.8)}px;font-weight:${t.type.clockWeight}">${WIFI(textColor)}${BATTERY(textColor)}<span>76%</span><span class="m-clock-text">${esc(clockText())}</span></span>`
+    ? `<span class="status-pill" data-pill role="button" aria-label="Quick settings" style="${glassCss("border-radius:99px;")}font-family:${fontStack(t.type.bodyFont)};font-size:${Math.round(t.type.clockSize * 0.8)}px;font-weight:${t.type.clockWeight}">${WIFI(textColor)}${BATTERY(textColor)}<span>76%</span><span class="m-clock-text">${esc(clockText())}</span></span>`
     : `<span class="m-clock" style="font-family:${fontStack(t.type.bodyFont)};font-size:${t.type.clockSize}px;font-weight:${t.type.clockWeight};color:${css(t.colors.text)}">${esc(clockText())}</span>`;
   const wordmark = h.showWordmark ? `<span class="m-wordmark" style="font-size:${t.type.wordmarkSize}px;font-weight:${t.type.wordmarkWeight}">${esc(h.wordmark)}</span>` : "";
   if (t.nav.style === "dock") {
@@ -2526,6 +2534,7 @@ function renderAll() {
   applyWhole();
   renderBottom();
   fitScreens();
+  placeBalloons();
   placeDock();
   placeDockHighlight(true);
 }
@@ -2534,8 +2543,8 @@ function renderAll() {
 let focusables = [], focusIdx = 0;
 const springs = new Map(); // element -> {p, v, target, press, pv, ptarget}
 function bindFocusables() {
-  const popup = document.querySelector("#topScreen .m-popup");
-  focusables = Array.from((popup || document.querySelector("#topScreen")).querySelectorAll(".focusable"));
+  const popup = document.querySelector("#topScreen .m-popup:not([data-snap] *)");
+  focusables = Array.from((popup || document.querySelector("#topScreen")).querySelectorAll(".focusable")).filter((el) => !el.closest("[data-snap]"));
   focusables.forEach((el, i) => {
     el.addEventListener("click", () => { setFocus(i, true); activate(); });
   });
@@ -3053,7 +3062,7 @@ function illustration(id, w, h, color, accent, sw = 2.2) {
 }
 function statusPillHtml() {
   const t = theme, textColor = css(t.glass.text);
-  return `<span class="status-pill" style="${glassCss("border-radius:99px;")}font-family:${fontStack(t.type.bodyFont)};font-size:${Math.round(t.type.clockSize * 0.8)}px;font-weight:${t.type.clockWeight}">${DEV.wifi.on && !DEV.wifi.airplane ? WIFI(textColor) : ""}${BATTERY(textColor)}<span>${DEV.power.percent}%</span><span class="m-clock-text">${esc(clockText())}</span></span>`;
+  return `<span class="status-pill" data-pill role="button" aria-label="Quick settings" style="${glassCss("border-radius:99px;")}font-family:${fontStack(t.type.bodyFont)};font-size:${Math.round(t.type.clockSize * 0.8)}px;font-weight:${t.type.clockWeight}">${DEV.wifi.on && !DEV.wifi.airplane ? WIFI(textColor) : ""}${BATTERY(textColor)}<span>${DEV.power.percent}%</span><span class="m-clock-text">${esc(clockText())}</span></span>`;
 }
 function barsSvg(n, size, color) {
   const dim = `rgba(${rgb(theme.glass.text)},0.22)`;
@@ -3078,7 +3087,7 @@ function setAppearance(v) { PREF.appearance = v; const el = $("#previewDark"); i
 
 // ---- every row's value and detail ----
 // ---- Settings motion (the same three strengths as the app: Off, Calm, Normal) ----
-const MOTION_MS = { off: { flip: 0, fold: 0, fade: 0 }, calm: { flip: 250, fold: 250, fade: 120 }, normal: { flip: 480, fold: 400, fade: 160 } };
+const MOTION_MS = { off: { card: 0, slide: 0, balloon: 0, deflate: 0, fade: 0 }, calm: { card: 250, slide: 220, balloon: 220, deflate: 160, fade: 120 }, normal: { card: 640, slide: 360, balloon: 480, deflate: 220, fade: 160 } };
 const MOTION_EASE = "cubic-bezier(.4, 0, .2, 1)";
 function motionLevel() {
   if (!document.getElementById("previewMotion")?.checked) return "off";
@@ -3089,19 +3098,47 @@ function motionLevel() {
 function motionTitle() { return { off: "Off", calm: "Calm", normal: "Normal" }[motionLevel()]; }
 const motionMs = (kind) => MOTION_MS[motionLevel()][kind];
 const MOT = { fold: {}, page: null, flip: null, detail: null };
-/** An overlay (a popup or the quick panel) that folds out when it appears and folds away when it goes. html: the overlay now, "" when closed. */
-function foldTrack(name, kind, html) {
-  const m = (MOT.fold[name] = MOT.fold[name] || { open: false, at: 0, last: "" }), now = performance.now(), ms = motionMs("fold"), lvl = motionLevel();
-  const wrap = (h, dir, el) => `<div class="fx ${kind} ${lvl} ${dir}" style="--fx-ms:${ms}ms;--fx-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}">${h}</div>`;
+const CARD = { open: false, face: null, from: null, at: 0, t: 0 };
+/** The top screen. Opening or closing Settings flips the whole screen over like a card: Home on the front, Settings on the back. */
+function renderTop() {
+  const host = $("#topScreen"), open = !!mock.settings, now = performance.now(), ms = motionMs("card"), lvl = motionLevel();
+  renderTopInner();
+  const face = host.innerHTML;
+  if (CARD.face === null) CARD.open = open;
+  else if (CARD.open !== open) { CARD.open = open; CARD.from = ms > 0 ? CARD.face : null; CARD.at = now; }
+  CARD.face = face;
+  const el = now - CARD.at;
+  if (!CARD.from || ms <= 0 || el >= ms) { CARD.from = null; return; }
+  // The face that is leaving is a picture of what was there: no ids, no focus, nothing to press.
+  const snap = CARD.from.replace(/\bid="/g, 'data-oid="');
+  host.innerHTML = `<div class="cf ${lvl} ${open ? "opening" : "closing"}" style="--cf-ms:${ms}ms;--cf-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}"><div class="cf-s"><div class="cf-card"><div class="cf-face cf-front"${open ? " data-snap" : ""}>${open ? snap : face}</div><div class="cf-face cf-back"${open ? "" : " data-snap"}>${open ? face : snap}</div></div></div></div>`;
+  clearTimeout(CARD.t); CARD.t = setTimeout(() => renderAll(), ms - el + 30);
+}
+/** Where each balloon grows from: the status pill's centre, in the popup's own pixels (its top right corner if there is no pill). */
+function placeBalloons() {
+  const top = $("#topScreen"); if (!top) return;
+  const pill = top.querySelector(".status-pill[data-pill]:not([data-snap] *)"), scale = (top.getBoundingClientRect().width || 833) / 833;
+  top.querySelectorAll(".fx").forEach((fx) => {
+    const pop = fx.querySelector(".m-popup"), scrim = fx.querySelector(".m-scrim"); if (!pop || !scrim) return;
+    const sr = scrim.getBoundingClientRect(), pr = pill && pill.getBoundingClientRect();
+    const cx = pr ? (pr.left + pr.width / 2 - sr.left) / scale : 833 - 56, cy = pr ? (pr.top + pr.height / 2 - sr.top) / scale : 34;
+    fx.style.setProperty("--fx-ox", `${Math.round(cx - pop.offsetLeft)}px`);
+    fx.style.setProperty("--fx-oy", `${Math.round(cy - pop.offsetTop)}px`);
+  });
+}
+/** An overlay (a popup or the quick panel) that balloons out of the status pill when it appears and deflates back into it when it goes. html: the overlay now, "" when closed. */
+function balloonTrack(name, kind, html) {
+  const m = (MOT.fold[name] = MOT.fold[name] || { open: false, at: 0, last: "" }), now = performance.now(), lvl = motionLevel();
+  const wrap = (h, dir, el) => { const ms = motionMs(dir === "in" ? "balloon" : "deflate"); return `<div class="fx ${kind} ${lvl} ${dir}" style="--fx-ms:${ms}ms;--fx-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}">${h}</div>`; };
   if (html) {
     if (!m.open) { m.open = true; m.at = now; }
     m.last = html;
-    const el = now - m.at;
+    const el = now - m.at, ms = motionMs("balloon");
     if (ms > 0 && el < ms) { clearTimeout(m.t); m.t = setTimeout(() => { if (mock.settings || mock.quick) stGo(); }, ms - el + 30); return wrap(html, "in", el); }
     return html;
   }
   if (m.open) { m.open = false; m.at = now; }
-  const el = now - m.at;
+  const el = now - m.at, ms = motionMs("deflate");
   if (m.last && ms > 0 && el < ms) { clearTimeout(m.t); m.t = setTimeout(() => renderAll(), ms - el + 30); return wrap(m.last, "out", el); }
   m.last = ""; return "";
 }
@@ -3112,9 +3149,9 @@ function stForward(a, b) {
   if (a.card !== b.card) { const i = ST_CARDS.findIndex((c) => c.id === a.card), j = ST_CARDS.findIndex((c) => c.id === b.card); return i < 0 || j < 0 || (j - i + ST_CARDS.length) % ST_CARDS.length === 1; }
   return true;
 }
-/** The settings page area: when the page changes the old one slides off while the new one flips in. Only this area moves. */
+/** The settings page area: when the page changes the old one slides off while the new one slides in. Only this area moves. */
 function flipTrack(r, body) {
-  const key = { card: r.card || null, page: r.page || null }, now = performance.now(), ms = motionMs("flip"), lvl = motionLevel();
+  const key = { card: r.card || null, page: r.page || null }, now = performance.now(), ms = motionMs("slide"), lvl = motionLevel();
   const prev = MOT.page;
   if (prev && (prev.key.card !== key.card || prev.key.page !== key.page)) MOT.flip = ms > 0 ? { at: now, fwd: stForward(prev.key, key), old: prev.body } : null;
   MOT.page = { key, body };
@@ -3619,7 +3656,6 @@ function detailTopHtml(det, art, tint, scrollId, keyPrefix, w, h, c, idx) {
 /** A clipped column that scrolls to keep the focused control whole (see stScrollTo). */
 const scrollBox = (id, inner, gap) => `<div class="st-scroll" data-scroll="${id}" style="position:relative;height:calc(100% + 12px);margin:-6px;overflow:hidden"><div class="st-inner" style="display:flex;flex-direction:column;gap:${gap}px;padding:6px;transition:transform .22s cubic-bezier(.2,.7,.2,1)">${inner}</div></div>`;
 function renderSettingsTop() {
-  if (MOT.fold.quick) { MOT.fold.quick.open = false; MOT.fold.quick.last = ""; }
   const t = theme, r = mock.settings, c = stc(), pad = t.spacing.screenPadding, W = 833 - 2 * pad, H = 356;
   let n = 0; const idx = () => n++;
   let crumb = "Wii-S", title = "Settings", body = "", hints = [["A", "OK"], ["B", "Close"]];
@@ -3667,7 +3703,7 @@ function renderSettingsTop() {
   const header = `<div style="display:flex;align-items:center;height:44px;flex:none;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(12, 500, css(t.colors.textMuted), "white-space:nowrap")}">${crumb}</span><span style="font-family:${c.display};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap">${esc(title)}</span></div><span style="margin-left:auto">${statusPillHtml()}</span></div>`;
   const footer = `<div class="st-foot" style="height:32px;flex:none;display:flex;align-items:center;justify-content:flex-end">${hintsHtml(hints)}</div>`;
   const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
-  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(false)}"></div><div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${flipTrack(r, body)}</div>${footer}</div>${toastEl}${foldTrack("popup", "popup", stPopupTopHtml(c))}${sheetHtml()}${frameGlowHtml()}</div>`;
+  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(false)}"></div><div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${flipTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
   detailFade(r.card && !r.page ? r.row : null);
 }
 function pageItemTopHtml(it, w, c, idx, r) {
@@ -3763,6 +3799,13 @@ function stScrollTo(el, instant) {
 }
 
 // ---- the quick panel (hold Start on Home) ----
+/** Tapping the status pill (Home's or Settings') opens the quick panel, which balloons out of it, like holding Start. */
+function pillTap() {
+  const r = mock.settings;
+  if (mock.quick || mock.menu || mock.sheet || mock.addPicker || mock.htmlOpen || mock.text || (r && r.popup)) return;
+  openQuick();
+}
+document.addEventListener("click", (e) => { const p = e.target.closest && e.target.closest("[data-pill]"); if (p && $("#topScreen").contains(p) && !p.closest("[data-snap]")) pillTap(); });
 function openQuick() {
   mock.savedFocus = focusables[focusIdx] ? keyOf(focusables[focusIdx]) : null;
   mock.menu = null; mock.quick = { focus: "bright", anim: true }; playSound("select"); stGo();
@@ -3781,18 +3824,19 @@ function quickItems() {
 }
 function quickOpen(route, page) {
   mock.quick = null;
+  if (mock.settings && !route) { stGo(); return; }
   openSettings(true, route || undefined);
   if (page) stOpenPage(page);
 }
 function quickPress(key) {
   const q = mock.quick, items = stFocusables(quickItems()), c = items.find((x) => x.k === q.focus);
   q.anim = false;
-  if (key === "B" || key === "Start") { mock.quick = null; playSound("back"); mock.focus = mock.savedFocus; renderAll(); return; }
+  if (key === "B" || key === "Start") { mock.quick = null; playSound("back"); if (mock.settings) { stGo(); return; } mock.focus = mock.savedFocus; renderAll(); return; }
   if (key === "up" || key === "down") { q.focus = stMove(items, q.focus, key === "up" ? -1 : 1); stGo(); return; }
   if (key === "left" || key === "right") { if (c && c.kind === "slider") stSlide(c, key === "left" ? -1 : 1); else playSound("bump"); return; }
   if (key === "A") stRunCtl(c);
 }
-function quickPanelHtml() { return foldTrack("quick", "panel", quickPanelBody()); }
+function quickPanelHtml() { return balloonTrack("quick", "panel", quickPanelBody()); }
 function quickPanelBody() {
   const q = mock.quick; if (!q) return "";
   const c = stc(), d = new Date(), items = quickItems();

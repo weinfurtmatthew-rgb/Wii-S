@@ -37,8 +37,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import app.wiis.launcher.settings.FoldKind
-import app.wiis.launcher.settings.foldLayer
+import app.wiis.launcher.settings.balloonLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -62,21 +61,21 @@ import app.wiis.launcher.ui.ActionTile
  * inside it until it closes (B, or [onDismiss] from the caller); the first item takes focus.
  */
 @Composable
-fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, fold: (() -> Float)? = null, content: @Composable () -> Unit) {
+fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, content: @Composable () -> Unit) {
     val style = LocalWiis.current
     BackHandler(onBack = onDismiss)
-    val level = if (fold != null) app.wiis.launcher.settings.rememberMotionLevel() else app.wiis.launcher.theme.MotionLevel.Off
+    val level = if (balloon != null) app.wiis.launcher.settings.rememberMotionLevel() else app.wiis.launcher.theme.MotionLevel.Off
     val dim = if (style.glassIsDark) 0.55f else 0.4f
     Box(
         Modifier
             .fillMaxSize()
-            // The dim fades in and out with the fold (Settings' popups).
-            .drawBehind { drawRect(Color.Black.copy(alpha = dim * (fold?.invoke() ?: 1f).coerceIn(0f, 1f))) },
+            // The dim fades in and out with the balloon (Settings' popups).
+            .drawBehind { drawRect(Color.Black.copy(alpha = dim * (balloon?.progress?.invoke() ?: 1f).coerceIn(0f, 1f))) },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier
-                .then(if (fold != null) Modifier.foldLayer(fold, FoldKind.Popup, level) else Modifier)
+                .then(if (balloon != null) Modifier.balloonLayer(balloon.progress, balloon.origin, level) else Modifier)
                 .width(width)
                 // B closes it here, before Android turns B into Back (and in tests, which have no Back).
                 .onPreviewKeyEvent { e ->

@@ -345,7 +345,7 @@ class SettingsBottomScreenshots {
     }
 }
 
-private object NoActions : HeroActions {
+internal object NoActions : HeroActions {
     override fun selectSection(section: Section) = Unit
     override fun cycleSection(delta: Int) = Unit
     override fun onStart() = Unit

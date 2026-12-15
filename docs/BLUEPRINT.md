@@ -635,7 +635,7 @@ I will not start Milestone 0 until you answer these.
 | Wi-Fi, Bluetooth, controllers, screen, sound, battery, storage, time | Built; needs a check on the Thor |
 | Quick panel (hold Start) and bottom Quick page | Built |
 | Bottom screen while Settings is open: hints only (breadcrumb, controller line, Back and Done), and the bottom keyboard | Built; replaces the touch twin |
-| Settings animations: popups and the quick panel fold out, pages slide and flip; Motion setting Off, Calm, Normal (workbench mirrors it) | Built; values are proposals (DESIGN.md, Settings motion) |
+| Settings animations: popups and the quick panel balloon out of the status pill, Home flips to Settings, pages slide; Motion setting Off, Calm, Normal (workbench mirrors it) | Built; values are proposals (DESIGN.md, Settings motion) |
 | Library and art safety, safer launching | Built |
 | Play and Pin on the bottom screen | Built |
 | Left for later | One focus ring everywhere, launch feedback, release signing key, baseline profile |

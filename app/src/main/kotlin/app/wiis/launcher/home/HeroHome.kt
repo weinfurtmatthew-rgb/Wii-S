@@ -51,7 +51,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
-import app.wiis.launcher.settings.FoldHost
+import app.wiis.launcher.settings.BalloonHost
+import app.wiis.launcher.settings.CardFlip
+import app.wiis.launcher.settings.LocalQuickLink
+import app.wiis.launcher.settings.PillAnchor
+import app.wiis.launcher.settings.PillTouchTarget
+import app.wiis.launcher.settings.QuickLink
+import app.wiis.launcher.settings.reportPill
 import app.wiis.launcher.settings.quick.QuickPanel
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -353,6 +359,12 @@ fun HeroHomeScreen(
     var htmlOpen by remember { mutableStateOf<String?>(null) }
     // Quick settings (hold Start).
     var quick by remember { mutableStateOf(false) }
+    // The status pill on Home (the quick panel balloons out of it) and where the panel opened from.
+    val pill = remember { PillAnchor() }
+    var quickFrom by remember { mutableStateOf<Rect?>(null) }
+    // The route Settings had when it closed, drawn while Home flips back over it.
+    val lastRoute = remember { arrayOfNulls<SettingsRoute>(1) }
+    state.settings?.let { lastRoute[0] = it }
     val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || state.settings != null
     val content = remember { FocusRequester() }
     // Focus goes back where it was when the last popup closes (Compose puts it on the first item
@@ -371,6 +383,12 @@ fun HeroHomeScreen(
         if (!popup) content.saveFocusedChild()
         open()
     }
+    // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.
+    val quickAvailable = !quick && menu == null && picking == null && naming == null && adding == null && htmlOpen == null && state.settings == null
+    val quickLink = QuickLink(
+        open = { from -> if (!quick) { feedback.emit(UiEvent.Tab); quickFrom = from; openPopup { quick = true } } },
+        isOpen = quick,
+    )
 
     var focused by remember { mutableStateOf<Focused>(Focused.None) }
     // null = follow the Jump back in game, as the workbench does when an app has focus.
@@ -471,6 +489,7 @@ fun HeroHomeScreen(
                                 delay(spec.motion.holdMs.toLong().coerceAtLeast(200))
                                 startHeld = true
                                 feedback.emit(UiEvent.Tab)
+                                quickFrom = null
                                 openPopup { quick = true }
                             }
                         }
@@ -499,6 +518,11 @@ fun HeroHomeScreen(
                 }
             },
     ) {
+        CardFlip(
+            open = state.settings != null,
+            modifier = Modifier.fillMaxSize(),
+            front = {
+        Box(Modifier.fillMaxSize()) {
         when (spec.colors.backgroundStyle) {
             "art", "artLight" -> ArtBackground(background, Modifier.fillMaxSize())
             "dots" -> DotsBackground(background, Modifier.fillMaxSize())
@@ -521,6 +545,7 @@ fun HeroHomeScreen(
                 onFocused = onFocused,
                 caption = if (captionInHeader) ({ Caption(focused, state, inHeader = true) }) else null,
                 nameplate = if (nameplate) ({ Nameplate(info, focused, it) }) else null,
+                pill = pill,
             )
             // Room for the focused card's ring under the nameplate: ring and gap, the card's growth
             // and lift, then 12 dp clear.
@@ -604,13 +629,26 @@ fun HeroHomeScreen(
             )
         }
         htmlOpen?.let { ref -> HtmlWidgetScreen(ref, onClose = { feedback.emit(UiEvent.Back); htmlOpen = null }) }
-        state.settings?.let { route -> settingsContent(route) { feedback.emit(UiEvent.Back); actions.closeSettings() } }
-        // The quick panel folds out from its right edge and folds away again; once closing it is inert.
-        FoldHost(visible = quick) { progress, closing ->
+        }
+            },
+            back = {
+                // Settings is the back of the card; it stays drawn (inert) while Home flips back over it.
+                (state.settings ?: lastRoute[0])?.let { route ->
+                    CompositionLocalProvider(LocalQuickLink provides quickLink) {
+                        settingsContent(route) { feedback.emit(UiEvent.Back); actions.closeSettings() }
+                    }
+                }
+            },
+        )
+        // Tapping the status pill opens the quick panel, like holding Start.
+        PillTouchTarget(pill, enabled = quickAvailable) { quickLink.open(pill.bounds) }
+        // The quick panel balloons out of the status pill and deflates back into it; once closing it is inert.
+        BalloonHost(visible = quick, origin = { quickFrom ?: pill.bounds }) { balloon, closing ->
             QuickPanel(
                 onClose = { feedback.emit(UiEvent.Back); quick = false },
                 onOpenSettings = { route -> quick = false; actions.openSettingsAt(route) },
-                progress = progress,
+                progress = balloon.progress,
+                origin = balloon.origin,
                 closing = closing,
             )
         }
@@ -744,6 +782,7 @@ private fun HeroHeader(
     onFocused: (Focused) -> Unit,
     caption: (@Composable () -> Unit)?,
     nameplate: (@Composable (Modifier) -> Unit)? = null,
+    pill: PillAnchor? = null,
 ) {
     val style = LocalWiis.current
     val header = style.spec.header
@@ -754,7 +793,7 @@ private fun HeroHeader(
                     Text(header.wordmark, style = style.wordmark, maxLines = 1, softWrap = false, modifier = Modifier.lineBox(style.spec.type.wordmarkSize.sp))
                 }
                 Spacer(Modifier.weight(1f))
-                if (header.statusPill) StatusPill(status) else ClockText()
+                if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText()
             }
             nameplate(Modifier)
         }
@@ -776,17 +815,17 @@ private fun HeroHeader(
             TabsPill(state.section, actions, onFocused)
             Spacer(Modifier.weight(1f))
         }
-        if (header.statusPill) StatusPill(status) else ClockText()
+        if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText()
     }
 }
 
 @Composable
-private fun StatusPill(status: DeviceStatus) {
+private fun StatusPill(status: DeviceStatus, modifier: Modifier = Modifier) {
     val style = LocalWiis.current
     val type = style.spec.type
     val text = style.clock.copy(fontSize = (type.clockSize * 0.8f).roundToInt().sp, color = style.glassText)
     Row(
-        Modifier.glassBox(style, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.glassBox(style, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

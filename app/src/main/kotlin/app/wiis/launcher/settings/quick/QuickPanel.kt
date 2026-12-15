@@ -52,9 +52,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.glassBox
-import app.wiis.launcher.settings.FoldKind
 import app.wiis.launcher.settings.SettingsRoute
-import app.wiis.launcher.settings.foldLayer
+import app.wiis.launcher.settings.balloonLayer
 import app.wiis.launcher.settings.rememberMotionLevel
 import app.wiis.launcher.sound.menuSoundsPlay
 import app.wiis.launcher.settings.controls.SettingButton
@@ -86,8 +85,10 @@ private val PanelMargin = 8.dp
 fun QuickPanel(
     onClose: () -> Unit,
     onOpenSettings: (SettingsRoute) -> Unit,
-    /** How far the panel has folded out (1 open); a [FoldHost] animates it. */
+    /** How far the panel has inflated (1 open); a [BalloonHost] animates it. */
     progress: () -> Float = { 1f },
+    /** The status pill it grows from (null: the top right corner). */
+    origin: androidx.compose.ui.geometry.Rect? = null,
     /** On its way out: it takes no focus, keys or taps, so what is underneath is live again. */
     closing: Boolean = false,
 ) {
@@ -135,7 +136,7 @@ fun QuickPanel(
                 .padding(PanelMargin)
                 .width(PanelWidth)
                 .fillMaxHeight()
-                .foldLayer(progress, FoldKind.Panel, level)
+                .balloonLayer(progress, origin, level)
                 // B closes it here, before Android turns B into Back (and in tests, which have no Back).
                 .onPreviewKeyEvent { e ->
                     if (!closing && e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onClose(); true } else false

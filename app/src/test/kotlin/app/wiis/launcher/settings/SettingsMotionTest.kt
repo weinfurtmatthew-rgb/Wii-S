@@ -35,11 +35,15 @@ class SettingsMotionPureTest {
     }
 
     @Test fun offIsInstantAndTheOthersAreOrdered() {
-        assertEquals(0, SettingsMotion.flipMs(MotionLevel.Off))
-        assertEquals(0, SettingsMotion.foldMs(MotionLevel.Off))
+        assertEquals(0, SettingsMotion.cardMs(MotionLevel.Off))
+        assertEquals(0, SettingsMotion.slideMs(MotionLevel.Off))
+        assertEquals(0, SettingsMotion.deflateMs(MotionLevel.Off))
         assertEquals(0, SettingsMotion.fadeMs(MotionLevel.Off))
-        assertTrue(SettingsMotion.flipMs(MotionLevel.Calm) < SettingsMotion.flipMs(MotionLevel.Normal))
-        assertTrue(SettingsMotion.flipMs(MotionLevel.Normal) in 400..500)
+        assertTrue(SettingsMotion.cardMs(MotionLevel.Calm) < SettingsMotion.cardMs(MotionLevel.Normal))
+        assertTrue(SettingsMotion.slideMs(MotionLevel.Calm) < SettingsMotion.slideMs(MotionLevel.Normal))
+        assertTrue(SettingsMotion.cardMs(MotionLevel.Normal) in 500..700)
+        // Deflating is quicker than the card turning.
+        assertTrue(SettingsMotion.deflateMs(MotionLevel.Normal) < SettingsMotion.slideMs(MotionLevel.Normal))
     }
 
     @Test fun theChoiceWinsThenAndroidThenTheTheme() {

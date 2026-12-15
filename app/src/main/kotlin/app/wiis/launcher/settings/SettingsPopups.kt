@@ -57,22 +57,22 @@ import app.wiis.launcher.ui.ActionTile
 
 /**
  * The popup over the top screen's Settings for [popup]; [onDismiss] is B (and Cancel).
- * [progress] is how far it has folded out (1 open); [closing] popups take no focus. [entry] is the
- * text being typed (kept for a Text popup that is folding away, after the field was cleared).
+ * [balloon] is how far it has inflated from the status pill (1 open); [closing] popups take no focus. [entry] is the
+ * text being typed (kept for a Text popup that is deflating, after the field was cleared).
  */
 @Composable
 fun SettingsPopupView(
     popup: SettingsPopup,
     onDismiss: () -> Unit,
-    progress: () -> Float = { 1f },
+    balloon: Balloon? = null,
     closing: Boolean = false,
     entry: TextEntry? = null,
 ) {
     Box(Modifier.fillMaxSize().then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier)) {
         when (popup) {
-            is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss, progress)
-            is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, progress)
-            is SettingsPopup.Text -> TextPopup(onDismiss, progress, entry)
+            is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss, balloon)
+            is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
+            is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
         }
     }
 }
@@ -87,7 +87,7 @@ private fun RequestFocusAfterFrame(requester: FocusRequester) {
  * one marked, the others at 75% until focused), more as a list with a check mark.
  */
 @Composable
-private fun ChoicePopup(id: String, onDismiss: () -> Unit, fold: () -> Float) {
+private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
     val style = LocalWiis.current
     val choice = rememberChoice(id) ?: return
     val requesters = remember(choice.options.size) { List(choice.options.size) { FocusRequester() } }
@@ -96,7 +96,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, fold: () -> Float) {
     val pick: (String) -> Unit = { choice.pick(it); onDismiss() }
     if (choice.options.size <= 4) {
         val cardWidth = 176.dp
-        PopupLayer(onDismiss, cardWidth * choice.options.size + 12.dp * (choice.options.size - 1) + 40.dp, fold = fold) {
+        PopupLayer(onDismiss, cardWidth * choice.options.size + 12.dp * (choice.options.size - 1) + 40.dp, balloon = balloon) {
             Column {
                 PopupTitle(choice.title, "")
                 Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -136,7 +136,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, fold: () -> Float) {
             }
         }
     } else {
-        PopupLayer(onDismiss, 380.dp, fold = fold) {
+        PopupLayer(onDismiss, 380.dp, balloon = balloon) {
             Column {
                 PopupTitle(choice.title, "")
                 Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -155,11 +155,11 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, fold: () -> Float) {
 
 /** "Are you sure?": the title, one line, Cancel (focused first) and the action. */
 @Composable
-private fun ConfirmPopup(id: String, onDismiss: () -> Unit, fold: () -> Float) {
+private fun ConfirmPopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
     val confirm = rememberConfirm(id) ?: return
     val cancel = remember { FocusRequester() }
     RequestFocusAfterFrame(cancel)
-    PopupLayer(onDismiss, 440.dp, fold = fold) {
+    PopupLayer(onDismiss, 440.dp, balloon = balloon) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PopupTitle(confirm.title, "")
             if (confirm.line.isNotEmpty()) Text(confirm.line, style = muted(14), modifier = Modifier.padding(horizontal = 6.dp))
@@ -182,7 +182,7 @@ private fun ConfirmPopup(id: String, onDismiss: () -> Unit, fold: () -> Float) {
  * text lives in SharedState.text, so the bottom screen's keyboard types into the same field.
  */
 @Composable
-private fun TextPopup(onDismiss: () -> Unit, fold: () -> Float, kept: TextEntry?) {
+private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?) {
     val style = LocalWiis.current
     val host = LocalSettingsHost.current
     val shared = host.graph.shared
@@ -190,7 +190,7 @@ private fun TextPopup(onDismiss: () -> Unit, fold: () -> Float, kept: TextEntry?
     val e = entry ?: kept ?: return
     val field = remember { FocusRequester() }
     RequestFocusAfterFrame(field)
-    PopupLayer(onDismiss, 460.dp, fold = fold) {
+    PopupLayer(onDismiss, 460.dp, balloon = balloon) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PopupTitle(e.label, "")
             OutlinedTextField(

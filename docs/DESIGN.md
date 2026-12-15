@@ -263,21 +263,28 @@ Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts
 
 ### Settings motion (2026-12-15)
 
-Your answers: panels fold out (the quick panel, choice, confirm and password popups) and pages flip (opening a card, moving between the three cards, going deeper and back); the flip style is "slide and flip": the old page slides off sideways while the new one turns in, forward from the right and back from the left; only the page area moves, the header and hint bar stay; you choose the strength in Settings. Everything below is **proposed** until you answer.
+Your answers (first round): the flip style was "slide and flip" and the panels folded out. **Revised, your answers:** the small panels balloon out of the status pill instead of folding; Home flips to Settings like a card; pages inside Settings just slide; tapping the status pill opens the quick panel. You choose the strength in Settings. Everything below is **proposed** until you answer; rows marked superseded are what the revision replaces.
 
 | Detail | Value | Status |
 |---|---|---|
 | Motion setting | Wii-S › Clock, hints & motion › Motion: Off, Calm, Normal (replaces the Reduce motion switch). The old switch's stored value still works: on becomes Calm, off becomes Normal. Not chosen yet: Off when Android's "remove animations" is on, else Calm when the theme says reduce motion, else Normal | Proposed |
 | Off | Nothing animates in Settings, the quick panel or popups; every change is instant. The rest of Wii-S treats Off and Calm as "reduce motion" | Proposed |
-| Calm | A short fade with a small slide (24 dp); no 3D. Page 250 ms, fold 250 ms, row detail fade 120 ms | Proposed |
-| Normal | Page flip 480 ms, fold 400 ms, row detail cross-fade 160 ms | Proposed |
-| Easing | The Android standard ease (fast out, slow in) everywhere; no bounce | Proposed (reuses the ease the app already has) |
-| Page flip | New page: slides in 30% of its width and turns in from 62 degrees about its near edge. Old page: slides out 55% of the width and turns 22 degrees about the edge it leaves by. The old one is gone by halfway, the new one shows from 35%, so they overlap briefly. Perspective: camera distance 36 times the screen density. Back mirrors it. The page area is clipped (16 dp of slack at the sides, 6 dp above and below) only while it moves | Proposed |
-| Row detail | Moving between rows is a quick cross-fade, never a flip | Proposed |
-| Popup fold | Hinged on its top edge: tips down from 38 degrees while growing from 62% of its height, fades in over the first 62%; the dim fades with it | Proposed |
-| Quick panel fold | Hinged on its right edge: unfolds from 68 degrees and from 55% of its width, fades in over the first 62%; the dim to 25% fades with it; folds away the same way | Proposed |
-| Closing never blocks | A closing popup or panel takes no focus, keys or taps; B pressed again steps back at once | Proposed |
+| Calm | No 3D, no overshoot. Balloon: fades in over 220 ms while scaling from 85% (from the pill), out in 160 ms. Home to Settings: a 250 ms fade. Pages: 24 dp slide with a fade, 220 ms. Row detail fade 120 ms | Proposed (new) |
+| Normal | Balloon in about 0.55 s (spring), out 220 ms; Home flip 640 ms; page slide 360 ms; row detail cross-fade 160 ms | Proposed (new) |
+| Easing | The Android standard ease (fast out, slow in) for the flip, the slide and the fades; the balloon's own curves are below | Proposed (reuses the ease the app already has) |
+| Balloon origin | The centre of the status pill (Home's header, or Settings' header for things opened in Settings), as a transform origin relative to the panel's own bounds; with no pill, the screen's top right corner | Proposed (new) |
+| Balloon in | Scale 0 to 1 on a spring (damping 0.6, stiffness 200: overshoots about 9.5% to 1.095, settles in about 0.55 s); fades in over the first quarter; the dim fades in with it | Proposed (new) |
+| Balloon out | Scale back to 0 in 220 ms (fast-out-linear-in, no overshoot); stays opaque until the last quarter; the dim fades out with it | Proposed (new) |
+| Home flip | The whole top screen turns about its vertical axis: 0 to 90 degrees on Home, then -90 to 0 on Settings (never mirrored), 640 ms, standard ease; closing runs it backwards. It shrinks by up to 22% at edge-on so the near edge stays on the glass. Camera distance 28 times the screen density (about as strong as the old page flip) | Proposed (new) |
+| Page slide | The new page slides in a full width of the page area from the right (forward) or the left (back) while the old one leaves the other way; both fade to 40% on the way; 360 ms. The page area is clipped (16 dp of slack at the sides, 6 dp above and below) only while it moves. Back mirrors it | Proposed (new) |
+| Row detail | Moving between rows is a quick cross-fade, never a slide | Proposed |
+| Status pill button | The pill on Home and in Settings' header opens the quick panel on tap; at least 44 dp tall touch area, label "Quick settings", not reachable with the controller | Proposed (new) |
+| Closing never blocks | A deflating popup or panel, and Settings while it flips back, takes no focus, keys or taps; B pressed again steps back at once | Proposed |
 | Tests | Screenshot tests run with Off, except settings-motion-* which pause the clock and step it by hand | Proposed |
+| Page flip (first round) | Slid in 30% and turned in from 62 degrees about the near edge; old slid out 55% and turned 22 degrees; flip 480 ms | **Superseded** by Page slide |
+| Popup fold (first round) | Hinged on its top edge, from 38 degrees and 62% height, fold 400 ms | **Superseded** by Balloon in / out |
+| Quick panel fold (first round) | Hinged on its right edge, from 68 degrees and 55% width | **Superseded** by Balloon in / out |
+| Old Calm and Normal timings (first round) | Calm page and fold 250 ms; Normal page flip 480 ms, fold 400 ms | **Superseded** by the Calm and Normal rows above |
 
 ### Design audit fixes (2026-12-15)
 

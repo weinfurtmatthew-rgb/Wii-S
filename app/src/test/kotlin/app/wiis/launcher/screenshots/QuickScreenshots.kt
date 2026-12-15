@@ -35,8 +35,10 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -241,6 +243,26 @@ class QuickScreenshots {
         settle()
         compose.onNodeWithText("All settings").assertDoesNotExist()
         check(opened.isEmpty()) { "opened $opened" }
+    }
+
+    /** Tapping the status pill at the top right opens the quick panel (it balloons out of the pill), like holding Start. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun tapPillOpensPanel() {
+        var state by mutableStateOf(home())
+        val actions = object : HeroActions by NoActions {
+            override fun focusApplied() { state = state.copy(heroFocus = null) }
+        }
+        render(dark = false, keyboard = true) {
+            HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
+        }
+        compose.onNodeWithText("All settings").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Quick settings").assertHasClickAction().performClick()
+        settle()
+        compose.onNodeWithText("All settings").assertExists()
+        shot("quick-20-opened-from-pill")
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonB) }
+        settle()
+        compose.onNodeWithText("All settings").assertDoesNotExist()
     }
 
     /** A on Wi-Fi: the panel closes and Settings opens at Wi-Fi's networks. */

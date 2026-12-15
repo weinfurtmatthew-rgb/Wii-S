@@ -162,11 +162,16 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         route.row?.let { session.lastRow[card] = it }
     }
 
-    // Focus goes back to the control that opened a popup when it closes.
+    // The status pill: popups balloon out of it, and tapping it opens the quick panel.
+    val pill = remember { PillAnchor() }
+    val quick = LocalQuickLink.current
+
+    // Focus goes back to the control that opened a popup (or the quick panel) when it closes.
     val main = remember { FocusRequester() }
     var hadPopup by remember { mutableStateOf(false) }
-    LaunchedEffect(route.popup != null) {
-        if (route.popup != null) { runCatching { main.saveFocusedChild() }; hadPopup = true; return@LaunchedEffect }
+    val overlay = route.popup != null || quick?.isOpen == true
+    LaunchedEffect(overlay) {
+        if (overlay) { runCatching { main.saveFocusedChild() }; hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         hadPopup = false
         withFrameNanos { }
@@ -303,7 +308,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                     .fillMaxSize()
                     .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = 14.dp, bottom = 6.dp)),
             ) {
-                SettingsHeader(route, showStatus = !embedded)
+                SettingsHeader(route, showStatus = !embedded, pill = pill)
                 Spacer(Modifier.height(12.dp))
                 Box(
                     Modifier
@@ -313,13 +318,13 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                         .focusGroup(),
                 ) {
                     val pageKey = PageKey(route.card, route.page)
-                    // Which way the page flips: deeper or to the next card is forward, back is back.
+                    // Which way the page slides: deeper or to the next card is forward, back is back.
                     val flip = remember { FlipDirection() }
                     val forward = flip.forward(pageKey)
-                    // Each page keeps drawing the route it was opened with while it flips away.
+                    // Each page keeps drawing the route it was opened with while it slides away.
                     val routes = remember { mutableMapOf<PageKey, SettingsRoute>() }
                     routes[pageKey] = route
-                    FlipHost(pageKey, forward, Modifier.fillMaxSize()) { k ->
+                    SlideHost(pageKey, forward, Modifier.fillMaxSize()) { k ->
                         val r = if (k == pageKey) route else routes[k] ?: route
                         when {
                             k.page != null -> PageView(r, focusFor(k), reportScroll)
@@ -333,13 +338,14 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
                 HintBar(hintsFor(route, networksState, devicesState), Modifier.height(32.dp).padding(top = 6.dp))
             }
-            // Popups fold out; one that is closing is drawn from what it was, and takes no input.
+            // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
+            if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen) { quick?.open(pill.bounds) }
             val lastPopup = remember { arrayOfNulls<SettingsPopup>(1) }
             if (route.popup != null) lastPopup[0] = route.popup
             val lastText = remember { arrayOfNulls<TextEntry>(1) }
             if (text != null) lastText[0] = text
-            FoldHost(visible = route.popup != null) { progress, closing ->
-                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, progress, closing, text ?: lastText[0]) } }
+            BalloonHost(visible = route.popup != null, origin = { pill.bounds }) { balloon, closing ->
+                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0]) } }
             }
         }
     }
@@ -392,7 +398,7 @@ internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.List
 }
 
 @Composable
-private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean) {
+private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean, pill: PillAnchor) {
     val style = LocalWiis.current
     val (crumb, title) = breadcrumb(route)
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -408,20 +414,20 @@ private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        if (showStatus) SettingsStatus()
+        if (showStatus) SettingsStatus(Modifier.reportPill(pill))
     }
 }
 
 /** Time, Wi-Fi and battery, as on Home's status pill (from the same device state as the rows). */
 @Composable
-private fun SettingsStatus() {
+private fun SettingsStatus(modifier: Modifier = Modifier) {
     val style = LocalWiis.current
     val controls = rememberSystemControls()
     val wifi by controls.wifi.collectAsStateWithLifecycle()
     val power by controls.power.collectAsStateWithLifecycle()
     val text = style.clock.copy(fontSize = (style.spec.type.clockSize * 0.8f).sp, color = style.glassText)
     Row(
-        Modifier.glassBox(style, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.glassBox(style, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

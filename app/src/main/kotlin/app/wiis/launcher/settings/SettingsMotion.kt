@@ -6,12 +6,17 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,20 +30,39 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.detectTapGestures
 import app.wiis.launcher.theme.MotionLevel
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Settings' animations in one place. Panels (the quick panel, popups) fold out; pages flip.
- * Everything takes its durations and its look from the chosen [MotionLevel]: Off is instant, Calm a
- * short fade with a small slide (no 3D), Normal the fold and the slide-and-flip.
+ * Settings' animations in one place. The small panels (the quick panel, popups) balloon out of the
+ * status pill at the top right; Home flips over to Settings like a card; pages inside Settings
+ * slide. Everything takes its durations and its look from the chosen [MotionLevel]: Off is
+ * instant, Calm a short fade with a small scale or slide (no 3D, no overshoot), Normal the
+ * balloon, the card flip and the slide.
  *
  * Tests provide [LocalSettingsMotion] (Off for the usual screenshots), so nothing moves under them.
  */
@@ -56,131 +80,191 @@ fun rememberMotionLevel(): MotionLevel {
 
 /** Every value Settings' motion uses. All of them are proposals (docs/DESIGN.md › Settings motion). */
 object SettingsMotion {
-    /** The page flip (the old page slides off while the new one turns in). */
-    fun flipMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 250; MotionLevel.Normal -> 480 }
+    /** Home turning over to Settings (and back): the whole top screen, Home on the front, Settings on the back. */
+    fun cardMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 250; MotionLevel.Normal -> 640 }
 
-    /** A panel or popup folding out or away. */
-    fun foldMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 250; MotionLevel.Normal -> 400 }
+    /** A page sliding in (and the old one out) inside Settings. */
+    fun slideMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 220; MotionLevel.Normal -> 360 }
 
-    /** The detail pane changing between rows (a cross-fade, never a flip). */
+    /** A balloon deflating back into the pill (Calm also uses it, to fade in). */
+    fun deflateMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 160; MotionLevel.Normal -> 220 }
+
+    /** The detail pane changing between rows (a cross-fade, never a slide). */
     fun fadeMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 120; MotionLevel.Normal -> 160 }
 
     /** The soft ease every settings animation uses (the one Android's own transitions use). */
     val ease = FastOutSlowInEasing
 
-    /** Camera distance in units of screen density: a mild perspective on a page 800 dp wide. */
-    const val CAMERA = 36f
+    // The balloon inflates on a spring: 0.6 damping overshoots by about 9.5% and settles in about 0.55 s.
+    const val BALLOON_DAMPING = 0.6f
+    const val BALLOON_STIFFNESS = 200f
 
-    // The flip: the new page slides in this far (of its width) and turns this far; the old slides out further.
-    const val FLIP_IN_SLIDE = 0.30f
-    const val FLIP_IN_DEGREES = 62f
-    const val FLIP_OUT_SLIDE = 0.55f
-    const val FLIP_OUT_DEGREES = 22f
+    /** Calm: a balloon only scales from this much (of its size) while it fades. */
+    const val CALM_FROM_SCALE = 0.85f
 
-    // The calm version: a fade with this much slide, in dp.
+    /** Calm slides a page this far, in dp, while it fades. */
     const val CALM_SLIDE_DP = 24f
 
-    // The fold: a popup unfolds from its top edge (this many degrees, from this much height); the panel from its right edge.
-    const val POPUP_DEGREES = 38f
-    const val POPUP_MIN_SCALE = 0.62f
-    const val PANEL_DEGREES = 68f
-    const val PANEL_MIN_SCALE = 0.55f
+    /** The card flip's camera distance, in units of screen density (the same unit the old page flip used: smaller is stronger perspective). */
+    const val CARD_CAMERA_DP = 28f
+
+    /** At edge-on the turning screen is this much smaller, so its near edge never leaves the glass. */
+    const val CARD_SHRINK = 0.22f
+
+    /** The old page leaves this fraction of the way the new one arrives; the slide also fades a little. */
+    const val SLIDE_FADE = 0.6f
 
     fun <T> spec(ms: Int) = if (ms <= 0) snap<T>() else tween<T>(ms, easing = ease)
 }
 
-/** Which way an edge folds: popups from the top, the quick panel from its right edge. */
-enum class FoldKind { Popup, Panel }
+/** Where a balloon grows from: the status pill's bounds in the root, and how far it has inflated. */
+class Balloon(val progress: () -> Float, val origin: Rect?)
+
+/** The status pill's place on the screen, reported by the pill, read by whatever balloons out of it. */
+class PillAnchor {
+    var bounds: Rect? by mutableStateOf(null)
+}
+
+/** Opens the quick panel from the status pill; [isOpen] is whether it shows now. Provided by Home. */
+class QuickLink(val open: (Rect?) -> Unit, val isOpen: Boolean)
+
+val LocalQuickLink = compositionLocalOf<QuickLink?> { null }
+
+/** Reports where this node sits to [anchor] (the status pill's own bounds). */
+fun Modifier.reportPill(anchor: PillAnchor?): Modifier =
+    if (anchor == null) this else onGloballyPositioned { anchor.bounds = it.boundsInRoot() }
 
 /**
- * A panel unfolding: [progress] 1 is open and 0 is folded away. Normal hinges it on its anchor edge
- * with a little perspective; Calm fades with a small slide; Off shows it as it is.
- */
-fun Modifier.foldLayer(progress: () -> Float, kind: FoldKind, level: MotionLevel): Modifier =
-    if (level == MotionLevel.Off) this else when (level) {
-        MotionLevel.Calm -> graphicsLayer {
-            val q = 1f - progress().coerceIn(0f, 1f)
-            alpha = 1f - q
-            if (kind == FoldKind.Panel) translationX = q * SettingsMotion.CALM_SLIDE_DP * density
-            else { scaleX = 1f - 0.04f * q; scaleY = 1f - 0.04f * q }
-        }
-        else -> when (kind) {
-            FoldKind.Popup -> this
-                // Outer: the card tips down from its top edge, in perspective.
-                .graphicsLayer {
-                    val p = progress().coerceIn(0f, 1f)
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                    rotationX = -(1f - p) * SettingsMotion.POPUP_DEGREES
-                    cameraDistance = SettingsMotion.CAMERA * density
-                    alpha = (p * 1.6f).coerceAtMost(1f)
-                }
-                // Inner: it also grows from its middle.
-                .graphicsLayer {
-                    val p = progress().coerceIn(0f, 1f)
-                    scaleY = SettingsMotion.POPUP_MIN_SCALE + (1f - SettingsMotion.POPUP_MIN_SCALE) * p
-                }
-            FoldKind.Panel -> this.graphicsLayer {
-                val p = progress().coerceIn(0f, 1f)
-                transformOrigin = TransformOrigin(1f, 0.5f)
-                rotationY = (1f - p) * SettingsMotion.PANEL_DEGREES
-                scaleX = SettingsMotion.PANEL_MIN_SCALE + (1f - SettingsMotion.PANEL_MIN_SCALE) * p
-                cameraDistance = SettingsMotion.CAMERA * density
-                alpha = (p * 1.6f).coerceAtMost(1f)
-            }
-        }
-    }
-
-/**
- * A page mid-flip. [p] runs from 1 (waiting at the right), through 0 (at rest), to -1 (gone to the
- * left); a page going back uses the mirror. [entering] pages turn in from an edge, the page leaving
- * slides further and fades. Calm only slides a little and fades; Off does nothing.
- */
-fun Modifier.flipLayer(p: () -> Float, entering: Boolean, level: MotionLevel): Modifier =
-    if (level == MotionLevel.Off) this else graphicsLayer {
-        val v = p().coerceIn(-1f, 1f)
-        val u = kotlin.math.abs(v)
-        val side = if (v >= 0f) 1f else -1f
-        // The old page is gone by halfway; the new one starts to show at 35%, so the two overlap only briefly.
-        alpha = (if (entering) 1f - u * 1.55f else 1f - u * 2f).coerceIn(0f, 1f)
-        if (level == MotionLevel.Calm) {
-            translationX = side * u * SettingsMotion.CALM_SLIDE_DP * density
-        } else if (entering) {
-            // Arriving: slides in a little while it turns in about its near edge.
-            translationX = side * u * SettingsMotion.FLIP_IN_SLIDE * size.width
-            transformOrigin = TransformOrigin(if (side > 0) 0f else 1f, 0.5f)
-            rotationY = side * u * SettingsMotion.FLIP_IN_DEGREES
-            cameraDistance = SettingsMotion.CAMERA * density
-        } else {
-            // Leaving: slides well off to the side, turning a little about the edge it leaves by.
-            translationX = side * u * SettingsMotion.FLIP_OUT_SLIDE * size.width
-            transformOrigin = TransformOrigin(if (side > 0) 0f else 1f, 0.5f)
-            rotationY = side * u * SettingsMotion.FLIP_OUT_DEGREES
-            cameraDistance = SettingsMotion.CAMERA * density
-        }
-    }
-
-/**
- * Shows [content] while [visible] and while it folds away. [content] gets the open amount
- * (1 open, 0 folded) and whether it is on its way out (inert then: it takes no focus and no keys).
- * Never blocks: [visible] going true again turns it round at once.
+ * An invisible button over the status pill: tapping it opens the quick panel. It is at least 44 dp
+ * tall whatever the pill is, sits on top without changing the layout, and never takes controller
+ * focus (the controller opens the panel by holding Start).
  */
 @Composable
-fun FoldHost(
+fun PillTouchTarget(anchor: PillAnchor, enabled: Boolean, onClick: () -> Unit) {
+    val b = anchor.bounds ?: return
+    if (!enabled) return
+    val density = LocalDensity.current
+    val minH = with(density) { 44.dp.toPx() }
+    val h = maxOf(b.height, minH)
+    Box(
+        Modifier
+            .offset { IntOffset(b.left.roundToInt(), (b.center.y - h / 2f).roundToInt()) }
+            .size(with(density) { b.width.toDp() }, with(density) { h.toDp() })
+            .focusProperties { canFocus = false }
+            .semantics { contentDescription = "Quick settings"; role = Role.Button }
+            .clickable(onClickLabel = "Quick settings", role = Role.Button, onClick = onClick),
+    )
+}
+
+/**
+ * A panel inflating out of the status pill: [Balloon.progress] 1 is open and 0 is a speck at the
+ * pill. Normal scales from the pill and overshoots a little (the spring); Calm fades with a small
+ * scale; Off shows it as it is.
+ */
+@Composable
+fun Modifier.balloonLayer(progress: () -> Float, origin: Rect?, level: MotionLevel): Modifier {
+    if (level == MotionLevel.Off) return this
+    var own by remember { mutableStateOf<Rect?>(null) }
+    val density = LocalDensity.current
+    val window = LocalWindowInfo.current.containerSize
+    return this
+        .onGloballyPositioned { c -> own = Rect(c.positionInRoot(), androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat())) }
+        .graphicsLayer {
+            val me = own
+            val p = progress()
+            if (me == null || me.width <= 0f || me.height <= 0f) { alpha = 0f; return@graphicsLayer }
+            // The pill's centre, else the top right corner of the screen.
+            val at = origin?.center ?: Offset(window.width - 56f * density.density, 34f * density.density)
+            transformOrigin = TransformOrigin((at.x - me.left) / me.width, (at.y - me.top) / me.height)
+            if (level == MotionLevel.Calm) {
+                val q = p.coerceIn(0f, 1f)
+                val s = SettingsMotion.CALM_FROM_SCALE + (1f - SettingsMotion.CALM_FROM_SCALE) * q
+                scaleX = s; scaleY = s
+                alpha = q
+            } else {
+                val s = p.coerceAtLeast(0f)
+                scaleX = s; scaleY = s
+                alpha = (p * 4f).coerceIn(0f, 1f)
+            }
+        }
+}
+
+/**
+ * Shows [content] while [visible] and while it deflates away. [content] gets the [Balloon] (how far
+ * it has inflated, and the pill it grows from) and whether it is on its way out (inert then: it
+ * takes no focus and no keys). Never blocks: [visible] going true again turns it round at once.
+ * [origin] is read while visible, so the balloon keeps the pill it opened from while it deflates.
+ */
+@Composable
+fun BalloonHost(
     visible: Boolean,
+    origin: () -> Rect?,
     level: MotionLevel = rememberMotionLevel(),
-    content: @Composable (progress: () -> Float, closing: Boolean) -> Unit,
+    content: @Composable (balloon: Balloon, closing: Boolean) -> Unit,
 ) {
     val p = remember { Animatable(if (visible) 1f else 0f) }
     LaunchedEffect(visible, level) {
         val to = if (visible) 1f else 0f
-        val ms = SettingsMotion.foldMs(level)
-        if (ms <= 0) p.snapTo(to) else p.animateTo(to, SettingsMotion.spec(ms))
+        when {
+            level == MotionLevel.Off -> p.snapTo(to)
+            !visible -> p.animateTo(0f, tween(SettingsMotion.deflateMs(level), easing = FastOutLinearInEasing))
+            level == MotionLevel.Calm -> p.animateTo(1f, tween(SettingsMotion.deflateMs(level) + 60, easing = SettingsMotion.ease))
+            else -> p.animateTo(1f, spring(SettingsMotion.BALLOON_DAMPING, SettingsMotion.BALLOON_STIFFNESS))
+        }
     }
+    val held = remember { arrayOfNulls<Rect>(1) }
+    if (visible) held[0] = origin()
     val alive by remember { derivedStateOf { p.value > 0f } }
-    if (visible || alive) content({ p.value }, !visible)
+    if (visible || alive) content(Balloon({ p.value }, held[0]), !visible)
 }
 
-/** Where a page sits among the ones Settings flips between: forward is deeper or to the next card. */
+/**
+ * Home turning over to Settings like a card: [front] is Home, [back] is Settings. [open] flips it
+ * (and false flips it back, the other way). Normal turns the whole screen about its vertical axis
+ * in perspective, swapping the faces at 90 degrees, so the back is never mirrored; Calm fades
+ * Settings in over Home; Off swaps them. The back stays composed while it turns away, but inert.
+ */
+@Composable
+fun CardFlip(
+    open: Boolean,
+    modifier: Modifier = Modifier,
+    level: MotionLevel = rememberMotionLevel(),
+    front: @Composable () -> Unit,
+    back: @Composable () -> Unit,
+) {
+    val t = remember { Animatable(if (open) 1f else 0f) }
+    LaunchedEffect(open, level) {
+        val to = if (open) 1f else 0f
+        val ms = SettingsMotion.cardMs(level)
+        if (ms <= 0) t.snapTo(to) else t.animateTo(to, SettingsMotion.spec(ms))
+    }
+    val backAlive by remember { derivedStateOf { t.value > 0f } }
+    Box(
+        modifier.graphicsLayer {
+            if (level != MotionLevel.Normal) return@graphicsLayer
+            val v = t.value.coerceIn(0f, 1f)
+            // 0 to 90 degrees on the front, then -90 to 0 on the back: one continuous turn, no mirrored face.
+            rotationY = if (v < 0.5f) v * 180f else (v - 1f) * 180f
+            val s = 1f - SettingsMotion.CARD_SHRINK * sin(PI.toFloat() * v)
+            scaleX = s; scaleY = s
+            cameraDistance = SettingsMotion.CARD_CAMERA_DP * density
+        },
+    ) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (level == MotionLevel.Calm || t.value < 0.5f) 1f else 0f }) { front() }
+        if (open || backAlive) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = if (level == MotionLevel.Calm) t.value.coerceIn(0f, 1f) else if (t.value >= 0.5f) 1f else 0f }
+                    // The face that blocks what is under it, and goes inert while it turns away.
+                    .pointerInput(Unit) { detectTapGestures { } }
+                    .then(if (open) Modifier else Modifier.focusProperties { canFocus = false }),
+            ) { back() }
+        }
+    }
+}
+
+/** Where a page sits among the ones Settings slides between: forward is deeper or to the next card. */
 data class PageKey(val card: String?, val page: String?) {
     val depth: Int get() = if (card == null) 0 else if (page == null) 1 else 2
 }
@@ -197,12 +281,30 @@ fun isForward(from: PageKey, to: PageKey, cards: List<String>): Boolean = when {
 }
 
 /**
- * Changes of [key] flip the page: the old one slides off sideways while the new one turns in,
+ * A page sliding. [p] runs from 1 (waiting at the right), through 0 (at rest), to -1 (gone to the
+ * left); a page going back uses the mirror. Normal slides a full width with a little fade; Calm a
+ * short slide with a fade; Off does nothing.
+ */
+fun Modifier.slideLayer(p: () -> Float, level: MotionLevel): Modifier =
+    if (level == MotionLevel.Off) this else graphicsLayer {
+        val v = p().coerceIn(-1f, 1f)
+        val u = kotlin.math.abs(v)
+        if (level == MotionLevel.Calm) {
+            translationX = v * SettingsMotion.CALM_SLIDE_DP * density
+            alpha = 1f - u
+        } else {
+            translationX = v * size.width
+            alpha = 1f - SettingsMotion.SLIDE_FADE * u
+        }
+    }
+
+/**
+ * Changes of [key] slide the page: the old one goes off sideways while the new one comes in,
  * forward from the right and back from the left ([forward] says which; it is read when the change
  * happens). The leaving page is inert (no focus) and nothing waits for it.
  */
 @Composable
-fun <K> FlipHost(
+fun <K> SlideHost(
     key: K,
     forward: Boolean,
     modifier: Modifier = Modifier,
@@ -210,8 +312,8 @@ fun <K> FlipHost(
     content: @Composable (K) -> Unit,
 ) {
     val dir = rememberUpdatedState(if (forward) 1f else -1f)
-    val ms = SettingsMotion.flipMs(level)
-    // Only while it moves is the page area clipped (the near edge of a turning page grows).
+    val ms = SettingsMotion.slideMs(level)
+    // Only while it moves is the page area clipped (a page leaves through the edge of its area).
     var moving by remember { mutableStateOf(false) }
     LaunchedEffect(key) {
         if (ms > 0) { moving = true; delay(ms + 60L); moving = false }
@@ -222,16 +324,16 @@ fun <K> FlipHost(
             modifier = Modifier.fillMaxSize(),
             transitionSpec = { ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null) },
             contentAlignment = Alignment.TopStart,
-            label = "settingsFlip",
+            label = "settingsSlide",
         ) { k ->
-            val phase = transition.animateFloat(transitionSpec = { SettingsMotion.spec(ms) }, label = "flip") { s ->
+            val phase = transition.animateFloat(transitionSpec = { SettingsMotion.spec(ms) }, label = "slide") { s ->
                 when (s) { EnterExitState.PreEnter -> 1f; EnterExitState.Visible -> 0f; EnterExitState.PostExit -> -1f }
             }
             val leaving = transition.targetState == EnterExitState.PostExit
             Box(
                 Modifier
                     .fillMaxSize()
-                    .flipLayer({ phase.value * dir.value }, entering = !leaving, level = level)
+                    .slideLayer({ phase.value * dir.value }, level)
                     .then(if (leaving) Modifier.focusProperties { canFocus = false } else Modifier),
             ) { content(k) }
         }
