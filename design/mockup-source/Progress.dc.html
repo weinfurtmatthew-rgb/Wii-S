@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Jost:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; box-sizing: border-box; padding: 54px 20px 0; background: #F3EEE6; color: #221A15; font-family: 'Jost', system-ui, sans-serif">
+<header style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<h1 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 34px; line-height: 1">Progress</h1>
+<span style="font-size: 15px; color: #715F50">Morning weight</span>
+</header>
+<div style="display: flex; align-items: flex-end; justify-content: space-between; margin-top: 8px">
+<div style="display: flex; align-items: baseline; gap: 6px">
+<span style="font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 72px; line-height: 0.9; letter-spacing: -0.02em; font-variant-numeric: lining-nums">147.8</span>
+<span style="font-size: 18px; color: #715F50">lb</span>
+</div>
+<div role="group" aria-label="Range" style="display: flex; height: 44px; box-sizing: border-box; padding: 3px; border-radius: 22px; background: #E9E1D5">
+<button type="button" onClick="{{pickWeek}}" aria-pressed="{{weekPressed}}" style="min-width: 68px; height: 38px; margin: 0; padding: 0 12px; border: 0; border-radius: 19px; background: {{weekBg}}; box-shadow: {{weekShadow}}; color: {{weekInk}}; font: inherit; font-size: 15px; cursor: pointer">7 days</button>
+<button type="button" onClick="{{pickAll}}" aria-pressed="{{allPressed}}" style="min-width: 56px; height: 38px; margin: 0; padding: 0 12px; border: 0; border-radius: 19px; background: {{allBg}}; box-shadow: {{allShadow}}; color: {{allInk}}; font: inherit; font-size: 15px; cursor: pointer">All</button>
+</div>
+</div>
+<p style="margin: 8px 0 0; font-size: 15px; color: #715F50">{{changeText}}</p>
+<figure style="position: relative; width: 350px; height: 200px; margin: 18px 0 0">
+<svg width="350" height="200" viewBox="0 0 350 200" role="img" aria-label="{{chartLabel}}" style="position: absolute; inset: 0; overflow: visible">
+<path d="{{grid}}" fill="none" stroke="#E2D9CC" stroke-width="1"/>
+<path d="{{line}}" fill="none" stroke="#C9BDAE" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="{{dots}}" fill="none" stroke="#9A8B7B" stroke-width="5" stroke-linecap="round"/>
+<path d="{{avgLine}}" fill="none" stroke="#221A15" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="{{lastX}}" cy="{{lastY}}" r="5" fill="#221A15" stroke="#F3EEE6" stroke-width="2.5"/>
+</svg>
+<sc-for list="{{yLabels}}" as="y" hint-placeholder-count="3"><span style="position: absolute; left: 320px; top: {{y.top}}; font-size: 13px; color: #715F50; font-variant-numeric: tabular-nums">{{y.t}}</span></sc-for>
+<sc-for list="{{xLabels}}" as="x" hint-placeholder-count="4"><span style="position: absolute; top: 180px; left: {{x.left}}; width: 60px; text-align: {{x.align}}; font-size: 13px; color: #715F50; white-space: nowrap">{{x.t}}</span></sc-for>
+</figure>
+<div style="display: flex; align-items: center; gap: 16px; margin-top: 4px; font-size: 13px; color: #715F50">
+<span style="display: flex; align-items: center; gap: 6px"><span style="display: block; width: 6px; height: 6px; border-radius: 3px; background: #9A8B7B"></span>Daily weigh-in</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="display: block; width: 16px; height: 2px; border-radius: 1px; background: #221A15"></span>7-day average</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; padding: 12px 0; background: #FBF9F5; border: 1px solid #E4DBCF; border-radius: 20px">
+<div style="padding: 0 16px"><p style="margin: 0; font-size: 13px; color: #715F50">Start</p><p style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.1; font-variant-numeric: lining-nums">152.4</p></div>
+<div style="padding: 0 16px; border-left: 1px solid #EEE7DC"><p style="margin: 0; font-size: 13px; color: #715F50">Lowest</p><p style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.1; font-variant-numeric: lining-nums">{{lowest}}</p></div>
+<div style="padding: 0 16px; border-left: 1px solid #EEE7DC"><p style="margin: 0; font-size: 13px; color: #715F50">7-day avg</p><p style="margin: 2px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 26px; line-height: 1.1; font-variant-numeric: lining-nums">{{avg7}}</p></div>
+</div>
+<h2 style="margin: 20px 0 2px; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 22px; line-height: 1.2">Recent</h2>
+<sc-for list="{{recent}}" as="r" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto 64px; align-items: center; gap: 12px; height: 44px; border-bottom: 1px solid #E2D9CC; font-size: 15px">
+<span>{{r.day}}</span>
+<span style="font-variant-numeric: tabular-nums">{{r.val}} lb</span>
+<span style="text-align: right; color: #715F50; font-variant-numeric: tabular-nums">{{r.delta}}</span>
+</div>
+</sc-for>
+<nav aria-label="Main" style="position: absolute; left: 16px; right: 16px; bottom: 22px; display: flex; align-items: center; height: 64px; box-sizing: border-box; padding: 0 6px; border-radius: 32px; background: rgba(251, 249, 245, 0.84); border: 1px solid rgba(221, 211, 198, 0.9); box-shadow: 0 6px 20px rgba(34, 26, 21, 0.06); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px)">
+<a href="Main.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 52px; border-radius: 26px; color: #715F50; font-size: 13px; text-decoration: none">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+Today</a>
+<a href="Calendar.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 52px; border-radius: 26px; color: #715F50; font-size: 13px; text-decoration: none">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4"/></svg>
+Calendar</a>
+<a href="Progress.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 52px; border-radius: 26px; background: #E9E1D5; color: #221A15; font-size: 13px; font-weight: 500; text-decoration: none">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 16l5-5.5 4 3.5 8-8.5"/><path d="M3.5 20.5h17"/></svg>
+Progress</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { range: 'all' };
+  }
+  renderVals() {
+    const all = [152.4, 152.0, 151.6, 151.8, 151.1, 150.9, 151.2, 150.6, 150.4, 150.7, 150.1, 149.8, 149.9, 149.5, 149.2, 149.0, 149.1, 149.6, 149.0, 148.7, 148.2, 147.8];
+    const week = this.state.range === 'week';
+    const s0 = week ? all.length - 7 : 0;
+    const vals = all.slice(s0);
+    const avg = vals.map((v, i) => {
+      const k = s0 + i;
+      const seg = all.slice(Math.max(0, k - 6), k + 1);
+      return seg.reduce((a, b) => a + b, 0) / seg.length;
+    });
+    const W = 350, H = 200, pl = 4, pr = 40, pt = 12, pb = 28;
+    const pw = W - pl - pr, ph = H - pt - pb;
+    const both = vals.concat(avg);
+    const mn = Math.min.apply(null, both), mx = Math.max.apply(null, both);
+    const step = mx - mn > 3 ? 2 : 1;
+    const lo = Math.floor((mn - 0.3) / step) * step;
+    const hi = Math.ceil((mx + 0.3) / step) * step;
+    const X = (i) => pl + i * pw / (vals.length - 1);
+    const Y = (v) => pt + (hi - v) / (hi - lo) * ph;
+    const pt2 = (i, v) => X(i).toFixed(1) + ' ' + Y(v).toFixed(1);
+    const line = vals.map((v, i) => (i ? 'L' : 'M') + pt2(i, v)).join('');
+    const dots = vals.map((v, i) => 'M' + pt2(i, v) + 'h0').join('');
+    const avgLine = avg.map((v, i) => (i ? 'L' : 'M') + pt2(i, v)).join('');
+    const ticks = [];
+    for (let t = lo + step; t < hi; t += step) ticks.push(t);
+    const grid = ticks.map((t) => 'M' + pl + ' ' + Y(t).toFixed(1) + 'H' + (W - pr + 4)).join('');
+    const yLabels = ticks.map((t) => ({ t: String(t), top: (Y(t) - 9).toFixed(1) + 'px' }));
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const dateOf = (k) => new Date(2026, 10, 10 + k);
+    const xLabels = [];
+    vals.forEach((v, i) => {
+      const dt = dateOf(s0 + i);
+      if (week || i % 7 === 0) {
+        const t = week ? wd[dt.getDay()].charAt(0) : mon[dt.getMonth()] + ' ' + dt.getDate();
+        const first = i === 0;
+        xLabels.push({ t: t, left: (first ? X(i) - 2 : X(i) - 30).toFixed(1) + 'px', align: first ? 'left' : 'center' });
+      }
+    });
+    const fmt = (d) => (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(1);
+    const change = Math.round((vals[vals.length - 1] - vals[0]) * 10) / 10;
+    const recent = [];
+    for (let k = all.length - 1; k >= all.length - 3; k--) {
+      const dt = dateOf(k);
+      recent.push({ day: wd[dt.getDay()] + ', ' + mon[dt.getMonth()] + ' ' + dt.getDate(), val: all[k].toFixed(1), delta: fmt(Math.round((all[k] - all[k - 1]) * 10) / 10) });
+    }
+    const last = vals.length - 1;
+    const a7 = all.slice(-7).reduce((a, b) => a + b, 0) / 7;
+    const on = { bg: '#FBF9F5', shadow: '0 1px 2px rgba(34, 26, 21, 0.12)', ink: '#221A15' };
+    const off = { bg: 'transparent', shadow: 'none', ink: '#715F50' };
+    const w = week ? on : off;
+    const al = week ? off : on;
+    return {
+      line: line, dots: dots, avgLine: avgLine, grid: grid, yLabels: yLabels, xLabels: xLabels,
+      lastX: X(last).toFixed(1), lastY: Y(vals[last]).toFixed(1),
+      chartLabel: 'Weight from ' + vals[0].toFixed(1) + ' to ' + vals[last].toFixed(1) + ' pounds',
+      changeText: fmt(change) + ' lb ' + (week ? 'in the last 7 days' : 'since Nov 10'),
+      lowest: Math.min.apply(null, all).toFixed(1),
+      avg7: a7.toFixed(1),
+      recent: recent,
+      weekBg: w.bg, weekShadow: w.shadow, weekInk: w.ink, weekPressed: week ? 'true' : 'false',
+      allBg: al.bg, allShadow: al.shadow, allInk: al.ink, allPressed: week ? 'false' : 'true',
+      pickWeek: () => this.setState({ range: 'week' }),
+      pickAll: () => this.setState({ range: 'all' })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Day detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Jost:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #F3EEE6; color: #221A15; font-family: 'Jost', system-ui, sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0"><dc-import name="Calendar" hint-size="390px,844px"></dc-import></div>
+<div style="position: absolute; inset: 0; background: rgba(34, 26, 21, 0.4)"></div>
+<section role="dialog" aria-modal="true" aria-labelledby="dd-title" style="position: absolute; left: 0; right: 0; bottom: 0; height: 620px; box-sizing: border-box; padding: 10px 20px 30px; background: #FBF9F5; border-radius: 30px 30px 0 0">
+<span aria-hidden="true" style="display: block; width: 38px; height: 5px; margin: 0 auto; border-radius: 3px; background: #D3C8B9"></span>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; margin-top: 8px">
+<p style="margin: 0; font-size: 15px; color: #715F50">Thursday, November 26</p>
+<a href="Calendar.dc.html" aria-label="Close" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: -7px; color: #221A15"><span style="display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 15px; background: #EFE8DD"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span></a>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between">
+<h1 id="dd-title" style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 36px; line-height: 1.05">Day 17</h1>
+<sc-if value="{{missed}}" hint-placeholder-val="{{ true }}"><span style="padding: 5px 12px; border-radius: 999px; background: #E6DDD0; font-size: 13px; font-weight: 500; color: #221A15">Missed</span></sc-if>
+<sc-if value="{{complete}}" hint-placeholder-val="{{ false }}"><span style="padding: 5px 12px; border-radius: 999px; background: #7C8E64; font-size: 13px; font-weight: 500; color: #221A15">Complete</span></sc-if>
+</div>
+<p style="margin: 4px 0 0; font-size: 15px; color: #715F50">{{doneCount}} of {{total}} done</p>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 52px; margin-top: 16px; padding: 0 16px; border-radius: 16px; background: #F3EEE6">
+<span style="font-size: 15px; color: #715F50">Morning weight</span>
+<span style="font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 24px; font-variant-numeric: lining-nums">149.1 <span style="font-family: 'Jost', system-ui, sans-serif; font-size: 15px; color: #715F50">lb</span></span>
+</div>
+<div style="margin-top: 10px">
+<sc-for list="{{rows}}" as="h" hint-placeholder-count="8">
+<button type="button" onClick="{{h.toggle}}" aria-pressed="{{h.pressed}}" style="display: flex; align-items: center; gap: 14px; width: 100%; min-height: 46px; margin: 0; padding: 0 2px; border: 0; border-bottom: 1px solid #EEE7DC; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer">
+<sc-if value="{{h.done}}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 13px; background: #7C8E64; color: #FBF9F5"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></sc-if>
+<sc-if value="{{h.notDone}}" hint-placeholder-val="{{ false }}"><span style="display: block; flex: none; width: 26px; height: 26px; box-sizing: border-box; border-radius: 13px; border: 1.5px solid #9A8B7B"></span></sc-if>
+<span style="flex: 1; font-size: 17px; color: {{h.ink}}; text-decoration: {{h.deco}}; text-decoration-color: #9A8B7B">{{h.name}}</span>
+<sc-if value="{{h.hasMeta}}" hint-placeholder-val="{{ false }}"><span style="font-size: 15px; color: #715F50; white-space: nowrap">{{h.meta}}</span></sc-if>
+<sc-if value="{{h.hasTag}}" hint-placeholder-val="{{ false }}"><span style="padding: 3px 10px; border-radius: 999px; background: #EFE8DD; font-size: 13px; color: #221A15; white-space: nowrap">{{h.tag}}</span></sc-if>
+</button>
+</sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { done: { weigh: true, exercise: true, stretch: true, water: true, meals: false, walk: true, read: true, pilates: false } };
+  }
+  renderVals() {
+    const s = this.state.done;
+    const defs = [
+      { id: 'weigh', name: 'Weigh myself', meta: '149.1 lb' },
+      { id: 'exercise', name: '30 min exercise' },
+      { id: 'stretch', name: '5 min stretch' },
+      { id: 'water', name: '8 cups of water', meta: '8/8' },
+      { id: 'meals', name: 'Clean meals' },
+      { id: 'walk', name: '1 hour walking' },
+      { id: 'read', name: '10+ pages of a book' },
+      { id: 'pilates', name: 'Pilates', tag: 'Tue, Thu' }
+    ];
+    const rows = defs.map((d) => {
+      const done = !!s[d.id];
+      return {
+        name: d.name, meta: d.meta || '', tag: d.tag || '',
+        hasMeta: !!d.meta && done, hasTag: !!d.tag,
+        done: done, notDone: !done,
+        pressed: done ? 'true' : 'false',
+        ink: done ? '#715F50' : '#221A15',
+        deco: done ? 'line-through' : 'none',
+        toggle: () => this.setState({ done: Object.assign({}, this.state.done, { [d.id]: !this.state.done[d.id] }) })
+      };
+    });
+    const doneCount = rows.filter((r) => r.done).length;
+    const complete = doneCount === rows.length;
+    return { rows: rows, doneCount: doneCount, total: rows.length, complete: complete, missed: !complete };
+  }
+}
+</script>
+</body>
+</html>

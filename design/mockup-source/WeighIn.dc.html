@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Morning weigh-in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Jost:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #F3EEE6; color: #221A15; font-family: 'Jost', system-ui, sans-serif">
+<div aria-hidden="true" style="position: absolute; inset: 0"><dc-import name="Main" hint-size="390px,844px"></dc-import></div>
+<div style="position: absolute; inset: 0; background: rgba(34, 26, 21, 0.4)"></div>
+<section role="dialog" aria-modal="true" aria-labelledby="wi-title" style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; height: 500px; box-sizing: border-box; padding: 10px 24px 30px; background: #FBF9F5; border-radius: 30px 30px 0 0">
+<span aria-hidden="true" style="display: block; width: 38px; height: 5px; border-radius: 3px; background: #D3C8B9"></span>
+<p style="margin: 20px 0 0; font-size: 15px; color: #715F50">Tuesday, December 1</p>
+<h1 id="wi-title" style="margin: 4px 0 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 34px; line-height: 1.05">Morning weigh-in</h1>
+<div style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 22px">
+<button type="button" onClick="{{minus}}" aria-label="Decrease by 0.1 pound" style="display: flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; margin: 0; padding: 0; border: 0; border-radius: 26px; background: #EFE8DD; color: #221A15; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+<div style="position: relative; display: flex; align-items: baseline; justify-content: center; gap: 6px">
+<label for="weight" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap">Weight in pounds</label>
+<input id="weight" type="text" inputmode="decimal" value="{{text}}" onChange="{{onType}}" style="width: 176px; margin: 0; padding: 0; border: 0; background: transparent; color: #221A15; text-align: right; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 84px; line-height: 1; font-variant-numeric: lining-nums">
+<span style="font-size: 20px; color: #715F50">lb</span>
+</div>
+<button type="button" onClick="{{plus}}" aria-label="Increase by 0.1 pound" style="display: flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; margin: 0; padding: 0; border: 0; border-radius: 26px; background: #EFE8DD; color: #221A15; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
+<div aria-hidden="true" style="position: relative; width: 100%; height: 46px; margin-top: 20px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; height: 24px">
+<sc-for list="{{ruler}}" as="r" hint-placeholder-count="31"><span style="position: relative; display: block; width: 1.5px; height: {{r.h}}; background: {{r.c}}"><sc-if value="{{r.label}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: 28px; left: 50%; transform: translateX(-50%); font-size: 13px; color: #715F50">{{r.text}}</span></sc-if></span></sc-for>
+</div>
+<span style="position: absolute; left: 50%; top: -6px; width: 3px; height: 34px; margin-left: -1.5px; border-radius: 2px; background: #221A15"></span>
+</div>
+<p style="margin: 14px 0 0; font-size: 15px; color: #715F50">{{deltaText}} since yesterday</p>
+<div style="flex: 1"></div>
+<a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 54px; border-radius: 27px; background: #221A15; color: #FBF9F5; font-size: 17px; font-weight: 500; text-decoration: none">Save</a>
+<a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; height: 44px; margin-top: 6px; padding: 0 16px; color: #715F50; font-size: 15px; text-decoration: none">Skip today</a>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { text: '147.8' };
+  }
+  renderVals() {
+    const v = parseFloat(this.state.text);
+    const val = isNaN(v) ? 147.8 : v;
+    const base = Math.round(val * 10);
+    const ruler = [];
+    for (let i = -15; i <= 15; i++) {
+      const t = base + i;
+      const whole = t % 10 === 0;
+      const half = t % 5 === 0 && !whole;
+      ruler.push({
+        h: whole ? '22px' : (half ? '15px' : '9px'),
+        c: whole ? '#9A8B7B' : (half ? '#B9AC9C' : '#D3C8B9'),
+        label: whole,
+        text: String(t / 10)
+      });
+    }
+    const d = Math.round((val - 148.2) * 10) / 10;
+    const deltaText = d === 0 ? 'No change' : (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1) + ' lb';
+    return {
+      text: this.state.text,
+      ruler: ruler,
+      deltaText: deltaText,
+      onType: (e) => this.setState({ text: e.target.value }),
+      minus: () => this.setState({ text: ((base - 1) / 10).toFixed(1) }),
+      plus: () => this.setState({ text: ((base + 1) / 10).toFixed(1) })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set your dates | Seventy-Five mockup</title>
+<link rel="stylesheet" href="fonts-inline.css">
+<style>
+html, body { margin: 0; background: #E3DBCF; color: #221A15; font-family: 'Jost', system-ui, sans-serif; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 14px 18px; font-size: 14px; }
+.bar a { color: #221A15; }
+.bar a[aria-current] { font-weight: 600; text-decoration: none; }
+.stage { display: flex; justify-content: center; padding: 10px 16px 48px; }
+.frame { width: 390px; height: 844px; overflow: hidden; border-radius: 48px; box-shadow: 0 0 0 10px #221A15, 0 30px 60px rgba(34,26,21,.28); }
+body.bare .bar { display: none; }
+body.bare .stage { display: block; padding: 0; }
+body.bare .frame { border-radius: 0; box-shadow: none; }
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="Screens"><a href="index.html">All screens</a> <a href="Install.html">Install from Safari</a> <a href="Setup.html" aria-current="page">Set your dates</a> <a href="WeighIn.html">Morning weigh-in</a> <a href="Main.html">Today</a> <a href="TodayDone.html">Today, all done</a> <a href="Calendar.html">Calendar</a> <a href="DayDetail.html">Day detail</a> <a href="Progress.html">Progress</a> <a href="Settings.html">Settings</a> <a href="Habits.html">Habits</a> <a href="AddHabit.html">New habit</a> <a href="DesignLanguage.html">Design language</a></nav>
+<div class="stage"><div class="frame" id="app"></div></div>
+<script src="sources.js"></script>
+<script src="dc-runtime.js"></script>
+<script>
+if (location.search.indexOf('bare') >= 0) document.body.classList.add('bare');
+DC.mount(document.getElementById('app'), 'Setup', {});
+</script>
+</body>
+</html>

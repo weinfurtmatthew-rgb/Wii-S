@@ -1,0 +1,71 @@
+/* Seventy-Five design tokens, "Linen & Matcha". Use these; do not add new colors. */
+:root {
+  color-scheme: light;
+
+  --color-linen: #F3EEE6; /* App background */
+  --color-porcelain: #FBF9F5; /* Cards, sheets, selected segment */
+  --color-oat: #E6DDD0; /* Missed days, empty ring track */
+  --color-oat-soft: #EFE8DD; /* Chips, tags, round icon buttons */
+  --color-oat-pressed: #E9E1D5; /* Segmented track, active tab pill */
+  --color-hairline: #DDD3C6; /* Input borders, section rules */
+  --color-hairline-soft: #EEE7DC; /* Row dividers inside cards */
+  --color-card-border: #E4DBCF; /* Card and list-group borders */
+  --color-latte: #715F50; /* Secondary text (5.3:1 on linen, 5.8:1 on porcelain) */
+  --color-latte-light: #9A8B7B; /* Checkbox outline, strike line, missed tick (non-text, 3:1) */
+  --color-tick: #D3C8B9; /* Upcoming ticks, sheet grabber, switch off */
+  --color-disabled: #B9AC9C; /* Disabled dates */
+  --color-espresso: #221A15; /* Text, primary buttons, today ring */
+  --color-matcha: #7C8E64; /* Complete: fills, ribbons, switch on. The only accent */
+  --color-matcha-deep: #4A5C34; /* Green text, end-date ring */
+  --color-matcha-pale: #E3E8DA; /* Selected date range band */
+  --color-chart-line: #C9BDAE; /* Line joining daily weigh-ins */
+  --color-scrim: rgba(34, 26, 21, 0.40); /* Behind sheets */
+  --color-tabbar: rgba(251, 249, 245, 0.84); /* Floating tab bar fill (with 18px backdrop blur) */
+  --color-tabbar-border: rgba(221, 211, 198, 0.9); /* Floating tab bar border */
+
+  --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Jost', -apple-system, system-ui, sans-serif;
+
+  --fs-hero: 112px; /* Countdown on Today, Cormorant 500, line-height 0.8, letter-spacing -0.03em */
+  --fs-weigh-in: 84px; /* Weight input in the weigh-in sheet, Cormorant 500 */
+  --fs-display-l: 72px; /* Current weight on Progress, Cormorant 500, line-height 0.9 */
+  --fs-display-m: 60px; /* Days left on Calendar, Cormorant 500, line-height 0.8 */
+  --fs-title: 36px; /* Screen and sheet titles, Cormorant 600 (34px on tab screens) */
+  --fs-subtitle: 28px; /* Italic "days to go", Cormorant 500 italic */
+  --fs-card-title: 25px; /* Card title "Today", Cormorant 600 */
+  --fs-heading: 22px; /* Section headings, Cormorant 600 */
+  --fs-body: 17px; /* Checklist rows, buttons, Jost 400 */
+  --fs-ui: 16px; /* List rows, inputs (never below 16px in inputs), Jost 400 */
+  --fs-secondary: 15px; /* Secondary text, counts, dates, Jost 400 */
+  --fs-caption: 13px; /* Tags, tab labels, captions, Jost 400 to 500. Smallest size used */
+
+  --space-screen-x: 20px;
+  --space-card-x: 18px;
+  --space-row-gap: 14px;
+  --space-section-gap: 20px;
+  --space-safe-top-design: 54px;
+
+  --size-tap: 44px;
+  --size-row: 48px;
+  --size-checkbox: 26px;
+  --size-tabbar-height: 64px;
+  --size-tabbar-inset: 16px;
+
+  --radius-card: 24px;
+  --radius-group: 20px;
+  --radius-field: 14px;
+  --radius-sheet: 30px;
+  --radius-pill: 999px;
+  --radius-tabbar: 32px;
+
+  --shadow-tabbar: 0 6px 20px rgba(34, 26, 21, 0.06);
+  --shadow-segment: 0 1px 2px rgba(34, 26, 21, 0.12);
+  --shadow-knob: 0 1px 3px rgba(34, 26, 21, 0.25);
+
+  --motion-fast: 150ms;
+  --motion-sheet: 280ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Floating tab bar sits 22px above the bottom edge on Face ID iPhones. */
+  --tabbar-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+}

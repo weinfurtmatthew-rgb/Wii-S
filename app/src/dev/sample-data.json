@@ -1,0 +1,1180 @@
+{
+  "format": "seventy-five-backup",
+  "version": 1,
+  "exportedAt": "2026-12-01T23:59:00.000Z",
+  "note": "Sample data that reproduces the mockups when today is 2026-12-01.",
+  "settings": {
+    "unit": "lb",
+    "askWeighIn": true,
+    "weighInDismissedOn": null
+  },
+  "challenges": [
+    {
+      "id": "c1",
+      "startDate": "2026-11-10",
+      "endDate": "2027-01-23",
+      "createdAt": "2026-11-10T12:00:00.000Z",
+      "endedAt": null
+    }
+  ],
+  "habits": [
+    {
+      "id": "weigh",
+      "order": 0,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "Weigh myself",
+          "kind": "weighIn",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "daily"
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "exercise",
+      "order": 1,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "30 min exercise",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "daily"
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "stretch",
+      "order": 2,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "5 min stretch",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "daily"
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "water",
+      "order": 3,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "8 cups of water",
+          "kind": "count",
+          "target": 8,
+          "unit": "cups",
+          "recurrence": {
+            "type": "daily"
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "meals",
+      "order": 4,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "Clean meals",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "daily"
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "walk",
+      "order": 5,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "1 hour walking",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "daily"
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "read",
+      "order": 6,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "10+ pages of a book",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "daily"
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "pilates",
+      "order": 7,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "Pilates",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "weekdays",
+            "weekdays": [
+              2,
+              4
+            ]
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "mealprep",
+      "order": 8,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-10",
+          "name": "Meal prep",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "weekly",
+            "weekday": 0
+          },
+          "countsTowardDay": true
+        }
+      ]
+    },
+    {
+      "id": "hairmask",
+      "order": 9,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-11-29",
+          "name": "Hair mask",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "interval",
+            "every": 3,
+            "anchor": "2026-11-29"
+          },
+          "countsTowardDay": false
+        }
+      ]
+    },
+    {
+      "id": "dentist",
+      "order": 10,
+      "archivedFrom": null,
+      "versions": [
+        {
+          "from": "2026-12-01",
+          "name": "Book dentist",
+          "kind": "check",
+          "target": null,
+          "unit": null,
+          "recurrence": {
+            "type": "once",
+            "date": "2026-12-04"
+          },
+          "countsTowardDay": false
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "habitId": "exercise",
+      "date": "2026-11-10",
+      "updatedAt": "2026-11-10T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-10",
+      "updatedAt": "2026-11-10T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-10",
+      "updatedAt": "2026-11-10T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-10",
+      "updatedAt": "2026-11-10T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-10",
+      "updatedAt": "2026-11-10T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-10",
+      "updatedAt": "2026-11-10T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "pilates",
+      "date": "2026-11-10",
+      "updatedAt": "2026-11-10T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-11",
+      "updatedAt": "2026-11-11T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-11",
+      "updatedAt": "2026-11-11T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-11",
+      "updatedAt": "2026-11-11T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-11",
+      "updatedAt": "2026-11-11T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-11",
+      "updatedAt": "2026-11-11T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-11",
+      "updatedAt": "2026-11-11T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-12",
+      "updatedAt": "2026-11-12T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-12",
+      "updatedAt": "2026-11-12T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-12",
+      "updatedAt": "2026-11-12T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-12",
+      "updatedAt": "2026-11-12T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-12",
+      "updatedAt": "2026-11-12T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-12",
+      "updatedAt": "2026-11-12T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "pilates",
+      "date": "2026-11-12",
+      "updatedAt": "2026-11-12T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-13",
+      "updatedAt": "2026-11-13T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-13",
+      "updatedAt": "2026-11-13T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-13",
+      "updatedAt": "2026-11-13T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-13",
+      "updatedAt": "2026-11-13T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-13",
+      "updatedAt": "2026-11-13T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-13",
+      "updatedAt": "2026-11-13T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-14",
+      "updatedAt": "2026-11-14T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-14",
+      "updatedAt": "2026-11-14T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-14",
+      "updatedAt": "2026-11-14T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-14",
+      "updatedAt": "2026-11-14T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-14",
+      "updatedAt": "2026-11-14T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-14",
+      "updatedAt": "2026-11-14T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-15",
+      "updatedAt": "2026-11-15T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-15",
+      "updatedAt": "2026-11-15T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-15",
+      "updatedAt": "2026-11-15T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-15",
+      "updatedAt": "2026-11-15T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-15",
+      "updatedAt": "2026-11-15T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-15",
+      "updatedAt": "2026-11-15T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "mealprep",
+      "date": "2026-11-15",
+      "updatedAt": "2026-11-15T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-16",
+      "updatedAt": "2026-11-16T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-16",
+      "updatedAt": "2026-11-16T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-16",
+      "updatedAt": "2026-11-16T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-16",
+      "updatedAt": "2026-11-16T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-16",
+      "updatedAt": "2026-11-16T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-16",
+      "updatedAt": "2026-11-16T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-17",
+      "updatedAt": "2026-11-17T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-17",
+      "updatedAt": "2026-11-17T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-17",
+      "updatedAt": "2026-11-17T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-17",
+      "updatedAt": "2026-11-17T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-17",
+      "updatedAt": "2026-11-17T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-17",
+      "updatedAt": "2026-11-17T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "pilates",
+      "date": "2026-11-17",
+      "updatedAt": "2026-11-17T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-18",
+      "updatedAt": "2026-11-18T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-18",
+      "updatedAt": "2026-11-18T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-18",
+      "updatedAt": "2026-11-18T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-18",
+      "updatedAt": "2026-11-18T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-18",
+      "updatedAt": "2026-11-18T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-19",
+      "updatedAt": "2026-11-19T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-19",
+      "updatedAt": "2026-11-19T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-19",
+      "updatedAt": "2026-11-19T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-19",
+      "updatedAt": "2026-11-19T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-19",
+      "updatedAt": "2026-11-19T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-19",
+      "updatedAt": "2026-11-19T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "pilates",
+      "date": "2026-11-19",
+      "updatedAt": "2026-11-19T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-20",
+      "updatedAt": "2026-11-20T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-20",
+      "updatedAt": "2026-11-20T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-20",
+      "updatedAt": "2026-11-20T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-20",
+      "updatedAt": "2026-11-20T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-20",
+      "updatedAt": "2026-11-20T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-20",
+      "updatedAt": "2026-11-20T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-21",
+      "updatedAt": "2026-11-21T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-21",
+      "updatedAt": "2026-11-21T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-21",
+      "updatedAt": "2026-11-21T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-21",
+      "updatedAt": "2026-11-21T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-21",
+      "updatedAt": "2026-11-21T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-21",
+      "updatedAt": "2026-11-21T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-22",
+      "updatedAt": "2026-11-22T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-22",
+      "updatedAt": "2026-11-22T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-22",
+      "updatedAt": "2026-11-22T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-22",
+      "updatedAt": "2026-11-22T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-22",
+      "updatedAt": "2026-11-22T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-22",
+      "updatedAt": "2026-11-22T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "mealprep",
+      "date": "2026-11-22",
+      "updatedAt": "2026-11-22T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-23",
+      "updatedAt": "2026-11-23T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-23",
+      "updatedAt": "2026-11-23T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-23",
+      "updatedAt": "2026-11-23T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-23",
+      "updatedAt": "2026-11-23T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-23",
+      "updatedAt": "2026-11-23T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-23",
+      "updatedAt": "2026-11-23T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-24",
+      "updatedAt": "2026-11-24T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-24",
+      "updatedAt": "2026-11-24T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-24",
+      "updatedAt": "2026-11-24T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-24",
+      "updatedAt": "2026-11-24T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-24",
+      "updatedAt": "2026-11-24T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-24",
+      "updatedAt": "2026-11-24T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "pilates",
+      "date": "2026-11-24",
+      "updatedAt": "2026-11-24T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-25",
+      "updatedAt": "2026-11-25T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-25",
+      "updatedAt": "2026-11-25T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-25",
+      "updatedAt": "2026-11-25T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-25",
+      "updatedAt": "2026-11-25T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-25",
+      "updatedAt": "2026-11-25T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-25",
+      "updatedAt": "2026-11-25T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-26",
+      "updatedAt": "2026-11-26T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-26",
+      "updatedAt": "2026-11-26T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-26",
+      "updatedAt": "2026-11-26T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-26",
+      "updatedAt": "2026-11-26T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-26",
+      "updatedAt": "2026-11-26T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-27",
+      "updatedAt": "2026-11-27T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-27",
+      "updatedAt": "2026-11-27T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-27",
+      "updatedAt": "2026-11-27T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-27",
+      "updatedAt": "2026-11-27T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-27",
+      "updatedAt": "2026-11-27T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-27",
+      "updatedAt": "2026-11-27T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-28",
+      "updatedAt": "2026-11-28T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-28",
+      "updatedAt": "2026-11-28T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-28",
+      "updatedAt": "2026-11-28T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-28",
+      "updatedAt": "2026-11-28T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-28",
+      "updatedAt": "2026-11-28T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-28",
+      "updatedAt": "2026-11-28T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-29",
+      "updatedAt": "2026-11-29T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-29",
+      "updatedAt": "2026-11-29T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-29",
+      "updatedAt": "2026-11-29T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-29",
+      "updatedAt": "2026-11-29T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-29",
+      "updatedAt": "2026-11-29T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-29",
+      "updatedAt": "2026-11-29T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "mealprep",
+      "date": "2026-11-29",
+      "updatedAt": "2026-11-29T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "hairmask",
+      "date": "2026-11-29",
+      "updatedAt": "2026-11-29T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-11-30",
+      "updatedAt": "2026-11-30T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-11-30",
+      "updatedAt": "2026-11-30T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "water",
+      "date": "2026-11-30",
+      "updatedAt": "2026-11-30T23:40:00.000Z",
+      "count": 8
+    },
+    {
+      "habitId": "meals",
+      "date": "2026-11-30",
+      "updatedAt": "2026-11-30T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "walk",
+      "date": "2026-11-30",
+      "updatedAt": "2026-11-30T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "read",
+      "date": "2026-11-30",
+      "updatedAt": "2026-11-30T23:40:00.000Z",
+      "done": true
+    },
+    {
+      "habitId": "exercise",
+      "date": "2026-12-01",
+      "done": true,
+      "updatedAt": "2026-12-01T14:30:00.000Z"
+    },
+    {
+      "habitId": "stretch",
+      "date": "2026-12-01",
+      "done": true,
+      "updatedAt": "2026-12-01T14:30:00.000Z"
+    },
+    {
+      "habitId": "water",
+      "date": "2026-12-01",
+      "count": 5,
+      "updatedAt": "2026-12-01T18:10:00.000Z"
+    }
+  ],
+  "weighIns": [
+    {
+      "date": "2026-11-10",
+      "value": 152.4,
+      "unit": "lb",
+      "createdAt": "2026-11-10T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-11",
+      "value": 152.0,
+      "unit": "lb",
+      "createdAt": "2026-11-11T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-12",
+      "value": 151.6,
+      "unit": "lb",
+      "createdAt": "2026-11-12T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-13",
+      "value": 151.8,
+      "unit": "lb",
+      "createdAt": "2026-11-13T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-14",
+      "value": 151.1,
+      "unit": "lb",
+      "createdAt": "2026-11-14T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-15",
+      "value": 150.9,
+      "unit": "lb",
+      "createdAt": "2026-11-15T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-16",
+      "value": 151.2,
+      "unit": "lb",
+      "createdAt": "2026-11-16T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-17",
+      "value": 150.6,
+      "unit": "lb",
+      "createdAt": "2026-11-17T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-18",
+      "value": 150.4,
+      "unit": "lb",
+      "createdAt": "2026-11-18T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-19",
+      "value": 150.7,
+      "unit": "lb",
+      "createdAt": "2026-11-19T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-20",
+      "value": 150.1,
+      "unit": "lb",
+      "createdAt": "2026-11-20T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-21",
+      "value": 149.8,
+      "unit": "lb",
+      "createdAt": "2026-11-21T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-22",
+      "value": 149.9,
+      "unit": "lb",
+      "createdAt": "2026-11-22T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-23",
+      "value": 149.5,
+      "unit": "lb",
+      "createdAt": "2026-11-23T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-24",
+      "value": 149.2,
+      "unit": "lb",
+      "createdAt": "2026-11-24T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-25",
+      "value": 149.0,
+      "unit": "lb",
+      "createdAt": "2026-11-25T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-26",
+      "value": 149.1,
+      "unit": "lb",
+      "createdAt": "2026-11-26T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-27",
+      "value": 149.6,
+      "unit": "lb",
+      "createdAt": "2026-11-27T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-28",
+      "value": 149.0,
+      "unit": "lb",
+      "createdAt": "2026-11-28T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-29",
+      "value": 148.7,
+      "unit": "lb",
+      "createdAt": "2026-11-29T12:05:00.000Z"
+    },
+    {
+      "date": "2026-11-30",
+      "value": 148.2,
+      "unit": "lb",
+      "createdAt": "2026-11-30T12:05:00.000Z"
+    },
+    {
+      "date": "2026-12-01",
+      "value": 147.8,
+      "unit": "lb",
+      "createdAt": "2026-12-01T12:05:00.000Z"
+    }
+  ]
+}
