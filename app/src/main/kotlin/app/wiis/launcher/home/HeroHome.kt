@@ -47,7 +47,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
-import app.wiis.launcher.system.SettingsPanel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.settings.SettingsScreen
+import app.wiis.launcher.settings.quick.QuickPanel
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -199,7 +203,8 @@ interface HeroActions {
     fun createCollection(name: String, game: Game)
     fun openSettings(page: String?)
     fun closeSettings()
-    fun settingsPage(page: String)
+    /** Settings at [route] (the quick panel's rows go straight to their place). */
+    fun openSettingsAt(route: SettingsRoute) {}
     fun focusGame(game: Game)
     fun focusSystem(entry: SystemEntry)
     fun focusApp(app: AppEntry)
@@ -263,7 +268,7 @@ fun HeroHomeRoute(vm: HomeViewModel, onPickFolder: () -> Unit) {
             override fun createCollection(name: String, game: Game) = vm.createCollection(name, game)
             override fun openSettings(page: String?) = vm.openSettings(page)
             override fun closeSettings() = vm.closeSettings()
-            override fun settingsPage(page: String) = vm.settingsPage(page)
+            override fun openSettingsAt(route: SettingsRoute) = vm.openSettingsAt(route)
             override fun focusGame(game: Game) = vm.focusGame(game.systemId, game)
             override fun focusSystem(entry: SystemEntry) = vm.focusSystem(entry)
             override fun focusApp(app: AppEntry) = vm.focusApp(app)
@@ -295,7 +300,7 @@ fun HeroHomeRoute(vm: HomeViewModel, onPickFolder: () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalWidgetRenderers provides WidgetRenderers.Live) {
-        HeroHomeScreen(state, status, actions) { page, height -> SettingsPanel(page, vm::settingsPage, onPickRomFolder = onPickFolder, height = height) }
+        HeroHomeScreen(state, status, actions) { route, close -> SettingsScreen(route, onClose = close, onPickRomFolder = onPickFolder) }
     }
 
     state.picker?.let { p -> EmulatorPickerDialog(p, onPick = { vm.launchGame(p.game, it) }, onDismiss = vm::dismissPicker) }
@@ -330,7 +335,7 @@ fun HeroHomeScreen(
     state: HomeUiState,
     status: DeviceStatus,
     actions: HeroActions,
-    settingsContent: @Composable (page: String, height: Dp) -> Unit,
+    settingsContent: @Composable (route: SettingsRoute, onClose: () -> Unit) -> Unit,
 ) {
     val style = LocalWiis.current
     val spec = style.spec
@@ -343,7 +348,9 @@ fun HeroHomeScreen(
     var adding by remember { mutableStateOf<AddTarget?>(null) }
     // An HTML widget opened full screen (A on its tile).
     var htmlOpen by remember { mutableStateOf<String?>(null) }
-    val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || state.settings != null
+    // Quick settings (hold Start).
+    var quick by remember { mutableStateOf(false) }
+    val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || state.settings != null
     val content = remember { FocusRequester() }
     // Focus goes back where it was when the last popup closes (Compose puts it on the first item
     // when the popup's own focus goes away), unless what closed the popup moves focus itself: a tile
@@ -397,6 +404,10 @@ fun HeroHomeScreen(
     val info = captionFor(focused, state, style)
     val topPad = (pad * 0.6f).roundToInt()
     val presses = remember { ShoulderPresses() }
+    // Start: a press opens Settings when it's let go; held for motion.holdMs it opens quick settings.
+    val holdScope = rememberCoroutineScope()
+    var startHold by remember { mutableStateOf<Job?>(null) }
+    var startHeld by remember { mutableStateOf(false) }
     val nav = remember { VerticalNav() }
     val editing = state.board.edit
     SideEffect {
@@ -412,7 +423,23 @@ fun HeroHomeScreen(
             .fillMaxSize()
             // Global buttons work from anywhere on the top screen.
             .onPreviewKeyEvent { e ->
+                if (e.key == Key.ButtonStart && e.type == KeyEventType.KeyUp) {
+                    val pending = startHold
+                    startHold = null
+                    if (pending != null && pending.isActive && !startHeld) {
+                        pending.cancel()
+                        feedback.emit(UiEvent.Tab)
+                        openPopup { actions.onStart() }
+                    }
+                    startHeld = false
+                    return@onPreviewKeyEvent true
+                }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (quick) {
+                    // Quick settings keep the buttons; Start closes them (B and Back close them inside).
+                    if (e.key == Key.ButtonStart && e.nativeKeyEvent.repeatCount == 0) { feedback.emit(UiEvent.Back); quick = false; startHeld = true }
+                    return@onPreviewKeyEvent e.key in listOf(Key.ButtonStart, Key.ButtonSelect, Key.ButtonL1, Key.ButtonR1)
+                }
                 if (popup) {
                     // In a popup: Start toggles the settings, Select closes the menu; the rest stays inside.
                     return@onPreviewKeyEvent when (e.key) {
@@ -428,7 +455,18 @@ fun HeroHomeScreen(
                 when (e.key) {
                     Key.ButtonL1 -> { presses.l1++; feedback.emit(UiEvent.Tab); actions.cycleSection(-1); true }
                     Key.ButtonR1 -> { presses.r1++; feedback.emit(UiEvent.Tab); actions.cycleSection(+1); true }
-                    Key.ButtonStart -> { feedback.emit(UiEvent.Tab); openPopup { actions.onStart() }; true }
+                    Key.ButtonStart -> {
+                        if (e.nativeKeyEvent.repeatCount == 0 && startHold == null) {
+                            startHeld = false
+                            startHold = holdScope.launch {
+                                delay(spec.motion.holdMs.toLong().coerceAtLeast(200))
+                                startHeld = true
+                                feedback.emit(UiEvent.Tab)
+                                openPopup { quick = true }
+                            }
+                        }
+                        true
+                    }
                     // Select: what you can do with the highlighted item, and the settings at the bottom.
                     Key.ButtonSelect -> {
                         feedback.emit(UiEvent.Select)
@@ -552,13 +590,12 @@ fun HeroHomeScreen(
             )
         }
         htmlOpen?.let { ref -> HtmlWidgetScreen(ref, onClose = { feedback.emit(UiEvent.Back); htmlOpen = null }) }
-        state.settings?.let { page ->
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val height = (maxHeight.value - 56 - 36).toInt().coerceAtLeast(240)
-                PopupLayer(onDismiss = { feedback.emit(UiEvent.Back); actions.closeSettings() }, width = (maxWidth - 48.dp).coerceAtMost(800.dp)) {
-                    settingsContent(page, height.dp)
-                }
-            }
+        state.settings?.let { route -> settingsContent(route) { feedback.emit(UiEvent.Back); actions.closeSettings() } }
+        if (quick) {
+            QuickPanel(
+                onClose = { feedback.emit(UiEvent.Back); quick = false },
+                onOpenSettings = { route -> quick = false; actions.openSettingsAt(route) },
+            )
         }
     }
     }

@@ -1,5 +1,7 @@
 package app.wiis.launcher.screenshots
 
+import app.wiis.launcher.settings.SettingsRoute
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +52,7 @@ class SystemScreenshots {
     private var state by mutableStateOf(HomeUiState(section = Section.Games, library = LibraryStatus.Ready))
 
     private fun open(page: String) {
-        state = state.copy(settings = page)
+        state = state.copy(settings = SettingsRoute.forOldPage(page))
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val inputMode = LocalInputModeManager.current
@@ -58,8 +60,8 @@ class SystemScreenshots {
             LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
             if (ready) {
                 WiisRoot {
-                    HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), NoActions) { p, h ->
-                        SettingsPanel(p, onPage = { state = state.copy(settings = it) }, onPickRomFolder = {}, height = h)
+                    HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), NoActions) { r, _ ->
+                        SettingsPanel(r.row ?: "theme", onPage = { state = state.copy(settings = SettingsRoute.forOldPage(it)) }, onPickRomFolder = {}, height = 376.dp)
                     }
                 }
             }
@@ -117,7 +119,7 @@ class SystemScreenshots {
         shot("system-4-box-art")
         // Down the categories to Widgets: its page follows focus.
         go(Key.DirectionDown, 1)
-        check(state.settings == "widgets") { "after Down: ${state.settings}" }
+        check(state.settings?.row == "widgets") { "after Down: ${state.settings}" }
         shot("system-6-widgets")
         // Back up to Box art and into it, down to SteamGridDB.
         go(Key.DirectionUp, 1)
@@ -159,7 +161,6 @@ class SystemScreenshots {
         override fun createCollection(name: String, game: Game) = Unit
         override fun openSettings(page: String?) = Unit
         override fun closeSettings() = Unit
-        override fun settingsPage(page: String) = Unit
         override fun focusGame(game: Game) = Unit
         override fun focusSystem(entry: SystemEntry) = Unit
         override fun focusApp(app: AppEntry) = Unit

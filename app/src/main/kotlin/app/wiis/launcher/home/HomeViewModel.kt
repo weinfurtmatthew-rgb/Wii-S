@@ -22,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.settings.SettingsScreenSide
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -95,8 +97,8 @@ data class HomeUiState(
     val dockPicker: DockPicker? = null,
     /** Collections: yours, then the series Wii-S offers. */
     val collections: List<CollectionEntry> = emptyList(),
-    /** The settings popup is open on this page ("theme", "sounds", "art", "ra", "report"); null: closed. */
-    val settings: String? = null,
+    /** Where Settings is (shared with the bottom screen); null: closed. */
+    val settings: SettingsRoute? = null,
     /** The whole library, A to Z (for choosing a game tile). */
     val games: List<Game> = emptyList(),
     /** Emulator apps' packages (an emulator's tile below Home opens it). */
@@ -131,7 +133,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
     val state: StateFlow<HomeUiState> =
-        combine(local, graph.apps.apps, graph.dock) { s, apps, dock -> s.copy(apps = apps, dock = dock) }
+        combine(local, graph.apps.apps, graph.dock, graph.shared.settings) { s, apps, dock, settings -> s.copy(apps = apps, dock = dock, settings = settings) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), local.value)
 
     init {
@@ -182,16 +184,23 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         selectSection(all[(all.indexOf(local.value.section) + delta).mod(all.size)])
     }
 
-    /** Start: the settings popup, from anywhere (again to close it). Select opens the highlighted item's menu (the screen does that). */
-    fun onStart() = if (local.value.settings == null) openSettings(null) else closeSettings()
+    /** Where Settings was when it last closed: Start opens it there again (this session only). */
+    private var lastSettings: SettingsRoute? = null
 
-    /** The settings popup, on [page] or the last one. */
-    fun openSettings(page: String?) = local.update { it.copy(settings = page ?: it.settings ?: "theme") }
+    /** Start: Settings, from anywhere (again to close it). Select opens the highlighted item's menu (the screen does that). */
+    fun onStart() = if (graph.shared.settings.value == null) openSettings(null) else closeSettings()
+
+    /** Settings on an old page id ("theme", "ra"…, see SettingsRoute.forOldPage), or where it was last. */
+    fun openSettings(page: String?) =
+        openSettingsAt(if (page == null) lastSettings?.copy(popup = null, by = SettingsScreenSide.Top) ?: SettingsRoute() else SettingsRoute.forOldPage(page))
+
+    fun openSettingsAt(route: SettingsRoute) = graph.shared.openSettings(route)
+
     fun closeSettings() {
-        local.update { it.copy(settings = null) }
+        graph.shared.settings.value?.let { lastSettings = it }
+        graph.shared.closeSettings()
         refreshRecent()
     }
-    fun settingsPage(page: String) = local.update { if (it.settings == null) it else it.copy(settings = page) }
 
     fun focusGame(shelfId: String, game: Game) {
         lastFocused = shelfId to game.uri

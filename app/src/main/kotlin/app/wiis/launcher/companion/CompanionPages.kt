@@ -106,6 +106,8 @@ enum class CompanionPage(val label: String, val icon: PageIcon) {
     Details("Details", PageIcon.Details),
     Stats("Stats", PageIcon.Stats),
     Achievements("Achievements", PageIcon.Trophy),
+    /** Brightness, volume, Wi-Fi, Bluetooth and battery, for touch, at any time. */
+    Quick("Quick", PageIcon.Quick),
 }
 
 /**

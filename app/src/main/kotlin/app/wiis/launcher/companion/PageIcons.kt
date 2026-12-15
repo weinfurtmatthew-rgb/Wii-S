@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Dp
  * The bottom-screen pages' icons: original line drawings on a 24-unit grid, the same as uiIcon()
  * and trophySvg() in design/workbench.html.
  */
-enum class PageIcon { Details, Stats, Trophy, Clock, Play, Calendar, Repeat, Games, Trend, History, Lock, Check, Star, Flag, Chevron }
+enum class PageIcon { Details, Stats, Trophy, Clock, Play, Calendar, Repeat, Games, Trend, History, Lock, Check, Star, Flag, Chevron, Quick }
 
 private class Drawing(val strokes: List<Path> = emptyList(), val fills: List<Path> = emptyList(), val dots: List<Triple<Float, Float, Float>> = emptyList())
 
@@ -32,6 +32,7 @@ private fun p(d: String): Path = PathParser().parsePathString(d).toPath()
 private val DRAWINGS: Map<PageIcon, Drawing> by lazy {
     mapOf(
         PageIcon.Details to Drawing(listOf(p("M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4z"), p("M12 11v5.2")), dots = listOf(Triple(12f, 7.9f, 1.1f))),
+        PageIcon.Quick to Drawing(listOf(p("M4 7h8.5M16.5 7H20M4 17h3.5M11.5 17H20M14.5 5v4M9.5 15v4"))),
         PageIcon.Stats to Drawing(listOf(p("M6 19.5v-7M12 19.5v-14M18 19.5v-10"))),
         PageIcon.Trophy to Drawing(listOf(p("M7.5 4.5h9v4.8a4.5 4.5 0 0 1-9 0z"), p("M7.5 6.5H5.2a2.6 2.6 0 0 0 2.6 4M16.5 6.5h2.3a2.6 2.6 0 0 1-2.6 4"), p("M12 13.8v3.4M8.8 20h6.4"))),
         PageIcon.Clock to Drawing(listOf(p("M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17z"), p("M12 7.6V12l3 1.9"))),

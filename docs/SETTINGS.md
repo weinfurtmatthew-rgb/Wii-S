@@ -1,0 +1,254 @@
+# Settings (0.7.0): the build spec
+
+Every visual value here is a **proposal** until the owner approves it (see DESIGN.md, "Settings"). Build exactly this; where something is unclear, pick the simplest choice that fits the rest of Wii-S and write it down in DESIGN.md as "Proposed".
+
+The owner's answers (2026-12-14):
+
+- **Top screen:** full-screen Settings like their Switch-style concept, plus a quick panel opened by holding Start.
+- **Wi-Fi and Bluetooth:** handled in Wii-S, with Android's help where Android requires it. Wii-S lists the networks and Bluetooth devices. You pick a network and type its password in Wii-S, then Android's "Save this network?" sheet confirms. For Wi-Fi on/off, Bluetooth off and airplane mode, Wii-S opens Android's own panel.
+- **Bottom screen:** two things, both wanted.
+  - While Settings is open on top, the bottom screen shows the same place as a touch twin.
+  - At any time, a Quick settings page on the bottom screen, swiped to like Stats and Achievements.
+- The owner's references are three images of a Switch-style concept:
+  - Big rounded cards with line drawings, each card showing a grey list of what it holds.
+  - Inside a card: a breadcrumb, a list of rows with chevrons, and a detail pane on the right with an explanation, a drawing and one full-width button.
+  - A choice popup with big option cards.
+
+## Contract (already in the tree; don't change signatures without saying so)
+
+| Piece | File |
+|---|---|
+| Device state and actions | `core/system/.../controls/SystemControls.kt` (interface and data), `AndroidSystemControls.kt` (real: system-layer work), `PreviewSystemControls.kt` (fake for tests and samples) |
+| Where Settings is | `app/.../settings/SettingsModel.kt`: `SettingsRoute`, `SettingsPopup`, `TextEntry`, `SettingsCommand`, `SettingsTree` (cards and rows) |
+| Shared between screens | `SharedState.settings` / `openSettings` / `moveSettings` / `closeSettings`, `SharedState.text` / `setText` / `editText`, `SharedState.settingsCommands` / `sendSettingsCommand` (AppGraph.kt). `AppGraph.systemControls` |
+| Top screen | `SettingsScreen(route, onClose, onPickRomFolder)` (settings/SettingsScreen.kt), drawn by HeroHome over everything when `state.settings != null` |
+| Quick panel (top) | `QuickPanel(onClose, onOpenSettings)` (settings/quick/QuickPanel.kt). HeroHome already opens it when Start is held for `motion.holdMs`; a short press opens Settings when Start is let go |
+| Bottom twin | `SettingsTwin(route)` (settings/SettingsTwin.kt). CompanionScreen shows it instead of everything else while `shared.settings != null` |
+| Bottom keyboard | `BottomKeyboard(entry)` (settings/keyboard/BottomKeyboard.kt). CompanionScreen shows it while `shared.text != null` |
+| Bottom Quick page | `QuickPage()` (settings/quick/QuickPage.kt), the last page of the bottom pager (`CompanionPage.Quick`) |
+| Drawings | `ILLUSTRATIONS` and `Illustration(...)` (core/designsystem Illustrations.kt), 160 × 120 grid. Row icons are `TILE_ICON_PATHS` (Icons.kt). Both are mirrored in design/workbench.html |
+
+## Structure
+
+**Level 1: the landing page.** Start opens it, or opens wherever Settings was when it last closed in this session. It shows three cards, all visible at once:
+
+| Card | Title | Grey list (on the card) | Rows (level 2) |
+|---|---|---|---|
+| `thor` | My Thor | Wi-Fi; Bluetooth; Controllers… | Wi-Fi, Bluetooth, Controllers, Screen, Sound, Battery, Storage, Date & time |
+| `wiis` | Wii-S | Theme; Clock & hints; Menu sounds… | Theme, Clock hints & motion, Menu sounds, Box art, Widgets, Games folder, Bottom screen, Home app |
+| `help` | Accounts & help | RetroAchievements; Report a problem… | RetroAchievements, Report a problem, About, Android settings |
+
+**Level 2: a card's page.**
+- The rows are on the left. Each row has an icon, a title, and its current value at the right in grey (for example "Home-5G", "On · 1 connected", "76%").
+- The highlighted row's detail is on the right and changes as focus moves.
+
+**Level 3:**
+- A page opened from a row: `route.page`, with what's highlighted in `route.item`.
+- Or a popup: `route.popup`.
+
+| Row | Value | Detail (right pane) | Level 3 |
+|---|---|---|---|
+| Wi-Fi | network name, "Not connected", "Off", "Airplane mode" | Status: name, signal, speed, IP, internet OK. Buttons: **Choose a network** (page), **Wi-Fi on/off…** and **Airplane mode…** (Android's Internet or Wi-Fi panel over Wii-S) | `networks`: connected first, then by signal; lock icon, bars, band. Y scans again. A on an open network → join sheet. A on a secured one → Text popup "Password" (masked, Show toggle, action "Join") → `joinWifiIntent` → Android's sheet. Enterprise → "Set up in Android" (Wi-Fi settings). The connected one → its facts. Without permission: an explainer card and **Allow** (asks "Nearby devices"); denied twice → **Open app settings** |
+| Bluetooth | "On · 2 connected", "Off" | Paired devices (kind icon, connected, battery). Buttons: **Pair a device** (page), **Turn on** (Android's dialog) or **Turn off…** (Android's Bluetooth screen) | `devices`: Paired, then "Found nearby" while searching (12 s; Y searches again). A on a found one → pair (Android confirms). A on a paired one → popup with its facts and **Connect, disconnect or forget in Android** |
+| Controllers | "Thor + 1" | Connected controllers (built in, Bluetooth; battery). **Test buttons and sticks** (page); A on a controller rumbles it ("This one") | `test`: a drawing of the Thor's controls; buttons light up when pressed, sticks and triggers move. Hold B for 1 s to leave (B is shown, not used). **AYN controller settings…** when installed |
+| Screen | "62%" | Brightness slider (Left/Right 5%, hold to repeat). Auto-brightness switch. "Screen off after" choice: 30 s, 1, 2, 5, 10, 30 min. Without "Modify system settings": an explainer and **Allow** (Android's page for Wii-S). A note that the bottom screen's own brightness is in AYN's menu (the AYN button) | — |
+| Sound | "60%" | Media volume slider. **More volume…** (Android's volume panel). A note that Menu sounds are in Wii-S › Menu sounds | — |
+| Battery | "76% · Charging" | Large percent bar, charging and its source, temperature, health, "Full in about 40 min". **Battery saver…** and **Performance & fan…** (AYN's settings when installed) | — |
+| Storage | "301 GB free" | A bar per volume (internal, SD card): used and free. Wii-S's own data: box art and remote image cache sizes. **Clear box art** (confirm, then they're fetched again as needed). **Manage storage…** (Android) | — |
+| Date & time | "9:41 · 24-hour" | A large clock and the date, time zone. Wii-S clock: Follow Android, 12-hour, 24-hour (choice). **Date, time & time zone…** (Android) | — |
+| Theme | theme name · Light/Dark | Appearance: As the theme says, Follow Android, Light, Dark (choice popup with 4 option cards). Active theme and fonts. **Import a theme file…**. **Use the built-in theme** (confirm) | — |
+| Clock, hints & motion | "Hints on · Motion on" | Switches: Button hints, Reduce motion, Show the date. These override the theme on this device (stored in prefs; the theme stays as is) | — |
+| Menu sounds | On/Off | A switch (it overrides a theme that has sounds off). **Choose sounds** (page) | `events`: the seven events. A plays one. **Use my file…** and **Use the theme's sound** |
+| Box art | "On · 3 sources" | Switch (off now also hides art already fetched). **Fetch missing art now**. Status line. **Sources** (page) | `sources`: 1 art folder (choose or remove), 2 libretro (switch), 3 SteamGridDB (key: Text popup masked "Save and test"; Get a key; Remove key with confirm) |
+| Widgets | folder name or "No folder" | Folder, what's in it. **Choose a folder…**, **Remove folder** (confirm). How HTML and Android widgets work, in two short lines | — |
+| Games folder | folder name | The ROM folder, games and systems found. **Change folder…**, **Look for new games** (rescan) | — |
+| Bottom screen | "On" / "Off" | Switch: Show the bottom screen (also undoes the crash screen's "Top screen only"). Method: Window or App (choice). **Re-place it** (App method only) | — |
+| Home app | "Wii-S" or "Another app" | Whether Wii-S is Android's home app. **Make Wii-S the home app** (Android's role dialog) | — |
+| RetroAchievements | username or "Not signed in" | Signed in: user and points, **Sign out** (confirm). Not signed in: **Sign in** → Text popups Username, then Web API key (masked), "Save and test". **Get your key** (browser) | — |
+| Report a problem | — | What the report includes. **Create the report** (page) | `report`: the report text, scrollable with the D-pad (Up/Down scroll it), **Share**, **Save to Downloads** |
+| About | "Wii-S 0.7.0" | Device, Android, security patch, chip, memory, Wii-S version, theme. **System update…** (when the device has one) | — |
+| Android settings | — | "Everything else is in Android's settings." **Open Android settings** | — |
+
+## Top screen: looks
+
+Everything below is "Proposed". It reuses existing tokens wherever possible.
+
+**Frame**
+- Settings covers the whole top screen with the same background as Home.
+- Padding is `spacing.screenPadding`.
+- Header, 44 dp:
+  - Left: the breadcrumb (11–12 sp muted, e.g. "Settings › My Thor") above the title (display font, `wordmarkSize × 0.9`).
+  - Right: the status pill (time, Wi-Fi, battery), as on Home.
+- Footer, 32 dp: hints at the bottom right (`HintBar`): A OK, B Back, plus page buttons (Y Scan, L R Card).
+
+**Landing page**
+- Three glass cards (`glassBox`, radius 24, 1 dp border), about 250 × 300 dp with 16 dp gaps, centred.
+- Each card has its drawing (about 120 dp tall) in the top half, the title (18 sp SemiBold), and the grey list (13 sp muted, two lines, ending in "…").
+- Focus: the usual `WiisTile` ring, grow and lift.
+- Left/Right moves between cards and A opens one.
+
+**A card's page**
+- Rows column, 300 dp wide:
+  - Rows 44 dp, radius 14, 4 dp apart. Icon 20 dp, title 15 sp, value 13 sp muted at the right.
+  - The focused row has the dock's light highlight.
+  - The row whose detail is showing keeps a darker pill (`tabActiveFill`) while focus is in the detail pane.
+  - The list scrolls with whole rows.
+- Detail pane: the rest of the width, a glass card, radius 24, padding 20. It contains, in order:
+  1. the row's drawing (about 96 dp, right-aligned at the top, optional);
+  2. the title;
+  3. one or two lines of explanation (muted);
+  4. status facts;
+  5. controls stacked full width: switches, sliders and choice rows 48 dp tall, and buttons 48 dp, full width, radius 24, the first one emphasised.
+
+**Pages (level 3)**
+- Same header and footer.
+- A full-width list (or list and detail).
+- Rows 52 dp, glass.
+
+**Popups**
+- Glass over the dimmed screen (`PopupLayer` look).
+- Choice with 2–4 options: big option cards side by side (icon, title, one grey line). The current option is marked, and the unfocused ones are at 55% opacity like the concept.
+- Choice with more options: a list with a check mark.
+- Confirm: title, one line, **Cancel** (focused first) and the action.
+- Text: the label, the field (masked with a Show switch), the action button, and the line "Type on the bottom screen or with Android's keyboard".
+
+**Controls**
+- Switch: a 44 × 26 pill, "On"/"Off" text beside it. A flips it.
+- Slider: a track with the value as text. Left/Right change it 5% per step, and holding repeats every 120 ms.
+- Choice row: shows the current option with a chevron, and A opens the popup.
+- Every row that hands off to Android or AYN shows a small "opens Android" arrow icon after its label.
+
+**Buttons**
+- D-pad: moves.
+- A: confirm.
+- B: one step back (`SettingsRoute.back()`); on the landing page it closes Settings. In the detail pane, B goes back to the row.
+- Right from a row, or A on a row with controls: into the detail pane. Left in the detail pane goes back to the row, except on sliders, where Left changes the value.
+- Start: closes Settings from anywhere.
+- L1/R1: previous and next card while inside a card (wrapping).
+- Y: page actions (scan).
+- Select: nothing.
+
+**Memory and returning**
+- Each card remembers its last row.
+- When Wii-S comes back from an Android screen, the same control has focus and the values are re-read (`systemControls.refresh()`).
+
+**Typing**
+- A Text popup sets `shared.setText(TextEntry(...))`. The bottom screen then shows the keyboard.
+- The top field also opens Android's keyboard when focused.
+- Done on either side sets `done = true`. The owner reads the text, clears the entry with `setText(null)`, and acts.
+- B cancels and clears it.
+
+**Android hand-offs**
+- Started from the top screen activity.
+- The bottom screen sends `SettingsCommand`s; the top screen's `SettingsScreen` collects `shared.settingsCommands` and runs them.
+- Permissions use `rememberLauncherForActivityResult`. Each one shows a Wii-S explainer first.
+
+## Quick panel (top, hold Start)
+
+**Look**
+- A glass panel 320 dp wide.
+- It is full height minus 16 dp margins, at the right edge, and slides in from the right in `motion.pageSlideMs` (instant with reduce motion).
+- Home stays visible and dimmed 25% to the left of it.
+
+**Contents, top to bottom**
+1. Time, date and battery percent.
+2. A Brightness slider and a Volume slider (the same controls as Settings).
+3. A Wi-Fi row (network name; A opens Settings › Wi-Fi networks).
+4. A Bluetooth row (state; A opens Settings › Bluetooth devices).
+5. A Light/Dark row: a choice that cycles As the theme says, Light, Dark.
+6. A Menu sounds switch.
+7. **All settings**.
+
+**Buttons:** B, Back or Start close it. Focus never leaves it.
+
+**Opening Settings from it:** use `onOpenSettings(SettingsRoute(...))`.
+
+## Bottom screen
+
+All of this is touch only: the window never takes focus.
+
+**Touch twin (`SettingsTwin`)**
+- The same place as the top screen, drawn for fingers.
+- Header 48 dp:
+  - **‹ Back** (does `back()`, with `by = Bottom`).
+  - The breadcrumb and title.
+  - **Done** (closes Settings).
+- Landing page: the three cards as three full-width rows, about 110 dp tall, each with its drawing at the left.
+- A card's page: a two-pane layout.
+  - Rows 190 dp wide, 52 dp tall.
+  - The detail is the same detail as on top, with touch-sized controls: drag the sliders, tap the switches.
+  - Choices show as chips (inline) or as a list sheet when there are more than 4.
+- Level 3 pages: full-width lists with 56 dp rows.
+- Every tap that moves (to a row, a card or a page) updates `shared.moveSettings { it.copy(..., by = Bottom) }`. The top screen moves its focus to match when `by == Bottom`.
+- A tap on a row that needs an activity (a permission, a picker, an Android screen) sends a command to the top screen. Android's screens always open on the top screen.
+
+**Keyboard (`BottomKeyboard`)**
+- The field's label and text at the top: masked dots, or the text with a caret.
+- A QWERTY layout, 4 rows plus a bottom row:
+  - 1234567890
+  - qwertyuiop
+  - asdfghjkl
+  - ⇧ zxcvbnm ⌫
+  - The bottom row: ?123 (symbols), Space, and the action key ("Join"/"Save"/"Done").
+- Keys 46 dp tall, glass, radius 10, 4 dp apart.
+- Shift lasts for one letter (double tap locks it).
+- The symbols page has the usual ASCII punctuation.
+- Each tap plays the Move sound.
+- The action key sets `done = true`; the "Cancel" button at top left does `setText(null)`.
+
+**Quick page (`QuickPage`)**
+- A 2 × 2 grid of large tiles: Wi-Fi, Bluetooth, Airplane mode, Menu sounds.
+  - Each tile has its icon, name and state.
+  - Tapping Wi-Fi or Bluetooth opens Settings at that page on top.
+  - Tapping Airplane sends an `OpenAndroid(InternetPanel)` command.
+  - Tapping Menu sounds toggles it.
+- Two full-width sliders: Brightness and Volume. Drag them; they read the same values as the top screen.
+- A battery card: percent bar, charging, temperature.
+- **All settings**: opens Settings on top.
+- Wherever a permission is missing, the control shows **Allow on the top screen**.
+
+**artDock layout:** a small "quick settings" button in its dock opens the same page over it. The page has a close button.
+
+## Not possible on Android 13 for a normal app (say so in the UI, never pretend)
+
+The UI never pretends to do these. Instead it offers the hand-off described:
+
+- Turning Wi-Fi on/off: the Wi-Fi panel.
+- Turning Bluetooth off: Android's Bluetooth screen.
+- Airplane mode: the Internet panel or Android's screen.
+- Connecting to a saved network directly: the Wi-Fi panel lists them.
+- Forgetting networks or devices: Android's screens.
+- Setting the clock.
+- AYN's performance, fan and per-screen brightness: AYN's own menu.
+- Sleep: press the power button.
+
+## Tests
+
+**Screenshot tests** (Robolectric, existing harness, at Thor sizes; top 833 × 468 and bottom 538 × 468 dp) for:
+- the landing page;
+- each card's page with a row's detail;
+- Wi-Fi networks;
+- the password popup with the bottom keyboard;
+- Bluetooth devices;
+- the controller test;
+- Screen without permission;
+- a choice popup;
+- a confirm popup;
+- the quick panel;
+- the twin on landing, a card and the Wi-Fi page;
+- the bottom Quick page;
+- light and dark for the landing page and a card.
+
+**Keyboard-navigation tests:**
+- Start → landing → A → card → Right → detail → B → B → closed.
+- L1/R1 between cards.
+- Hold Start → quick panel → B.
+- The twin moving the top screen (setting `by = Bottom`).
+
+**Unit tests** for:
+- `SettingsRoute.back` and `forOldPage`;
+- the brightness curve;
+- signal bars;
+- network grouping and sorting;
+- byte formatting;
+- the keyboard's shift and symbol state.

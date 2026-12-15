@@ -1,5 +1,8 @@
 package app.wiis.launcher.companion
 
+import app.wiis.launcher.settings.SettingsTwin
+import app.wiis.launcher.settings.keyboard.BottomKeyboard
+import app.wiis.launcher.settings.quick.QuickPage
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -168,6 +171,18 @@ internal fun CompanionScreen() {
     val tokens = style.spec.companion
     val focus by graph.shared.focus.collectAsStateWithLifecycle()
     val session by graph.shared.session.collectAsStateWithLifecycle()
+    val settings by graph.shared.settings.collectAsStateWithLifecycle()
+    val typing by graph.shared.text.collectAsStateWithLifecycle()
+
+    // Typing on top: the keyboard. Settings open on top: the same place, for touch.
+    typing?.let { entry ->
+        Box(Modifier.fillMaxSize().wiisBackground(style).safeDrawingPadding()) { BottomKeyboard(entry) }
+        return
+    }
+    settings?.let { route ->
+        Box(Modifier.fillMaxSize().wiisBackground(style).safeDrawingPadding()) { SettingsTwin(route) }
+        return
+    }
 
     if (tokens.layout == "artDock") {
         val hero by graph.shared.hero.collectAsStateWithLifecycle()
@@ -194,7 +209,7 @@ internal fun CompanionScreen() {
         }
     }
     val pages = remember(tokens.showStats, tokens.showAchievements) {
-        listOfNotNull(CompanionPage.Details, CompanionPage.Stats.takeIf { tokens.showStats }, CompanionPage.Achievements.takeIf { tokens.showAchievements })
+        listOfNotNull(CompanionPage.Details, CompanionPage.Stats.takeIf { tokens.showStats }, CompanionPage.Achievements.takeIf { tokens.showAchievements }, CompanionPage.Quick)
     }
     // One pager for every game and system, so the page you're on stays put while focus moves.
     val pagerState = rememberPagerState { pages.size }
@@ -205,17 +220,23 @@ internal fun CompanionScreen() {
             .wiisBackground(style, solidOverride = if (tokens.background == "color") style.companionBackground else null)
             .safeDrawingPadding(),
     ) {
-        if (subject != null) {
-            CompanionPager(pages, pagerState, tokens.showClock) { page ->
-                when (page) {
-                    CompanionPage.Details -> Box(Modifier.fillMaxSize()) { DetailsFor(subject, style) }
-                    CompanionPage.Stats -> StatsFor(subject, style)
-                    CompanionPage.Achievements -> AchievementsFor(subject, style, visible = pages.getOrNull(pagerState.currentPage) == CompanionPage.Achievements)
-                }
+        // The same pages whether or not something is highlighted, so the one you're on stays put;
+        // with nothing highlighted the game pages say so.
+        CompanionPager(pages, pagerState, tokens.showClock) { page ->
+            when {
+                page == CompanionPage.Quick -> QuickPage()
+                subject == null -> NothingHighlighted(focus, style)
+                page == CompanionPage.Details -> Box(Modifier.fillMaxSize()) { DetailsFor(subject, style) }
+                page == CompanionPage.Stats -> StatsFor(subject, style)
+                else -> AchievementsFor(subject, style, visible = pages.getOrNull(pagerState.currentPage) == CompanionPage.Achievements)
             }
-        } else {
-            Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (tokens.showClock) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ClockText() }
+        }
+    }
+}
+
+@Composable
+private fun NothingHighlighted(focus: Focus, style: app.wiis.designsystem.WiisStyle) {
+            Column(Modifier.fillMaxSize().padding(4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     when (val f = focus) {
                         is Focus.OnApp -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,8 +251,6 @@ internal fun CompanionScreen() {
                     }
                 }
             }
-        }
-    }
 }
 
 @Composable

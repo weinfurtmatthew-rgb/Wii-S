@@ -39,6 +39,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import app.wiis.launcher.settings.SettingsCommand
+import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.settings.TextEntry
+import app.wiis.system.controls.AndroidSystemControls
+import app.wiis.system.controls.SystemControls
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -96,6 +102,8 @@ class AppGraph(val context: Application) {
     val apps = AppRepository(context, scope)
     val systemStatus = SystemStatus(context)
     val displayProbe by lazy { DisplayProbe(context) }
+    /** Wi-Fi, Bluetooth, screen, sound, battery, storage and controllers for Settings (both screens). */
+    val systemControls: SystemControls by lazy { AndroidSystemControls(context, scope) }
     val prefs by lazy { context.getSharedPreferences("wiis", Context.MODE_PRIVATE) }
 
     val shared = SharedState()
@@ -346,6 +354,24 @@ class SharedState {
     private val _openApps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val openApps: SharedFlow<Unit> = _openApps.asSharedFlow()
     fun requestApps() { _openApps.tryEmit(Unit) }
+
+    /** Where Settings is on both screens; null: closed (see SettingsRoute). */
+    private val _settings = MutableStateFlow<SettingsRoute?>(null)
+    val settings: StateFlow<SettingsRoute?> = _settings.asStateFlow()
+    fun openSettings(route: SettingsRoute = SettingsRoute()) { _settings.value = route }
+    fun moveSettings(change: (SettingsRoute) -> SettingsRoute) = _settings.update { it?.let(change) }
+    fun closeSettings() { _settings.value = null; _text.value = null }
+
+    /** The text field being typed into on either screen (the bottom screen's keyboard types here). */
+    private val _text = MutableStateFlow<TextEntry?>(null)
+    val text: StateFlow<TextEntry?> = _text.asStateFlow()
+    fun setText(entry: TextEntry?) { _text.value = entry }
+    fun editText(change: (TextEntry) -> TextEntry) = _text.update { it?.let(change) }
+
+    /** What the bottom screen asks the top screen to do for Settings (Android screens, permissions, pickers). */
+    private val _settingsCommands = MutableSharedFlow<SettingsCommand>(extraBufferCapacity = 8)
+    val settingsCommands: SharedFlow<SettingsCommand> = _settingsCommands.asSharedFlow()
+    fun sendSettingsCommand(command: SettingsCommand) { _settingsCommands.tryEmit(command) }
 
     fun setFocus(f: Focus) { _focus.value = f }
     fun startSession(s: Session) { _session.value = s }

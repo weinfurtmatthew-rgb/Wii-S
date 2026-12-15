@@ -1,5 +1,6 @@
 package app.wiis.launcher.screenshots
 
+import app.wiis.launcher.settings.SettingsRoute
 import android.app.Application
 import android.content.ComponentName
 import android.graphics.Bitmap
@@ -174,7 +175,7 @@ class HeroScreenshots {
     }
 
     /** Start: the settings popup over Home (its pages come from the app; the test shows the frame). */
-    @Test fun settingsPopup() = shoot("top-23-settings-frame", home(focus = HomeViewModel.KEY_HERO).copy(settings = "theme"))
+    @Test fun settingsPopup() = shoot("top-23-settings-frame", home(focus = HomeViewModel.KEY_HERO).copy(settings = SettingsRoute()))
 
     /** X on the Jump back in card, then X on that game in the row: pinned, then unpinned. */
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
@@ -429,7 +430,7 @@ class HeroScreenshots {
             state = state.copy(view = HomeView.Home, viewGames = emptyList(), heroFocus = HeroFocus(HomeViewModel.sysKey(v.systemId), token++))
             return true
         }
-        override fun openSettings(page: String?) { state = state.copy(settings = page ?: "theme") }
+        override fun openSettings(page: String?) { state = state.copy(settings = SettingsRoute.forOldPage(page)) }
         override fun closeSettings() { state = state.copy(settings = null) }
         override fun focusGame(game: Game) { last = game.title }
         override fun focusSystem(entry: SystemEntry) { last = entry.name }
@@ -788,7 +789,6 @@ class HeroScreenshots {
         override fun createCollection(name: String, game: Game) = Unit
         override fun openSettings(page: String?) = Unit
         override fun closeSettings() = Unit
-        override fun settingsPage(page: String) = Unit
         override fun focusGame(game: Game) = Unit
         override fun focusSystem(entry: SystemEntry) = Unit
         override fun focusApp(app: AppEntry) = Unit
