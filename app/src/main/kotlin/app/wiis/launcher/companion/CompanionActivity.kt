@@ -3,6 +3,7 @@ package app.wiis.launcher.companion
 import app.wiis.launcher.settings.SettingsTwin
 import app.wiis.launcher.settings.keyboard.BottomKeyboard
 import app.wiis.launcher.settings.quick.QuickPage
+import app.wiis.launcher.settings.quick.QuickSheet
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -16,6 +17,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -224,7 +227,7 @@ internal fun CompanionScreen() {
         // with nothing highlighted the game pages say so.
         CompanionPager(pages, pagerState, tokens.showClock) { page ->
             when {
-                page == CompanionPage.Quick -> QuickPage()
+                page == CompanionPage.Quick -> QuickPage(visible = pages.getOrNull(pagerState.currentPage) == CompanionPage.Quick)
                 subject == null -> NothingHighlighted(focus, style)
                 page == CompanionPage.Details -> Box(Modifier.fillMaxSize()) { DetailsFor(subject, style) }
                 page == CompanionPage.Stats -> StatsFor(subject, style)
@@ -449,7 +452,7 @@ private fun NowPlaying(s: Session, style: WiisStyle) {
  * takes controller focus.
  */
 @Composable
-private fun ArtDockScreen(
+internal fun ArtDockScreen(
     focus: Focus,
     session: Session?,
     hero: Game?,
@@ -457,7 +460,15 @@ private fun ArtDockScreen(
     onApp: (AppEntry) -> Unit,
     onDrawer: () -> Unit,
     systemName: (String) -> String,
+    /** The Quick page is open over it (the dock's quick-settings button; tests start with it open). */
+    quickOpen: Boolean = false,
 ) {
+    // The dock's quick-settings button opens the Quick page over everything; its close button shuts it.
+    var quick by remember { mutableStateOf(quickOpen) }
+    if (quick) {
+        Box(Modifier.fillMaxSize().wiisBackground(LocalWiis.current).safeDrawingPadding()) { QuickSheet(onClose = { quick = false }) }
+        return
+    }
     val style = LocalWiis.current
     val c = style.spec.companion
     val type = style.spec.type
@@ -529,6 +540,14 @@ private fun ArtDockScreen(
                     }
                     dock.take(c.dockApps.coerceAtLeast(0)).forEach { app ->
                         Box(Modifier.size(40.dp).clip(CircleShape).clickable { onApp(app) }, contentAlignment = Alignment.Center) { AppIcon(app, 40) }
+                    }
+                    // Quick settings, after the apps: the same page as the pager's, over the art.
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(style.glassText.copy(alpha = 0.08f)).clickable { quick = true }
+                            .semantics { contentDescription = "Quick settings" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PageIconView(PageIcon.Quick, 20.dp, style.glassText)
                     }
                 }
             }
