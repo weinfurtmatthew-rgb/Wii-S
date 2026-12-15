@@ -175,7 +175,8 @@ fun ConsoleGlyph(systemId: String, size: Dp, color: Color, modifier: Modifier = 
 /**
  * Line icons for the tiles below Home (original drawings on the 24-unit grid, the same path data
  * as tileIcon() in design/workbench.html): "wifi", "bluetooth", "display", "sound", "settings",
- * "clock", "week", "trophy", "dice", "play", "plus", "code" (HTML widgets), "widget" (Android widgets).
+ * "clock", "week", "trophy", "dice", "play", "plus", "code" (HTML widgets), "widget" (Android widgets); and for
+ * Settings: "gamepad", "battery", "storage", "palette", "music", "image", "folder", "screens", "home", "report", "info", "lock", "chevron", "external", "check", "moon".
  */
 val TILE_ICON_PATHS: Map<String, String> = mapOf(
     "wifi" to "M3.2 9.2a12.5 12.5 0 0 1 17.6 0M6.3 12.4a8 8 0 0 1 11.4 0M9.4 15.6a3.6 3.6 0 0 1 5.2 0M12 19.2h.01",
@@ -191,6 +192,23 @@ val TILE_ICON_PATHS: Map<String, String> = mapOf(
     "plus" to "M12 6v12M6 12h12",
     "code" to "M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13",
     "widget" to "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM16.75 13.5v6.5M13.5 16.75H20",
+    // Settings (0.7.0): row icons and small marks.
+    "gamepad" to "M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.4 2.4 0 0 1-4.1 2.1L15.6 15H8.4l-2.1 2.3a2.4 2.4 0 0 1-4.1-2.1l.9-4.6A4.5 4.5 0 0 1 7.5 7zM7.5 9.5v3.5M5.75 11.25h3.5M15.5 10.5h.01M18 12h.01",
+    "battery" to "M5 7.5h12a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM21.5 10.5v3M6.5 10.5v3M9.5 10.5v3M12.5 10.5v3",
+    "storage" to "M8 3.5h7.5l3.5 3.5v12a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM9.5 6.5v2.5M12 6.5v2.5M14.5 6.5v2.5M9.5 16.5h5",
+    "palette" to "M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.4-2.1-.7-1.2 0-2.4 1.4-2.4h2a3.7 3.7 0 0 0 3.7-3.7C20.5 7.3 16.7 3.5 12 3.5zM8 11h.01M10.5 7.5h.01M14.5 7.5h.01M7.8 15h.01",
+    "music" to "M9 17.5V6l10-2v11.5M9 9.2l10-2M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z",
+    "image" to "M6 4.5h12A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5zM4.5 16l4.5-4.5 4 4 2.5-2.5 4 4M15.5 8.5h.01",
+    "folder" to "M3.5 7.5V6A1.5 1.5 0 0 1 5 4.5h4.5l2 2.5H19a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18zM3.5 10h17",
+    "screens" to "M7 2.5h10a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM6 13h12a2.5 2.5 0 0 1 2.5 2.5v3.5a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 19v-3.5A2.5 2.5 0 0 1 6 13zM9.5 16.5h5v2h-5z",
+    "home" to "M4 11 12 4l8 7M6 9.3V20h12V9.3M10 20v-5h4v5",
+    "report" to "M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM14 3.5V8h4.5M8.5 12h7M8.5 15h7M8.5 18h4",
+    "info" to "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 11v5.5M12 7.8h.01",
+    "lock" to "M7.5 10.5h9a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-5.5a2 2 0 0 1 2-2zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5",
+    "chevron" to "M9.5 6l6 6-6 6",
+    "external" to "M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19h11a1.5 1.5 0 0 0 1.5-1.5V14M13.5 4.5h6v6M19.5 4.5 11 13",
+    "check" to "M5 12.5l4.5 4.5L19 7.5",
+    "moon" to "M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z",
 )
 
 @Composable
