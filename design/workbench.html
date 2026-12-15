@@ -214,6 +214,8 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .dock-row { display: flex; align-items: center; gap: 18px; flex: none; padding-top: 10px; }
 .dock-hints { flex: 1; min-width: 0; overflow: hidden; }
 .dock-hints .m-hints { padding-top: 0; gap: 14px; justify-content: flex-start !important; }
+@keyframes quickIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes stBlink { 50% { opacity: 0; } }
 .m-scrim { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; }
 .b-lift.carried { transform: translateY(-6px) scale(1.05); filter: drop-shadow(0 14px 16px rgba(0,0,0,.28)); }
 .m-dots { position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 2; }
@@ -258,7 +260,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
       <div class="group"><button class="key" data-key="L1" type="button">L1</button><button class="key" data-key="R1" type="button">R1</button></div>
       <div class="group"><button class="key" data-key="left" type="button" aria-label="Left">◀</button><button class="key" data-key="up" type="button" aria-label="Up">▲</button><button class="key" data-key="down" type="button" aria-label="Down">▼</button><button class="key" data-key="right" type="button" aria-label="Right">▶</button></div>
       <div class="group"><button class="key round" data-key="A" type="button">A</button><button class="key" data-key="holdA" type="button" title="Hold A: arrange the tiles below Home">Hold A</button><button class="key round" data-key="B" type="button">B</button><button class="key round" data-key="Y" type="button">Y</button><button class="key round" data-key="X" type="button">X</button></div>
-      <div class="group"><button class="key" data-key="Select" type="button">Select</button><button class="key" data-key="Start" type="button">Start</button></div>
+      <div class="group"><button class="key" data-key="Select" type="button">Select</button><button class="key" data-key="Start" type="button">Start</button><button class="key" data-key="holdStart" type="button" title="Hold Start: the quick panel">Hold Start</button></div>
     </div>
     <p class="stage-note">Keyboard: arrows move, Enter = A (hold it on a tile below Home to arrange), Backspace = B, Y, X (pin), Q/E = L1/R1. Covers and titles are invented placeholders; real box art appears on the device.</p>
     <div class="toggles">
@@ -957,6 +959,7 @@ function hintsHtml(list) {
 }
 
 function renderTop() {
+  if (mock.settings) return renderSettingsTop();
   if (theme.layout.games === "hero") return renderHeroTop();
   const t = theme, pad = t.spacing.screenPadding;
   const tabs = [["games", t.header.tabGames], ["apps", t.header.tabApps], ["collections", t.header.tabCollections]];
@@ -1033,7 +1036,7 @@ function companionSubject() {
 }
 function companionPages() {
   const c = theme.companion;
-  return [["details", "Details"], ...(c.showStats ? [["stats", "Stats"]] : []), ...(c.showAchievements ? [["achievements", "Achievements"]] : [])];
+  return [["details", "Details"], ...(c.showStats ? [["stats", "Stats"]] : []), ...(c.showAchievements ? [["achievements", "Achievements"]] : []), ["quick", "Quick"]];
 }
 
 // Original line icons for the pages (24-unit grid).
@@ -1055,6 +1058,7 @@ function uiIcon(name, size, color, sw = 2) {
     star: `<path d="M12 3.8l2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8z"/>`,
     flag: `<path d="M6.5 20.5V4"/><path d="M6.5 4.6h10.8l-2.2 3.9 2.2 3.9H6.5"/>`,
     chevron: `<path d="m7.5 10 4.5 4.5 4.5-4.5"/>`,
+    sliders: `<path d="M4 7h8.5M16.5 7H20M4 17h3.5M11.5 17H20M14.5 5v4M9.5 15v4"/>`,
   };
   return lineSvg(P[name] || "", size, c, sw);
 }
@@ -1081,11 +1085,11 @@ function trophyColor(tier) { const c = theme.companion; return { gold: c.trophyG
 function tierOf(rate) { return rate < 10 ? "gold" : rate < 33 ? "silver" : "bronze"; }
 
 function pageTabsHtml(pages, cur) {
-  const t = theme, icon = { details: "details", stats: "stats", achievements: "trophy" };
+  const t = theme, icon = { details: "details", stats: "stats", achievements: "trophy", quick: "sliders" };
   return `<div class="page-tabs2">${pages.map(([id, label], i) => {
     const on = i === cur, fg = on ? t.colors.tabActiveText : t.glass.textMuted;
     const look = on ? `background:${activeFill(t.colors.tabActiveFill)};border-color:transparent;${activeGlowCss(t.colors.tabActiveFill)}` : "";
-    return `<button type="button" class="page-tab2" data-page="${i}" style="${cardCss("border-radius:12px;")}${look}color:${css(fg)};font-family:${fontStack(t.type.bodyFont)};font-weight:600;font-size:14px">${uiIcon(icon[id], 17, css(fg), 2.2)}<span>${esc(label)}</span></button>`;
+    return `<button type="button" class="page-tab2" data-page="${i}" style="${cardCss("border-radius:12px;")}${look}color:${css(fg)};font-family:${fontStack(t.type.bodyFont)};font-weight:600;font-size:14px${pages.length > 3 && !on ? ";flex:0 0 52px" : ""}" aria-label="${esc(label)}">${uiIcon(icon[id], 17, css(fg), 2.2)}${pages.length > 3 && !on ? "" : `<span>${esc(label)}</span>`}</button>`;
   }).join("")}</div>`;
 }
 function pageDotsHtml(pages, cur) {
@@ -1348,10 +1352,13 @@ function systemDetailsHtml(id) {
       ${fact("Games", games.length)}${fact("Played", Math.max(1, games.filter((g) => g.ratio != null).length - 1))}${id !== "all" ? fact("Emulator", EMULATOR[id] || "RetroArch") : ""}</div></div>`;
 }
 function renderBottom() {
+  if (mock.text) return renderKeyboard();
+  if (mock.settings) return renderTwin();
+  if (theme.companion.layout === "artDock" && mock.dockQuick) return renderQuickOver();
   if (theme.companion.layout === "artDock") return renderDockBottom();
   const t = theme, c = t.companion;
   const focused = mock.focusGame;
-  const sub = companionSubject(), pages = sub ? companionPages() : [["details", "Details"]];
+  const sub = companionSubject(), pages = sub ? companionPages() : [["details", "Details"], ["quick", "Quick"]];
   if (!(mock.bottomPage < pages.length)) mock.bottomPage = 0;
   const page = pages[mock.bottomPage][0];
   let main = "";
@@ -1382,8 +1389,8 @@ function renderBottom() {
   } else {
     main = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-family:${fontStack(t.type.displayFont)};font-size:${t.type.wordmarkSize}px;font-weight:${t.type.wordmarkWeight};color:${css(t.colors.accent)}">${esc(t.header.wordmark)}</div><div style="${labelStyle()}">Highlight a game on the top screen to see it here.</div></div>`;
   }
-  const body = page === "stats" ? statsPageHtml(sub) : page === "achievements" ? achievementsPageHtml(sub) : main;
-  const switcher = sub && pages.length > 1;
+  const body = page === "quick" ? quickPageHtml(false) : page === "stats" ? statsPageHtml(sub) : page === "achievements" ? achievementsPageHtml(sub) : main;
+  const switcher = pages.length > 1;
   const clock = c.showClock ? `<span style="margin-left:auto;font-family:${fontStack(t.type.bodyFont)};font-size:${t.type.clockSize}px;font-weight:${t.type.clockWeight};color:${css(t.colors.text)}">${esc(clockText())}</span>` : "";
   const topRow = (switcher && c.pageStyle === "tabs") || c.showClock ? `<div style="display:flex;align-items:center;gap:10px;flex:none;min-height:36px">${switcher && c.pageStyle === "tabs" ? pageTabsHtml(pages, mock.bottomPage) : ""}${clock}</div>` : "";
   $("#bottomScreen").innerHTML = `<div class="mock" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div>
@@ -1930,6 +1937,52 @@ const TILE_ICONS = {
   code: "M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13",
   widget: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM16.75 13.5v6.5M13.5 16.75H20",
 };
+// ---- Settings icons and drawings (generated; the same data as Icons.kt and Illustrations.kt) ----
+Object.assign(TILE_ICONS, {
+  gamepad: "M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.4 2.4 0 0 1-4.1 2.1L15.6 15H8.4l-2.1 2.3a2.4 2.4 0 0 1-4.1-2.1l.9-4.6A4.5 4.5 0 0 1 7.5 7zM7.5 9.5v3.5M5.75 11.25h3.5M15.5 10.5h.01M18 12h.01",
+  battery: "M5 7.5h12a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM21.5 10.5v3M6.5 10.5v3M9.5 10.5v3M12.5 10.5v3",
+  storage: "M8 3.5h7.5l3.5 3.5v12a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM9.5 6.5v2.5M12 6.5v2.5M14.5 6.5v2.5M9.5 16.5h5",
+  palette: "M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.4-2.1-.7-1.2 0-2.4 1.4-2.4h2a3.7 3.7 0 0 0 3.7-3.7C20.5 7.3 16.7 3.5 12 3.5zM8 11h.01M10.5 7.5h.01M14.5 7.5h.01M7.8 15h.01",
+  music: "M9 17.5V6l10-2v11.5M9 9.2l10-2M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z",
+  image: "M6 4.5h12A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5zM4.5 16l4.5-4.5 4 4 2.5-2.5 4 4M15.5 8.5h.01",
+  folder: "M3.5 7.5V6A1.5 1.5 0 0 1 5 4.5h4.5l2 2.5H19a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18zM3.5 10h17",
+  screens: "M7 2.5h10a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM6 13h12a2.5 2.5 0 0 1 2.5 2.5v3.5a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 19v-3.5A2.5 2.5 0 0 1 6 13zM9.5 16.5h5v2h-5z",
+  home: "M4 11 12 4l8 7M6 9.3V20h12V9.3M10 20v-5h4v5",
+  report: "M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5zM14 3.5V8h4.5M8.5 12h7M8.5 15h7M8.5 18h4",
+  info: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17M12 11v5.5M12 7.8h.01",
+  lock: "M7.5 10.5h9a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-5.5a2 2 0 0 1 2-2zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5",
+  chevron: "M9.5 6l6 6-6 6",
+  external: "M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19h11a1.5 1.5 0 0 0 1.5-1.5V14M13.5 4.5h6v6M19.5 4.5 11 13",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  moon: "M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z",
+});
+/** Settings' line drawings, 160 × 120 grid: lines in the text colour, accent in the accent colour. */
+const ILLUSTRATIONS = {
+  thor: { lines: "M47 8h66a9 9 0 0 1 9 9v32a9 9 0 0 1-9 9h-66a9 9 0 0 1-9-9v-32a9 9 0 0 1 9-9zM42 63h76a10 10 0 0 1 10 10v28a10 10 0 0 1-10 10h-76a10 10 0 0 1-10-10v-28a10 10 0 0 1 10-10zM65 69h30a3 3 0 0 1 3 3v21a3 3 0 0 1-3 3h-30a3 3 0 0 1-3-3v-21a3 3 0 0 1 3-3zM54 60.5h8M98 60.5h8M40 77a7 7 0 1 0 14 0a7 7 0 1 0-14 0zM44.6 77a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0-4.8 0zM47 89.5v11M41.5 95h11M110.8 71.5a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0zM110.8 82.5a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0zM105.3 77a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0zM116.3 77a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0zM107 97a6 6 0 1 0 12 0a6 6 0 1 0-12 0zM74 103.5h.01M86 103.5h.01", accent: "M49 15h62a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3h-62a3 3 0 0 1-3-3v-30a3 3 0 0 1 3-3zM60 40l9-9 7 6 6-5 12 10" }, // My Thor: the clamshell open, both screens, sticks, d-pad and buttons
+  wiis: { lines: "M39 22h28a9 9 0 0 1 9 9v60a9 9 0 0 1-9 9h-28a9 9 0 0 1-9-9v-60a9 9 0 0 1 9-9zM39 42a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM37 86l11-14 8 8 7-8 8 14M96 22h12a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-12a8 8 0 0 1-8-8v-20a8 8 0 0 1 8-8zM132 22h12a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-12a8 8 0 0 1-8-8v-20a8 8 0 0 1 8-8zM96 64h12a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-12a8 8 0 0 1-8-8v-20a8 8 0 0 1 8-8zM132 64h12a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-12a8 8 0 0 1-8-8v-20a8 8 0 0 1 8-8zM94.5 40a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0zM102 36v4.5l3 2M131 34h14M131 40h14M131 46h9M102 76v12M96 82h12M131 92v-6M138 92v-12M145 92v-8M85 4.5Q86.4 9.6 91.5 11Q86.4 12.4 85 17.5Q83.6 12.4 78.5 11Q83.6 9.6 85 4.5z", accent: "M38 16h30a14 14 0 0 1 14 14v62a14 14 0 0 1-14 14h-30a14 14 0 0 1-14-14v-62a14 14 0 0 1 14-14z" }, // Wii-S: Home's tiles and the focused cover with its ring
+  help: { lines: "M26 30h40v14a20 20 0 0 1-40 0zM26 35h-5a8 8 0 0 0 8.5 13.5M66 35h5a8 8 0 0 1-8.5 13.5M46 64v10M37 74h18a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-18a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM28 94h36M94 18h36a14 14 0 0 1 14 14v18a14 14 0 0 1-14 14h-20l-15 13v-13h-1a14 14 0 0 1-14-14v-18a14 14 0 0 1 14-14zM46 35.5L47.9 40.4L53.1 40.7L49 44L50.4 49.1L46 46.2L41.6 49.1L43 44L38.9 40.7L44.1 40.4z", accent: "M104 33.5a8 8 0 1 1 11.5 7.2c-2.7 1.3-3.5 2.8-3.5 5.4v1.2M112 55h.01" }, // Accounts & help: a trophy and a speech bubble with a question mark
+  wifi: { lines: "M45 70h70a9 9 0 0 1 9 9v10a9 9 0 0 1-9 9h-70a9 9 0 0 1-9-9v-10a9 9 0 0 1 9-9zM52 84h.01M60 84h.01M68 84h.01M90 84h20M50 70l-5-30M110 70l5-30M50 98v5M110 98v5", accent: "M72.9 56.9A10 10 0 0 1 87.1 56.9M65.2 49.2A21 21 0 0 1 94.8 49.2M57.4 41.4A32 32 0 0 1 102.6 41.4M80 62h.01" }, // a router and its waves
+  bluetooth: { lines: "M31.1 62.2H68.9C78.4 62.2 82.3 68.3 84 79.4L85.7 90.6C87 98.4 80.1 101.8 75.4 96.6L68.1 88H31.9L24.6 96.6C19.9 101.8 13 98.4 14.3 90.6L16 79.4C17.8 68.3 21.6 62.2 31.1 62.2ZM30.2 69.1V79.4M25.1 74.3H35.4M68 69.6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0zM68 79a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0zM63.2 74.3a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0zM72.7 74.3a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0zM38.8 81.2a3.4 3.4 0 1 0 6.9 0a3.4 3.4 0 1 0-6.9 0zM54.3 81.2a3.4 3.4 0 1 0 6.9 0a3.4 3.4 0 1 0-6.9 0zM105.5 64a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0zM110.8 71.9v15a3.2 3.2 0 0 0 6.4 0v-15M129.5 70a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0zM134.8 77.9v15a3.2 3.2 0 0 0 6.4 0v-15", accent: "M72.3 25L87.8 39L80 46L80 18L87.8 25L72.3 39" }, // a controller and earbuds with the rune
+  controllers: { lines: "M44.8 36.4H115.2C132.8 36.4 140 47.6 143.2 68.4L146.4 89.2C148.8 103.6 136 110 127.2 100.4L113.6 84.4H46.4L32.8 100.4C24 110 11.2 103.6 13.6 89.2L16.8 68.4C20 47.6 27.2 36.4 44.8 36.4ZM43.2 49.2V68.4M33.6 58.8H52.8M59.2 71.6a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0-12.8 0zM88 71.6a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0-12.8 0zM16 40l-6-4M14 52H7M144 40l6-4M146 52h7", accent: "M113.4 50a3.4 3.4 0 1 0 6.7 0a3.4 3.4 0 1 0-6.7 0zM113.4 67.6a3.4 3.4 0 1 0 6.7 0a3.4 3.4 0 1 0-6.7 0zM104.6 58.8a3.4 3.4 0 1 0 6.7 0a3.4 3.4 0 1 0-6.7 0zM122.2 58.8a3.4 3.4 0 1 0 6.7 0a3.4 3.4 0 1 0-6.7 0z" }, // a gamepad
+  screen: { lines: "M37 56h86a9 9 0 0 1 9 9v34a9 9 0 0 1-9 9h-86a9 9 0 0 1-9-9v-34a9 9 0 0 1 9-9zM46 84h68M86.5 84a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0z", accent: "M72 30a8 8 0 1 0 16 0a8 8 0 1 0-16 0zM93 30L98 30M89.2 39.2L92.7 42.7M80 43L80 48M70.8 39.2L67.3 42.7M67 30L62 30M70.8 20.8L67.3 17.3M80 17L80 12M89.2 20.8L92.7 17.3" }, // a sun over a screen
+  sound: { lines: "M44 48h12l20-17v58l-20-17H44a4 4 0 0 1-4-4V52a4 4 0 0 1 4-4z", accent: "M90.3 49.7A16 16 0 0 1 90.3 70.3M101 40.7A30 30 0 0 1 101 79.3M111.7 31.7A44 44 0 0 1 111.7 88.3" }, // a speaker and its waves
+  battery: { lines: "M33 38h82a11 11 0 0 1 11 11v26a11 11 0 0 1-11 11h-82a11 11 0 0 1-11-11v-26a11 11 0 0 1 11-11zM126 52h3a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5h-3M38 52v20M50 52v20M62 52v20M74 52v20", accent: "M104 42l-14 22h12l-6 18 16-24h-12l6-16z" }, // a battery and a bolt
+  storage: { lines: "M36 24h28l12 12v62a5 5 0 0 1-5 5H36a5 5 0 0 1-5-5V29a5 5 0 0 1 5-5zM41 31v10M48 31v10M55 31v10M62 31v10M42 88h22M97 30h32a9 9 0 0 1 9 9v56a9 9 0 0 1-9 9h-32a9 9 0 0 1-9-9v-56a9 9 0 0 1 9-9zM110 60a3 3 0 1 0 6 0a3 3 0 1 0-6 0zM128 92l-11-21M97 96h.01", accent: "M96 60a17 17 0 1 0 34 0a17 17 0 1 0-34 0z" }, // an SD card and a drive
+  time: { lines: "M28 34h40a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8h-40a8 8 0 0 1-8-8v-44a8 8 0 0 1 8-8zM20 50h56M34 28v12M62 28v12M31 62h.01M41 62h.01M51 62h.01M61 62h.01M31 72h.01M41 72h.01M51 72h.01M61 72h.01M31 82h.01M41 82h.01M51 82h.01M61 82h.01M81 62a29 29 0 1 0 58 0a29 29 0 1 0-58 0zM134 62L130 62M110 86L110 82M86 62L90 62M110 38L110 42", accent: "M110 46v16l10 7" }, // a calendar and a clock
+  theme: { lines: "M72 18c-30 0-52 20-52 44 0 22 18 40 42 40 9 0 12-6 8-12-4-6 0-12 7-12h13c18 0 30-9 30-24 0-20-21-36-48-36zM40.5 52a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0zM56.5 36a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0zM80.5 34a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0zM38.5 76a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0zM152 18l-30 40", accent: "M122 58c-6-1-12 3-13 9-1 5-3 9-8 11 9 4 22 1 26-9 1-4-1-9-5-11z" }, // a palette and a brush
+  art: { lines: "M41 42h40a7 7 0 0 1 7 7v56a7 7 0 0 1-7 7h-40a7 7 0 0 1-7-7v-56a7 7 0 0 1 7-7zM48 42v-5a7 7 0 0 1 7-7h40a7 7 0 0 1 7 7v58a7 7 0 0 1-7 7h-7M62 30v-5a7 7 0 0 1 7-7h40a7 7 0 0 1 7 7v58a7 7 0 0 1-7 7h-7M34 54h54", accent: "M46 68a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM42 100l12-14 8 8 8-9 12 15" }, // stacked box covers
+  widgets: { lines: "M36 20h34a12 12 0 0 1 12 12v56a12 12 0 0 1-12 12h-34a12 12 0 0 1-12-12v-56a12 12 0 0 1 12-12zM36 50a17 17 0 1 0 34 0a17 17 0 1 0-34 0zM40 84h26M100 20h28a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10h-28a10 10 0 0 1-10-10v-16a10 10 0 0 1 10-10zM104 46h20a6 6 0 0 0 0-12 9 9 0 0 0-17-2 7 7 0 0 0-3 14zM100 64h28a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10h-28a10 10 0 0 1-10-10v-16a10 10 0 0 1 10-10zM102 90v-8M112 90v-14M122 90v-10", accent: "M53 40v10l7 5" }, // three widget tiles
+  games: { lines: "M24 52V22a5 5 0 0 1 5-5h22l7 7h68a5 5 0 0 1 5 5v23M18 52h124l-9 46a6 6 0 0 1-6 5H33a6 6 0 0 1-6-5zM40 52V34a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v18M47 37h16", accent: "M82 52V38a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v14M89 41h18" }, // a folder with cartridges
+  bottom: { lines: "M45 8h70a9 9 0 0 1 9 9v32a9 9 0 0 1-9 9h-70a9 9 0 0 1-9-9v-32a9 9 0 0 1 9-9zM47 15h66a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3h-66a3 3 0 0 1-3-3v-30a3 3 0 0 1 3-3zM40 63h80a10 10 0 0 1 10 10v28a10 10 0 0 1-10 10h-80a10 10 0 0 1-10-10v-28a10 10 0 0 1 10-10zM39 78a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM44 90v10M39 95h10M111 78a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM116 95h.01", accent: "M61 69h38a3 3 0 0 1 3 3v28a3 3 0 0 1-3 3h-38a3 3 0 0 1-3-3v-28a3 3 0 0 1 3-3zM84 88a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM79.5 84.9A9 9 0 0 1 96.5 84.9" }, // the two screens, the lower one highlighted
+  ra: { lines: "M56 22h48v22a24 24 0 0 1-48 0zM56 28H47a10 10 0 0 0 10.5 16M104 28h9a10 10 0 0 1-10.5 16M80 68v12M68 80h24a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4h-24a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4zM56 104h48M30 27Q31.5 32.5 37 34Q31.5 35.5 30 41Q28.5 35.5 23 34Q28.5 32.5 30 27zM130 52Q131.3 56.7 136 58Q131.3 59.3 130 64Q128.7 59.3 124 58Q128.7 56.7 130 52zM36 74h.01M124 22h.01", accent: "M80 31L82.7 38.3L90.5 38.6L84.4 43.4L86.5 50.9L80 46.6L73.5 50.9L75.6 43.4L69.5 38.6L77.3 38.3z" }, // a trophy with a star
+  report: { lines: "M51 18h58a9 9 0 0 1 9 9v76a9 9 0 0 1-9 9h-58a9 9 0 0 1-9-9v-76a9 9 0 0 1 9-9zM56 46h48M56 60h48M56 74h30M56 92l6 6 12-12", accent: "M68 11h24a6 6 0 0 1 6 6v3a6 6 0 0 1-6 6h-24a6 6 0 0 1-6-6v-3a6 6 0 0 1 6-6z" }, // a clipboard
+  about: { lines: "M31 24h98a11 11 0 0 1 11 11v52a11 11 0 0 1-11 11h-98a11 11 0 0 1-11-11v-52a11 11 0 0 1 11-11zM84 46h40M84 60h32M84 74h36M32 108h96", accent: "M35 61a17 17 0 1 0 34 0a17 17 0 1 0-34 0zM52 57v13M52 52h.01" }, // an info card
+  sounds: { lines: "M64 86V36l50-12v50M64 48l50-12M44 86a10 10 0 1 0 20 0a10 10 0 1 0-20 0zM94 74a10 10 0 1 0 20 0a10 10 0 1 0-20 0z", accent: "M125 27.9A14 14 0 0 1 131.2 44.8M130 19.2A24 24 0 0 1 140.6 48.2" }, // Menu sounds: two notes
+  hints: { lines: "M24 48a24 24 0 1 0 48 0a24 24 0 1 0-48 0zM48 34v14l9 6M95 36h36a13 13 0 0 1 13 13v0a13 13 0 0 1-13 13h-36a13 13 0 0 1-13-13v0a13 13 0 0 1 13-13zM116 49h20M86 82h46M100 94h46M86 106h22", accent: "M87.5 49a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0zM92.5 52.5l2.5-7 2.5 7M93.3 50.5h3.4" }, // Clock, hints & motion: a clock, a button hint and motion lines
+  home: { lines: "M28 60L80 18l52 42M40 50v54h80V50M54 58h10a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-10a4 4 0 0 1-4-4v-8a4 4 0 0 1 4-4zM96 58h10a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-10a4 4 0 0 1-4-4v-8a4 4 0 0 1 4-4zM114 32V20h10v20", accent: "M75 76h10a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5h-10a5 5 0 0 1-5-5v-18a5 5 0 0 1 5-5z" }, // Home app: a house
+  android: { lines: "M79.1 50.4L80.6 55.7L87.8 56.5L87.8 63.5L80.6 64.3L79.1 69.6L76.5 74.4L81 80L76 85L70.4 80.5L65.6 83.1L60.3 84.6L59.5 91.8L52.5 91.8L51.7 84.6L46.4 83.1L41.6 80.5L36 85L31 80L35.5 74.4L32.9 69.6L31.4 64.3L24.2 63.5L24.2 56.5L31.4 55.7L32.9 50.4L35.5 45.6L31 40L36 35L41.6 39.5L46.4 36.9L51.7 35.4L52.5 28.2L59.5 28.2L60.3 35.4L65.6 36.9L70.4 39.5L76 35L81 40L76.5 45.6zM100 36h46M100 60h46M100 84h46M110.5 36a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0zM128.5 60a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0zM102.5 84a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0z", accent: "M46 60a10 10 0 1 0 20 0a10 10 0 1 0-20 0z" }, // Android settings: a gear and sliders
+};
+// ---- end of the generated icons and drawings ----
 function tileIcon(id, size, color, sw = 1.8) { return lineSvg(`<path d="${TILE_ICONS[id] || TILE_ICONS.settings}"/>`, size, color, sw); }
 const SHORTCUT_NAMES = { wifi: "Wi-Fi", bluetooth: "Bluetooth", display: "Display", sound: "Sound", settings: "Android settings" };
 const KIND_NAMES = { app: "App", game: "Game", collection: "Collection", shortcut: "Shortcut", clock: "Clock", lastPlayed: "Last played", week: "This week", achievements: "Recent achievements", random: "Random game", html: "HTML widget", android: "Android widget" };
@@ -2286,6 +2339,7 @@ function popupRowHtml(idx, data, label, button, w, selected, detail, icon) {
   return focusableHtml({ w, h: 44, rad: 14, idx, data, inner, elevated: false, ring: false, grow: false, fill: selected ? `#14${text}` : "#00000000", fillFocused: `#24${text}` });
 }
 function popupHtml() {
+  if (mock.quick) return quickPanelHtml();
   const t = theme, scrim = `background:rgba(0,0,0,${t.colors.background && isDark() ? 0.55 : 0.4})`;
   const titleHtml = (title, sub) => `<div style="padding:0 6px 10px"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${t.type.tileTitleSize + 2}px;color:${css(t.glass.text)}">${esc(title)}</div>${sub ? `<div style="${labelStyle()};color:${css(t.glass.textMuted)}">${esc(sub)}</div>` : ""}</div>`;
   let n = 1000;
@@ -2301,15 +2355,6 @@ function popupHtml() {
   if (mock.menu) {
     const m = mock.menu, rows = m.items.map((it, i) => (it.line ? `<div class="m-line" style="background:rgba(${rgb(t.glass.text)},.12)"></div>` : "") + popupRowHtml(n++, `data-menu="${i}"`, it.label, it.button, 344, false)).join("");
     return `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:380px">${titleHtml(m.title, m.sub)}${rows}</div></div>`;
-  }
-  if (mock.settings) {
-    const cats = SETTINGS_PAGES.map(([id, label]) => popupRowHtml(n++, `data-setcat="${id}"`, label, null, 196, id === mock.settings)).join("");
-    const card = (title, body) => `<div style="background:${css(t.colors.surface)};border-radius:${t.shape.cardRadius}px;padding:16px;margin-bottom:12px"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${t.type.tabSize}px;color:${css(t.colors.text)}">${title}</div><div style="${labelStyle()};margin-top:8px">${body}</div></div>`;
-    const page = { theme: card("Theme", `Active: ${esc(t.name)} (built-in)<br>Make or change a theme in the Design Workbench, export theme.json, then import it here.`) + card("Appearance", "As the theme says · Follow Android · Light · Dark"),
-      sounds: card("Sounds", "Sounds: On. Each sound comes from the theme unless you choose your own file."), art: card("Box art", "Tried in this order: 1. your art folder, 2. libretro thumbnails, 3. SteamGridDB (with your free API key; it fills what the others miss, like Switch and Steam games).") + card("3. SteamGridDB", "Paste your key, then Save and test. It stays on the Thor and only goes to steamgriddb.com."),
-      widgets: card("Your HTML widgets", "Folder: none. Each .html file (or folder with index.html) in it is a widget; they run offline and on their own.") + card("Android widgets", "Add them from the page below Home: Select → Add a tile here… → Android widgets."),
-      ra: card("RetroAchievements", "Your username and Web API key; they stay on this device."), report: card("Report", "Displays, the bottom screen, emulators and the library, to share when something is wrong.") }[mock.settings] || "";
-    return `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:785px;height:412px"><div style="display:flex;align-items:center">${titleHtml("Settings", "")}<span style="margin-left:auto">${hintsHtml([["B", "Close"]])}</span></div><div style="display:flex;gap:14px;flex:1;min-height:0"><div style="display:flex;flex-direction:column;gap:4px;width:196px;flex:none">${cats}</div><div style="flex:1;min-width:0;overflow:hidden">${page}</div></div></div></div>`;
   }
   return "";
 }
@@ -2369,12 +2414,7 @@ function openMenu() {
   mock.savedFocus = key; mock.menu = { title, sub, items }; mock.focus = "menu:0";
   playSound("select"); renderAll();
 }
-function openSettings(keepSaved) {
-  if (!keepSaved && !mock.menu) mock.savedFocus = focusables[focusIdx] ? keyOf(focusables[focusIdx]) : null;
-  mock.menu = null; mock.settings = mock.settings || "theme"; mock.focus = `setcat:${mock.settings}`;
-  playSound("select"); renderAll();
-}
-function closePopups() { mock.menu = null; mock.settings = null; mock.addPicker = null; mock.htmlOpen = null; mock.focus = mock.savedFocus; renderAll(); }
+function closePopups() { mock.menu = null; mock.settings = null; mock.quick = null; mock.text = null; mock.sheet = null; mock.addPicker = null; mock.htmlOpen = null; mock.focus = mock.savedFocus; renderAll(); }
 function shuffleRandom() { const all = allGames(), b = boardState(), others = all.filter((g) => g.key !== b.random); b.random = others[Math.floor(Math.random() * others.length)].key; playSound("select"); }
 function renderDockBottom() {
   const t = theme, c = t.companion, sub = currentSubject();
@@ -2392,7 +2432,8 @@ function renderDockBottom() {
   const now = mock.nowPlaying ? `<div class="status-pill" style="position:absolute;left:14px;top:12px;${glassCss("border-radius:99px;")}font-weight:700;font-size:13px"><span style="color:${css(t.colors.accent)}">● NOW PLAYING</span><span>${esc(mock.nowPlaying.title)}</span></div>` : "";
   const dock = c.dock ? `<div class="dock" style="${glassCss("border-radius:99px;")}">${c.showDrawer ? `<span class="app" style="background:rgba(${rgb(t.glass.text)},0.08)">${drawerGlyph(20, textColor)}</span>` : ""}${DOCK.slice(0, Math.max(0, c.dockApps)).map(([name, col, gl]) => `<span class="app" title="${esc(name)}" style="background:${col}">${dockGlyph(gl, 20)}</span>`).join("")}</div>` : "";
   const hints = c.showHints && sub.kind === "game" && !mock.nowPlaying ? `<div style="position:absolute;left:14px;right:14px;bottom:${c.dock ? 74 : 14}px">${hintsHtml([["A", "Play"], ["Y", "Details"]])}</div>` : "";
-  $("#bottomScreen").innerHTML = `<div class="mock" style="${vars()}"><div class="bg-layer" style="background:${css(t.colors.background)}"></div>${art}${now}${clock}${hints}${dock}${frameGlowHtml()}</div>`;
+  const quickBtn = `<button type="button" data-tw="qp:open" aria-label="Quick settings" style="position:absolute;right:14px;top:56px;width:40px;height:40px;${glassCss("border-radius:99px;")}display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0">${tileIcon("settings", 20, textColor, 2)}</button>`;
+  $("#bottomScreen").innerHTML = `<div class="mock" style="${vars()}"><div class="bg-layer" style="background:${css(t.colors.background)}"></div>${art}${now}${clock}${quickBtn}${hints}${dock}${frameGlowHtml()}</div>`;
 }
 
 /** Cover size inside a system: the theme's, or smaller so that two whole rows and their focus room fit. */
@@ -2448,7 +2489,7 @@ function restoreFocus() {
   else { let i = focusables.findIndex((el) => el.dataset.hero); if (i < 0) i = focusables.findIndex((el) => el.dataset.game); if (i >= 0) target = i; }
   setFocus(target, false, true);
 }
-function keyOf(el) { return el.dataset.tile ? `board:${el.dataset.tile}` : el.dataset.cell ? `cell:${el.dataset.cell}` : el.dataset.addcat ? `addcat:${el.dataset.addcat}` : el.dataset.additem ? `additem:${el.dataset.additem}` : el.dataset.hero ? "hero" : el.dataset.system ? `sys:${el.dataset.system}` : el.dataset.col ? `col:${el.dataset.col}` : el.dataset.menu ? `menu:${el.dataset.menu}` : el.dataset.setcat ? `setcat:${el.dataset.setcat}` : el.dataset.game || el.dataset.app || el.dataset.tab || el.dataset.sys; }
+function keyOf(el) { return el.dataset.sk ? el.dataset.sk : el.dataset.tile ? `board:${el.dataset.tile}` : el.dataset.cell ? `cell:${el.dataset.cell}` : el.dataset.addcat ? `addcat:${el.dataset.addcat}` : el.dataset.additem ? `additem:${el.dataset.additem}` : el.dataset.hero ? "hero" : el.dataset.system ? `sys:${el.dataset.system}` : el.dataset.col ? `col:${el.dataset.col}` : el.dataset.menu ? `menu:${el.dataset.menu}` : el.dataset.setcat ? `setcat:${el.dataset.setcat}` : el.dataset.game || el.dataset.app || el.dataset.tab || el.dataset.sys; }
 function setFocus(i, sound, instant) {
   const prev = focusables[focusIdx];
   focusIdx = i;
@@ -2473,6 +2514,7 @@ function setFocus(i, sound, instant) {
   mock.focusSystem = el.dataset.system || (tile && ["week", "achievements"].includes(tile.kind) ? "all" : null) || (game || app || tile ? null : mock.focusSystem);
   if (game || app || el.dataset.system || !mock.focusGame) { mock.focusGame = game; mock.focusApp = app; }
   scrollIntoView(el, instant);
+  if (mock.settings) stScrollTo(el, instant);
   updateHeroChrome();
   renderBottom();
   placeDockHighlight(instant);
@@ -2654,6 +2696,7 @@ function navigate(dir) {
   setFocus(best, true);
 }
 function activate() {
+  if (mock.settings || mock.quick || mock.sheet) { stClickTop(); return; }
   const el = focusables[focusIdx]; if (!el) return;
   if (el.dataset.menu) { mock.menu.items[Number(el.dataset.menu)].run(); return; }
   if (el.dataset.addcat) { playSound("select"); mock.addPicker.category = el.dataset.addcat; mock.focus = "additem:0"; renderAll(); return; }
@@ -2699,6 +2742,8 @@ function switchSection(id, sound = true) {
   renderAll();
 }
 function press(key) {
+  if (mock.settings || mock.quick || mock.sheet) { stPress(key === "holdA" ? "A" : key === "holdStart" ? "Start" : key); return; }
+  if (key === "holdStart") { if (!mock.menu && !mock.addPicker && !mock.htmlOpen) openQuick(); return; }
   const order = ["games", "apps", "collections"];
   switch (key) {
     case "left": case "right": case "up": case "down": navigate(key); break;
@@ -2789,7 +2834,7 @@ mock.bottomPage = 0;
 mock.dockRise = true; // the dock rises in when Home first opens
 (() => {
   const el = document.getElementById("bottomScreen"); let x0 = null;
-  const go = (i) => { const n = companionSubject() ? companionPages().length : 1; const next = Math.max(0, Math.min(n - 1, i)); if (next !== mock.bottomPage) { mock.bottomPage = next; playSound("tab"); renderBottom(); } };
+  const go = (i) => { const n = companionSubject() ? companionPages().length : 2; const next = Math.max(0, Math.min(n - 1, i)); if (next !== mock.bottomPage) { mock.bottomPage = next; playSound("tab"); renderBottom(); } };
   el.addEventListener("click", (e) => {
     const b = e.target.closest("[data-page]"); if (b) { go(Number(b.dataset.page)); return; }
     if (e.target.closest("[data-range-menu]")) { mock.rangeMenu = !mock.rangeMenu; renderBottom(); return; }
@@ -2834,9 +2879,10 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.target.closest("input, textarea, select")) return;
-  const map = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Enter: "A", Backspace: "B", y: "Y", Y: "Y", x: "X", X: "X", q: "L1", Q: "L1", e: "R1", E: "R1" };
+  const map = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Enter: "A", Backspace: "B", y: "Y", Y: "Y", x: "X", X: "X", q: "L1", Q: "L1", e: "R1", E: "R1", s: "Start", S: "Start" };
   const k = map[e.key];
   if (!k) return;
+  if (k === "Start") { e.preventDefault(); if (e.repeat) return; clearTimeout(holdS.t); holdS.t = setTimeout(() => { holdS.t = null; press("holdStart"); }, Math.max(150, theme.motion.holdMs)); return; }
   // Hold Enter (A) on a tile below Home to pick it up; a short press is A.
   if (k === "A" && e.repeat) { e.preventDefault(); return; }
   if (k === "A" && focusables[focusIdx]?.dataset.tile && !mock.boardEdit && !mock.menu && !mock.settings && !mock.addPicker && !e.target.closest(".review")) {
@@ -2846,7 +2892,8 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest(".review") && k !== "A") return;
   e.preventDefault(); press(k);
 });
-const holdA = { t: null };
+const holdA = { t: null }, holdS = { t: null };
+document.addEventListener("keyup", (e) => { if ((e.key === "s" || e.key === "S") && holdS.t) { clearTimeout(holdS.t); holdS.t = null; press("Start"); } });
 document.addEventListener("keyup", (e) => { if (e.key === "Enter" && holdA.t) { clearTimeout(holdA.t); holdA.t = null; press("A"); } });
 new ResizeObserver(fitScreens).observe($("#device"));
 setInterval(() => { renderBottom(); const c = document.querySelector(".m-clock"); if (c) c.textContent = clockText(); document.querySelectorAll("#topScreen .m-clock-text").forEach((e) => (e.textContent = clockText())); }, 30000);
@@ -2896,6 +2943,983 @@ async function copyTheme(note) {
   try { await navigator.clipboard.writeText(text); toast(note || "Theme JSON copied"); }
   catch (err) { const box = $("#jsonBox"); box.value = text; box.focus(); box.select(); toast("Select-all is ready: copy the theme from the box below."); }
 }
+
+// ---- Settings (0.7.0) mock (generated from the scratch scripts) ----
+// ======================================================================================
+// Settings (0.7.0): full screen on top, its touch twin on the bottom, the quick panel (hold
+// Start), the bottom keyboard and the bottom Quick page. docs/SETTINGS.md is the spec; the values
+// come from a pretend Thor (the same one as PreviewSystemControls). Every look is a proposal.
+// ======================================================================================
+const DEV = {
+  wifi: { on: true, airplane: false, ssid: "Home-5G", bars: 4, mbps: 866, band: "5 GHz", ip: "192.168.1.23", internet: true },
+  networks: [
+    { ssid: "Home-5G", bars: 4, sec: "personal", band: "5 GHz", connected: true },
+    { ssid: "Home-2.4", bars: 3, sec: "personal", band: "2.4 GHz" },
+    { ssid: "Café Guest", bars: 2, sec: "open", band: "2.4 GHz" },
+    { ssid: "NETGEAR-17", bars: 2, sec: "wpa3", band: "5 GHz" },
+    { ssid: "Office", bars: 1, sec: "enterprise", band: "5 GHz" },
+  ],
+  bt: { on: true, searching: false, found: [], paired: [
+    { id: "bt1", name: "8BitDo Ultimate 2", kind: "controller", connected: true, battery: 80 },
+    { id: "bt2", name: "Pixel Buds", kind: "headphones", connected: false }] },
+  FOUND: [{ id: "bt3", name: "Xbox Wireless Controller", kind: "controller" }, { id: "bt4", name: "JBL Flip 6", kind: "speaker" }],
+  screen: { brightness: 62, auto: false, timeout: 120 },
+  volume: 60,
+  power: { percent: 76, charging: true, source: "USB-C charger", temp: 31.5, health: "Good", full: "about 40 min" },
+  storage: [{ name: "Internal storage", total: 512, free: 301 }, { name: "SD card", total: 1024, free: 388 }],
+  controllers: [{ id: "c1", name: "Thor controls", kind: "Built in" }, { id: "c7", name: "8BitDo Ultimate 2", kind: "Bluetooth · 80%" }],
+  access: { nearby: true, write: true }, denied: 0,
+};
+const PREF = { appearance: "theme", hints: true, reduceMotion: false, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {} };
+const ST_CARDS = [
+  { id: "thor", title: "My Thor", grey: "Wi-Fi; Bluetooth; Controllers…", tint: 0, rows: [["wifi", "Wi-Fi", "wifi", "wifi"], ["bluetooth", "Bluetooth", "bluetooth", "bluetooth"], ["controllers", "Controllers", "gamepad", "controllers"], ["screen", "Screen", "display", "screen"], ["sound", "Sound", "sound", "sound"], ["battery", "Battery", "battery", "battery"], ["storage", "Storage", "storage", "storage"], ["time", "Date & time", "clock", "time", true]] },
+  { id: "wiis", title: "Wii-S", grey: "Theme; Clock & hints; Menu sounds…", tint: 1, rows: [["theme", "Theme", "palette", "theme"], ["clock", "Clock, hints & motion", "clock", "hints"], ["sounds", "Menu sounds", "music", "sounds"], ["art", "Box art", "image", "art"], ["widgets", "Widgets", "widget", "widgets"], ["games", "Games folder", "folder", "games"], ["bottom", "Bottom screen", "screens", "bottom"], ["homeapp", "Home app", "home", "home"]] },
+  { id: "help", title: "Accounts & help", grey: "RetroAchievements; Report a problem…", tint: 3, rows: [["ra", "RetroAchievements", "trophy", "ra"], ["report", "Report a problem", "report", "report"], ["about", "About", "info", "about"], ["android", "Android settings", "settings", "android", true]] },
+].map((c) => ({ ...c, rows: c.rows.map(([id, title, icon, art, handsOff]) => ({ id, title, icon, art, handsOff: !!handsOff })) }));
+const SOUND_NAMES = { move: "Move", select: "Select", back: "Back", tab: "Switch tab", launch: "Start a game", error: "Error", bump: "Edge bump" };
+const stCard = (id) => ST_CARDS.find((c) => c.id === id);
+const stRowOf = (id) => { for (const c of ST_CARDS) { const r = c.rows.find((x) => x.id === id); if (r) return [c, r]; } return [null, null]; };
+/** The drawings' colour touch: each card has one of the theme's stat colours (proposal). */
+const stTint = (cardId) => statColor((stCard(cardId) || ST_CARDS[0]).tint);
+mock.stMem = {}; mock.stScroll = {};
+
+// ---- small pieces ----
+function stc() {
+  const t = theme, tx = String(t.glass.text).replace("#", "").slice(-6);
+  return { t, text: css(t.glass.text), muted: css(t.glass.textMuted), hl: `#1F${tx}`, soft: `#0F${tx}`, soft2: `#17${tx}`, line: `rgba(${rgb(t.glass.text)},0.12)`,
+    pill: t.colors.tabActiveFill, pillText: css(t.colors.tabActiveText), body: fontStack(t.type.bodyFont), display: fontStack(t.type.displayFont) };
+}
+const txt = (size, weight, color, extra = "") => `font-family:${fontStack(theme.type.bodyFont)};font-size:${size}px;font-weight:${weight};color:${color};${extra}`;
+function illustration(id, w, h, color, accent, sw = 2.2) {
+  const a = ILLUSTRATIONS[id] || ILLUSTRATIONS.help;
+  return `<svg viewBox="0 0 160 120" width="${w}" height="${h}" fill="none" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block">${a.accent ? `<path d="${a.accent}" stroke="${accent}"/>` : ""}<path d="${a.lines}" stroke="${color}"/></svg>`;
+}
+function statusPillHtml() {
+  const t = theme, textColor = css(t.glass.text);
+  return `<span class="status-pill" style="${glassCss("border-radius:99px;")}font-family:${fontStack(t.type.bodyFont)};font-size:${Math.round(t.type.clockSize * 0.8)}px;font-weight:${t.type.clockWeight}">${DEV.wifi.on && !DEV.wifi.airplane ? WIFI(textColor) : ""}${BATTERY(textColor)}<span>${DEV.power.percent}%</span><span class="m-clock-text">${esc(clockText())}</span></span>`;
+}
+function barsSvg(n, size, color) {
+  const dim = `rgba(${rgb(theme.glass.text)},0.22)`;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" style="flex:none">${[0, 1, 2, 3].map((i) => `<rect x="${3.5 + i * 4.6}" y="${17 - i * 3.6}" width="2.8" height="${3.5 + i * 3.6}" rx="1.2" fill="${i < n ? color : dim}"/>`).join("")}</svg>`;
+}
+const barsText = (n) => ["No signal", "Weak", "Fair", "Good", "Excellent"][n] || "";
+function switchPill(on, c = stc()) {
+  const track = on ? css(c.pill) : `rgba(${rgb(theme.glass.text)},0.2)`, knob = on ? c.pillText : css(theme.glass.fill);
+  return `<span style="width:44px;height:26px;border-radius:13px;background:${track};position:relative;flex:none;display:inline-block;transition:background .15s"><span style="position:absolute;top:3px;left:${on ? 21 : 3}px;width:20px;height:20px;border-radius:10px;background:${knob};box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s"></span></span>`;
+}
+function trackHtml(v, c = stc(), h = 6, knob = 16) {
+  return `<span style="position:relative;flex:1;min-width:40px;height:${knob}px;display:flex;align-items:center"><span style="position:absolute;left:0;right:0;height:${h}px;border-radius:${h}px;background:rgba(${rgb(theme.glass.text)},0.16)"></span><span style="position:absolute;left:0;width:${v}%;height:${h}px;border-radius:${h}px;background:${css(c.pill)}"></span><span style="position:absolute;left:calc(${v}% - ${knob / 2}px);width:${knob}px;height:${knob}px;border-radius:99px;background:${css(theme.glass.fill)};border:2px solid ${css(c.pill)};box-sizing:border-box"></span></span>`;
+}
+const extIcon = (c, s = 14) => `<span style="display:inline-flex;margin-left:6px;opacity:.8" title="Opens Android">${tileIcon("external", s, c.muted, 2)}</span>`;
+const fmtGB = (g) => (g >= 1000 ? `${(g / 1024).toFixed(g % 1024 ? 1 : 0)} TB` : `${g} GB`);
+function clock12() { return PREF.clock === "12"; }
+function stTime() { const d = new Date(); return clock12() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true }) : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); }
+function soundsOn() { return !!$("#previewSound")?.checked; }
+function setSoundsOn(v) { const el = $("#previewSound"); if (el) el.checked = v; }
+function appearanceLabel(v = PREF.appearance) { return { theme: "As the theme says", android: "Follow Android", light: "Light", dark: "Dark" }[v]; }
+function setAppearance(v) { PREF.appearance = v; const el = $("#previewDark"); if (el && (v === "light" || v === "dark")) el.checked = v === "dark"; if (el && v === "theme") el.checked = false; }
+
+// ---- every row's value and detail ----
+function stValue(id) {
+  const d = DEV, w = d.wifi;
+  switch (id) {
+    case "wifi": return w.airplane ? "Airplane mode" : !w.on ? "Off" : w.ssid || "Not connected";
+    case "bluetooth": return d.bt.on ? `On · ${d.bt.paired.filter((p) => p.connected).length} connected` : "Off";
+    case "controllers": return `Thor + ${d.controllers.length - 1}`;
+    case "screen": return `${d.screen.brightness}%`;
+    case "sound": return `${d.volume}%`;
+    case "battery": return `${d.power.percent}%${d.power.charging ? " · Charging" : ""}`;
+    case "storage": return `${d.storage[0].free} GB free`;
+    case "time": return `${stTime()} · ${clock12() ? "12-hour" : "24-hour"}`;
+    case "theme": return `${theme.name} · ${isDark() ? "Dark" : "Light"}`;
+    case "clock": return `Hints ${PREF.hints ? "on" : "off"}${PREF.reduceMotion ? " · Calm" : ""}`;
+    case "sounds": return soundsOn() ? "On" : "Off";
+    case "art": return PREF.art ? `On · ${[PREF.artFolder, PREF.libretro, PREF.sgdb].filter(Boolean).length} sources` : "Off";
+    case "widgets": return PREF.widgets || "No folder";
+    case "games": return "ROMs";
+    case "bottom": return PREF.bottom ? "On" : "Off";
+    case "homeapp": return PREF.homeApp ? "Wii-S" : "Another app";
+    case "ra": return PREF.ra ? PREF.ra.user : "Not signed in";
+    case "about": return "Wii-S 0.7.0";
+    default: return "";
+  }
+}
+const Btn = (k, label, run, o = {}) => ({ k, kind: "button", label, run, ...o });
+const Sw = (k, label, on, set, o = {}) => ({ k, kind: "switch", label, on, set, ...o });
+const Sl = (k, label, value, set, o = {}) => ({ k, kind: "slider", label, value, set, ...o });
+const Ch = (k, label, value, open, o = {}) => ({ k, kind: "choice", label, value, open, ...o });
+const Item = (k, label, value, run, o = {}) => ({ k, kind: "item", label, value, run, ...o });
+const Note = (text) => ({ kind: "note", text });
+function bigBar(frac, label, sub, c) {
+  return `<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><span style="${txt(13, 600, c.text)}">${esc(label)}</span><span style="margin-left:auto;${txt(12, 500, c.muted)}">${esc(sub)}</span></div><div style="height:10px;border-radius:5px;background:rgba(${rgb(theme.glass.text)},0.12);overflow:hidden"><div style="height:100%;width:${Math.round(frac * 100)}%;border-radius:5px;background:${css(c.pill)}"></div></div></div>`;
+}
+function stDetail(id) {
+  const d = DEV, c = stc();
+  switch (id) {
+    case "wifi": {
+      const w = d.wifi, ok = w.on && !w.airplane && w.ssid;
+      return { title: "Wi-Fi", text: ok ? "Choose another network and type its password here; Android saves it." : w.airplane ? "Airplane mode is on. Android's panel turns it off." : !w.on ? "Wi-Fi is off. Android's panel turns it on." : "Not connected. Choose a network.",
+        facts: ok ? [["Network", w.ssid], ["Signal", barsText(w.bars)], ["Speed", `${w.mbps} Mbps · ${w.band}`], ["IP address", w.ip], ["Internet", w.internet ? "Working" : "No internet"]] : [],
+        controls: [Btn("choose", "Choose a network", () => stOpenPage("networks")), Btn("panel", "Wi-Fi on/off…", () => stAndroid("internet"), { ext: true }), Btn("airplane", "Airplane mode…", () => stAndroid("internet"), { ext: true })] };
+    }
+    case "bluetooth": {
+      const b = d.bt;
+      const list = b.on ? `<div style="display:flex;flex-direction:column;gap:6px">${b.paired.map((p) => `<div style="display:flex;align-items:center;gap:10px">${tileIcon(p.kind === "controller" ? "gamepad" : "sound", 18, c.muted)}<span style="${txt(14, 500, c.text)}">${esc(p.name)}</span><span style="margin-left:auto;${txt(12, 500, c.muted)}">${p.connected ? "Connected" : "Not connected"}${p.battery ? ` · ${p.battery}%` : ""}</span></div>`).join("")}</div>` : "";
+      return { title: "Bluetooth", text: b.on ? "Paired devices. Pair a new one here; Android asks you to confirm." : "Bluetooth is off.", extra: list,
+        controls: [Btn("pair", "Pair a device", () => stOpenPage("devices")), b.on ? Btn("off", "Turn off…", () => stAndroid("btScreen"), { ext: true }) : Btn("on", "Turn on", () => stAndroid("btOn"), { ext: true })] };
+    }
+    case "controllers":
+      return { title: "Controllers", text: "Connected controllers. Press A on one to make it rumble.",
+        controls: [...d.controllers.map((k) => Item(`pad:${k.id}`, k.name, mock.stFlash === `pad:${k.id}` ? "This one" : k.kind, () => { mock.stFlash = `pad:${k.id}`; playSound("select"); stGo(); setTimeout(() => { mock.stFlash = null; stGo(); }, 1100); }, { icon: "gamepad" })),
+          Btn("test", "Test buttons and sticks", () => stOpenPage("test")), Btn("ayn", "AYN controller settings…", () => stAndroid("aynPad"), { ext: true })] };
+    case "screen":
+      if (!d.access.write) return { title: "Screen", text: "To change brightness and when the screen turns off, Android needs to let Wii-S “Modify system settings”.",
+        controls: [Btn("allow", "Allow", () => stAndroid("write"), { ext: true }), Note("The bottom screen's own brightness is in AYN's menu (the AYN button).")] };
+      return { title: "Screen", text: "The top screen. Left and Right change the brightness.",
+        controls: [Sl("bright", "Brightness", d.screen.brightness, (v) => (d.screen.brightness = v)), Sw("auto", "Auto-brightness", d.screen.auto, (v) => (d.screen.auto = v)),
+          Ch("timeout", "Screen off after", timeoutLabel(d.screen.timeout), pickFrom("timeout", "Screen off after", [30, 60, 120, 300, 600, 1800].map((s) => ({ id: s, title: timeoutLabel(s) })), d.screen.timeout, (v) => (d.screen.timeout = v))),
+          Note("The bottom screen's own brightness is in AYN's menu (the AYN button).")] };
+    case "sound":
+      return { title: "Sound", text: "Media volume: games, music and videos.",
+        controls: [Sl("vol", "Media volume", d.volume, (v) => (d.volume = v)), Btn("more", "More volume…", () => stAndroid("volume"), { ext: true }), Note("Menu sounds are in Wii-S › Menu sounds.")] };
+    case "battery": {
+      const p = d.power;
+      return { title: "Battery", text: p.charging ? `Charging. Full in ${p.full}.` : "On battery.",
+        extra: `<div style="display:flex;align-items:center;gap:14px"><span style="font-family:${c.display};font-weight:700;font-size:34px;color:${c.text};line-height:1">${p.percent}%</span><div style="flex:1;height:22px;border-radius:7px;border:2px solid ${c.text};padding:2px;box-sizing:border-box"><div style="height:100%;width:${p.percent}%;border-radius:4px;background:${css(stTint("thor"))}"></div></div></div>`,
+        facts: [["Charging", p.charging ? p.source : "No"], ["Temperature", `${p.temp} °C`], ["Health", p.health]],
+        controls: [Btn("saver", "Battery saver…", () => stAndroid("saver"), { ext: true }), Btn("perf", "Performance & fan…", () => stAndroid("perf"), { ext: true })] };
+    }
+    case "storage":
+      return { title: "Storage", text: "What's used on each volume, and Wii-S's own files.",
+        extra: `<div style="display:flex;flex-direction:column;gap:10px">${d.storage.map((v) => bigBar((v.total - v.free) / v.total, v.name, `${fmtGB(v.total - v.free)} used · ${fmtGB(v.free)} free`, c)).join("")}</div>`,
+        facts: [["Box art", PREF.artCache], ["Image cache", "86 MB"]],
+        controls: [Btn("clear", "Clear box art", () => stConfirm("storage.clear", "Clear box art?", "It's fetched again as you need it.", "Clear", () => { PREF.artCache = "0 MB"; })), Btn("manage", "Manage storage…", () => stAndroid("storage"), { ext: true })] };
+    case "time": {
+      const dt = new Date();
+      return { title: "Date & time", text: "Android sets the clock from the network.",
+        extra: `<div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:${c.display};font-weight:700;font-size:34px;color:${c.text};line-height:1">${esc(stTime())}</span><span style="${txt(14, 500, c.muted)}">${esc(dt.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }))}</span></div>`,
+        facts: [["Time zone", "Greenwich Mean Time"]],
+        controls: [Ch("clock", "Wii-S clock", { android: "Follow Android", 12: "12-hour", 24: "24-hour" }[PREF.clock], pickFrom("time.clock", "Wii-S clock", [{ id: "android", title: "Follow Android", sub: "24-hour now", icon: "settings" }, { id: "12", title: "12-hour", sub: "9:41 PM", icon: "clock" }, { id: "24", title: "24-hour", sub: "21:41", icon: "clock" }], PREF.clock, (v) => (PREF.clock = v))),
+          Btn("android", "Date, time & time zone…", () => stAndroid("time"), { ext: true })] };
+    }
+    case "theme":
+      return { title: "Theme", text: "The look of Wii-S. Make one in the Design Workbench and import it here.",
+        facts: [["Active theme", `${theme.name} (built in)`], ["Fonts", `${theme.type.displayFont} · ${theme.type.bodyFont}`]],
+        controls: [Ch("appearance", "Appearance", appearanceLabel(), pickFrom("theme.appearance", "Appearance", [{ id: "theme", title: "As the theme says", sub: `${theme.name}: Follow Android`, icon: "palette" }, { id: "android", title: "Follow Android", sub: "Dark when Android is", icon: "settings" }, { id: "light", title: "Light", sub: "Always light", icon: "display" }, { id: "dark", title: "Dark", sub: "Always dark", icon: "moon" }], PREF.appearance, setAppearance)),
+          Btn("import", "Import a theme file…", () => stAndroid("themeFile")), Btn("builtin", "Use the built-in theme", () => stConfirm("theme.builtin", "Use the built-in theme?", "Your imported theme is removed from this Thor.", "Use built-in", () => {}))] };
+    case "clock":
+      return { title: "Clock, hints & motion", text: "These override the theme on this Thor; the theme file stays as it is.",
+        controls: [Sw("hints", "Button hints", PREF.hints, (v) => (PREF.hints = v)), Sw("motion", "Reduce motion", PREF.reduceMotion, (v) => (PREF.reduceMotion = v)), Sw("date", "Show the date", PREF.showDate, (v) => (PREF.showDate = v))] };
+    case "sounds":
+      return { title: "Menu sounds", text: "The little sounds as you move around. On here wins over a theme that has them off.",
+        controls: [Sw("on", "Menu sounds", soundsOn(), setSoundsOn), Btn("choose", "Choose sounds", () => stOpenPage("events"))] };
+    case "art":
+      return { title: "Box art", text: PREF.art ? "Covers for your games, from your sources in order." : "Off: covers already fetched are hidden too.",
+        facts: [["Status", mock.stFetch || "20 of 22 games have art"]],
+        controls: [Sw("on", "Box art", PREF.art, (v) => (PREF.art = v)), Btn("fetch", "Fetch missing art now", () => { mock.stFetch = "Fetching… 1 of 2"; stGo(); setTimeout(() => { mock.stFetch = "22 of 22 games have art"; stGo(); }, 1400); }), Btn("sources", "Sources", () => stOpenPage("sources"))] };
+    case "widgets":
+      return { title: "Widgets", text: PREF.widgets ? "Your HTML widgets come from this folder." : "Choose a folder with your HTML widgets.",
+        facts: PREF.widgets ? [["Folder", PREF.widgets], ["Widgets", "Night Sky, Pomodoro"]] : [],
+        controls: [Btn("choose", "Choose a folder…", () => stAndroid("folder:widgets")), ...(PREF.widgets ? [Btn("remove", "Remove folder", () => stConfirm("widgets.remove", "Remove the widgets folder?", "Its widgets leave the page below Home. The files stay.", "Remove", () => (PREF.widgets = null)))] : []),
+          Note("HTML widgets: each .html file, or folder with an index.html, is one widget."), Note("Android widgets: below Home, Select › Add a tile here… › Android widgets.")] };
+    case "games":
+      return { title: "Games folder", text: "Where Wii-S finds your games.",
+        facts: [["Folder", PREF.roms], ["Found", mock.stScan || "22 games · 6 systems"]],
+        controls: [Btn("change", "Change folder…", () => stAndroid("folder:roms")), Btn("rescan", "Look for new games", () => { mock.stScan = "Looking…"; stGo(); setTimeout(() => { mock.stScan = "22 games · 6 systems · nothing new"; stGo(); }, 1200); })] };
+    case "bottom":
+      return { title: "Bottom screen", text: "Wii-S on the touch screen. Turning it on also undoes the crash screen's “Top screen only”.",
+        controls: [Sw("show", "Show the bottom screen", PREF.bottom, (v) => (PREF.bottom = v)), Ch("method", "Method", PREF.method === "app" ? "App" : "Window", pickFrom("bottom.method", "Method", [{ id: "window", title: "Window", sub: "Wii-S draws it (recommended)", icon: "screens" }, { id: "app", title: "App", sub: "A separate app on the bottom", icon: "external" }], PREF.method, (v) => (PREF.method = v))),
+          ...(PREF.method === "app" ? [Btn("replace", "Re-place it", () => { playSound("select"); })] : [])] };
+    case "homeapp":
+      return { title: "Home app", text: PREF.homeApp ? "Wii-S is Android's home app: the Home button comes back here." : "Another app is Android's home app.",
+        facts: [["Home app", PREF.homeApp ? "Wii-S" : "Another app"]],
+        controls: PREF.homeApp ? [Note("To use another home app, choose it in Android's settings.")] : [Btn("make", "Make Wii-S the home app", () => stAndroid("home"), { ext: true })] };
+    case "ra":
+      return PREF.ra ? { title: "RetroAchievements", text: "Signed in. Achievements unlock as you play.", facts: [["User", PREF.ra.user], ["Points", "1,240"]],
+        controls: [Btn("signout", "Sign out", () => stConfirm("ra.signout", "Sign out?", "Your username and key are removed from this Thor.", "Sign out", () => (PREF.ra = null)))] }
+        : { title: "RetroAchievements", text: "Sign in with your username and Web API key. They stay on this Thor.",
+          controls: [Btn("signin", "Sign in", () => stText("ra.user", "Username", false, "Next", (u) => stText("ra.key", "Web API key", true, "Save and test", () => { PREF.ra = { user: u || "player1" }; stNote("Signed in"); }))), Btn("key", "Get your key", () => stAndroid("browser:ra"), { ext: true })] };
+    case "report":
+      return { title: "Report a problem", text: "A text file about this Thor and Wii-S, to share when something's wrong.",
+        extra: `<div style="${txt(13, 500, c.muted, "line-height:1.5")}">It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys.</div>`,
+        controls: [Btn("create", "Create the report", () => stOpenPage("report"))] };
+    case "about":
+      return { title: "About", text: "This Thor and Wii-S.", facts: [["Device", "AYN Thor"], ["Android", "13"], ["Security patch", "5 September 2025"], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"], ["Wii-S", "0.7.0"], ["Theme", theme.name]],
+        controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
+    case "android":
+      return { title: "Android settings", text: "Everything else is in Android's settings.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
+  }
+  return { title: id, text: "", controls: [] };
+}
+function timeoutLabel(s) { return s < 60 ? `${s} s` : `${s / 60} min`; }
+const stFocusables = (list) => (list || []).filter((x) => x.kind !== "note" && x.kind !== "label");
+
+// ---- level 3 pages ----
+function stNetworks() { return DEV.networks.slice().sort((a, b) => (b.connected ? 1 : 0) - (a.connected ? 1 : 0) || b.bars - a.bars); }
+function stPage(page) {
+  const d = DEV, c = stc();
+  if (page === "networks") {
+    if (!d.access.nearby) return { title: "Wi-Fi networks", explain: { art: "wifi", text: "To list networks and scan, Android needs two things from Wii-S: “Nearby devices” and your precise location. Android asks in two dialogs. Wii-S uses them only to show this list." }, items: [d.denied >= 2 ? Btn("appsettings", "Open app settings", () => stAndroid("appSettings"), { ext: true }) : Btn("allow", "Allow", () => stAndroid("nearby:wifi"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
+    if (!d.wifi.on || d.wifi.airplane) return { title: "Wi-Fi networks", explain: { art: "wifi", text: d.wifi.airplane ? "Airplane mode is on." : "Wi-Fi is off." }, items: [Btn("panel", "Wi-Fi on/off…", () => stAndroid("internet"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
+    return { title: "Wi-Fi networks", status: mock.stScanning ? "Scanning…" : "Updated just now",
+      items: stNetworks().map((n) => ({ k: `net:${n.ssid}`, kind: "net", net: n, run: () => stJoin(n) })), hints: [["A", "Join"], ["Y", "Scan"], ["B", "Back"]] };
+  }
+  if (page === "devices") {
+    if (!d.access.nearby) return { title: "Bluetooth devices", explain: { art: "bluetooth", text: "To find devices, Android needs Wii-S to have “Nearby devices”." }, items: [Btn("allow", "Allow", () => stAndroid("nearby"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
+    if (!d.bt.on) return { title: "Bluetooth devices", explain: { art: "bluetooth", text: "Bluetooth is off." }, items: [Btn("on", "Turn on", () => stAndroid("btOn"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
+    const items = [{ kind: "label", text: "Paired" }, ...d.bt.paired.map((p) => ({ k: `dev:${p.id}`, kind: "dev", dev: p, run: () => stInfo(`devices.${p.id}`, p.name, [["Kind", { controller: "Controller", headphones: "Headphones", speaker: "Speaker" }[p.kind]], ["Status", p.connected ? "Connected" : "Not connected"], ...(p.battery ? [["Battery", `${p.battery}%`]] : [])], [Btn("android", "Connect, disconnect or forget in Android", () => stAndroid("btScreen"), { ext: true })]) }))];
+    if (d.bt.searching || d.bt.found.length) items.push({ kind: "label", text: d.bt.searching ? "Found nearby · searching…" : "Found nearby" }, ...d.bt.found.map((p) => ({ k: `dev:${p.id}`, kind: "dev", dev: p, found: true, run: () => stAndroid(`pair:${p.id}`) })));
+    return { title: "Bluetooth devices", status: d.bt.searching ? "Searching for 12 s…" : "", items, hints: [["A", "OK"], ["Y", "Search"], ["B", "Back"]] };
+  }
+  if (page === "test") return { title: "Test buttons and sticks", test: true, items: [], hints: [["B", "Hold to leave"]] };
+  if (page === "events") {
+    const ev = Object.keys(SOUND_NAMES);
+    return { title: "Menu sounds", items: ev.map((e) => Item(`ev:${e}`, SOUND_NAMES[e], PREF.sounds[e] || "The theme's", () => playSound(e, true), { icon: "music" })),
+      side: (item) => { const e = (item || `ev:${ev[0]}`).split(":")[1]; return { title: SOUND_NAMES[e], text: PREF.sounds[e] ? `Your file: ${PREF.sounds[e]}` : "The theme's sound. Choose your own file (OGG, MP3 or WAV) to use instead.", controls: [Btn(`play:${e}`, "Play", () => playSound(e, true)), Btn(`file:${e}`, "Use my file…", () => stAndroid(`soundFile:${e}`)), Btn(`theme:${e}`, "Use the theme's sound", () => { delete PREF.sounds[e]; stGo(); })] }; },
+      hints: [["A", "Play"], ["B", "Back"]] };
+  }
+  if (page === "sources") {
+    return { title: "Box art sources", status: "Tried in this order", items: [
+      Item("src:folder", "1  Your art folder", PREF.artFolder || "None", () => stInfo("sources.folder", "Your art folder", [["Folder", PREF.artFolder || "None"]], [Btn("choose", "Choose a folder…", () => stAndroid("folder:art")), ...(PREF.artFolder ? [Btn("remove", "Remove", () => { PREF.artFolder = null; stBack(); })] : [])]), { icon: "folder" }),
+      Sw("src:libretro", "2  libretro thumbnails", PREF.libretro, (v) => (PREF.libretro = v), { icon: "image" }),
+      Item("src:sgdb", "3  SteamGridDB", PREF.sgdb ? "Key saved" : "No key", () => stInfo("sources.sgdb", "SteamGridDB", [["Key", PREF.sgdb ? "Saved · works" : "None"], ["Fills", "Switch and Steam games"]], PREF.sgdb ? [Btn("change", "Change key", () => stSgdbKey()), Btn("remove", "Remove key", () => stConfirm("sources.sgdb.remove", "Remove the key?", "SteamGridDB stops filling missing art.", "Remove", () => (PREF.sgdb = null)))] : [Btn("add", "Add your key", () => stSgdbKey()), Btn("get", "Get a key", () => stAndroid("browser:sgdb"), { ext: true })]), { icon: "image" }),
+    ], hints: [["A", "OK"], ["B", "Back"]] };
+  }
+  if (page === "report") return { title: "Report", report: true, items: [Btn("share", "Share", () => stAndroid("share"), { ext: true }), Btn("save", "Save to Downloads", () => stNote("Saved to Downloads/wii-s-report.txt"), { plain: true })], hints: [["▲▼", "Scroll"], ["A", "OK"], ["B", "Back"]] };
+  return { title: page, items: [] };
+}
+function stSgdbKey() { stText("sources.sgdb.key", "SteamGridDB API key", true, "Save and test", () => { PREF.sgdb = "saved"; stNote("Key works: saved"); }); }
+const REPORT = `Wii-S 0.7.0 report · ${new Date().toISOString().slice(0, 10)}
+Device: AYN Thor · Android 13 (SDK 33)
+Build: Thor_13.0_20251020 · patch 2025-09-05
+Chip: Snapdragon 8 Gen 2 · 16 GB
+
+Displays
+  0  top     1920×1080  833×468 dp  60 Hz
+  4  bottom  1240×1080  538×468 dp  60 Hz
+Bottom screen: on · method Window
+
+Library: SD card › ROMs
+  22 games · 6 systems
+  GBA 3 · GC 3 · N3DS 2 · N64 4 · NDS 6 · PS2 4
+
+Emulators
+  NDS   melonDS 1.0 (installed)
+  N3DS  Azahar 2124 (installed)
+  GC    Dolphin 2412 (installed)
+  PS2   NetherSX2 (installed)
+  N64   RetroArch · mupen64plus
+
+Box art: folder, libretro, SteamGridDB
+  20 of 22 covers · cache 1.2 GB
+
+Recent errors: none in the last 7 days`;
+
+// ---- route changes ----
+function stFocusKey() {
+  const r = mock.settings;
+  if (!r) return null;
+  if (mock.sheet) return `sheet:${mock.sheet.i}`;
+  if (r.popup) return `pop:${r.popup.focus}`;
+  if (r.page) return r.pane === "detail" ? `ctl:${r.ctl}` : `item:${r.item}`;
+  if (r.card) return r.pane === "detail" ? `ctl:${r.ctl}` : `row:${r.row}`;
+  return `card:${r.row || "thor"}`;
+}
+/** After a change: draw both screens, focus where the route says (animated). */
+function stGo() { if (!mock.settings && !mock.quick) { renderAll(); return; } mock.focus = mock.quick ? `q:${mock.quick.focus}` : stFocusKey(); mock.focusSoft = true; renderAll(); }
+function openSettings(keepSaved, route) {
+  if (!keepSaved && !mock.menu) mock.savedFocus = focusables[focusIdx] ? keyOf(focusables[focusIdx]) : null;
+  mock.menu = null; mock.quick = null;
+  mock.settings = route ? { pane: "rows", ...route } : mock.stLast || { card: null, row: "thor", pane: "rows" };
+  playSound("select"); stGo();
+}
+function stClose() { mock.stLast = { ...mock.settings, popup: null, by: "Top" }; mock.text = null; mock.sheet = null; playSound("back"); closePopups(); }
+/** One step back, as SettingsRoute.back(): popup, page, card, landing, closed. */
+function stBack(by) {
+  const r = mock.settings; playSound("back");
+  if (r.popup) { if (r.popup.kind === "text") mock.text = null; r.popup = null; }
+  else if (r.page) { r.page = null; r.item = null; r.pane = r.pagePane || "rows"; r.ctl = r.pageCtl; }
+  else if (r.card) { if (r.pane === "detail" && by !== "Bottom") { r.pane = "rows"; } else { mock.settings = { card: null, row: r.card, pane: "rows" }; } }
+  else { stClose(); return; }
+  if (mock.settings) mock.settings.by = by || "Top";
+  stGo();
+}
+function stOpenCard(id, by) {
+  const card = stCard(id); mock.settings = { card: id, row: mock.stMem[id] || card.rows[0].id, pane: "rows", by: by || "Top" };
+  playSound("select"); stGo();
+}
+function stOpenPage(page, by) {
+  const r = mock.settings; r.pagePane = r.pane; r.pageCtl = r.ctl; r.page = page; r.pane = "list"; r.by = by || r.by || "Top";
+  const p = stPage(page); r.item = (stFocusables(p.items)[0] || {}).k || null;
+  if (page === "devices" && DEV.access.nearby && DEV.bt.on) stDiscover();
+  playSound("select"); stGo();
+}
+function stDiscover() {
+  const b = DEV.bt; b.searching = true; clearTimeout(stDiscover.t1); clearTimeout(stDiscover.t2);
+  stDiscover.t1 = setTimeout(() => { b.found = DEV.FOUND.filter((f) => !b.paired.some((p) => p.id === f.id)); if (mock.settings) stGo(); }, 1500);
+  stDiscover.t2 = setTimeout(() => { b.searching = false; if (mock.settings) stGo(); }, 12000);
+}
+function stChoice(id, title, options, selected, pick) {
+  const r = mock.settings; r.popup = { kind: "choice", id, title, options, selected, pick, focus: String(selected) }; playSound("select"); stGo();
+}
+function stConfirm(id, title, line, action, run) { mock.settings.popup = { kind: "confirm", id, title, line, action, run, focus: "cancel" }; playSound("select"); stGo(); }
+function stInfo(id, title, facts, buttons) { mock.settings.popup = { kind: "info", id, title, facts, buttons, focus: (buttons[0] || {}).k || "ok" }; playSound("select"); stGo(); }
+function stText(id, label, masked, action, done) {
+  mock.text = { id, label, text: "", masked, show: false, action, shift: false, caps: false, symbols: false };
+  mock.settings.popup = { kind: "text", id, done, focus: "field" }; playSound("select"); stGo();
+}
+/** Done on either screen: read the text, clear the entry, act (SharedState.text). */
+function stTextDone() {
+  const r = mock.settings, p = r && r.popup, entry = mock.text; if (!p || p.kind !== "text" || !entry) return;
+  mock.text = null; r.popup = null; playSound("select"); p.done(entry.text); if (mock.settings && !mock.settings.popup && !mock.sheet) stGo();
+}
+function stJoin(n) {
+  if (n.connected) { stInfo(`networks.${n.ssid}`, n.ssid, [["Status", DEV.wifi.internet ? "Connected · internet works" : "Connected"], ["Signal", barsText(n.bars)], ["Speed", `${DEV.wifi.mbps} Mbps · ${n.band}`], ["IP address", DEV.wifi.ip]], [Btn("ok", "OK", () => stBack())]); return; }
+  if (n.sec === "enterprise") { stInfo(`networks.${n.ssid}`, n.ssid, [["Security", "Enterprise (work login)"]], [Btn("setup", "Set up in Android", () => stAndroid("wifiSettings"), { ext: true })]); return; }
+  if (n.sec === "open") { stAndroid(`join:${n.ssid}`); return; }
+  stText(`networks.${n.ssid}`, `Password for ${n.ssid}`, true, "Join", (pw) => stAndroid(`join:${n.ssid}`));
+}
+function stConnect(ssid) {
+  DEV.networks.forEach((x) => (x.connected = x.ssid === ssid));
+  const n = DEV.networks.find((x) => x.ssid === ssid); Object.assign(DEV.wifi, { on: true, ssid, bars: n.bars, band: n.band, mbps: n.band === "5 GHz" ? 866 : 144, ip: "192.168.1.31" });
+}
+function stNote(text) { mock.stToast = text; clearTimeout(stNote.t); stNote.t = setTimeout(() => { mock.stToast = null; if (mock.settings) stGo(); }, 1900); }
+
+// ---- Android's own screens (drawn as Android would; Wii-S only opens them) ----
+function stAndroid(what) {
+  const d = DEV, done = (label = "Done") => ({ label, run: () => {} });
+  const [kind, arg] = what.split(":");
+  const S = {
+    internet: { title: "Internet", panel: true, lines: [["Wi-Fi", d.wifi.on ? "On" : "Off"], ["Airplane mode", d.wifi.airplane ? "On" : "Off"]],
+      buttons: [{ label: d.wifi.on ? "Turn Wi-Fi off" : "Turn Wi-Fi on", run: () => { d.wifi.on = !d.wifi.on; if (d.wifi.on && !d.wifi.ssid) stConnect("Home-5G"); } }, { label: d.wifi.airplane ? "Airplane mode off" : "Airplane mode on", run: () => (d.wifi.airplane = !d.wifi.airplane) }, done()] },
+    wifiSettings: { title: "Wi-Fi", text: "Android's Wi-Fi settings: add the work network there (EAP, certificate).", buttons: [done()] },
+    btScreen: { title: "Bluetooth", text: "Android's Bluetooth settings: turn it off, connect, disconnect or forget devices.", buttons: [{ label: d.bt.on ? "Turn off" : "Turn on", run: () => (d.bt.on = !d.bt.on) }, done()] },
+    btOn: { title: "Wii-S wants to turn on Bluetooth", dialog: true, buttons: [{ label: "Allow", run: () => (d.bt.on = true) }, done("Deny")] },
+    aynPad: { title: "AYN controller settings", text: "AYN's own app: button mapping, stick dead zones, vibration.", buttons: [done()] },
+    write: { title: "Modify system settings", text: "Wii-S · Allow modifying system settings", buttons: [{ label: "Allow", run: () => (d.access.write = true) }, done("Back")] },
+    volume: { title: "Volume", panel: true, lines: [["Media", `${d.volume}%`], ["Call", "70%"], ["Ring", "50%"], ["Alarm", "80%"]], buttons: [done()] },
+    saver: { title: "Battery saver", text: "Android's battery saver settings.", buttons: [done()] },
+    perf: { title: "Performance & fan", text: "AYN's settings: performance mode and fan curve.", buttons: [done()] },
+    storage: { title: "Storage", text: "Android's storage manager.", buttons: [done()] },
+    time: { title: "Date & time", text: "Android's settings: set time automatically, time zone, 24-hour format.", buttons: [done()] },
+    themeFile: { title: "Choose a theme file", text: "Android's file picker: Download › wii-s-theme.json", buttons: [{ label: "Open", run: () => stNote("Imported wii-s-theme.json") }, done("Cancel")] },
+    home: { title: "Set Wii-S as your default home app?", dialog: true, buttons: [{ label: "Set as default", run: () => (PREF.homeApp = true) }, done("Cancel")] },
+    nearby: { title: "Allow Wii-S to find, connect to and determine the relative position of nearby devices?", dialog: true, text: arg === "wifi" ? "1 of 2" : "", buttons: [{ label: "Allow", run: () => { if (arg === "wifi") stAndroid("location"); else d.access.nearby = true; } }, { label: "Don't allow", run: () => (d.denied += 1) }] },
+    location: { title: "Allow Wii-S to access this device's location?", dialog: true, text: "2 of 2 · Precise", buttons: [{ label: "While using the app", run: () => (d.access.nearby = true) }, { label: "Don't allow", run: () => (d.denied += 1) }] },
+    appSettings: { title: "App info · Wii-S", text: "Permissions › Nearby devices and Location (precise)", buttons: [{ label: "Allow", run: () => { d.access.nearby = true; d.denied = 0; } }, done("Back")] },
+    update: { title: "System update", text: "AYN's system update.", buttons: [done()] },
+    android: { title: "Settings", text: "Android's settings.", buttons: [done()] },
+    share: { title: "Share", text: "wii-s-report.txt · Android's share sheet", buttons: [done("Close")] },
+  };
+  let s = S[kind];
+  if (kind === "join") s = { title: `Save this network?`, dialog: true, text: arg, buttons: [{ label: "Save", run: () => { stConnect(arg); if (mock.settings.page === "networks") mock.settings.item = `net:${arg}`; stNote(`Connected to ${arg}`); } }, done("Not now")] };
+  if (kind === "pair") { const f = d.bt.found.find((x) => x.id === arg); s = { title: `Pair with ${f ? f.name : "device"}?`, dialog: true, text: "Bluetooth pairing request", buttons: [{ label: "Pair", run: () => { if (!f) return; d.bt.found = d.bt.found.filter((x) => x !== f); d.bt.paired.push({ ...f, connected: true }); mock.settings.item = `dev:${f.id}`; } }, done("Cancel")] }; }
+  if (kind === "folder") s = { title: "Choose a folder", text: `Android's folder picker · SD card › ${{ widgets: "Widgets", roms: "ROMs", art: "Covers" }[arg]}`, buttons: [{ label: "Use this folder", run: () => { if (arg === "widgets") PREF.widgets = "Widgets"; if (arg === "art") PREF.artFolder = "Covers"; } }, done("Cancel")] };
+  if (kind === "soundFile") s = { title: "Choose a sound", text: "Android's file picker · Music › my-click.ogg", buttons: [{ label: "Open", run: () => (PREF.sounds[arg] = "my-click.ogg") }, done("Cancel")] };
+  if (kind === "browser") s = { title: "Browser", text: arg === "ra" ? "retroachievements.org › Settings › Keys" : "steamgriddb.com › Preferences › API", buttons: [done("Back to Wii-S")] };
+  if (!s) return;
+  mock.sheet = { ...s, i: 0 }; playSound("select"); stGo();
+}
+function sheetPress(key) {
+  const s = mock.sheet, n = s.buttons.length;
+  if (key === "left" || key === "up") { if (s.i > 0) { s.i--; playSound("move"); } else playSound("bump"); }
+  else if (key === "right" || key === "down") { if (s.i < n - 1) { s.i++; playSound("move"); } else playSound("bump"); }
+  else if (key === "A") { const b = s.buttons[s.i]; mock.sheet = null; playSound("select"); b.run(); if (mock.settings && mock.settings.popup && mock.settings.popup.kind === "info" && !mock.sheet) mock.settings.popup = null; }
+  else if (key === "B" || key === "Start") { mock.sheet = null; playSound("back"); }
+  else return;
+  stGo();
+}
+
+// ---- buttons ----
+function stCtlList() {
+  const r = mock.settings;
+  if (r.page) { const p = stPage(r.page); return r.pane === "detail" && p.side ? stFocusables(p.side(r.item).controls) : stFocusables(p.items); }
+  return stFocusables(stDetail(r.row).controls);
+}
+function stPress(key) {
+  if (mock.settings && !mock.sheet) mock.settings.by = "Top";
+  if (mock.sheet) { sheetPress(key); return; }
+  if (mock.quick) { quickPress(key); return; }
+  const r = mock.settings;
+  if (key === "Start") { stClose(); return; }
+  if (key === "Select") return;
+  if (r.popup) { popPress(key); return; }
+  if (r.page) { pagePress(key); return; }
+  if (r.card) { cardPress(key); return; }
+  // Landing: Left/Right between the cards, A opens one, B closes.
+  const ids = ST_CARDS.map((c) => c.id), i = Math.max(0, ids.indexOf(r.row));
+  if (key === "left" || key === "right") { const j = i + (key === "left" ? -1 : 1); if (j < 0 || j >= ids.length) { playSound("bump"); return; } r.row = ids[j]; playSound("move"); stGo(); }
+  else if (key === "A") stOpenCard(ids[i]);
+  else if (key === "B") stBack();
+  else if (key === "up" || key === "down") playSound("bump");
+}
+function stMove(list, cur, d) {
+  const i = list.findIndex((x) => x.k === cur), j = i + d;
+  if (i < 0) return list[0] ? list[0].k : null;
+  if (j < 0 || j >= list.length) { playSound("bump"); return cur; }
+  playSound("move"); return list[j].k;
+}
+function stSlide(c, d) {
+  const now = performance.now(); if (stSlide.repeat && now - (stSlide.at || 0) < 115) return; stSlide.at = now;
+  const v = Math.max(0, Math.min(100, c.value + 5 * d)); if (v === c.value) { playSound("bump"); return; }
+  c.set(v); playSound("move"); stGo();
+}
+function stRunCtl(c, by) {
+  if (!c) return;
+  if (c.kind === "switch") { c.set(!c.on); playSound("select"); stGo(); return; }
+  if (c.kind === "choice") { c.open(); return; }
+  if (c.kind === "slider") return;
+  c.run && c.run();
+}
+function cardPress(key) {
+  const r = mock.settings, card = stCard(r.card), rows = card.rows.map((x) => ({ k: x.id }));
+  if (key === "L1" || key === "R1") { const i = ST_CARDS.indexOf(card), j = (i + (key === "L1" ? -1 : 1) + ST_CARDS.length) % ST_CARDS.length; mock.stMem[r.card] = r.row; playSound("tab"); mock.settings = { card: ST_CARDS[j].id, row: mock.stMem[ST_CARDS[j].id] || ST_CARDS[j].rows[0].id, pane: "rows" }; stGo(); return; }
+  if (r.pane !== "detail") {
+    const ctls = stCtlList();
+    if (key === "up" || key === "down") { r.row = stMove(rows, r.row, key === "up" ? -1 : 1); mock.stMem[r.card] = r.row; mock.stScroll[`detail:${r.row}`] = 0; stGo(); }
+    else if (key === "right" || key === "A") { if (!ctls.length) { playSound("bump"); return; } r.pane = "detail"; r.ctl = ctls[0].k; playSound("move"); stGo(); }
+    else if (key === "B") stBack();
+    else if (key === "left") playSound("bump");
+    return;
+  }
+  const ctls = stCtlList(), c = ctls.find((x) => x.k === r.ctl);
+  if (key === "up" || key === "down") { r.ctl = stMove(ctls, r.ctl, key === "up" ? -1 : 1); stGo(); }
+  else if (key === "left") { if (c && c.kind === "slider") stSlide(c, -1); else { r.pane = "rows"; playSound("move"); stGo(); } }
+  else if (key === "right") { if (c && c.kind === "slider") stSlide(c, 1); else playSound("bump"); }
+  else if (key === "A") stRunCtl(c);
+  else if (key === "B") stBack();
+}
+function pagePress(key) {
+  const r = mock.settings, p = stPage(r.page);
+  if (p.test) { stTestPress(key); return; }
+  if (key === "Y") {
+    if (r.page === "networks" && DEV.access.nearby) { mock.stScanning = true; playSound("select"); stGo(); setTimeout(() => { mock.stScanning = false; if (mock.settings) stGo(); }, 1400); return; }
+    if (r.page === "devices" && DEV.access.nearby && DEV.bt.on) { playSound("select"); stDiscover(); stGo(); return; }
+    return;
+  }
+  if (p.report) {
+    if (key === "up" || key === "down") { const y = (mock.stScroll.report || 0) + (key === "up" ? -54 : 54); mock.stScroll.report = Math.max(0, Math.min(mock.stReportMax || 400, y)); playSound("move"); stGo(); return; }
+    if (key === "left" || key === "right") { r.item = stMove(stFocusables(p.items), r.item, key === "left" ? -1 : 1); stGo(); return; }
+  }
+  if (r.pane === "detail" && p.side) {
+    const ctls = stFocusables(p.side(r.item).controls);
+    if (key === "up" || key === "down") { r.ctl = stMove(ctls, r.ctl, key === "up" ? -1 : 1); stGo(); }
+    else if (key === "left" || key === "B") { r.pane = "list"; playSound(key === "B" ? "back" : "move"); stGo(); }
+    else if (key === "A") stRunCtl(ctls.find((x) => x.k === r.ctl));
+    else if (key === "right") playSound("bump");
+    return;
+  }
+  const items = stFocusables(p.items), c = items.find((x) => x.k === r.item);
+  if (key === "up" || key === "down") { r.item = stMove(items, r.item, key === "up" ? -1 : 1); stGo(); }
+  else if (key === "right") { if (p.side) { const ctls = stFocusables(p.side(r.item).controls); r.pane = "detail"; r.ctl = ctls[0].k; playSound("move"); stGo(); } else if (c && c.kind === "slider") stSlide(c, 1); else playSound("bump"); }
+  else if (key === "left") { if (c && c.kind === "slider") stSlide(c, -1); else playSound("bump"); }
+  else if (key === "A") stRunCtl(c);
+  else if (key === "B") stBack();
+}
+function popPress(key) {
+  const r = mock.settings, p = r.popup;
+  const keys = popKeys(p);
+  const horiz = p.kind === "confirm" || (p.kind === "choice" && p.options.length <= 4);
+  const prev = horiz ? "left" : "up", nextK = horiz ? "right" : "down";
+  if (key === prev || key === nextK) { p.focus = stMove(keys.map((k) => ({ k })), p.focus, key === prev ? -1 : 1); stGo(); return; }
+  if (key === "B") { stBack(); return; }
+  if (key !== "A") { if (["up", "down", "left", "right"].includes(key)) playSound("bump"); return; }
+  stPopActivate(p.focus);
+}
+function popKeys(p) {
+  if (p.kind === "choice") return p.options.map((o) => String(o.id));
+  if (p.kind === "confirm") return ["cancel", "action"];
+  if (p.kind === "info") return p.buttons.length ? p.buttons.map((b) => b.k) : ["ok"];
+  if (p.kind === "text") return mock.text && mock.text.masked ? ["field", "show", "action"] : ["field", "action"];
+  return [];
+}
+function stPopActivate(k, by) {
+  const r = mock.settings, p = r.popup; if (!p) return;
+  if (p.kind === "choice") { const o = p.options.find((x) => String(x.id) === String(k)); r.popup = null; playSound("select"); p.pick(o.id); stGo(); return; }
+  if (p.kind === "confirm") { r.popup = null; if (k === "action") { playSound("select"); p.run(); } else playSound("back"); stGo(); return; }
+  if (p.kind === "info") { const b = p.buttons.find((x) => x.k === k); if (!b) { stBack(); return; } if (b.ext || b.k === "ok") r.popup = null; playSound("select"); b.run(); if (!mock.sheet) stGo(); return; }
+  if (p.kind === "text") {
+    if (k === "show") { mock.text.show = !mock.text.show; playSound("select"); stGo(); return; }
+    if (k === "action" || k === "field") { stTextDone(); return; }
+  }
+}
+
+// ---- the controller test ----
+mock.testLit = {};
+function stTestPress(key) {
+  const name = { left: "dleft", right: "dright", up: "dup", down: "ddown" }[key] || key;
+  mock.testLit[name] = performance.now(); playSound("move");
+  if (key in { left: 1, right: 1, up: 1, down: 1 }) mock.testStick = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[key];
+  stGo(); clearTimeout(stTestPress.t); stTestPress.t = setTimeout(() => { mock.testLit = {}; mock.testStick = null; if (mock.settings) stGo(); }, 380);
+}
+function testDiagramHtml(c, w = 600, h = 250) {
+  const lit = (k) => mock.testLit[k] != null, on = css(stTint("thor")), base = c.text;
+  const st = mock.testStick || [0, 0];
+  const s = (k, d) => `<path d="${d}" stroke="${lit(k) ? on : base}" ${lit(k) ? `fill="${on}" fill-opacity=".25"` : ""}/>`;
+  const circ = (k, cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${lit(k) ? on : base}" ${lit(k) ? `fill="${on}" fill-opacity=".3"` : ""}/>`;
+  const label = (x, y, t) => `<text x="${x}" y="${y}" text-anchor="middle" fill="${c.muted}" stroke="none" style="font:600 11px ${c.body}">${t}</text>`;
+  return `<svg viewBox="0 0 600 250" width="${w}" height="${h}" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="The Thor's controls">
+    <rect x="40" y="20" width="520" height="210" rx="34" stroke="${base}"/>
+    <rect x="200" y="44" width="200" height="140" rx="10" stroke="${c.muted}" stroke-dasharray="4 6"/>${label(300, 120, "bottom screen")}
+    ${s("L1", "M70 6h90a8 8 0 0 1 8 8v4H62v-4a8 8 0 0 1 8-8z")}${s("R1", "M440 6h90a8 8 0 0 1 8 8v4H432v-4a8 8 0 0 1 8-8z")}
+    ${label(115, 0, "L1  ·  L2")}${label(485, 0, "R1  ·  R2")}
+    ${circ("stickL", 115, 82, 26)}<circle cx="${115 + st[0] * 12}" cy="${82 + st[1] * 12}" r="9" stroke="${mock.testStick ? on : base}"/>
+    ${s("dup", "M108 132h14v18h-14z")}${s("ddown", "M108 178h14v18h-14z")}${s("dleft", "M86 157h18v14H86z")}${s("dright", "M126 157h18v14h-18z")}
+    ${circ("X", 485, 58, 12)}${circ("B", 485, 110, 12)}${circ("Y", 459, 84, 12)}${circ("A", 511, 84, 12)}
+    ${label(485, 62, "X")}${label(485, 114, "B")}${label(459, 88, "Y")}${label(511, 88, "A")}
+    ${circ("stickR", 485, 168, 26)}<circle cx="485" cy="168" r="9" stroke="${base}"/>
+    ${s("Select", "M244 205h28")}${s("Start", "M328 205h28")}${label(258, 224, "Select")}${label(342, 224, "Start")}
+  </svg>`;
+}
+
+// ---- drawing the top screen ----
+function stFocusHtml({ key, w, h, rad = 14, inner, fill = "#00000000", fillFocused, ring = true, idx = 0, extra = "" }) {
+  return focusableHtml({ w, h, rad, idx, data: `data-sk="${esc(key)}" ${extra}`, inner, elevated: false, ring, grow: false, fill, fillFocused: fillFocused || fill });
+}
+function ctlTopHtml(ctl, key, w, c, first, idx) {
+  if (ctl.kind === "note") return `<div style="${txt(12, 500, c.muted, "line-height:1.45;padding:2px 4px")}">${esc(ctl.text)}</div>`;
+  const label = `<span style="${txt(15, 600, c.text, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(ctl.label)}</span>`;
+  const icon = ctl.icon ? tileIcon(ctl.icon, 20, c.muted) : "";
+  let right = "", fill = c.soft, fg = c.text, h = 48, rad = 14, justify = "flex-start";
+  if (ctl.kind === "switch") right = `<span style="margin-left:auto;display:flex;align-items:center;gap:10px"><span style="${txt(13, 500, c.muted)}">${ctl.on ? "On" : "Off"}</span>${switchPill(ctl.on, c)}</span>`;
+  if (ctl.kind === "choice") right = `<span style="margin-left:auto;display:flex;align-items:center;gap:4px;${txt(13, 500, c.muted)}">${esc(ctl.value)}${tileIcon("chevron", 16, c.muted, 2)}</span>`;
+  if (ctl.kind === "item") right = `<span style="margin-left:auto;${txt(13, 500, ctl.value === "This one" ? css(stTint("thor")) : c.muted, "white-space:nowrap")}">${esc(ctl.value)}</span>`;
+  if (ctl.kind === "slider") return stFocusHtml({ key, w, h, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px;z-index:3">${label}${trackHtml(ctl.value, c)}<span style="${txt(13, 600, c.text, "width:38px;text-align:right")}">${ctl.value}%</span></div>` });
+  if (ctl.kind === "button") {
+    rad = 24; justify = "center";
+    if (first && !ctl.plain) { fill = c.pill; fg = c.pillText; } else fill = c.soft2;
+    const lab = `<span style="${txt(15, 600, fg, "white-space:nowrap")}">${esc(ctl.label)}</span>`;
+    return stFocusHtml({ key, w, h, rad, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 16px;z-index:3">${lab}${ctl.ext ? `<span style="display:inline-flex;margin-left:6px;opacity:.85">${tileIcon("external", 14, fg, 2)}</span>` : ""}</div>` });
+  }
+  return stFocusHtml({ key, w, h, rad, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:${justify};gap:10px;padding:0 16px;z-index:3">${icon}${label}${ctl.ext ? extIcon(c) : ""}${right}</div>` });
+}
+function factsHtml(facts, c, cols = 2) {
+  if (!facts || !facts.length) return "";
+  return `<div style="display:grid;grid-template-columns:repeat(${cols}, minmax(0,1fr));gap:8px 16px">${facts.map(([k, v]) => `<div style="min-width:0"><div style="${txt(11, 500, c.muted)}">${esc(k)}</div><div style="${txt(14, 600, c.text, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(v)}</div></div>`).join("")}</div>`;
+}
+/** A detail pane (top): drawing at the top right, title, explanation, facts, extras, controls. */
+function detailTopHtml(det, art, tint, scrollId, keyPrefix, w, h, c, idx) {
+  const ctlW = w - 40;
+  let firstBtn = true;
+  const ctls = (det.controls || []).map((ctl) => { const f = ctl.kind === "button" && firstBtn; if (ctl.kind === "button") firstBtn = false; return ctlTopHtml(ctl, `${keyPrefix}${ctl.k}`, ctlW, c, f, idx()); });
+  const head = `<div style="display:flex;gap:14px;align-items:flex-start"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:4px"><div style="font-family:${c.display};font-weight:600;font-size:20px;color:${c.text};line-height:1.2">${esc(det.title)}</div><div style="${txt(13, 500, c.muted, "line-height:1.45")}">${esc(det.text || "")}</div></div>${art ? `<div style="flex:none;margin:-4px -4px 0 0">${illustration(art, 128, 96, c.text, css(tint))}</div>` : ""}</div>`;
+  const parts = [head, det.facts && det.facts.length ? factsHtml(det.facts, c) : "", det.extra || "", ...ctls].filter(Boolean).map((x) => `<div class="st-part">${x}</div>`).join("");
+  return `<div style="${glassCss("border-radius:24px;")}width:${w}px;height:${h}px;padding:20px;box-sizing:border-box;flex:none;position:relative">${scrollBox(scrollId, parts, 12)}</div>`;
+}
+/** A clipped column that scrolls to keep the focused control whole (see stScrollTo). */
+const scrollBox = (id, inner, gap) => `<div class="st-scroll" data-scroll="${id}" style="position:relative;height:calc(100% + 12px);margin:-6px;overflow:hidden"><div class="st-inner" style="display:flex;flex-direction:column;gap:${gap}px;padding:6px;transition:transform .22s cubic-bezier(.2,.7,.2,1)">${inner}</div></div>`;
+function renderSettingsTop() {
+  const t = theme, r = mock.settings, c = stc(), pad = t.spacing.screenPadding, W = 833 - 2 * pad, H = 356;
+  let n = 0; const idx = () => n++;
+  let crumb = "Wii-S", title = "Settings", body = "", hints = [["A", "OK"], ["B", "Close"]];
+  if (!r.card) {
+    const cw = 240, ch = 296;
+    body = `<div style="display:flex;gap:16px;justify-content:center;align-items:center;height:100%">${ST_CARDS.map((card) => {
+      const tint = stTint(card.id);
+      const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:12px;z-index:3"><div style="height:152px;border-radius:16px;background:rgba(${rgb(tint)},${isDark() ? 0.16 : 0.1});display:flex;align-items:center;justify-content:center;flex:none">${illustration(card.id, 160, 120, c.text, css(tint))}</div>
+        <div style="padding:14px 8px 0;display:flex;flex-direction:column;gap:6px"><span style="font-family:${c.display};font-weight:600;font-size:18px;color:${c.text}">${esc(card.title)}</span><span style="${txt(13, 500, c.muted, "line-height:1.45")}">${card.grey.split("; ").map((x) => esc(x).replace(/ /g, "&nbsp;")).join("; ")}</span></div></div>${edgeOverlay(24)}`;
+      return focusableHtml({ w: cw, h: ch, rad: 24, idx: idx(), data: `data-sk="card:${card.id}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
+    }).join("")}</div>`;
+  } else {
+    const card = stCard(r.card);
+    crumb = `Settings › ${esc(card.title)}`; title = card.title;
+    if (!r.page) {
+      hints = [["A", "OK"], ["B", "Back"], ["L1/R1", "Card"]];
+      const rows = card.rows.map((row) => {
+        const active = r.pane === "detail" && row.id === r.row, fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted;
+        const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(14, 600, fg, "white-space:nowrap;flex:none")}">${esc(row.title)}</span>${row.handsOff ? `<span style="display:inline-flex;margin-left:-4px;opacity:.8">${tileIcon("external", 13, mu, 2)}</span>` : ""}<span style="margin-left:auto;padding-left:8px;${txt(12, 500, mu, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0")}">${esc(stValue(row.id))}</span></div>`;
+        return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 300, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
+      }).join("");
+      const rowsCol = `<div style="width:300px;height:${H}px;flex:none;position:relative">${scrollBox(`rows:${card.id}`, rows, 4)}</div>`;
+      const [, row] = stRowOf(r.row);
+      body = `<div style="display:flex;gap:16px;height:100%">${rowsCol}${detailTopHtml(stDetail(r.row), row.art, stTint(card.id), `detail:${r.row}`, "ctl:", W - 316, H, c, idx)}</div>`;
+    } else {
+      const p = stPage(r.page), [, row] = stRowOf(r.row);
+      crumb = `Settings › ${esc(card.title)} › ${esc(row.title)}`; title = p.title; hints = p.hints;
+      if (p.status) crumb += ` · ${esc(p.status)}`;
+      if (p.test) {
+        body = `<div style="${glassCss("border-radius:24px;")}height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">${testDiagramHtml(c, 600, 250)}<div style="${txt(13, 500, c.muted)}">Press any button: it lights up. Hold B for 1 second to leave (B is shown, not used).</div></div>`;
+      } else if (p.report) {
+        const btns = p.items.map((b, i) => ctlTopHtml(b, `item:${b.k}`, (W - 12) / 2, c, i === 0, idx())).join("");
+        body = `<div style="display:flex;flex-direction:column;gap:12px;height:100%"><div id="stReport" style="${glassCss("border-radius:24px;")}flex:1;min-height:0;overflow:hidden;padding:16px 20px;box-sizing:border-box"><pre style="margin:0;font:12px/1.55 var(--mono, monospace);color:${c.text};white-space:pre-wrap;transform:translateY(${-(mock.stScroll.report || 0)}px);transition:transform .2s">${esc(REPORT)}</pre></div><div style="display:flex;gap:12px;flex:none">${btns}</div></div>`;
+      } else if (p.explain) {
+        const btns = p.items.map((b, i) => ctlTopHtml(b, `item:${b.k}`, 300, c, i === 0, idx())).join("");
+        body = `<div style="${glassCss("border-radius:24px;")}height:100%;box-sizing:border-box;display:flex;align-items:center;gap:28px;padding:0 48px">${illustration(p.explain.art, 200, 150, c.text, css(stTint(card.id)))}<div style="display:flex;flex-direction:column;gap:16px;max-width:360px"><div style="${txt(15, 500, c.text, "line-height:1.5")}">${esc(p.explain.text)}</div>${btns}</div></div>`;
+      } else {
+        const listW = p.side ? 300 : W;
+        const list = p.items.map((it) => `<div class="st-part">${pageItemTopHtml(it, listW, c, idx, r)}</div>`).join("");
+        const listCol = `<div style="width:${listW}px;height:${H}px;flex:none;position:relative">${scrollBox(`page:${r.page}`, list, 4)}</div>`;
+        body = p.side ? `<div style="display:flex;gap:16px;height:100%">${listCol}${detailTopHtml(p.side(r.item), null, null, `pdetail:${r.page}`, "ctl:", W - 316, H, c, idx)}</div>` : listCol;
+      }
+    }
+  }
+  const header = `<div style="display:flex;align-items:center;height:44px;flex:none;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(12, 500, css(t.colors.textMuted), "white-space:nowrap")}">${crumb}</span><span style="font-family:${c.display};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap">${esc(title)}</span></div><span style="margin-left:auto">${statusPillHtml()}</span></div>`;
+  const footer = `<div class="st-foot" style="height:32px;flex:none;display:flex;align-items:center;justify-content:flex-end">${hintsHtml(hints)}</div>`;
+  const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
+  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(false)}"></div><div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${body}</div>${footer}</div>${toastEl}${stPopupTopHtml(c)}${sheetHtml()}${frameGlowHtml()}</div>`;
+}
+function pageItemTopHtml(it, w, c, idx, r) {
+  if (it.kind === "label") return `<div style="${txt(12, 600, c.muted, "padding:8px 14px 2px;text-transform:none")}">${esc(it.text)}</div>`;
+  if (it.kind === "net") {
+    const n = it.net, sub = [n.connected ? (DEV.wifi.internet ? "Connected" : "Connected · no internet") : { open: "Open", personal: "Secured", wpa3: "Secured (WPA3)", enterprise: "Work login" }[n.sec], n.band].join(" · ");
+    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${barsSvg(n.bars, 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(n.ssid)}</span><span style="${txt(12, 500, n.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:10px">${n.sec !== "open" ? tileIcon("lock", 18, c.muted) : ""}${n.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
+    return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
+  }
+  if (it.kind === "dev") {
+    const p = it.dev, sub = it.found ? "Press A to pair" : p.connected ? `Connected${p.battery ? ` · ${p.battery}%` : ""}` : "Paired";
+    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${it.found ? tileIcon("plus", 20, c.muted) : tileIcon("chevron", 18, c.muted)}</span></div>${edgeOverlay(16)}`;
+    return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
+  }
+  // A row on a page: glass, 52 dp; the side detail's row keeps the darker pill while focus is in it.
+  const active = r.pane === "detail" && it.k === r.item;
+  const fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(theme.colors.tabActiveText)},0.72)` : c.muted;
+  let right = `<span style="margin-left:auto;${txt(13, 500, mu, "white-space:nowrap")}">${esc(it.value || "")}</span>`;
+  if (it.kind === "switch") right = `<span style="margin-left:auto;display:flex;align-items:center;gap:10px"><span style="${txt(13, 500, mu)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>`;
+  if (it.kind === "item" && !r.page.startsWith("events")) right += tileIcon("chevron", 16, mu, 2);
+  if (it.kind === "button") return ctlTopHtml(it, `item:${it.k}`, w, c, false, idx());
+  const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${it.icon ? tileIcon(it.icon, 20, fg) : ""}<span style="${txt(15, 600, fg, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>${active ? "" : edgeOverlay(16)}`;
+  return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: active ? c.pill : glassHex(), fillFocused: active ? c.pill : glassHex() });
+}
+function stPopupTopHtml(c) {
+  const r = mock.settings, p = r && r.popup; if (!p) return "";
+  const t = theme, scrim = `background:rgba(0,0,0,${isDark() ? 0.55 : 0.4})`;
+  const head = (title, sub) => `<div style="padding:0 4px 12px"><div style="font-family:${c.display};font-weight:600;font-size:19px;color:${c.text}">${esc(title)}</div>${sub ? `<div style="${txt(13, 500, c.muted, "margin-top:3px")}">${esc(sub)}</div>` : ""}</div>`;
+  const box = (w, inner) => `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:${w}px;padding:22px">${inner}</div></div>`;
+  let n = 2000; const idx = () => n++;
+  if (p.kind === "choice" && p.options.length <= 4) {
+    const cw = p.options.length === 2 ? 200 : p.options.length === 3 ? 160 : 150, gap = 12;
+    const cards = p.options.map((o) => {
+      const sel = String(o.id) === String(p.selected), foc = String(o.id) === String(p.focus);
+      const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;padding:16px;z-index:3;opacity:${foc ? 1 : 0.55};transition:opacity .15s"><div style="display:flex;align-items:center">${tileIcon(o.icon || "settings", 28, c.text)}${sel ? `<span style="margin-left:auto;width:24px;height:24px;border-radius:12px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center">${tileIcon("check", 16, c.pillText, 2.6)}</span>` : ""}</div><div style="margin-top:auto;${txt(15, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div><div style="${txt(12, 500, c.muted, "line-height:1.35")}">${esc(o.sub || "")}</div></div>${edgeOverlay(20)}`;
+      return focusableHtml({ w: cw, h: 150, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
+    }).join("");
+    return box(p.options.length * cw + (p.options.length - 1) * gap + 44 + 16, `${head(p.title, "The current one is marked.")}<div style="display:flex;gap:${gap}px;padding:8px">${cards}</div>`);
+  }
+  if (p.kind === "choice") {
+    const rows = p.options.map((o) => stFocusHtml({ key: `pop:${o.id}`, w: 336, h: 44, rad: 14, idx: idx(), ring: false, fill: "#00000000", fillFocused: c.hl, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;z-index:3"><span style="${txt(15, String(o.id) === String(p.selected) ? 700 : 600, c.text)}">${esc(o.title)}</span><span style="margin-left:auto">${String(o.id) === String(p.selected) ? tileIcon("check", 20, c.text, 2.2) : ""}</span></div>` })).join("");
+    return box(380, `${head(p.title)}<div style="display:flex;flex-direction:column;gap:2px">${rows}</div>`);
+  }
+  if (p.kind === "confirm") {
+    const b = (k, label, primary) => ctlTopHtml(Btn(k, label), `pop:${k}`, 176, c, primary, idx());
+    return box(420, `${head(p.title, p.line)}<div style="display:flex;gap:12px;padding:6px 4px 2px">${b("cancel", "Cancel", false)}${b("action", p.action, true)}</div>`);
+  }
+  if (p.kind === "info") {
+    const btns = p.buttons.map((bt, i) => ctlTopHtml(bt, `pop:${bt.k}`, 392, c, i === 0, idx())).join("");
+    return box(440, `${head(p.title)}<div style="padding:0 4px 14px">${factsHtml(p.facts, c)}</div><div style="display:flex;flex-direction:column;gap:8px;padding:0 4px">${btns}</div>`);
+  }
+  if (p.kind === "text") {
+    const e = mock.text || { text: "", masked: false };
+    const shown = e.masked && !e.show ? "•".repeat(e.text.length) : esc(e.text);
+    const caret = `<span style="display:inline-block;width:2px;height:20px;background:${c.text};margin-left:1px;vertical-align:middle;animation:stBlink 1s steps(1) infinite"></span>`;
+    const field = stFocusHtml({ key: "pop:field", w: 412, h: 52, rad: 14, idx: idx(), fill: c.soft2, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 16px;z-index:3;${txt(17, 500, c.text, "letter-spacing:.02em;white-space:nowrap;overflow:hidden")}">${shown || `<span style="color:${c.muted};font-size:15px">${e.masked ? "Type it…" : "Type…"}</span>`}${p.focus === "field" ? caret : ""}</div>` });
+    const show = e.masked ? ctlTopHtml(Sw("show", "Show the password", e.show, () => {}), "pop:show", 412, c, false, idx()) : "";
+    const act = ctlTopHtml(Btn("action", e.action), "pop:action", 412, c, true, idx());
+    return box(460, `${head(e.label)}<div style="display:flex;flex-direction:column;gap:10px;padding:0 4px">${field}${show}${act}<div style="${txt(12, 500, c.muted, "text-align:center;padding-top:2px")}">Type on the bottom screen or with Android's keyboard</div></div>`);
+  }
+  return "";
+}
+/** Android's own panel or dialog over Wii-S (Android draws it; Wii-S only opens it). */
+function sheetHtml() {
+  const s = mock.sheet; if (!s) return "";
+  const dark = isDark(), bg = dark ? "#2B2930" : "#F7F2FA", fg = dark ? "#E6E0E9" : "#1D1B20", mu = dark ? "#CAC4D0" : "#49454F", btn = dark ? "#D0BCFF" : "#6750A4", btnFg = dark ? "#381E72" : "#FFFFFF";
+  const font = "font-family:Roboto, system-ui, sans-serif;";
+  const buttons = s.buttons.map((b, i) => `<span data-sk="sheet:${i}" class="focusable" style="${font}display:inline-flex;align-items:center;height:40px;padding:0 20px;border-radius:20px;font-weight:500;font-size:14px;${i === s.i ? `background:${btn};color:${btnFg};outline:3px solid ${css(theme.colors.focusRing)};outline-offset:2px` : `color:${btn}`}">${esc(b.label)}</span>`).join("");
+  const lines = (s.lines || []).map(([k, v]) => `<div style="display:flex;${font}font-size:15px;color:${fg};padding:10px 0;border-top:1px solid ${dark ? "#49454F" : "#E7E0EC"}"><span>${esc(k)}</span><span style="margin-left:auto;color:${mu}">${esc(v)}</span></div>`).join("");
+  const w = s.dialog ? 420 : 560;
+  return `<div class="m-scrim" style="background:rgba(0,0,0,.5);z-index:40;align-items:${s.dialog ? "center" : "flex-end"}"><div class="m-popup" style="background:${bg};border-radius:${s.dialog ? 28 : "28px 28px 0 0"};width:${w}px;padding:22px 24px 18px;box-shadow:0 8px 30px rgba(0,0,0,.35)">
+    <div style="${font}font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:${mu};display:flex;align-items:center;gap:6px">${tileIcon("external", 12, mu, 2.2)}Android · Wii-S only opens this</div>
+    <div style="${font}font-size:${s.dialog ? 20 : 22}px;color:${fg};margin:8px 0 ${s.text || lines ? 8 : 14}px;line-height:1.3">${esc(s.title)}</div>${s.text ? `<div style="${font}font-size:14px;color:${mu};margin-bottom:12px;line-height:1.45">${esc(s.text)}</div>` : ""}${lines ? `<div style="margin-bottom:10px">${lines}</div>` : ""}
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">${buttons}</div></div></div>`;
+}
+/** Keep the focused part of a scrolling column whole, and hide the parts that would be cut. */
+function stScrollTo(el, instant) {
+  document.querySelectorAll("#topScreen .st-scroll").forEach((sc) => {
+    const inner = sc.firstElementChild, id = sc.dataset.scroll, viewH = sc.clientHeight;
+    let y = mock.stScroll[id] || 0;
+    if (el && sc.contains(el)) {
+      const part = el.closest(".st-part") || el, top = relTop(part, inner) - 6, bottom = top + part.offsetHeight + 12;
+      if (top < y) y = top; else if (bottom > y + viewH) y = bottom - viewH;
+    }
+    y = Math.max(0, Math.min(y, inner.scrollHeight - viewH));
+    // Whole rows only: snap to the first row that starts at or after y.
+    if (y > 0 && inner.children.length > 1 && inner.children[0].classList.contains("st-part")) { const q = Array.from(inner.children).find((p) => p.offsetTop - 6 >= y - 0.5); y = q ? q.offsetTop - 6 : y; }
+    mock.stScroll[id] = y;
+    if (instant) { inner.style.transition = "none"; inner.style.transform = `translateY(${-y}px)`; inner.offsetWidth; inner.style.transition = ""; } else inner.style.transform = `translateY(${-y}px)`;
+    for (const p of inner.children) { const a = p.offsetTop, b = a + p.offsetHeight; p.style.visibility = a >= y - 1 && b <= y + viewH + 1 ? "" : "hidden"; }
+  });
+  const rep = document.getElementById("stReport"); if (rep) mock.stReportMax = Math.max(0, rep.querySelector("pre").scrollHeight - rep.clientHeight + 32);
+}
+
+// ---- the quick panel (hold Start on Home) ----
+function openQuick() {
+  mock.savedFocus = focusables[focusIdx] ? keyOf(focusables[focusIdx]) : null;
+  mock.menu = null; mock.quick = { focus: "bright", anim: true }; playSound("select"); stGo();
+}
+function quickItems() {
+  const d = DEV;
+  return [
+    d.access.write ? Sl("bright", "Brightness", d.screen.brightness, (v) => (d.screen.brightness = v), { icon: "display" }) : Item("bright", "Brightness", "Allow…", () => quickOpen({ card: "thor", row: "screen", pane: "rows" }), { icon: "display" }),
+    Sl("vol", "Volume", d.volume, (v) => (d.volume = v), { icon: "sound" }),
+    Item("wifi", "Wi-Fi", stValue("wifi"), () => quickOpen({ card: "thor", row: "wifi", pane: "detail", ctl: "choose" }, "networks"), { icon: "wifi" }),
+    Item("bt", "Bluetooth", stValue("bluetooth"), () => quickOpen({ card: "thor", row: "bluetooth", pane: "detail", ctl: "pair" }, "devices"), { icon: "bluetooth" }),
+    Item("look", "Light or dark", { theme: "As the theme says", light: "Light", dark: "Dark", android: "Follow Android" }[PREF.appearance], () => { const order = ["theme", "light", "dark"], i = order.indexOf(PREF.appearance); setAppearance(order[(i + 1) % 3]); playSound("select"); stGo(); }, { icon: isDark() ? "moon" : "display" }),
+    Sw("sounds", "Menu sounds", soundsOn(), setSoundsOn, { icon: "music" }),
+    Btn("all", "All settings", () => quickOpen(null)),
+  ];
+}
+function quickOpen(route, page) {
+  mock.quick = null;
+  openSettings(true, route || undefined);
+  if (page) stOpenPage(page);
+}
+function quickPress(key) {
+  const q = mock.quick, items = stFocusables(quickItems()), c = items.find((x) => x.k === q.focus);
+  q.anim = false;
+  if (key === "B" || key === "Start") { mock.quick = null; playSound("back"); mock.focus = mock.savedFocus; renderAll(); return; }
+  if (key === "up" || key === "down") { q.focus = stMove(items, q.focus, key === "up" ? -1 : 1); stGo(); return; }
+  if (key === "left" || key === "right") { if (c && c.kind === "slider") stSlide(c, key === "left" ? -1 : 1); else playSound("bump"); return; }
+  if (key === "A") stRunCtl(c);
+}
+function quickPanelHtml() {
+  const q = mock.quick; if (!q) return "";
+  const c = stc(), d = new Date(), items = quickItems();
+  let n = 3000; const idx = () => n++;
+  const rows = items.map((it) => {
+    const key = `q:${it.k}`, w = 288, h = 42;
+    if (it.kind === "slider") return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3">${tileIcon(it.icon, 19, c.text)}${trackHtml(it.value, c, 5, 14)}<span style="${txt(13, 600, c.text, "width:34px;text-align:right")}">${it.value}%</span></div>` });
+    if (it.kind === "button") return `<div style="margin-top:4px">${ctlTopHtml(it, key, w, c, true, idx())}</div>`;
+    const right = it.kind === "switch" ? `<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>` : `<span style="margin-left:auto;display:flex;align-items:center;gap:2px;${txt(12, 500, c.muted, "white-space:nowrap")}">${esc(it.value)}${tileIcon("chevron", 15, c.muted, 2)}</span>`;
+    return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3">${tileIcon(it.icon, 19, c.text)}<span style="${txt(14, 600, c.text, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>` });
+  }).join("");
+  const head = `<div style="display:flex;align-items:flex-end;gap:10px;padding:0 4px 4px"><div style="display:flex;flex-direction:column"><span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:1.05;color:${c.text}">${esc(stTime())}</span><span style="${txt(13, 500, c.muted)}">${esc(d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }))}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:6px;${txt(14, 600, c.text)}">${BATTERY(c.text)}${DEV.power.percent}%</span></div>`;
+  const slide = q.anim && !theme.motion.reduceMotion && $("#previewMotion").checked ? `animation:quickIn ${theme.motion.pageSlideMs}ms cubic-bezier(.2,.8,.2,1) both;` : "";
+  return `<div class="m-scrim" style="background:rgba(0,0,0,.25);justify-content:flex-end;align-items:stretch;padding:16px"><div class="m-popup" style="${glassCss("border-radius:24px;")}width:320px;padding:16px;gap:6px;${slide}">${head}${rows}</div></div>`;
+}
+
+// ---- the bottom screen: Settings' touch twin, the keyboard and the Quick page ----
+const pickFrom = (...a) => Object.assign(() => stChoice(...a), { spec: a });
+function twBtn(tw, label, c, { primary = false, w = null, h = 44, ext = false, small = false } = {}) {
+  const fill = primary ? css(c.pill) : css(c.soft2), fg = primary ? c.pillText : c.text;
+  return `<button type="button" data-tw="${esc(tw)}" style="${w ? `width:${w}px;` : "width:100%;"}height:${h}px;border:0;border-radius:${h / 2}px;background:${fill};${txt(small ? 13 : 15, 600, fg)}display:flex;align-items:center;justify-content:center;gap:6px;flex:none;cursor:pointer;padding:0 14px">${esc(label)}${ext ? tileIcon("external", 13, fg, 2) : ""}</button>`;
+}
+function twSlider(tw, value, c, h = 30) {
+  return `<span data-twslider="${esc(tw)}" style="position:relative;flex:1;min-width:60px;height:${h}px;display:flex;align-items:center;cursor:pointer;touch-action:none"><span style="position:absolute;left:0;right:0;height:8px;border-radius:4px;background:rgba(${rgb(theme.glass.text)},0.16)"></span><span style="position:absolute;left:0;width:${value}%;height:8px;border-radius:4px;background:${css(c.pill)}"></span><span style="position:absolute;left:calc(${value}% - 12px);width:24px;height:24px;border-radius:12px;background:${css(theme.glass.fill)};border:2px solid ${css(c.pill)};box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.2)"></span></span>`;
+}
+/** A detail's controls drawn for fingers: tap the switches, drag the sliders, chips for short choices. */
+function twCtlHtml(ctl, tw, c, first) {
+  if (ctl.kind === "note") return `<div style="${txt(12, 500, c.muted, "line-height:1.4")}">${esc(ctl.text)}</div>`;
+  if (ctl.kind === "button") return twBtn(tw, ctl.label, c, { primary: first && !ctl.plain, ext: ctl.ext });
+  const box = (inner, h = 48) => `<div data-tw="${esc(tw)}" style="min-height:${h}px;border-radius:14px;background:${css(c.soft)};display:flex;align-items:center;gap:10px;padding:0 14px;box-sizing:border-box;cursor:pointer">${inner}</div>`;
+  const label = `<span style="${txt(14, 600, c.text, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0")}">${esc(ctl.label)}</span>`;
+  if (ctl.kind === "switch") return box(`${label}<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${ctl.on ? "On" : "Off"}</span>${switchPill(ctl.on, c)}</span>`);
+  if (ctl.kind === "item") return box(`${ctl.icon ? tileIcon(ctl.icon, 18, c.muted) : ""}${label}<span style="margin-left:auto;${txt(12, 500, ctl.value === "This one" ? css(stTint("thor")) : c.muted, "white-space:nowrap")}">${esc(ctl.value)}</span>`);
+  if (ctl.kind === "slider") return `<div style="border-radius:14px;background:${css(c.soft)};padding:8px 14px 4px;display:flex;flex-direction:column;gap:2px"><div style="display:flex">${label}<span style="margin-left:auto;${txt(13, 600, c.text)}">${ctl.value}%</span></div>${twSlider(tw, ctl.value, c)}</div>`;
+  if (ctl.kind === "choice") {
+    const spec = ctl.open.spec; if (!spec) return box(`${label}<span style="margin-left:auto;${txt(12, 500, c.muted)}">${esc(ctl.value)}</span>`);
+    const [, , options, selected] = spec;
+    if (options.length > 4) return box(`${label}<span style="margin-left:auto;display:flex;align-items:center;gap:2px;${txt(12, 500, c.muted)}">${esc(ctl.value)}${tileIcon("chevron", 15, c.muted, 2)}</span>`);
+    const chips = options.map((o) => { const on = String(o.id) === String(selected); return `<button type="button" data-tw="${esc(`chip:${tw}:${o.id}`)}" style="border:0;height:34px;padding:0 12px;border-radius:17px;cursor:pointer;background:${on ? css(c.pill) : css(c.soft2)};${txt(13, 600, on ? c.pillText : c.text)}">${esc(o.title)}</button>`; }).join("");
+    return `<div style="display:flex;flex-direction:column;gap:6px"><span style="${txt(12, 600, c.muted)}">${esc(ctl.label)}</span><div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div></div>`;
+  }
+  return "";
+}
+function twDetailHtml(det, art, tint, c, scope) {
+  let firstBtn = true;
+  const ctls = (det.controls || []).map((ctl) => { const f = ctl.kind === "button" && firstBtn; if (ctl.kind === "button") firstBtn = false; return twCtlHtml(ctl, `${scope}:${ctl.k}`, c, f); }).join("");
+  return `<div class="tw-scroll" style="${glassCss("border-radius:20px;")}flex:1;min-width:0;height:100%;box-sizing:border-box;padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-family:${c.display};font-weight:600;font-size:17px;color:${c.text};line-height:1.2">${esc(det.title)}</div><div style="${txt(12, 500, c.muted, "line-height:1.4;margin-top:4px")}">${esc(det.text || "")}</div></div>${art ? illustration(art, 72, 54, c.text, css(tint), 2.6) : ""}</div>
+    ${det.facts && det.facts.length ? factsHtml(det.facts, c) : ""}${det.extra || ""}${ctls}</div>`;
+}
+function renderTwin() {
+  const t = theme, r = mock.settings, c = stc(), H = 380;
+  const cur = stFocusKey();
+  let crumb = "Wii-S", title = "Settings", body = "";
+  if (!r.card) {
+    body = `<div style="display:flex;flex-direction:column;gap:10px;height:100%">${ST_CARDS.map((card) => {
+      const tint = stTint(card.id), on = cur === `card:${card.id}`;
+      return `<div data-tw="card:${card.id}" style="${glassCss("border-radius:20px;")}height:110px;display:flex;align-items:center;gap:14px;padding:0 16px 0 10px;cursor:pointer;flex:none;${on ? `box-shadow:0 0 0 3px ${css(t.colors.focusRing)};` : ""}"><div style="width:120px;height:90px;border-radius:14px;background:rgba(${rgb(tint)},${isDark() ? 0.16 : 0.1});display:flex;align-items:center;justify-content:center;flex:none">${illustration(card.id, 112, 84, c.text, css(tint), 2.4)}</div><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-family:${c.display};font-weight:600;font-size:18px;color:${c.text}">${esc(card.title)}</span><span style="${txt(13, 500, c.muted, "line-height:1.4")}">${esc(card.grey)}</span></div><span style="margin-left:auto">${tileIcon("chevron", 20, c.muted, 2)}</span></div>`;
+    }).join("")}</div>`;
+  } else if (!r.page) {
+    const card = stCard(r.card), [, row] = stRowOf(r.row);
+    crumb = "Settings"; title = card.title;
+    const rows = card.rows.map((rw) => {
+      const sel = rw.id === r.row, dark = sel && r.pane === "detail", fg = dark ? c.pillText : c.text;
+      const bg = dark ? css(c.pill) : sel ? css(c.hl) : "transparent";
+      return `<div data-tw="row:${rw.id}" style="height:52px;border-radius:14px;background:${bg};display:flex;align-items:center;gap:9px;padding:0 10px;cursor:pointer;flex:none">${tileIcon(rw.icon, 19, fg)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(13, 600, fg, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(rw.title)}</span><span style="${txt(11, 500, dark ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(stValue(rw.id))}</span></div></div>`;
+    }).join("");
+    body = `<div style="display:flex;gap:10px;height:100%"><div class="tw-scroll" data-twrows="${card.id}" style="width:190px;flex:none;overflow-y:auto;display:flex;flex-direction:column;gap:4px">${rows}</div>${twDetailHtml(stDetail(r.row), row.art, stTint(card.id), c, "ctl")}</div>`;
+  } else {
+    const card = stCard(r.card), [, row] = stRowOf(r.row), p = stPage(r.page);
+    crumb = `${card.title} › ${row.title}`; title = p.title;
+    if (p.test) body = `<div style="${glassCss("border-radius:20px;")}height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px">${testDiagramHtml(c, 490, 204)}<div style="${txt(13, 500, c.muted, "text-align:center")}">Press the Thor's buttons. Tap Done or hold B to leave.</div></div>`;
+    else if (p.report) body = `<div style="display:flex;flex-direction:column;gap:10px;height:100%"><div class="tw-scroll" style="${glassCss("border-radius:20px;")}flex:1;min-height:0;overflow-y:auto;padding:12px 14px"><pre style="margin:0;font:11px/1.5 var(--mono, monospace);color:${c.text};white-space:pre-wrap">${esc(REPORT)}</pre></div><div style="display:flex;gap:10px">${p.items.map((b, i) => `<div style="flex:1">${twBtn(`item:${b.k}`, b.label, c, { primary: i === 0, ext: b.ext })}</div>`).join("")}</div></div>`;
+    else if (p.explain) body = `<div style="${glassCss("border-radius:20px;")}height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 36px;text-align:center">${illustration(p.explain.art, 160, 120, c.text, css(stTint(card.id)))}<div style="${txt(14, 500, c.text, "line-height:1.5")}">${esc(p.explain.text)}</div>${p.items.map((b, i) => twBtn(`item:${b.k}`, b.label, c, { primary: i === 0, ext: b.ext })).join("")}</div>`;
+    else {
+      const rows = p.items.map((it) => twItemHtml(it, c, cur)).join("");
+      const side = p.side ? (() => { const s = p.side(r.item); return `<div style="display:flex;gap:8px;flex:none">${stFocusables(s.controls).map((b, i) => `<div style="flex:1">${twBtn(`ctl:${b.k}`, b.label, c, { primary: i === 0, small: true })}</div>`).join("")}</div>`; })() : "";
+      body = `<div style="display:flex;flex-direction:column;gap:10px;height:100%"><div class="tw-scroll" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px">${rows}</div>${side}</div>`;
+    }
+  }
+  const head = `<div style="height:48px;display:flex;align-items:center;gap:10px;flex:none">
+    <button type="button" data-tw="back" style="${glassCss("border-radius:22px;")}height:44px;padding:0 16px 0 10px;display:flex;align-items:center;gap:2px;cursor:pointer;${txt(15, 600, c.text)}"><span style="display:inline-flex;transform:scaleX(-1)">${tileIcon("chevron", 18, c.text, 2.2)}</span>Back</button>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center"><span style="${txt(11, 500, css(t.colors.textMuted), "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%")}">${esc(crumb)}</span><span style="font-family:${c.display};font-weight:700;font-size:18px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(title)}</span></div>
+    ${twBtn("done", "Done", c, { primary: true, w: 84 })}</div>`;
+  $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:14px 16px 16px;gap:10px">${head}<div style="flex:1;min-height:0;position:relative">${body}</div></div>${twPopupHtml(c)}${frameGlowHtml()}</div>`;
+  // Keep the row the top screen is on in view.
+  const rowsEl = document.querySelector("#bottomScreen [data-twrows]"), sel = rowsEl && rowsEl.querySelector(`[data-tw="row:${r.row}"]`);
+  if (sel) { const top = sel.offsetTop - rowsEl.offsetTop; if (top < rowsEl.scrollTop || top + sel.offsetHeight > rowsEl.scrollTop + rowsEl.clientHeight) rowsEl.scrollTop = Math.max(0, top - 60); }
+}
+function twItemHtml(it, c, cur) {
+  if (it.kind === "label") return `<div style="${txt(12, 600, c.muted, "padding:6px 6px 0")}">${esc(it.text)}</div>`;
+  const on = cur === `item:${it.k}`;
+  const row = (inner) => `<div data-tw="item:${esc(it.k)}" style="${glassCss("border-radius:16px;")}height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;cursor:pointer;box-sizing:border-box;${on ? `box-shadow:inset 0 0 0 2px ${css(theme.colors.focusRing)};` : ""}">${inner}</div>`;
+  if (it.kind === "net") { const n = it.net; return row(`${barsSvg(n.bars, 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(n.ssid)}</span><span style="${txt(12, 500, n.connected ? css(stTint("thor")) : c.muted)}">${esc(n.connected ? "Connected" : { open: "Open", personal: "Secured", wpa3: "Secured (WPA3)", enterprise: "Work login" }[n.sec])} · ${esc(n.band)}</span></div><span style="margin-left:auto;display:flex;gap:8px">${n.sec !== "open" ? tileIcon("lock", 18, c.muted) : ""}${n.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span>`); }
+  if (it.kind === "dev") { const p = it.dev; return row(`${tileIcon(p.kind === "controller" ? "gamepad" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(it.found ? "Tap to pair" : p.connected ? `Connected${p.battery ? ` · ${p.battery}%` : ""}` : "Paired")}</span></div>`); }
+  if (it.kind === "button") return twBtn(`item:${it.k}`, it.label, c, { ext: it.ext });
+  const right = it.kind === "switch" ? `<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>` : `<span style="margin-left:auto;${txt(12, 500, c.muted)}">${esc(it.value || "")}</span>`;
+  return row(`${it.icon ? tileIcon(it.icon, 20, c.text) : ""}<span style="${txt(15, 600, c.text)}">${esc(it.label)}</span>${right}`);
+}
+function twPopupHtml(c) {
+  const p = mock.settings && mock.settings.popup; if (!p || p.kind === "text") return "";
+  const sheet = (title, sub, inner) => `<div style="position:absolute;inset:0;z-index:20;background:rgba(0,0,0,${isDark() ? 0.55 : 0.4});display:flex;align-items:flex-end"><div style="${glassCss("border-radius:24px 24px 0 0;")}width:100%;padding:18px 16px 18px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px"><div><div style="font-family:${c.display};font-weight:600;font-size:18px;color:${c.text}">${esc(title)}</div>${sub ? `<div style="${txt(12, 500, c.muted, "margin-top:2px")}">${esc(sub)}</div>` : ""}</div>${inner}</div></div>`;
+  if (p.kind === "choice") {
+    const many = p.options.length > 4;
+    const opts = p.options.map((o) => { const sel = String(o.id) === String(p.selected); return many
+      ? `<div data-tw="pop:${esc(String(o.id))}" style="height:46px;border-radius:14px;display:flex;align-items:center;padding:0 14px;cursor:pointer;background:${sel ? css(c.hl) : "transparent"};${txt(15, 600, c.text)}">${esc(o.title)}<span style="margin-left:auto">${sel ? tileIcon("check", 20, c.text, 2.2) : ""}</span></div>`
+      : `<div data-tw="pop:${esc(String(o.id))}" style="flex:1;min-width:0;border-radius:16px;padding:12px;cursor:pointer;background:${sel ? css(c.hl) : css(c.soft)};display:flex;flex-direction:column;gap:6px">${tileIcon(o.icon || "settings", 24, c.text)}<span style="${txt(14, 600, c.text, "line-height:1.2")}">${esc(o.title)}</span>${sel ? `<span style="${txt(11, 600, c.muted)}">Current</span>` : ""}</div>`; }).join("");
+    return sheet(p.title, null, many ? `<div style="display:flex;flex-direction:column;gap:2px">${opts}</div>` : `<div style="display:flex;gap:8px">${opts}</div>`);
+  }
+  if (p.kind === "confirm") return sheet(p.title, p.line, `<div style="display:flex;gap:10px"><div style="flex:1">${twBtn("pop:cancel", "Cancel", c)}</div><div style="flex:1">${twBtn("pop:action", p.action, c, { primary: true })}</div></div>`);
+  if (p.kind === "info") return sheet(p.title, null, `${factsHtml(p.facts, c)}${p.buttons.map((b, i) => twBtn(`pop:${b.k}`, b.label, c, { primary: i === 0, ext: b.ext })).join("")}${twBtn("back", "Close", c)}`);
+  return "";
+}
+
+// ---- the keyboard (while a Text popup is open) ----
+const KB_LETTERS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+const KB_SYMBOLS = ["1234567890", "@#$%&-+()/", "*\"':;!?,_", "=\\.<>[]"];
+function renderKeyboard() {
+  const e = mock.text, c = stc(), t = theme, rows = e.symbols ? KB_SYMBOLS : KB_LETTERS;
+  const key = (k, label, w, extra = "") => `<button type="button" data-kb="${esc(k)}" style="${glassCss("border-radius:10px;")}height:46px;${w ? `width:${w}px;flex:none;` : "flex:1;min-width:0;"}padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;${txt(18, 500, c.text)}${extra}">${label}</button>`;
+  const up = e.shift || e.caps;
+  const letter = (ch) => key(ch, esc(up && !e.symbols ? ch.toUpperCase() : ch), 0);
+  const shown = e.masked && !e.show ? "•".repeat(e.text.length) : esc(e.text);
+  const shiftOn = e.caps ? `background:${css(c.pill)};color:${c.pillText};` : e.shift ? `background:${css(c.hl)};` : "";
+  const kb = `<div style="display:flex;flex-direction:column;gap:4px">
+    ${rows.slice(0, 3).map((r, i) => `<div style="display:flex;gap:4px;${i === 2 && !e.symbols ? "padding:0 24px" : ""}">${[...r].map(letter).join("")}</div>`).join("")}
+    <div style="display:flex;gap:4px">${e.symbols ? key("sym", "ABC", 74, txt(14, 600, c.text)) : key("shift", tileIcon("chevron", 20, e.caps ? c.pillText : c.text, 2.2).replace("<svg", '<svg style="transform:rotate(-90deg)"'), 74, shiftOn)}${[...rows[3]].map(letter).join("")}${key("bksp", "⌫", 74)}</div>
+    <div style="display:flex;gap:4px">${key("sym", e.symbols ? "abc" : "?123", 74, txt(14, 600, c.text))}${key("space", `<span style="${txt(13, 500, c.muted)}">space</span>`, 0)}${key("action", esc(e.action), 122, `background:${css(c.pill)};border-color:transparent;${txt(15, 600, c.pillText)}`)}</div></div>`;
+  const top = `<div style="display:flex;align-items:center;gap:10px;height:40px">${`<button type="button" data-kb="cancel" style="${glassCss("border-radius:20px;")}height:38px;padding:0 16px;cursor:pointer;${txt(14, 600, c.text)}">Cancel</button>`}<span style="flex:1;text-align:center;${txt(14, 600, css(t.colors.text))}">${esc(e.label)}</span>${e.masked ? `<button type="button" data-kb="show" style="${glassCss("border-radius:20px;")}height:38px;padding:0 14px;cursor:pointer;${txt(13, 600, c.text)};${e.show ? `background:${css(c.hl)}` : ""}">${e.show ? "Hide" : "Show"}</button>` : `<span style="width:76px"></span>`}</div>`;
+  const field = `<div style="${glassCss("border-radius:14px;")}height:56px;display:flex;align-items:center;padding:0 16px;${txt(20, 500, c.text, "letter-spacing:.03em;white-space:nowrap;overflow:hidden")}">${shown}<span style="display:inline-block;width:2px;height:24px;background:${c.text};margin-left:1px;animation:stBlink 1s steps(1) infinite"></span>${e.text ? "" : `<span style="${txt(15, 500, c.muted, "margin-left:8px")}">Type here</span>`}</div>`;
+  $("#bottomScreen").innerHTML = `<div class="mock" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:14px 12px 12px;gap:10px">${top}${field}<div style="flex:1"></div>${kb}</div>${frameGlowHtml()}</div>`;
+}
+function kbTap(k) {
+  const e = mock.text; if (!e) return;
+  playSound("move");
+  if (k === "cancel") { stBack("Bottom"); return; }
+  if (k === "action") { stTextDone(); return; }
+  if (k === "show") e.show = !e.show;
+  else if (k === "shift") { const now = performance.now(); if (e.caps) { e.caps = false; e.shift = false; } else if (e.shift && now - (e.shiftAt || 0) < 400) { e.caps = true; e.shift = false; } else { e.shift = !e.shift; } e.shiftAt = now; }
+  else if (k === "sym") e.symbols = !e.symbols;
+  else if (k === "bksp") e.text = e.text.slice(0, -1);
+  else if (k === "space") e.text += " ";
+  else { e.text += (e.shift || e.caps) && !e.symbols ? k.toUpperCase() : k; e.shift = false; }
+  stGo();
+}
+
+// ---- the Quick page (the bottom pager's last page) ----
+function quickPageHtml(withClose) {
+  const d = DEV, c = stc();
+  const tile = (tw, icon, name, state, on) => `<div data-tw="${tw}" style="${glassCss("border-radius:18px;")}height:74px;flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:0 14px;cursor:pointer;box-sizing:border-box"><span style="width:42px;height:42px;border-radius:21px;flex:none;display:flex;align-items:center;justify-content:center;background:${on ? css(c.pill) : css(c.soft2)}">${tileIcon(icon, 22, on ? c.pillText : c.text)}</span><div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(name)}</span><span style="${txt(12, 500, c.muted, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(state)}</span></div></div>`;
+  const slider = (tw, icon, name, v) => `<div style="${glassCss("border-radius:16px;")}height:50px;display:flex;align-items:center;gap:12px;padding:0 16px;box-sizing:border-box">${tileIcon(icon, 20, c.text)}<span style="${txt(14, 600, c.text, "width:78px")}">${name}</span>${twSlider(tw, v, c)}<span style="${txt(13, 600, c.text, "width:38px;text-align:right")}">${v}%</span></div>`;
+  const allow = (name) => `<div data-tw="qp:allow" style="${glassCss("border-radius:16px;")}height:50px;display:flex;align-items:center;gap:12px;padding:0 16px;box-sizing:border-box;cursor:pointer">${tileIcon("display", 20, c.text)}<span style="${txt(14, 600, c.text)}">${name}</span><span style="margin-left:auto;${txt(13, 600, c.muted)}">Allow on the top screen</span></div>`;
+  const p = d.power;
+  const battery = `<div style="${glassCss("border-radius:16px;")}height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;box-sizing:border-box">${tileIcon("battery", 22, c.text)}<span style="font-family:${c.display};font-weight:700;font-size:20px;color:${c.text}">${p.percent}%</span><div style="flex:1;height:10px;border-radius:5px;background:rgba(${rgb(theme.glass.text)},0.12);overflow:hidden"><div style="height:100%;width:${p.percent}%;background:${css(stTint("thor"))};border-radius:5px"></div></div><span style="${txt(12, 500, c.muted, "white-space:nowrap")}">${p.charging ? "Charging" : "On battery"} · ${p.temp} °C</span></div>`;
+  const close = withClose ? `<div style="display:flex;align-items:center"><span style="font-family:${c.display};font-weight:700;font-size:18px;color:${css(theme.colors.text)}">Quick settings</span><span style="margin-left:auto">${twBtn("qp:close", "Close", c, { w: 84, h: 38 })}</span></div>` : "";
+  return `<div style="display:flex;flex-direction:column;gap:10px;height:100%">${close}
+    <div style="display:flex;gap:10px">${tile("qp:wifi", "wifi", "Wi-Fi", d.access.nearby ? stValue("wifi") : "Allow on the top screen", d.wifi.on && !d.wifi.airplane)}${tile("qp:bt", "bluetooth", "Bluetooth", stValue("bluetooth"), d.bt.on)}</div>
+    <div style="display:flex;gap:10px">${tile("qp:airplane", "external", "Airplane mode", d.wifi.airplane ? "On · Android's panel" : "Off · Android's panel", d.wifi.airplane)}${tile("qp:sounds", "music", "Menu sounds", soundsOn() ? "On" : "Off", soundsOn())}</div>
+    ${d.access.write ? slider("qp:bright", "display", "Brightness", d.screen.brightness) : allow("Brightness")}${slider("qp:vol", "sound", "Volume", d.volume)}
+    ${battery}<div style="flex:1;min-height:0"></div>${twBtn("qp:all", "All settings", c, { primary: true, h: 46 })}</div>`;
+}
+function quickTap(k) {
+  const d = DEV;
+  if (k === "wifi") { quickOpen({ card: "thor", row: "wifi", pane: "detail", ctl: "choose", by: "Bottom" }, "networks"); return; }
+  if (k === "bt") { quickOpen({ card: "thor", row: "bluetooth", pane: "detail", ctl: "pair", by: "Bottom" }, "devices"); return; }
+  if (k === "airplane") { mock.sheetReturn = mock.focus; stAndroid("internet"); return; }
+  if (k === "sounds") { setSoundsOn(!soundsOn()); playSound("select", true); renderBottom(); return; }
+  if (k === "all") { quickOpen({ card: null, row: "thor", pane: "rows", by: "Bottom" }); return; }
+  if (k === "allow") { quickOpen({ card: "thor", row: "screen", pane: "detail", ctl: "allow", by: "Bottom" }); stAndroid("write"); return; }
+  if (k === "close") { mock.dockQuick = false; renderBottom(); }
+  if (k === "open") { mock.dockQuick = true; playSound("select"); renderBottom(); }
+}
+
+// ---- touch on the bottom screen ----
+function twTap(tw) {
+  const r = mock.settings; if (!r) return;
+  const [kind, ...rest] = tw.split(":"), arg = rest.join(":");
+  if (kind === "back") { stBack("Bottom"); return; }
+  if (kind === "done") { stClose(); return; }
+  if (kind === "card") { stOpenCard(arg, "Bottom"); return; }
+  if (kind === "row") { r.row = arg; r.pane = "rows"; r.by = "Bottom"; mock.stMem[r.card] = arg; mock.stScroll[`detail:${arg}`] = 0; playSound("move"); stGo(); return; }
+  if (kind === "pop") { const p = r.popup; if (!p) return; p.focus = arg; stPopActivate(arg, "Bottom"); return; }
+  if (kind === "chip") { const [, k, opt] = tw.split(":"); const ctl = stFocusables(r.page ? stPage(r.page).items : stDetail(r.row).controls).find((x) => x.k === k); if (!ctl || !ctl.open.spec) return; r.pane = "detail"; r.ctl = k; r.by = "Bottom"; const spec = ctl.open.spec, o = spec[2].find((x) => String(x.id) === opt); playSound("select"); spec[4](o.id); stGo(); return; }
+  if (kind === "item") { const p = stPage(r.page), it = stFocusables(p.items).find((x) => x.k === arg); if (!it) return; r.item = arg; r.pane = "list"; r.by = "Bottom"; stRunCtl(it); if (it.kind !== "switch" && !mock.sheet && !r.popup && mock.settings) { playSound("move"); stGo(); } return; }
+  if (kind === "ctl") {
+    const list = r.page ? stFocusables(stPage(r.page).side(r.item).controls) : stFocusables(stDetail(r.row).controls), ctl = list.find((x) => x.k === arg); if (!ctl) return;
+    r.pane = "detail"; r.ctl = arg; r.by = "Bottom";
+    if (ctl.kind === "slider") { stGo(); return; }
+    stRunCtl(ctl); if (ctl.kind === "item" || ctl.kind === "note") stGo(); return;
+  }
+}
+function sliderTarget(tw) {
+  const [scope, k] = tw.split(":");
+  if (scope === "qp") return { value: k === "bright" ? DEV.screen.brightness : DEV.volume, set: (v) => (k === "bright" ? (DEV.screen.brightness = v) : (DEV.volume = v)) };
+  const r = mock.settings; if (!r) return null;
+  const list = scope === "ctl" ? stFocusables(stDetail(r.row).controls) : [];
+  const c = list.find((x) => x.k === k); if (c && r) { r.pane = "detail"; r.ctl = k; r.by = "Bottom"; }
+  return c || null;
+}
+(() => {
+  const el = document.getElementById("bottomScreen");
+  let drag = null;
+  el.addEventListener("click", (e) => {
+    const kb = e.target.closest("[data-kb]"); if (kb) { e.stopImmediatePropagation(); kbTap(kb.dataset.kb); return; }
+    if (e.target.closest("[data-twslider]")) { e.stopImmediatePropagation(); return; }
+    const tw = e.target.closest("[data-tw]"); if (!tw) return;
+    e.stopImmediatePropagation();
+    if (tw.dataset.tw.startsWith("qp:")) { quickTap(tw.dataset.tw.slice(3)); return; }
+    twTap(tw.dataset.tw);
+  }, true);
+  const setFrom = (x) => { const f = Math.max(0, Math.min(1, (x - drag.left) / drag.width)), target = sliderTarget(drag.tw); if (!target) return; const v = Math.round(f * 100); if (v !== target.value) { target.set(v); if (mock.settings || mock.quick) stGo(); else renderBottom(); } };
+  el.addEventListener("pointerdown", (e) => {
+    const s = e.target.closest("[data-twslider]"); if (!s) return;
+    e.stopImmediatePropagation(); const rc = s.getBoundingClientRect(); drag = { tw: s.dataset.twslider, left: rc.left, width: rc.width };
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
+    setFrom(e.clientX);
+  }, true);
+  el.addEventListener("pointermove", (e) => { if (drag) setFrom(e.clientX); });
+  el.addEventListener("pointerup", (e) => { if (drag) { drag = null; playSound("move"); e.stopImmediatePropagation(); } }, true);
+})();
+
+/** A click or tap on the top screen: point the route at what was clicked, then press A. */
+function stClickTop() {
+  const el = focusables[focusIdx], k = el && keyOf(el); if (!k) return;
+  const [kind, ...rest] = k.split(":"), arg = rest.join(":"), r = mock.settings;
+  if (mock.sheet) { if (kind === "sheet") mock.sheet.i = Number(arg); }
+  else if (mock.quick) { if (kind === "q") mock.quick.focus = arg; }
+  else if (r) {
+    if (kind === "card") r.row = arg;
+    else if (kind === "row") { r.row = arg; r.pane = "rows"; }
+    else if (kind === "ctl") { r.pane = "detail"; r.ctl = arg; }
+    else if (kind === "item") { r.item = arg; r.pane = "list"; }
+    else if (kind === "pop" && r.popup) r.popup.focus = arg;
+  }
+  stPress("A");
+}
+function renderQuickOver() {
+  $("#bottomScreen").innerHTML = `<div class="mock" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:14px 16px 16px">${quickPageHtml(true)}</div>${frameGlowHtml()}</div>`;
+}
+// ---- end of the Settings mock ----
 
 // ======================================================================================
 // Start
