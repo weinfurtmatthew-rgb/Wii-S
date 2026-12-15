@@ -60,7 +60,9 @@ fun WiisRoot(content: @Composable () -> Unit) {
     val resolved = remember(spec, dark) { spec.resolve(dark) }
     val view = LocalView.current
     val feedback = remember(view, spec.haptics) { AppFeedback(graph.sounds, view, spec.haptics) }
-    val images = remember(graph) { GraphImageSource(graph) }
+    // A new source when box art is turned on or off, so every tile loads (or hides) its art again.
+    val artOn by graph.artEnabledFlow.collectAsStateWithLifecycle()
+    val images = remember(graph, artOn) { GraphImageSource(graph) }
     CompositionLocalProvider(LocalImageSource provides images) {
         WiisTheme(spec = resolved, fonts = fonts, feedback = feedback, content = content)
     }

@@ -160,6 +160,21 @@ class AppGraph(val context: Application) {
         _bottomMethod.value = value
     }
 
+    private val _bottomShown by lazy { MutableStateFlow(!CrashLog.bottomScreenPaused(context)) }
+
+    /** Settings › Bottom screen › Show the bottom screen (false also while the crash report's "Top screen only" lasts). */
+    val bottomShown: StateFlow<Boolean> get() = _bottomShown
+
+    /** Shows or hides the bottom screen; showing it also undoes the crash report's "Top screen only". */
+    fun setBottomShown(shown: Boolean, from: Context? = null) {
+        CrashLog.setBottomScreenShown(context, shown)
+        _bottomShown.value = shown
+        if (shown) runCatching { companionPlacer.ensurePlaced(force = true, from = from) }
+    }
+
+    /** Settings' memory for this session: each card's last row, messages, the report. */
+    val settingsSession by lazy { app.wiis.launcher.settings.SettingsSession() }
+
     private val _appearance = MutableStateFlow(prefs.getString("appearance", "theme") ?: "theme")
     val appearance: StateFlow<String> = _appearance.asStateFlow()
 
@@ -170,9 +185,14 @@ class AppGraph(val context: Application) {
 
     // ---- Box art settings (device-level, not part of the theme) ----
 
+    private val _artEnabled by lazy { MutableStateFlow(prefs.getBoolean("art_enabled", true)) }
+
+    /** Box art on or off; off also hides the art already fetched (see GraphImageSource). */
+    val artEnabledFlow: StateFlow<Boolean> get() = _artEnabled
+
     var artEnabled: Boolean
-        get() = prefs.getBoolean("art_enabled", true)
-        set(value) { prefs.edit { putBoolean("art_enabled", value) }; configureArt(art) }
+        get() = _artEnabled.value
+        set(value) { prefs.edit { putBoolean("art_enabled", value) }; _artEnabled.value = value; configureArt(art) }
 
     var artLibretro: Boolean
         get() = prefs.getBoolean("art_libretro", true)
@@ -349,6 +369,11 @@ class SharedState {
     private val _openSystemPage = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val openSystemPage: SharedFlow<String> = _openSystemPage.asSharedFlow()
     fun requestSystemPage(page: String) { _openSystemPage.tryEmit(page) }
+
+    /** Settings › Games folder › Look for new games: the view model rescans the ROM folder. */
+    private val _rescans = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val rescans: SharedFlow<Unit> = _rescans.asSharedFlow()
+    fun requestRescan() { _rescans.tryEmit(Unit) }
 
     /** The bottom screen's app-drawer button asks the top screen to show Apps. */
     private val _openApps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

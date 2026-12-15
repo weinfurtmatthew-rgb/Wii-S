@@ -47,6 +47,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -68,7 +70,7 @@ import app.wiis.designsystem.UiEvent
 import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.wiisBackground
-import app.wiis.launcher.system.SystemScreen
+import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.ui.ActionTile
 import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ClockText
@@ -101,6 +103,20 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
         vm.selectSection(Section.Games)
     }
 
+    // The third section is the new Settings, embedded: it opens when the section shows and closes when it goes.
+    val inSettings = state.section == Section.Collections
+    LaunchedEffect(inSettings) {
+        if (inSettings && state.settings == null) vm.openSettings(null)
+        if (!inSettings && state.settings != null) vm.closeSettings()
+    }
+    // B on Settings' landing page (or the bottom screen's Done) leaves the section.
+    var settingsShown by remember { mutableStateOf(false) }
+    LaunchedEffect(inSettings, state.settings == null) {
+        if (inSettings && state.settings != null) settingsShown = true
+        if (inSettings && state.settings == null && settingsShown) { settingsShown = false; vm.selectSection(Section.Games) }
+        if (!inSettings) settingsShown = false
+    }
+
     val pad = style.spec.spacing.screenPadding.dp
     Box(Modifier.fillMaxSize().wiisBackground(style)) {
         Column(
@@ -112,11 +128,13 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
                 .onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (e.key) {
-                        Key.ButtonL1 -> { feedback.emit(UiEvent.Tab); vm.cycleSection(-1); true }
-                        Key.ButtonR1 -> { feedback.emit(UiEvent.Tab); vm.cycleSection(+1); true }
-                        // These older layouts keep their settings as the third page (the hero layout has the popup).
-                        Key.ButtonStart -> { feedback.emit(UiEvent.Tab); vm.selectSection(Section.Collections); true }
-                        Key.ButtonSelect -> { feedback.emit(UiEvent.Tab); vm.selectSection(if (state.section == Section.Apps) Section.Games else Section.Apps); true }
+                        // Inside a Settings card, L1/R1 are Settings' own (previous and next card).
+                        Key.ButtonL1, Key.ButtonR1 -> if (inSettings && state.settings?.card != null) false else {
+                            feedback.emit(UiEvent.Tab); vm.cycleSection(if (e.key == Key.ButtonL1) -1 else +1); true
+                        }
+                        // These older layouts keep Settings as their third page: Start opens it, and closes it again.
+                        Key.ButtonStart -> { feedback.emit(UiEvent.Tab); vm.selectSection(if (inSettings) Section.Games else Section.Collections); true }
+                        Key.ButtonSelect -> { if (inSettings) true else { feedback.emit(UiEvent.Tab); vm.selectSection(if (state.section == Section.Apps) Section.Games else Section.Apps); true } }
                         else -> false
                     }
                 },
@@ -125,7 +143,7 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
             Spacer(Modifier.height(style.spec.spacing.headerGap.dp))
             SectionContent(state, vm, onPickFolder = onPickFolder, modifier = Modifier.weight(1f))
             state.message?.let { MessageBar(it, Modifier.padding(top = 10.dp)) }
-            HintBar(hintsFor(state.section), Modifier.padding(top = 10.dp))
+            if (!inSettings) HintBar(hintsFor(state.section), Modifier.padding(top = 10.dp))
         }
     }
 
@@ -133,8 +151,8 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
 }
 
 private fun hintsFor(section: Section): List<Pair<String, String>> = when (section) {
-    Section.Games -> listOf("A" to "Play", "Y" to "Emulator", "L1/R1" to "Tabs", "Select" to "Apps", "Start" to "System")
-    Section.Apps -> listOf("A" to "Open", "B" to "Games", "L1/R1" to "Tabs", "Select" to "Games", "Start" to "System")
+    Section.Games -> listOf("A" to "Play", "Y" to "Emulator", "L1/R1" to "Tabs", "Select" to "Apps", "Start" to "Settings")
+    Section.Apps -> listOf("A" to "Open", "B" to "Games", "L1/R1" to "Tabs", "Select" to "Games", "Start" to "Settings")
     Section.Collections -> listOf("A" to "Select", "B" to "Games", "L1/R1" to "Tabs")
 }
 
@@ -160,7 +178,9 @@ private fun SectionContent(state: HomeUiState, vm: HomeViewModel, onPickFolder: 
         when (section) {
             Section.Games -> GamesPane(state, vm, onPickFolder)
             Section.Apps -> AppsPane(state.apps, vm)
-            Section.Collections -> SystemScreen(onPickRomFolder = onPickFolder)
+            Section.Collections -> state.settings?.let { route ->
+                SettingsScreen(route, onClose = { vm.selectSection(Section.Games) }, onPickRomFolder = onPickFolder, embedded = true)
+            }
         }
     }
 }
@@ -232,7 +252,7 @@ private fun GamesPane(state: HomeUiState, vm: HomeViewModel, onPickFolder: () ->
         is LibraryStatus.Scanning -> CenterText("Scanning… ${lib.found} games found")
         LibraryStatus.Ready -> when {
             state.shelves.isEmpty() -> CenterAction(
-                "No games found. The System screen lists the files that were skipped and why.",
+                "No games found. Settings › Report a problem lists the files that were skipped and why.",
                 "Choose another folder",
                 onPickFolder,
             )

@@ -1,0 +1,490 @@
+package app.wiis.launcher.settings.rows
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.TileIcon
+import app.wiis.launcher.BuildConfigInfo
+import app.wiis.launcher.home.HomeViewModel
+import app.wiis.launcher.settings.LocalSettingsHost
+import app.wiis.launcher.settings.SettingsCommand
+import app.wiis.launcher.settings.SettingsPopup
+import app.wiis.launcher.settings.SettingsTree
+import app.wiis.launcher.settings.controls.LocalTouchScreen
+import app.wiis.launcher.settings.controls.SettingButton
+import app.wiis.launcher.settings.controls.SettingFact
+import app.wiis.launcher.settings.controls.SettingSlider
+import app.wiis.launcher.settings.controls.SettingSwitch
+import app.wiis.launcher.settings.folderName
+import app.wiis.launcher.settings.formatBytes
+import app.wiis.launcher.settings.percent
+import app.wiis.launcher.settings.rememberTimeText
+import app.wiis.system.controls.AndroidScreen
+import app.wiis.system.controls.BatteryHealth
+import app.wiis.system.controls.Plug
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.TimeZone
+import kotlin.math.roundToInt
+
+/**
+ * The detail pane of [rowId], the same on both screens (LocalTouchScreen sizes the controls for
+ * fingers on the bottom screen). Things only the top screen can do go through the host's commands.
+ */
+@Composable
+fun RowDetail(rowId: String, modifier: Modifier = Modifier) {
+    val row = SettingsTree.rowById(rowId)?.second ?: return
+    val (explanation, art) = DETAIL_TEXT[rowId] ?: (null to null)
+    DetailPane(row.title, explanation, art ?: rowId, modifier) {
+        when (rowId) {
+            "wifi" -> WifiDetail()
+            "bluetooth" -> BluetoothDetail()
+            "controllers" -> ControllersDetail()
+            "screen" -> ScreenDetail()
+            "sound" -> SoundDetail()
+            "battery" -> BatteryDetail()
+            "storage" -> StorageDetail()
+            "time" -> TimeDetail()
+            "theme" -> ThemeDetail()
+            "clock" -> ClockDetail()
+            "sounds" -> MenuSoundsDetail()
+            "art" -> ArtDetail()
+            "widgets" -> WidgetsDetail()
+            "games" -> GamesDetail()
+            "bottom" -> BottomDetail()
+            "homeapp" -> HomeAppDetail()
+            "ra" -> AchievementsDetail()
+            "report" -> ReportDetail()
+            "about" -> AboutDetail()
+            "android" -> AndroidDetail()
+        }
+        RowMessage(rowId)
+    }
+}
+
+/** Each row's explanation and drawing id. */
+private val DETAIL_TEXT: Map<String, Pair<String, String>> = mapOf(
+    "wifi" to ("Choose a network and type its password here; Android confirms it." to "wifi"),
+    "bluetooth" to ("Controllers, headphones and speakers paired with the Thor." to "bluetooth"),
+    "controllers" to ("A on a controller makes it rumble, to tell which one it is." to "controllers"),
+    "screen" to ("The top screen's brightness and when it turns off." to "screen"),
+    "sound" to ("How loud games, videos and music play." to "sound"),
+    "battery" to ("How much is left and how it's charging." to "battery"),
+    "storage" to ("Space on the Thor and on its SD card." to "storage"),
+    "time" to ("Android sets the time from the network. Wii-S chooses how its clock looks." to "time"),
+    "theme" to ("Colours, fonts and sounds come from the theme. Make one in the Design Workbench." to "theme"),
+    "clock" to ("These win over the theme on this Thor; the theme itself stays as it is." to "theme"),
+    "sounds" to ("The little sounds as you move, choose and go back." to "sound"),
+    "art" to ("Covers for your games, from your own folder and the web." to "art"),
+    "widgets" to ("Your own HTML widgets for the page below Home." to "widgets"),
+    "games" to ("The folder Wii-S looks in for your games." to "games"),
+    "bottom" to ("Game details, stats and achievements on the bottom screen." to "bottom"),
+    "homeapp" to ("Wii-S opens when you press Home once it is Android's home app." to "about"),
+    "ra" to ("Achievements for the highlighted game on the bottom screen." to "ra"),
+    "report" to ("A text report to send when something doesn't work." to "report"),
+    "about" to ("This Thor and this version of Wii-S." to "about"),
+    "android" to ("Everything else is in Android's settings." to "about"),
+)
+
+// ---- My Thor ----------------------------------------------------------------------------------
+
+@Composable
+private fun WifiDetail() {
+    val host = LocalSettingsHost.current
+    val wifi by host.controls.wifi.collectAsStateWithLifecycle()
+    val c = wifi.connection
+    when {
+        wifi.enabled == null -> Note("This device has no Wi-Fi.")
+        wifi.airplane -> Note("Airplane mode is on.")
+        wifi.enabled == false -> Note("Wi-Fi is off. Android turns it on: Wi-Fi on/off… opens its panel over Wii-S.")
+        c == null -> Note("Not connected to a network.")
+        else -> {
+            SettingFact("Network", c.ssid ?: "Name hidden (Android shows it once Wii-S may see Nearby devices and Location)")
+            SettingFact("Signal", signalLabel(c.bars))
+            c.linkMbps?.let { SettingFact("Speed", "$it Mbps" + (c.band?.let { b -> " · ${b.label}" } ?: "")) }
+            c.ip?.let { SettingFact("IP address", it) }
+            SettingFact("Internet", if (c.internet) "Works" else "Not checked yet")
+        }
+    }
+    JoiningLine()
+    if (wifi.enabled == true) SettingButton("Choose a network", onClick = { host.openPage("networks") }, primary = true)
+    SettingButton("Wi-Fi on/off…", onClick = { host.android(AndroidScreen.WifiPanel) }, handsOff = true, primary = wifi.enabled != true)
+    SettingButton("Airplane mode…", onClick = { host.android(AndroidScreen.InternetPanel) }, handsOff = true)
+}
+
+fun signalLabel(bars: Int): String = when (bars.coerceIn(0, 4)) {
+    4 -> "Excellent"
+    3 -> "Good"
+    2 -> "Fair"
+    1 -> "Weak"
+    else -> "Very weak"
+}
+
+@Composable
+private fun BluetoothDetail() {
+    val host = LocalSettingsHost.current
+    val bt by host.controls.bluetooth.collectAsStateWithLifecycle()
+    val access by host.controls.access.collectAsStateWithLifecycle()
+    when {
+        !bt.available -> Note("This device has no Bluetooth.")
+        !bt.on -> Note("Bluetooth is off.")
+        bt.paired.isEmpty() && !access.nearby && !hasPermission(LocalContext.current, "android.permission.BLUETOOTH_CONNECT") -> {
+            Note("Wii-S needs \"Nearby devices\" to list your Bluetooth devices.")
+            SettingButton("Allow", onClick = { host.command(SettingsCommand.AskNearby) }, primary = true)
+        }
+        bt.paired.isEmpty() -> Note("Nothing paired yet.")
+        else -> {
+            SubHeading("Paired")
+            bt.paired.forEach { d ->
+                DeviceLine(kindIcon(d.kind), d.name, listOfNotNull(if (d.connected) "Connected" else null, d.battery?.let { "$it%" }).joinToString(" · ").ifEmpty { "Not connected" })
+            }
+        }
+    }
+    if (bt.available) {
+        if (bt.on) SettingButton("Pair a device", onClick = { host.openPage("devices") }, primary = true)
+        if (bt.on) SettingButton("Turn off…", onClick = { host.android(AndroidScreen.Bluetooth) }, handsOff = true)
+        else SettingButton("Turn on", onClick = { host.command(SettingsCommand.TurnOnBluetooth) }, primary = true, handsOff = true)
+    }
+}
+
+/** An icon, a name and a muted state on one line (a paired device, a controller). */
+@Composable
+fun DeviceLine(icon: String, name: String, state: String) {
+    val style = LocalWiis.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        TileIcon(icon, 18.dp, style.glassText)
+        Spacer(Modifier.width(10.dp))
+        Text(name, style = strong(14, FontWeight.Medium), maxLines = 1, modifier = Modifier.weight(1f))
+        Text(state, style = muted(13), maxLines = 1)
+    }
+}
+
+@Composable
+private fun ControllersDetail() {
+    val host = LocalSettingsHost.current
+    val controllers by host.controls.controllers.collectAsStateWithLifecycle()
+    val rumbled by host.session.rumbled.collectAsStateWithLifecycle()
+    if (controllers.isEmpty()) Note("No controllers connected.")
+    controllers.forEach { c ->
+        val kind = if (c.builtIn) "Built in" else "Bluetooth"
+        val state = listOfNotNull(kind, c.battery?.let { "$it%" }, "This one".takeIf { rumbled == c.id }).joinToString(" · ")
+        SettingButton(
+            "${c.name}  ·  $state",
+            onClick = {
+                if (c.canRumble && host.controls.rumble(c.id)) host.session.rumbled.value = c.id
+                else host.say("controllers", "${c.name} can't rumble.")
+            },
+        )
+    }
+    SettingButton("Test buttons and sticks", onClick = { host.openPage("test") }, primary = true)
+    val ayn = androidx.compose.runtime.remember(host.controls) { host.controls.androidScreen(AndroidScreen.Handheld) != null }
+    if (ayn) SettingButton("AYN controller settings…", onClick = { host.android(AndroidScreen.Handheld) }, handsOff = true)
+}
+
+@Composable
+private fun ScreenDetail() {
+    val host = LocalSettingsHost.current
+    val screen by host.controls.screen.collectAsStateWithLifecycle()
+    val access by host.controls.access.collectAsStateWithLifecycle()
+    if (!access.writeSettings) {
+        Note("Wii-S needs \"Modify system settings\" to change the brightness and when the screen turns off.")
+        SettingButton("Allow", onClick = { host.android(AndroidScreen.WriteSettings) }, primary = true, handsOff = true)
+    }
+    SettingSlider(
+        "Brightness", screen.brightness,
+        onChange = { host.controls.setBrightness(it) },
+        valueText = percent(screen.brightness),
+        enabled = access.writeSettings && !screen.auto,
+    )
+    SettingSwitch("Auto-brightness", screen.auto, onChange = { host.controls.setAutoBrightness(it) }, enabled = access.writeSettings)
+    if (access.writeSettings) ChoiceControl("screen.timeout", "Screen off after")
+    else SettingFact("Screen off after", timeoutLabel(screen.timeoutMillis))
+    Note("The bottom screen's own brightness is in AYN's menu (the AYN button).")
+}
+
+@Composable
+private fun SoundDetail() {
+    val host = LocalSettingsHost.current
+    val sound by host.controls.sound.collectAsStateWithLifecycle()
+    val max = sound.max.coerceAtLeast(1)
+    SettingSlider(
+        "Media volume", sound.volume.toFloat() / max,
+        onChange = { host.controls.setVolume((it * max).roundToInt()) },
+        valueText = percent(sound.volume.toFloat() / max),
+        step = 1f / max,
+    )
+    if (sound.muted) Note("The Thor is set to silent or vibrate.")
+    SettingButton("More volume…", onClick = { host.android(AndroidScreen.VolumePanel) }, handsOff = true)
+    Note("Menu sounds are in Wii-S › Menu sounds.")
+}
+
+@Composable
+private fun BatteryDetail() {
+    val host = LocalSettingsHost.current
+    val power by host.controls.power.collectAsStateWithLifecycle()
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(power.percent?.let { "$it%" } ?: "—", style = strong(if (LocalTouchScreen.current) 26 else 32, FontWeight.Bold))
+        Spacer(Modifier.width(10.dp))
+        Text(chargingLabel(power.charging, power.plug), style = muted(14), modifier = Modifier.padding(bottom = 5.dp))
+    }
+    LevelBar((power.percent ?: 0) / 100f, height = 12.dp)
+    power.fullInMinutes?.takeIf { power.charging }?.let { SettingFact("Full in", "about ${durationLabel(it)}") }
+    power.temperatureC?.let { SettingFact("Temperature", "${it.roundToInt()} °C") }
+    SettingFact("Health", healthLabel(power.health))
+    if (power.saver) SettingFact("Battery saver", "On")
+    SettingButton("Battery saver…", onClick = { host.android(AndroidScreen.BatterySaver) }, handsOff = true)
+    val ayn = androidx.compose.runtime.remember(host.controls) { host.controls.androidScreen(AndroidScreen.Handheld) != null }
+    if (ayn) SettingButton("Performance & fan…", onClick = { host.android(AndroidScreen.Handheld) }, handsOff = true)
+}
+
+fun chargingLabel(charging: Boolean, plug: Plug?): String = when {
+    !charging -> "On battery"
+    plug == Plug.Usb -> "Charging over USB"
+    plug == Plug.Wireless -> "Charging wirelessly"
+    plug == Plug.Dock -> "Charging in the dock"
+    else -> "Charging"
+}
+
+fun durationLabel(minutes: Int): String = if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
+
+fun healthLabel(h: BatteryHealth): String = when (h) {
+    BatteryHealth.Good -> "Good"
+    BatteryHealth.Overheat -> "Too hot"
+    BatteryHealth.Cold -> "Too cold"
+    BatteryHealth.Dead -> "Worn out"
+    BatteryHealth.OverVoltage -> "Over voltage"
+    BatteryHealth.Failure -> "Problem"
+    BatteryHealth.Unknown -> "Unknown"
+}
+
+@Composable
+private fun StorageDetail() {
+    val host = LocalSettingsHost.current
+    val storage by host.controls.storage.collectAsStateWithLifecycle()
+    LaunchedEffect(host.controls) { host.controls.refreshStorage() }
+    if (storage.measuring && storage.volumes.isEmpty()) Note("Measuring…")
+    storage.volumes.forEach { v ->
+        val used = v.totalBytes - v.freeBytes
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(v.name, style = strong(14, FontWeight.Medium), modifier = Modifier.weight(1f))
+            Text("${formatBytes(v.freeBytes)} free of ${formatBytes(v.totalBytes)}", style = muted(13))
+        }
+        LevelBar(if (v.totalBytes > 0) used.toFloat() / v.totalBytes else 0f)
+    }
+    val graph = host.graph
+    val sizes by produceState<Pair<Long, Long>?>(null, host.session.messages.collectAsStateWithLifecycle().value) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { dirSize(File(graph.context.filesDir, "art")) to dirSize(File(graph.context.cacheDir, "remote")) }.getOrNull()
+        }
+    }
+    sizes?.let { (art, remote) ->
+        SubHeading("Wii-S's own data")
+        SettingFact("Box art", formatBytes(art))
+        SettingFact("Pictures from the web", formatBytes(remote))
+    }
+    SettingButton("Clear box art", onClick = { host.popup(SettingsPopup.Confirm("storage.clearArt")) })
+    SettingButton("Manage storage…", onClick = { host.android(AndroidScreen.Storage) }, handsOff = true)
+}
+
+private fun dirSize(dir: File): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+
+@Composable
+private fun TimeDetail() {
+    val host = LocalSettingsHost.current
+    val spec by host.graph.themes.spec.collectAsStateWithLifecycle()
+    val time = rememberTimeText(spec.header.clock24h)
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(time, style = strong(if (LocalTouchScreen.current) 30 else 36, FontWeight.Bold))
+        if (!spec.header.clock24h) {
+            Spacer(Modifier.width(6.dp))
+            Text(if (java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == 0) "AM" else "PM", style = muted(15), modifier = Modifier.padding(bottom = 6.dp))
+        }
+    }
+    Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), style = strong(14, FontWeight.Medium))
+    SettingFact("Time zone", TimeZone.getDefault().getDisplayName(false, TimeZone.LONG))
+    ChoiceControl("time.clock", "Wii-S clock")
+    SettingButton("Date, time & time zone…", onClick = { host.android(AndroidScreen.DateTime) }, handsOff = true)
+}
+
+// ---- Wii-S ------------------------------------------------------------------------------------
+
+@Composable
+private fun ThemeDetail() {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val theme by graph.themes.theme.collectAsStateWithLifecycle()
+    val fonts by graph.fonts.status.collectAsStateWithLifecycle()
+    ChoiceControl("theme.appearance", "Appearance")
+    SettingFact("Active theme", theme.name + if (graph.themes.isImported) " (imported)" else " (built in)")
+    SettingFact("Fonts", fonts.ifEmpty { "loading…" })
+    SettingButton("Import a theme file…", onClick = { host.command(SettingsCommand.PickFile("theme")) }, primary = true)
+    if (graph.themes.isImported) SettingButton("Use the built-in theme", onClick = { host.popup(SettingsPopup.Confirm("theme.builtIn")) })
+}
+
+@Composable
+private fun ClockDetail() {
+    val graph = LocalSettingsHost.current.graph
+    val spec by graph.themes.spec.collectAsStateWithLifecycle()
+    SettingSwitch("Button hints", spec.hints.show, onChange = { on -> graph.themes.setLook { it.copy(hints = on) } })
+    SettingSwitch("Reduce motion", spec.motion.reduceMotion, onChange = { on -> graph.themes.setLook { it.copy(reduceMotion = on) } })
+    SettingSwitch("Show the date", spec.header.showDate, onChange = { on -> graph.themes.setLook { it.copy(showDate = on) } })
+    Note("12- or 24-hour is in My Thor › Date & time.")
+}
+
+@Composable
+private fun MenuSoundsDetail() {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val theme by graph.themes.theme.collectAsStateWithLifecycle()
+    val muted by graph.sounds.muted.collectAsStateWithLifecycle()
+    val forceOn by graph.sounds.forceOn.collectAsStateWithLifecycle()
+    val on = graph.sounds.menuSoundsOn(theme.sounds.enabled, muted, forceOn)
+    SettingSwitch("Menu sounds", on, onChange = { graph.sounds.setMenuSounds(it) })
+    if (!theme.sounds.enabled) Note(if (on) "This theme has sounds off; they play anyway on this Thor." else "This theme has sounds off. Turn them on here to hear them anyway.")
+    SettingButton("Choose sounds", onClick = { host.openPage("events") }, primary = true)
+}
+
+@Composable
+private fun ArtDetail() {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val on by graph.artEnabledFlow.collectAsStateWithLifecycle()
+    val status by graph.art.status.collectAsStateWithLifecycle()
+    SettingSwitch("Box art", on, onChange = { graph.artEnabled = it; host.say("art", if (it) "Box art is on." else "Box art is off; covers already fetched are hidden too.") })
+    Note(artSummary(status))
+    status.lastError?.let { Note("Last problem: $it") }
+    if (on) SettingButton("Fetch missing art now", onClick = { graph.art.prefetch(graph.currentGames(), force = true) }, primary = true)
+    SettingButton("Sources", onClick = { host.openPage("sources") })
+}
+
+@Composable
+private fun WidgetsDetail() {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val context = LocalContext.current
+    val folder by graph.widgetsFolderFlow.collectAsStateWithLifecycle()
+    val found by produceState<List<app.wiis.launcher.home.HtmlWidgetEntry>?>(null, folder) {
+        value = folder?.let { f -> withContext(Dispatchers.IO) { runCatching { app.wiis.launcher.home.WidgetFolder(context.contentResolver, f).widgets() }.getOrDefault(emptyList()) } }
+    }
+    SettingFact("Folder", folderName(folder) ?: "None")
+    found?.let { list -> SettingFact("In it", if (list.isEmpty()) "No widgets yet" else list.joinToString { it.name }) }
+    SettingButton(if (folder == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("widgets")) }, primary = folder == null)
+    if (folder != null) SettingButton("Remove folder", onClick = { host.popup(SettingsPopup.Confirm("widgets.removeFolder")) })
+    Note("HTML widgets: each .html file (or folder with an index.html) is one, offline and on its own. Add them below Home: Select › Add a tile here….")
+    Note("Android widgets: Select › Add a tile here… › Android widgets. Android asks once whether Wii-S may show them.")
+}
+
+@Composable
+private fun GamesDetail() {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val messages by host.session.messages.collectAsStateWithLifecycle()
+    val info by produceState<Triple<String?, Int, Int>?>(null, messages) {
+        value = withContext(Dispatchers.IO) {
+            val lib = runCatching { graph.libraryStore.load() }.getOrNull()
+            val root = graph.prefs.getString(HomeViewModel.KEY_ROOT, null)
+            Triple(root?.let { folderName(android.net.Uri.parse(it)) }, lib?.games?.size ?: 0, lib?.games?.map { it.systemId }?.toSet()?.size ?: 0)
+        }
+    }
+    info?.let { (folder, games, systems) ->
+        SettingFact("Folder", folder ?: "None yet")
+        if (folder != null) SettingFact("Found", "$games game${if (games == 1) "" else "s"} for $systems system${if (systems == 1) "" else "s"}")
+    }
+    SettingButton(if (info?.first == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("roms")) }, primary = info?.first == null)
+    if (info?.first != null) SettingButton("Look for new games", onClick = { graph.shared.requestRescan(); host.say("games", "Looking for new games…") }, primary = true)
+}
+
+@Composable
+private fun BottomDetail() {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val context = LocalContext.current
+    val shown by graph.bottomShown.collectAsStateWithLifecycle()
+    val method by graph.bottomMethod.collectAsStateWithLifecycle()
+    SettingSwitch("Show the bottom screen", shown, onChange = {
+        graph.setBottomShown(it, from = context)
+        host.say("bottom", if (it) "The bottom screen is on." else "The bottom screen goes off the next time Wii-S starts.")
+    })
+    ChoiceControl("bottom.method", "Method")
+    if (method == "app") SettingButton("Re-place it", onClick = { graph.companionPlacer.ensurePlaced(force = true, from = context); host.say("bottom", "Placed again.") })
+    val companion by graph.shared.companion.collectAsStateWithLifecycle()
+    SettingFact("Now", companion?.let { "On display ${it.displayId}" } ?: "Not showing")
+}
+
+@Composable
+private fun HomeAppDetail() {
+    val host = LocalSettingsHost.current
+    val access by host.controls.access.collectAsStateWithLifecycle()
+    SettingFact("Home app", if (access.home) "Wii-S" else "Another app")
+    if (!access.home) SettingButton("Make Wii-S the home app", onClick = { host.android(AndroidScreen.HomeRole) }, primary = true, handsOff = true)
+    else Note("Wii-S is Android's home app. To change it, use Android's settings › Apps › Default apps.")
+}
+
+// ---- Accounts & help --------------------------------------------------------------------------
+
+@Composable
+private fun AchievementsDetail() {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val messages by host.session.messages.collectAsStateWithLifecycle()
+    val creds = androidx.compose.runtime.remember(messages) { graph.raCredentials }
+    if (creds != null) {
+        SettingFact("Signed in as", creds.user)
+        SettingButton("Sign out", onClick = { host.popup(SettingsPopup.Confirm("ra.signOut")) })
+    } else {
+        Note("Sign in with your username and Web API key (retroachievements.org › Settings › Keys). The key stays on this Thor and only goes to retroachievements.org.")
+        SettingButton("Sign in", onClick = { host.askText("ra.user", "Username", masked = false, action = "Next") }, primary = true)
+        SettingButton("Get your key", onClick = { host.command(SettingsCommand.OpenUrl("https://retroachievements.org/settings")) }, handsOff = true)
+    }
+}
+
+@Composable
+private fun ReportDetail() {
+    val host = LocalSettingsHost.current
+    Note("Displays and how the bottom screen is placed, smoothness, the theme, box art, emulators and your library (folder and counts, no file names). Nothing is sent until you share it.")
+    SettingButton("Create the report", onClick = { host.session.report.value = null; host.openPage("report") }, primary = true)
+}
+
+@Composable
+private fun AboutDetail() {
+    val host = LocalSettingsHost.current
+    val context = LocalContext.current
+    val d = host.controls.device
+    val theme by host.graph.themes.theme.collectAsStateWithLifecycle()
+    SettingFact("Device", listOf(d.manufacturer, d.model).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "Unknown" })
+    SettingFact("Android", d.android + if (d.sdk > 0) " (API ${d.sdk})" else "")
+    if (d.securityPatch.isNotEmpty()) SettingFact("Security patch", d.securityPatch)
+    d.chip?.let { SettingFact("Chip", it) }
+    if (d.memoryBytes > 0) SettingFact("Memory", formatBytes(d.memoryBytes))
+    SettingFact("Wii-S", BuildConfigInfo.versionName(context))
+    SettingFact("Theme", theme.name)
+    val update = androidx.compose.runtime.remember(host.controls) { host.controls.androidScreen(AndroidScreen.SystemUpdate) != null }
+    if (update) SettingButton("System update…", onClick = { host.android(AndroidScreen.SystemUpdate) }, handsOff = true)
+}
+
+@Composable
+private fun AndroidDetail() {
+    val host = LocalSettingsHost.current
+    Note("Language, accounts, apps, security and the rest.")
+    SettingButton("Open Android settings", onClick = { host.android(AndroidScreen.Settings) }, primary = true, handsOff = true)
+}
+

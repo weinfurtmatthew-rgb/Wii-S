@@ -1,0 +1,211 @@
+package app.wiis.launcher.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.TileIcon
+import app.wiis.designsystem.WiisTile
+import app.wiis.launcher.home.MenuRow
+import app.wiis.launcher.home.PopupLayer
+import app.wiis.launcher.home.PopupTitle
+import app.wiis.launcher.settings.controls.SettingSwitch
+import app.wiis.launcher.settings.rows.muted
+import app.wiis.launcher.settings.rows.rememberChoice
+import app.wiis.launcher.settings.rows.rememberConfirm
+import app.wiis.launcher.settings.rows.strong
+import app.wiis.launcher.ui.ActionTile
+
+/** The popup over the top screen's Settings for [popup]; [onDismiss] is B (and Cancel). */
+@Composable
+fun SettingsPopupView(popup: SettingsPopup, onDismiss: () -> Unit) {
+    when (popup) {
+        is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss)
+        is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss)
+        is SettingsPopup.Text -> TextPopup(onDismiss)
+    }
+}
+
+@Composable
+private fun RequestFocusAfterFrame(requester: FocusRequester) {
+    LaunchedEffect(requester) { withFrameNanos { }; runCatching { requester.requestFocus() } }
+}
+
+/**
+ * Pick one: up to four options as big cards side by side (icon, title, one grey line; the current
+ * one marked, the others at 55% until focused), more as a list with a check mark.
+ */
+@Composable
+private fun ChoicePopup(id: String, onDismiss: () -> Unit) {
+    val style = LocalWiis.current
+    val choice = rememberChoice(id) ?: return
+    val requesters = remember(choice.options.size) { List(choice.options.size) { FocusRequester() } }
+    val start = choice.options.indexOfFirst { it.id == choice.current }.coerceAtLeast(0)
+    RequestFocusAfterFrame(requesters[start])
+    val pick: (String) -> Unit = { choice.pick(it); onDismiss() }
+    if (choice.options.size <= 4) {
+        val cardWidth = 150.dp
+        PopupLayer(onDismiss, cardWidth * choice.options.size + 12.dp * (choice.options.size - 1) + 40.dp) {
+            Column {
+                PopupTitle(choice.title, "")
+                Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    choice.options.forEachIndexed { i, o ->
+                        var focused by remember { mutableStateOf(false) }
+                        val current = o.id == choice.current
+                        WiisTile(
+                            onClick = { pick(o.id) },
+                            shape = RoundedCornerShape(20.dp),
+                            fill = style.glassText.copy(alpha = 0.06f),
+                            fillFocused = style.glassText.copy(alpha = 0.12f),
+                            elevated = false,
+                            ringRadius = 20.dp,
+                            modifier = Modifier
+                                .size(cardWidth - 4.dp, 156.dp)
+                                .focusRequester(requesters[i])
+                                .onFocusChanged { focused = it.isFocused }
+                                .alpha(if (focused) 1f else 0.55f),
+                        ) {
+                            Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                    TileIcon(o.icon ?: "settings", 30.dp, style.glassText)
+                                    Spacer(Modifier.weight(1f))
+                                    if (current) {
+                                        Box(Modifier.size(22.dp).background(style.glassText, CircleShape), contentAlignment = Alignment.Center) {
+                                            Text("✓", style = strong(12).copy(color = style.glassFill.copy(alpha = 1f)))
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text(o.title, style = strong(15), maxLines = 2)
+                                if (o.line.isNotEmpty()) Text(o.line, style = muted(12), maxLines = 2)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        PopupLayer(onDismiss, 380.dp) {
+            Column {
+                PopupTitle(choice.title, "")
+                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    choice.options.forEachIndexed { i, o ->
+                        MenuRow(
+                            o.title, null, Modifier.focusRequester(requesters[i]),
+                            selected = o.id == choice.current,
+                            detail = if (o.id == choice.current) "✓" else o.line.ifEmpty { null },
+                        ) { pick(o.id) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Are you sure?": the title, one line, Cancel (focused first) and the action. */
+@Composable
+private fun ConfirmPopup(id: String, onDismiss: () -> Unit) {
+    val confirm = rememberConfirm(id) ?: return
+    val cancel = remember { FocusRequester() }
+    RequestFocusAfterFrame(cancel)
+    PopupLayer(onDismiss, 440.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PopupTitle(confirm.title, "")
+            if (confirm.line.isNotEmpty()) Text(confirm.line, style = muted(14), modifier = Modifier.padding(horizontal = 6.dp))
+            Row(Modifier.padding(top = 6.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionTile("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f).focusRequester(cancel))
+                ActionTile(
+                    if (confirm.handsOff) "${confirm.action} ↗" else confirm.action,
+                    onClick = { onDismiss(); confirm.run() },
+                    emphasized = true,
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Typing: the label, the field (masked, with a Show switch), the action, and where to type. The
+ * text lives in SharedState.text, so the bottom screen's keyboard types into the same field.
+ */
+@Composable
+private fun TextPopup(onDismiss: () -> Unit) {
+    val style = LocalWiis.current
+    val host = LocalSettingsHost.current
+    val shared = host.graph.shared
+    val entry by shared.text.collectAsStateWithLifecycle()
+    val e = entry ?: return
+    val field = remember { FocusRequester() }
+    RequestFocusAfterFrame(field)
+    PopupLayer(onDismiss, 460.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PopupTitle(e.label, "")
+            OutlinedTextField(
+                value = e.text,
+                onValueChange = { t -> shared.editText { it.copy(text = t.take(200)) } },
+                singleLine = true,
+                textStyle = style.body.copy(color = style.glassText),
+                visualTransformation = if (e.masked) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = if (e.masked) KeyboardType.Password else KeyboardType.Text, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { shared.editText { it.copy(done = true) } }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = style.glassText, unfocusedTextColor = style.glassText,
+                    focusedBorderColor = style.glassText, unfocusedBorderColor = style.glassTextMuted, cursorColor = style.glassText,
+                ),
+                modifier = Modifier.fillMaxWidth().focusRequester(field),
+            )
+            if (e.id.contains("password") || e.id.endsWith(".key")) {
+                SettingSwitch("Show", !e.masked, onChange = { show -> shared.editText { it.copy(masked = !show) } })
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionTile("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f))
+                ActionTile(e.action, onClick = { shared.editText { it.copy(done = true) } }, emphasized = true, modifier = Modifier.weight(1.4f))
+            }
+            Text(
+                "Type on the bottom screen or with Android's keyboard",
+                style = muted(12),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().height(18.dp),
+            )
+        }
+    }
+}

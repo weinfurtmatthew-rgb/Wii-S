@@ -1,0 +1,350 @@
+package app.wiis.launcher.screenshots
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.UiFeedback
+import app.wiis.designsystem.WiisFonts
+import app.wiis.designsystem.WiisTheme
+import app.wiis.designsystem.wiisBackground
+import app.wiis.emulator.Game
+import app.wiis.launcher.AppGraph
+import app.wiis.launcher.WiisApplication
+import app.wiis.launcher.home.HeroActions
+import app.wiis.launcher.home.HeroHomeScreen
+import app.wiis.launcher.home.HomeUiState
+import app.wiis.launcher.home.LibraryStatus
+import app.wiis.launcher.home.Section
+import app.wiis.launcher.home.SystemEntry
+import app.wiis.launcher.settings.LocalSystemControls
+import app.wiis.launcher.settings.SettingsPopup
+import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.settings.SettingsScreen
+import app.wiis.launcher.settings.SettingsScreenSide
+import app.wiis.launcher.settings.SettingsTree
+import app.wiis.launcher.settings.SettingsTwin
+import app.wiis.launcher.settings.TextEntry
+import app.wiis.system.AppEntry
+import app.wiis.system.DeviceStatus
+import app.wiis.system.controls.Access
+import app.wiis.system.controls.PreviewSystemControls
+import app.wiis.system.controls.SystemControls
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+private val outDir = File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
+
+private val graph: AppGraph get() = ApplicationProvider.getApplicationContext<WiisApplication>().graph
+
+/** The theme's fonts from -PwiisFonts (Poppins), as the other screenshot tests use. */
+internal fun settingsFonts(): WiisFonts {
+    val dir = System.getProperty("wiis.fonts")?.let(::File)?.takeIf { it.isDirectory } ?: return WiisFonts()
+    val fonts = dir.listFiles().orEmpty().mapNotNull { f -> Regex("Poppins-(\\d+)\\.ttf").matchEntire(f.name)?.let { Font(f, FontWeight(it.groupValues[1].toInt())) } }
+    return if (fonts.isEmpty()) WiisFonts() else WiisFonts(FontFamily(fonts), FontFamily(fonts))
+}
+
+/** The app's theme (light or dark) around [content], in controller mode, with a pretend device. */
+private fun ComposeContentTestRule.showWith(controls: SystemControls, dark: Boolean, content: @Composable () -> Unit) {
+    graph.setAppearance(if (dark) "dark" else "light")
+    mainClock.autoAdvance = false
+    setContent {
+        val inputMode = LocalInputModeManager.current
+        var ready by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
+        if (ready) {
+            val spec by graph.themes.spec.collectAsState()
+            WiisTheme(spec = spec.resolve(dark), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                CompositionLocalProvider(LocalSystemControls provides controls) { content() }
+            }
+        }
+    }
+}
+
+private fun ComposeContentTestRule.settle(steps: Int = 20) = repeat(steps) { mainClock.advanceTimeBy(100); waitForIdle(); Thread.sleep(10) }
+
+/**
+ * The top screen's Settings (833 × 468 dp) with a pretend Thor (PreviewSystemControls): the landing
+ * page, each card's rows with a detail, the pages, the popups, light and dark; and moving through
+ * it with the controller. Run with -Pscreenshots; images land in app/build/screenshots/.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w833dp-h468dp-land-xhdpi")
+class SettingsScreenshots {
+    @get:Rule val compose = createComposeRule()
+
+    private var closed = 0
+
+    private fun open(route: SettingsRoute, controls: SystemControls = PreviewSystemControls(), dark: Boolean = false) {
+        graph.shared.openSettings(route)
+        compose.showWith(controls, dark) {
+            val r by graph.shared.settings.collectAsState()
+            r?.let { SettingsScreen(it, onClose = { closed++; graph.shared.closeSettings() }, onPickRomFolder = {}) }
+        }
+        compose.settle()
+    }
+
+    private fun shot(name: String) {
+        compose.settle()
+        compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+    }
+
+    /** Moves Settings as the bottom screen would (the top screen's focus follows). */
+    private fun moveTo(route: SettingsRoute) {
+        graph.shared.moveSettings { route.copy(by = SettingsScreenSide.Bottom) }
+        compose.settle()
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun press(key: Key, times: Int = 1) = repeat(times) {
+        compose.onNode(isFocused()).performKeyInput { pressKey(key) }
+        compose.mainClock.advanceTimeBy(80)
+        compose.waitForIdle()
+    }
+
+    private fun focusedText(): String {
+        val nodes = compose.onAllNodes(isFocused()).fetchSemanticsNodes()
+        if (nodes.isEmpty()) return "nothing"
+        val texts = mutableListOf<String>()
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+            n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.forEach { texts += it.text }
+            n.children.forEach(::walk)
+        }
+        walk(nodes.first())
+        return texts.joinToString(" ")
+    }
+
+    @Test fun landing() { open(SettingsRoute()); shot("settings-01-landing") }
+    @Test fun landingDark() { open(SettingsRoute(row = "wiis"), dark = true); shot("settings-02-landing-dark") }
+
+    /** Every row's detail, card by card. */
+    @Test fun cards() {
+        open(SettingsRoute("thor", "wifi"))
+        SettingsTree.cards.forEachIndexed { c, card ->
+            card.rows.forEachIndexed { r, row ->
+                moveTo(SettingsRoute(card.id, row.id))
+                shot("settings-1${c}-${card.id}-${r}-${row.id}")
+            }
+        }
+    }
+
+    @Test fun cardDark() { open(SettingsRoute("thor", "battery"), dark = true); shot("settings-03-card-dark") }
+    @Test fun cardWiisDark() { open(SettingsRoute("wiis", "theme"), dark = true); shot("settings-04-wiis-dark") }
+
+    @Test fun wifiNetworks() { open(SettingsRoute("thor", "wifi", page = "networks")); shot("settings-20-wifi-networks") }
+
+    @Test fun wifiWithoutPermission() {
+        open(SettingsRoute("thor", "wifi", page = "networks"), PreviewSystemControls(access = Access(nearby = false, writeSettings = true, home = true)))
+        shot("settings-21-wifi-no-permission")
+    }
+
+    @Test fun password() {
+        graph.shared.setText(TextEntry("wifi.password:Home-2.4", "Password for Home-2.4", "hunter22", masked = true, action = "Join"))
+        open(SettingsRoute("thor", "wifi", page = "networks", item = "Home-2.4", popup = SettingsPopup.Text("wifi.password:Home-2.4")))
+        shot("settings-22-password-popup")
+    }
+
+    @Test fun bluetoothDevices() { open(SettingsRoute("thor", "bluetooth", page = "devices")); shot("settings-23-bluetooth-devices") }
+    @Test fun controllerTest() {
+        open(SettingsRoute("thor", "controllers", page = "test"))
+        graph.settingsSession.test.pressed.value = setOf("A", "R1", "Left")
+        graph.settingsSession.test.sticks.value = app.wiis.launcher.settings.rows.StickState(lx = 0.8f, ly = -0.4f, rt = 0.6f)
+        shot("settings-24-controller-test")
+    }
+
+    @Test fun screenWithoutPermission() {
+        open(SettingsRoute("thor", "screen"), PreviewSystemControls(access = Access(nearby = true, writeSettings = false, home = true)))
+        shot("settings-25-screen-no-permission")
+    }
+
+    @Test fun soundEvents() { open(SettingsRoute("wiis", "sounds", page = "events")); shot("settings-26-sound-events") }
+    @Test fun artSources() { open(SettingsRoute("wiis", "art", page = "sources")); shot("settings-27-art-sources") }
+    @Test fun report() { open(SettingsRoute("help", "report", page = "report")); shot("settings-28-report") }
+
+    @Test fun choicePopup() { open(SettingsRoute("wiis", "theme", popup = SettingsPopup.Choice("theme.appearance", "theme"))); shot("settings-30-choice-cards") }
+    @Test fun choiceList() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("settings-31-choice-list") }
+    @Test fun confirmPopup() { open(SettingsRoute("thor", "storage", popup = SettingsPopup.Confirm("storage.clearArt"))); shot("settings-32-confirm") }
+
+    // ---- With the controller ----
+
+    /** A opens a card, Right goes into the detail, B back to the row, B to the landing page, B closes. */
+    @Test fun navigation() {
+        open(SettingsRoute())
+        check(focusedText().startsWith("My Thor")) { "landing: ${focusedText()}" }
+        press(Key.DirectionRight)
+        check(graph.shared.settings.value?.row == "wiis") { "Right on the landing page: ${graph.shared.settings.value}" }
+        press(Key.DirectionLeft)
+        press(Key.ButtonA); compose.settle(5)
+        check(graph.shared.settings.value?.card == "thor") { "A: ${graph.shared.settings.value}" }
+        check(focusedText().startsWith("Wi-Fi")) { "card: ${focusedText()}" }
+        press(Key.DirectionDown); compose.settle(3)
+        check(graph.shared.settings.value?.row == "bluetooth") { "Down: ${graph.shared.settings.value}" }
+        press(Key.DirectionRight); compose.settle(3)
+        val inDetail = focusedText()
+        check(!inDetail.startsWith("Bluetooth") && inDetail != "nothing") { "Right: $inDetail" }
+        shot("settings-40-nav-detail")
+        press(Key.ButtonB); compose.settle(3)
+        check(focusedText().startsWith("Bluetooth")) { "B in the detail: ${focusedText()}" }
+        press(Key.ButtonB); compose.settle(3)
+        check(graph.shared.settings.value?.card == null && graph.shared.settings.value?.row == "thor") { "B on a row: ${graph.shared.settings.value}" }
+        press(Key.ButtonB); compose.settle(3)
+        check(closed == 1 && graph.shared.settings.value == null) { "B on the landing page: closed=$closed ${graph.shared.settings.value}" }
+    }
+
+    /** L1/R1 go to the previous and next card, wrapping, each on its remembered row. */
+    @Test fun shoulderButtons() {
+        open(SettingsRoute("thor", "battery"))
+        press(Key.ButtonR1); compose.settle(3)
+        check(graph.shared.settings.value?.card == "wiis") { "R1: ${graph.shared.settings.value}" }
+        press(Key.ButtonR1); compose.settle(3)
+        check(graph.shared.settings.value?.card == "help") { "R1 again: ${graph.shared.settings.value}" }
+        press(Key.ButtonR1); compose.settle(3)
+        check(graph.shared.settings.value == SettingsRoute("thor", "battery")) { "R1 wraps to My Thor's last row: ${graph.shared.settings.value}" }
+        press(Key.ButtonL1); compose.settle(3)
+        check(graph.shared.settings.value?.card == "help") { "L1 wraps back: ${graph.shared.settings.value}" }
+    }
+
+    /** The bottom screen moving Settings (by = Bottom) moves the top screen's focus. */
+    @Test fun twinMovesTop() {
+        open(SettingsRoute("thor", "wifi"))
+        moveTo(SettingsRoute("thor", "storage"))
+        check(focusedText().startsWith("Storage")) { "after the bottom screen moved: ${focusedText()}" }
+    }
+
+    /** Start opens Settings from Home and closes it again; B and Back stay inside it. */
+    @Test fun startOpensAndCloses() {
+        var state by mutableStateOf(HomeUiState(section = Section.Games, library = LibraryStatus.Ready))
+        val actions = object : HeroActions by NoActions {
+            override fun onStart() = if (graph.shared.settings.value == null) graph.shared.openSettings() else graph.shared.closeSettings()
+            override fun closeSettings() = graph.shared.closeSettings()
+        }
+        graph.shared.closeSettings()
+        compose.showWith(PreviewSystemControls(), dark = false) {
+            val r by graph.shared.settings.collectAsState()
+            HeroHomeScreen(state.copy(settings = r), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { route, close ->
+                SettingsScreen(route, onClose = close, onPickRomFolder = {})
+            }
+        }
+        compose.settle()
+        @OptIn(ExperimentalTestApi::class)
+        compose.onRoot().performKeyInput { pressKey(Key.ButtonStart) }
+        compose.settle()
+        check(graph.shared.settings.value?.card == null && graph.shared.settings.value != null) { "Start: ${graph.shared.settings.value}" }
+        press(Key.ButtonA); compose.settle(5)
+        check(graph.shared.settings.value?.card == "thor") { "A: ${graph.shared.settings.value}" }
+        press(Key.ButtonR1); compose.settle(3)
+        check(graph.shared.settings.value?.card == "wiis") { "R1 reaches Settings: ${graph.shared.settings.value}" }
+        press(Key.ButtonB); compose.settle(3)
+        check(graph.shared.settings.value?.card == null) { "B: ${graph.shared.settings.value}" }
+        @OptIn(ExperimentalTestApi::class)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonStart) }
+        compose.settle()
+        check(graph.shared.settings.value == null) { "Start again: ${graph.shared.settings.value}" }
+        state = state.copy()
+    }
+}
+
+/** The bottom screen's twin (538 × 468 dp): landing, a card, the Wi-Fi page, a choice sheet; taps move the shared place. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w538dp-h468dp-land-xhdpi")
+class SettingsTwinScreenshots {
+    @get:Rule val compose = createComposeRule()
+
+    private fun open(route: SettingsRoute, dark: Boolean = false) {
+        graph.shared.openSettings(route)
+        compose.showWith(PreviewSystemControls(), dark) {
+            val r by graph.shared.settings.collectAsState()
+            Box(Modifier.fillMaxSize().wiisBackground(LocalWiis.current)) { r?.let { SettingsTwin(it) } }
+        }
+        compose.settle()
+    }
+
+    private fun shot(name: String) {
+        compose.settle()
+        compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+    }
+
+    @Test fun landing() { open(SettingsRoute()); shot("twin-1-landing") }
+    @Test fun landingDark() { open(SettingsRoute(), dark = true); shot("twin-2-landing-dark") }
+    @Test fun card() { open(SettingsRoute("thor", "wifi")); shot("twin-3-card-wifi") }
+    @Test fun cardScreen() { open(SettingsRoute("thor", "screen")); shot("twin-4-card-screen") }
+    @Test fun cardDark() { open(SettingsRoute("wiis", "theme"), dark = true); shot("twin-5-card-theme-dark") }
+    @Test fun networks() { open(SettingsRoute("thor", "wifi", page = "networks")); shot("twin-6-wifi-networks") }
+    @Test fun choiceSheet() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("twin-7-choice-sheet") }
+
+    /** A tap on a card, then on a row, moves the shared place with by = Bottom. */
+    @Test fun tapsMoveTheTop() {
+        open(SettingsRoute())
+        compose.onNode(hasText("Accounts & help")).performClick()
+        compose.settle(5)
+        check(graph.shared.settings.value?.card == "help" && graph.shared.settings.value?.by == SettingsScreenSide.Bottom) { "tap card: ${graph.shared.settings.value}" }
+        compose.onNode(hasText("About")).performClick()
+        compose.settle(5)
+        check(graph.shared.settings.value?.row == "about" && graph.shared.settings.value?.by == SettingsScreenSide.Bottom) { "tap row: ${graph.shared.settings.value}" }
+        compose.onNode(hasText("‹ Back")).performClick()
+        compose.settle(5)
+        check(graph.shared.settings.value?.card == null) { "Back: ${graph.shared.settings.value}" }
+    }
+}
+
+private object NoActions : HeroActions {
+    override fun selectSection(section: Section) = Unit
+    override fun cycleSection(delta: Int) = Unit
+    override fun onStart() = Unit
+    override fun openSystem(id: String) = Unit
+    override fun closeView() = false
+    override fun openCollection(id: String) = Unit
+    override fun focusCollection(entry: app.wiis.launcher.home.CollectionEntry) = Unit
+    override fun keepCollection(id: String) = Unit
+    override fun renameCollection(id: String, name: String) = Unit
+    override fun hideCollection(id: String) = Unit
+    override fun addToCollection(id: String, game: Game) = Unit
+    override fun removeFromCollection(id: String, game: Game) = Unit
+    override fun createCollection(name: String, game: Game) = Unit
+    override fun openSettings(page: String?) = Unit
+    override fun closeSettings() = Unit
+    override fun focusGame(game: Game) = Unit
+    override fun focusSystem(entry: SystemEntry) = Unit
+    override fun focusApp(app: AppEntry) = Unit
+    override fun launchGame(game: Game) = Unit
+    override fun openPicker(game: Game) = Unit
+    override fun togglePin(game: Game, fromRow: Boolean) = Unit
+    override fun launchApp(app: AppEntry) = Unit
+    override fun openDockPicker(slot: Int) = Unit
+    override fun focusApplied() = Unit
+    override fun quietMoves() = Unit
+    override fun pickFolder() = Unit
+    override fun rescan() = Unit
+}

@@ -77,10 +77,28 @@ object CrashLog {
         context.getSharedPreferences("wiis", Context.MODE_PRIVATE).edit().putLong(KEY_BOTTOM_PAUSED, versionCode(context)).commit()
     }
 
-    fun bottomScreenPaused(context: Context): Boolean =
-        context.getSharedPreferences("wiis", Context.MODE_PRIVATE).getLong(KEY_BOTTOM_PAUSED, -2L) == versionCode(context)
+    /**
+     * The bottom screen stays off: chosen on the crash report ("Top screen only", until the next
+     * update) or turned off in Settings › Wii-S › Bottom screen.
+     */
+    fun bottomScreenPaused(context: Context): Boolean {
+        val prefs = context.getSharedPreferences("wiis", Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_BOTTOM_OFF, false) || prefs.getLong(KEY_BOTTOM_PAUSED, -2L) == versionCode(context)
+    }
+
+    /**
+     * Settings › Bottom screen › Show the bottom screen. Turning it on also undoes the crash
+     * report's "Top screen only".
+     */
+    fun setBottomScreenShown(context: Context, shown: Boolean) {
+        context.getSharedPreferences("wiis", Context.MODE_PRIVATE).edit().apply {
+            putBoolean(KEY_BOTTOM_OFF, !shown)
+            if (shown) remove(KEY_BOTTOM_PAUSED)
+        }.commit()
+    }
 
     private const val KEY_BOTTOM_PAUSED = "bottom_screen_paused_for_version"
+    private const val KEY_BOTTOM_OFF = "bottom_screen_off"
 
     /** Saves the report as a text file in Downloads, so it can be attached anywhere. Returns its name. */
     fun saveToDownloads(context: Context, report: String): String {

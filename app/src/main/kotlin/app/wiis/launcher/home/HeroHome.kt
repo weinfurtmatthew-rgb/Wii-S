@@ -133,7 +133,6 @@ import app.wiis.designsystem.wiisBackground
 import app.wiis.emulator.Game
 import app.wiis.launcher.formatPlaytime
 import app.wiis.launcher.graph
-import app.wiis.launcher.system.SystemScreen
 import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ArtBackground
 import app.wiis.launcher.ui.BgSubject
@@ -442,10 +441,13 @@ fun HeroHomeScreen(
                 }
                 if (popup) {
                     // In a popup: Start toggles the settings, Select closes the menu; the rest stays inside.
+                    // Settings uses L1/R1 itself (previous and next card).
+                    val inSettings = state.settings != null && menu == null && picking == null && naming == null && adding == null && htmlOpen == null
                     return@onPreviewKeyEvent when (e.key) {
                         Key.ButtonStart -> { feedback.emit(UiEvent.Tab); menu = null; picking = null; naming = null; adding = null; actions.onStart(); true }
                         Key.ButtonSelect -> { if (menu != null) { feedback.emit(UiEvent.Back); menu = null }; true }
-                        Key.ButtonL1, Key.ButtonR1, Key.ButtonX -> true
+                        Key.ButtonL1, Key.ButtonR1 -> !inSettings
+                        Key.ButtonX -> true
                         else -> false
                     }
                 }
@@ -1026,7 +1028,7 @@ private fun GamesHome(state: HomeUiState, actions: HeroActions, onFocused: (Focu
             val hero = state.hero
             if (hero == null) {
                 Box(other) {
-                    CenterAction("No games found. The System screen lists the files that were skipped and why.", "Choose another folder", actions::pickFolder)
+                    CenterAction("No games found. Settings › Report a problem lists the files that were skipped and why.", "Choose another folder", actions::pickFolder)
                 }
             } else {
                 val target = state.heroFocus?.key.orEmpty()

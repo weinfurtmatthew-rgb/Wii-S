@@ -57,6 +57,21 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
         _muted.value = value
     }
 
+    private val _forceOn = MutableStateFlow(prefs.getBoolean(KEY_FORCE_ON, false))
+    /** Menu sounds were turned on on this device: they play even when the theme turns sounds off. */
+    val forceOn: StateFlow<Boolean> = _forceOn.asStateFlow()
+
+    /** Settings › Menu sounds: on (even over a theme that has sounds off) or off. */
+    fun setMenuSounds(on: Boolean) {
+        prefs.edit { putBoolean(KEY_MUTED, !on); putBoolean(KEY_FORCE_ON, on) }
+        _muted.value = !on
+        _forceOn.value = on
+    }
+
+    /** Whether menu sounds play, for a theme whose sounds are [themeEnabled]. */
+    fun menuSoundsOn(themeEnabled: Boolean, muted: Boolean = _muted.value, forceOn: Boolean = _forceOn.value): Boolean =
+        !muted && (themeEnabled || forceOn)
+
     /** Quiet the focus "move" sound briefly, e.g. while a screen restores focus on its own. */
     fun quietMoves(ms: Long = 400) {
         suppressMoveUntil = SystemClock.uptimeMillis() + ms
@@ -65,7 +80,7 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
     fun movesQuiet(): Boolean = SystemClock.uptimeMillis() < suppressMoveUntil
 
     fun play(event: String, force: Boolean = false) {
-        if (!force && (!tokens.enabled || _muted.value)) return
+        if (!force && !menuSoundsOn(tokens.enabled)) return
         if (!force && event == "move" && SystemClock.uptimeMillis() < suppressMoveUntil) return
         val id = ids[event] ?: return
         val perEvent = if (_custom.value.containsKey(event)) tokens.events[event]?.volume ?: 1f else 1f
@@ -140,6 +155,7 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
 
     private companion object {
         const val KEY_MUTED = "muted"
+        const val KEY_FORCE_ON = "force_on"
         const val MAX_CUSTOM_BYTES = 5L * 1024 * 1024
         val AUDIO_EXTENSIONS = setOf("ogg", "wav", "mp3", "m4a", "aac", "flac", "opus")
     }
