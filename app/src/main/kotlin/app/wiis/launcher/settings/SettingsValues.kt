@@ -41,7 +41,7 @@ data class SettingsValues(
     /** The clock in 24-hour form, as it is now (after "Follow Android"). */
     val clock24: Boolean = false,
     val hints: Boolean = true,
-    val reduceMotion: Boolean = false,
+    val motion: app.wiis.launcher.theme.MotionLevel = app.wiis.launcher.theme.MotionLevel.Normal,
     val themeName: String = "",
     val dark: Boolean = false,
     val menuSounds: Boolean = true,
@@ -75,7 +75,7 @@ fun rowValue(rowId: String, v: SettingsValues): String? = when (rowId) {
     "storage" -> v.storage.volumes.firstOrNull { !it.removable }?.let { "${formatBytes(it.freeBytes)} free" }
     "time" -> listOf(v.time, if (v.clock24) "24-hour" else "12-hour").filter { it.isNotEmpty() }.joinToString(" · ")
     "theme" -> "${v.themeName} · ${if (v.dark) "Dark" else "Light"}"
-    "clock" -> "Hints ${onOff(v.hints)} · Motion ${onOff(!v.reduceMotion)}"
+    "clock" -> "Hints ${onOff(v.hints)} · Motion ${v.motion.title}"
     "sounds" -> onOff(v.menuSounds).replaceFirstChar { it.uppercase() }
     "art" -> if (!v.artOn) "Off" else "On · ${v.artSources} source${if (v.artSources == 1) "" else "s"}"
     "widgets" -> v.widgetsFolder ?: "No folder"
@@ -167,7 +167,7 @@ fun rememberSettingsValues(): SettingsValues {
         look = look,
         clock24 = spec.header.clock24h,
         hints = spec.hints.show,
-        reduceMotion = spec.motion.reduceMotion,
+        motion = graph.themes.motion.collectAsStateWithLifecycle().value,
         themeName = spec.name,
         dark = isDark(appearance, spec.appearance, isSystemInDarkTheme()),
         menuSounds = graph.sounds.menuSoundsOn(spec.sounds.enabled, muted, forceOn),

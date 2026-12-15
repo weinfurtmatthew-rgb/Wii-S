@@ -162,7 +162,7 @@ private fun DevicesPage() {
     val context = LocalContext.current
     val connectAllowed = access.nearby || bt.paired.isNotEmpty() || hasPermission(context, "android.permission.BLUETOOTH_CONNECT")
     val canSearch = bt.on && (access.nearby || hasPermission(context, "android.permission.BLUETOOTH_SCAN"))
-    // Only the top screen searches: the bottom twin shows the same list and must not start it twice.
+    // Only the top screen searches: only the top screen draws this page now.
     val searches = canSearch && !LocalTouchScreen.current
     DisposableEffect(searches) {
         if (searches) host.controls.startDiscovery()

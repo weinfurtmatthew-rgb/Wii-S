@@ -51,6 +51,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
+import app.wiis.launcher.settings.FoldHost
 import app.wiis.launcher.settings.quick.QuickPanel
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -595,10 +596,13 @@ fun HeroHomeScreen(
         }
         htmlOpen?.let { ref -> HtmlWidgetScreen(ref, onClose = { feedback.emit(UiEvent.Back); htmlOpen = null }) }
         state.settings?.let { route -> settingsContent(route) { feedback.emit(UiEvent.Back); actions.closeSettings() } }
-        if (quick) {
+        // The quick panel folds out from its right edge and folds away again; once closing it is inert.
+        FoldHost(visible = quick) { progress, closing ->
             QuickPanel(
                 onClose = { feedback.emit(UiEvent.Back); quick = false },
                 onOpenSettings = { route -> quick = false; actions.openSettingsAt(route) },
+                progress = progress,
+                closing = closing,
             )
         }
     }

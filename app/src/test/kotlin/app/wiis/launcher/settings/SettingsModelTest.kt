@@ -95,7 +95,7 @@ class SettingsValuesTest {
     }
 
     @Test fun wiisRows() {
-        assertEquals("Hints on · Motion off", rowValue("clock", base.copy(hints = true, reduceMotion = true)))
+        assertEquals("Hints on · Motion Calm", rowValue("clock", base.copy(hints = true, motion = app.wiis.launcher.theme.MotionLevel.Calm)))
         assertEquals("On", rowValue("sounds", base.copy(menuSounds = true)))
         assertEquals("Off", rowValue("art", base.copy(artOn = false)))
         assertEquals("On · 1 source", rowValue("art", base.copy(artSources = 1)))

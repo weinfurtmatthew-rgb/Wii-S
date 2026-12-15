@@ -2,9 +2,6 @@ package app.wiis.launcher.settings.quick
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.glassBox
+import app.wiis.launcher.settings.FoldKind
 import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.settings.foldLayer
+import app.wiis.launcher.settings.rememberMotionLevel
 import app.wiis.launcher.sound.menuSoundsPlay
 import app.wiis.launcher.settings.controls.SettingButton
 import app.wiis.launcher.settings.controls.SettingChoiceRow
@@ -83,9 +83,16 @@ private val PanelMargin = 8.dp
  * starts on Brightness.
  */
 @Composable
-fun QuickPanel(onClose: () -> Unit, onOpenSettings: (SettingsRoute) -> Unit) {
+fun QuickPanel(
+    onClose: () -> Unit,
+    onOpenSettings: (SettingsRoute) -> Unit,
+    /** How far the panel has folded out (1 open); a [FoldHost] animates it. */
+    progress: () -> Float = { 1f },
+    /** On its way out: it takes no focus, keys or taps, so what is underneath is live again. */
+    closing: Boolean = false,
+) {
     val style = LocalWiis.current
-    val motion = style.spec.motion
+    val level = rememberMotionLevel()
     val controls = rememberSystemControls()
     val host = rememberSettingsHost()
     val context = LocalContext.current
@@ -111,9 +118,7 @@ fun QuickPanel(onClose: () -> Unit, onOpenSettings: (SettingsRoute) -> Unit) {
     val forceOn by host.soundsForceOn.collectAsStateWithLifecycle()
     val soundsOn = menuSoundsPlay(style.spec.sounds.enabled, muted, forceOn)
 
-    BackHandler(onBack = onClose)
-    val slide = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
-    LaunchedEffect(Unit) { slide.animateTo(1f, tween(motion.pageSlideMs.coerceIn(0, 2_000), easing = FastOutSlowInEasing)) }
+    BackHandler(enabled = !closing, onBack = onClose)
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
 
@@ -121,8 +126,8 @@ fun QuickPanel(onClose: () -> Unit, onOpenSettings: (SettingsRoute) -> Unit) {
         Modifier
             .fillMaxSize()
             // Home stays visible, dimmed 25%.
-            .drawBehind { drawRect(Color.Black.copy(alpha = 0.25f * slide.value)) }
-            .pointerInput(Unit) { detectTapGestures { onClose() } },
+            .drawBehind { drawRect(Color.Black.copy(alpha = 0.25f * progress().coerceIn(0f, 1f))) }
+            .then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier.pointerInput(Unit) { detectTapGestures { onClose() } }),
     ) {
         Column(
             Modifier
@@ -130,10 +135,10 @@ fun QuickPanel(onClose: () -> Unit, onOpenSettings: (SettingsRoute) -> Unit) {
                 .padding(PanelMargin)
                 .width(PanelWidth)
                 .fillMaxHeight()
-                .graphicsLayer { translationX = (1f - slide.value) * (size.width + PanelMargin.toPx()) }
+                .foldLayer(progress, FoldKind.Panel, level)
                 // B closes it here, before Android turns B into Back (and in tests, which have no Back).
                 .onPreviewKeyEvent { e ->
-                    if (e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onClose(); true } else false
+                    if (!closing && e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onClose(); true } else false
                 }
                 // Focus never leaves the panel.
                 .focusProperties { onExit = { cancelFocusChange() } }

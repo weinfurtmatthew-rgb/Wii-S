@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
@@ -54,13 +55,25 @@ import app.wiis.launcher.settings.rows.rememberConfirm
 import app.wiis.launcher.settings.rows.strong
 import app.wiis.launcher.ui.ActionTile
 
-/** The popup over the top screen's Settings for [popup]; [onDismiss] is B (and Cancel). */
+/**
+ * The popup over the top screen's Settings for [popup]; [onDismiss] is B (and Cancel).
+ * [progress] is how far it has folded out (1 open); [closing] popups take no focus. [entry] is the
+ * text being typed (kept for a Text popup that is folding away, after the field was cleared).
+ */
 @Composable
-fun SettingsPopupView(popup: SettingsPopup, onDismiss: () -> Unit) {
-    when (popup) {
-        is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss)
-        is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss)
-        is SettingsPopup.Text -> TextPopup(onDismiss)
+fun SettingsPopupView(
+    popup: SettingsPopup,
+    onDismiss: () -> Unit,
+    progress: () -> Float = { 1f },
+    closing: Boolean = false,
+    entry: TextEntry? = null,
+) {
+    Box(Modifier.fillMaxSize().then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier)) {
+        when (popup) {
+            is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss, progress)
+            is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, progress)
+            is SettingsPopup.Text -> TextPopup(onDismiss, progress, entry)
+        }
     }
 }
 
@@ -74,7 +87,7 @@ private fun RequestFocusAfterFrame(requester: FocusRequester) {
  * one marked, the others at 75% until focused), more as a list with a check mark.
  */
 @Composable
-private fun ChoicePopup(id: String, onDismiss: () -> Unit) {
+private fun ChoicePopup(id: String, onDismiss: () -> Unit, fold: () -> Float) {
     val style = LocalWiis.current
     val choice = rememberChoice(id) ?: return
     val requesters = remember(choice.options.size) { List(choice.options.size) { FocusRequester() } }
@@ -83,7 +96,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit) {
     val pick: (String) -> Unit = { choice.pick(it); onDismiss() }
     if (choice.options.size <= 4) {
         val cardWidth = 176.dp
-        PopupLayer(onDismiss, cardWidth * choice.options.size + 12.dp * (choice.options.size - 1) + 40.dp) {
+        PopupLayer(onDismiss, cardWidth * choice.options.size + 12.dp * (choice.options.size - 1) + 40.dp, fold = fold) {
             Column {
                 PopupTitle(choice.title, "")
                 Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -123,7 +136,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit) {
             }
         }
     } else {
-        PopupLayer(onDismiss, 380.dp) {
+        PopupLayer(onDismiss, 380.dp, fold = fold) {
             Column {
                 PopupTitle(choice.title, "")
                 Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -142,11 +155,11 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit) {
 
 /** "Are you sure?": the title, one line, Cancel (focused first) and the action. */
 @Composable
-private fun ConfirmPopup(id: String, onDismiss: () -> Unit) {
+private fun ConfirmPopup(id: String, onDismiss: () -> Unit, fold: () -> Float) {
     val confirm = rememberConfirm(id) ?: return
     val cancel = remember { FocusRequester() }
     RequestFocusAfterFrame(cancel)
-    PopupLayer(onDismiss, 440.dp) {
+    PopupLayer(onDismiss, 440.dp, fold = fold) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PopupTitle(confirm.title, "")
             if (confirm.line.isNotEmpty()) Text(confirm.line, style = muted(14), modifier = Modifier.padding(horizontal = 6.dp))
@@ -169,15 +182,15 @@ private fun ConfirmPopup(id: String, onDismiss: () -> Unit) {
  * text lives in SharedState.text, so the bottom screen's keyboard types into the same field.
  */
 @Composable
-private fun TextPopup(onDismiss: () -> Unit) {
+private fun TextPopup(onDismiss: () -> Unit, fold: () -> Float, kept: TextEntry?) {
     val style = LocalWiis.current
     val host = LocalSettingsHost.current
     val shared = host.graph.shared
     val entry by shared.text.collectAsStateWithLifecycle()
-    val e = entry ?: return
+    val e = entry ?: kept ?: return
     val field = remember { FocusRequester() }
     RequestFocusAfterFrame(field)
-    PopupLayer(onDismiss, 460.dp) {
+    PopupLayer(onDismiss, 460.dp, fold = fold) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PopupTitle(e.label, "")
             OutlinedTextField(

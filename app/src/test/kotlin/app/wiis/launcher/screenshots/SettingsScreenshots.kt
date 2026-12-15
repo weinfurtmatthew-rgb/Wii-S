@@ -48,7 +48,9 @@ import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.settings.SettingsScreenSide
 import app.wiis.launcher.settings.SettingsTree
-import app.wiis.launcher.settings.SettingsTwin
+import app.wiis.launcher.settings.SettingsBottom
+import app.wiis.launcher.settings.LocalSettingsMotion
+import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.settings.TextEntry
 import app.wiis.system.AppEntry
 import app.wiis.system.DeviceStatus
@@ -75,7 +77,7 @@ internal fun settingsFonts(): WiisFonts {
 }
 
 /** The app's theme (light or dark) around [content], in controller mode, with a pretend device. */
-private fun ComposeContentTestRule.showWith(controls: SystemControls, dark: Boolean, content: @Composable () -> Unit) {
+private fun ComposeContentTestRule.showWith(controls: SystemControls, dark: Boolean, motion: MotionLevel = MotionLevel.Off, content: @Composable () -> Unit) {
     graph.setAppearance(if (dark) "dark" else "light")
     mainClock.autoAdvance = false
     setContent {
@@ -85,7 +87,7 @@ private fun ComposeContentTestRule.showWith(controls: SystemControls, dark: Bool
         if (ready) {
             val spec by graph.themes.spec.collectAsState()
             WiisTheme(spec = spec.resolve(dark), fonts = settingsFonts(), feedback = UiFeedback.None) {
-                CompositionLocalProvider(LocalSystemControls provides controls) { content() }
+                CompositionLocalProvider(LocalSystemControls provides controls, LocalSettingsMotion provides motion) { content() }
             }
         }
     }
@@ -275,19 +277,20 @@ class SettingsScreenshots {
     }
 }
 
-/** The bottom screen's twin (538 × 468 dp): landing, a card, the Wi-Fi page, a choice sheet; taps move the shared place. */
+/**
+ * The bottom screen while Settings is open on top (538 × 468 dp): hints only. Landing, a card, a
+ * page, a popup, the keyboard for a text popup; Back moves the shared place like B does.
+ */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w538dp-h468dp-land-xhdpi")
-class SettingsTwinScreenshots {
+class SettingsBottomScreenshots {
     @get:Rule val compose = createComposeRule()
 
-    private fun open(route: SettingsRoute, dark: Boolean = false) {
+    private fun open(route: SettingsRoute, dark: Boolean = false, text: TextEntry? = null) {
         graph.shared.openSettings(route)
-        compose.showWith(PreviewSystemControls(), dark) {
-            val r by graph.shared.settings.collectAsState()
-            Box(Modifier.fillMaxSize().wiisBackground(LocalWiis.current)) { r?.let { SettingsTwin(it) } }
-        }
+        text?.let { graph.shared.setText(it) }
+        compose.showWith(PreviewSystemControls(), dark) { app.wiis.launcher.companion.CompanionScreen() }
         compose.settle()
     }
 
@@ -296,26 +299,49 @@ class SettingsTwinScreenshots {
         compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
     }
 
-    @Test fun landing() { open(SettingsRoute()); shot("twin-1-landing") }
-    @Test fun landingDark() { open(SettingsRoute(), dark = true); shot("twin-2-landing-dark") }
-    @Test fun card() { open(SettingsRoute("thor", "wifi")); shot("twin-3-card-wifi") }
-    @Test fun cardScreen() { open(SettingsRoute("thor", "screen")); shot("twin-4-card-screen") }
-    @Test fun cardDark() { open(SettingsRoute("wiis", "theme"), dark = true); shot("twin-5-card-theme-dark") }
-    @Test fun networks() { open(SettingsRoute("thor", "wifi", page = "networks")); shot("twin-6-wifi-networks") }
-    @Test fun choiceSheet() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("twin-7-choice-sheet") }
+    @Test fun landing() { open(SettingsRoute()); shot("bottom-settings-1-landing") }
+    @Test fun landingDark() { open(SettingsRoute(), dark = true); shot("bottom-settings-2-landing-dark") }
+    @Test fun card() { open(SettingsRoute("thor", "wifi")); shot("bottom-settings-3-card-wifi") }
+    @Test fun cardDark() { open(SettingsRoute("wiis", "theme"), dark = true); shot("bottom-settings-4-card-theme-dark") }
+    @Test fun page() { open(SettingsRoute("thor", "wifi", page = "networks")); shot("bottom-settings-5-wifi-networks") }
+    @Test fun popup() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("bottom-settings-6-choice") }
+    @Test fun keyboard() {
+        open(
+            SettingsRoute("thor", "wifi", page = "networks", popup = SettingsPopup.Text("wifi.password")),
+            text = TextEntry("wifi.password", "Password for Home-5G", "hunter2", masked = true, action = "Join"),
+        )
+        shot("bottom-settings-7-keyboard")
+    }
+    @Test fun keyboardDark() {
+        open(
+            SettingsRoute("thor", "wifi", page = "networks", popup = SettingsPopup.Text("wifi.password")),
+            dark = true,
+            text = TextEntry("wifi.password", "Password for Home-5G", "", masked = true, action = "Join"),
+        )
+        shot("bottom-settings-8-keyboard-dark")
+    }
 
-    /** A tap on a card, then on a row, moves the shared place with by = Bottom. */
-    @Test fun tapsMoveTheTop() {
-        open(SettingsRoute())
-        compose.onNode(hasText("Accounts & help")).performClick()
-        compose.settle(5)
-        check(graph.shared.settings.value?.card == "help" && graph.shared.settings.value?.by == SettingsScreenSide.Bottom) { "tap card: ${graph.shared.settings.value}" }
-        compose.onNode(hasText("About")).performClick()
-        compose.settle(5)
-        check(graph.shared.settings.value?.row == "about" && graph.shared.settings.value?.by == SettingsScreenSide.Bottom) { "tap row: ${graph.shared.settings.value}" }
-        compose.onNode(hasText("‹ Back")).performClick()
-        compose.settle(5)
-        check(graph.shared.settings.value?.card == null) { "Back: ${graph.shared.settings.value}" }
+    /** Back steps the shared place back like B does; on the landing page it closes Settings. Touch targets are at least 44 dp. */
+    @Test fun backAndDone() {
+        open(SettingsRoute("thor", "wifi", page = "networks"))
+        val density = compose.density
+        for (label in listOf("‹ Back", "Done")) {
+            val size = compose.onNode(hasText(label)).fetchSemanticsNode().size
+            val dp = with(density) { size.height.toDp().value }
+            check(dp >= 44f) { "$label is only $dp dp tall" }
+        }
+        compose.onNode(hasText("‹ Back")).performClick(); compose.settle(5)
+        check(graph.shared.settings.value?.page == null && graph.shared.settings.value?.card == "thor") { "Back from a page: ${graph.shared.settings.value}" }
+        compose.onNode(hasText("‹ Back")).performClick(); compose.settle(5)
+        check(graph.shared.settings.value?.card == null) { "Back from a card: ${graph.shared.settings.value}" }
+        compose.onNode(hasText("Close Settings")).performClick(); compose.settle(5)
+        check(graph.shared.settings.value == null) { "Close: ${graph.shared.settings.value}" }
+    }
+
+    @Test fun doneClosesSettings() {
+        open(SettingsRoute("help", "about"))
+        compose.onNode(hasText("Done")).performClick(); compose.settle(5)
+        check(graph.shared.settings.value == null) { "Done: ${graph.shared.settings.value}" }
     }
 }
 

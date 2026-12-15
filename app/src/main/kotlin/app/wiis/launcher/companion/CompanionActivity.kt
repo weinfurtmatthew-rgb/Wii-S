@@ -1,6 +1,6 @@
 package app.wiis.launcher.companion
 
-import app.wiis.launcher.settings.SettingsTwin
+import app.wiis.launcher.settings.SettingsBottom
 import app.wiis.launcher.settings.keyboard.BottomKeyboard
 import app.wiis.launcher.settings.quick.QuickPage
 import app.wiis.launcher.settings.quick.QuickSheet
@@ -178,19 +178,19 @@ internal fun CompanionScreen() {
     val typing by graph.shared.text.collectAsStateWithLifecycle()
 
     // One pager for every game and system, so the page you're on stays put while focus moves, and
-    // while the keyboard or the Settings twin covers it (so it sits above their early returns).
+    // while the keyboard or the Settings hints cover it (so it sits above their early returns).
     val pages = remember(tokens.showStats, tokens.showAchievements) {
         listOfNotNull(CompanionPage.Details, CompanionPage.Stats.takeIf { tokens.showStats }, CompanionPage.Achievements.takeIf { tokens.showAchievements }, CompanionPage.Quick)
     }
     val pagerState = rememberPagerState { pages.size }
 
-    // Typing on top: the keyboard. Settings open on top: the same place, for touch.
+    // Typing on top: the keyboard. Settings open on top: hints only (where it is, what the controller does, Back).
     typing?.let { entry ->
         Box(Modifier.fillMaxSize().wiisBackground(style).safeDrawingPadding()) { BottomKeyboard(entry) }
         return
     }
     settings?.let { route ->
-        Box(Modifier.fillMaxSize().wiisBackground(style).safeDrawingPadding()) { SettingsTwin(route) }
+        Box(Modifier.fillMaxSize().wiisBackground(style).safeDrawingPadding()) { SettingsBottom(route) }
         return
     }
 

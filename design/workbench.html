@@ -215,6 +215,59 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .dock-hints { flex: 1; min-width: 0; overflow: hidden; }
 .dock-hints .m-hints { padding-top: 0; gap: 14px; justify-content: flex-start !important; }
 @keyframes quickIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Settings motion: panels fold out, pages flip (proposal: docs/DESIGN.md, Settings motion). Strength: Off / Calm / Normal. */
+.fx { display: contents; }
+.fx .m-scrim { perspective: 1400px; }
+.fx.in .m-scrim { animation: fxFadeIn var(--fx-ms) linear var(--fx-delay) both; }
+.fx.out .m-scrim { animation: fxFadeOut var(--fx-ms) linear var(--fx-delay) both; pointer-events: none; }
+.fx.popup.normal .m-popup { transform-origin: 50% 0; }
+.fx.popup.normal.in .m-popup { animation: fxPopIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both, fxOpIn calc(var(--fx-ms) * .625) ease-out var(--fx-delay) both; }
+.fx.popup.normal.out .m-popup { animation: fxPopOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both, fxOpOut var(--fx-ms) ease-in var(--fx-delay) both; }
+.fx.panel.normal .m-popup { transform-origin: 100% 50%; }
+.fx.panel.normal.in .m-popup { animation: fxPanelIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both, fxOpIn calc(var(--fx-ms) * .625) ease-out var(--fx-delay) both; }
+.fx.panel.normal.out .m-popup { animation: fxPanelOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both, fxOpOut var(--fx-ms) ease-in var(--fx-delay) both; }
+.fx.popup.calm.in .m-popup { animation: fxCalmPopIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
+.fx.popup.calm.out .m-popup { animation: fxCalmPopOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
+.fx.panel.calm.in .m-popup { animation: fxCalmPanelIn var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
+.fx.panel.calm.out .m-popup { animation: fxCalmPanelOut var(--fx-ms) var(--fx-ease) var(--fx-delay) both; }
+@keyframes fxFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fxFadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fxOpIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fxOpOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fxPopIn { from { transform: rotateX(-38deg) scaleY(.62); } to { transform: none; } }
+@keyframes fxPopOut { from { transform: none; } to { transform: rotateX(-38deg) scaleY(.62); } }
+@keyframes fxPanelIn { from { transform: rotateY(68deg) scaleX(.55); } to { transform: none; } }
+@keyframes fxPanelOut { from { transform: none; } to { transform: rotateY(68deg) scaleX(.55); } }
+@keyframes fxCalmPopIn { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fxCalmPopOut { from { transform: none; opacity: 1; } to { transform: scale(.96); opacity: 0; } }
+@keyframes fxCalmPanelIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fxCalmPanelOut { from { transform: none; opacity: 1; } to { transform: translateX(24px); opacity: 0; } }
+/* The page area: the old page slides off sideways while the new one turns in; only this area moves. */
+.st-stage { position: relative; height: 100%; perspective: 2000px; }
+.st-stage.moving { overflow: clip; overflow-clip-margin: 16px; }
+.st-layer { height: 100%; animation-duration: var(--fx-ms); animation-delay: var(--fx-delay); animation-timing-function: var(--fx-ease); animation-fill-mode: both; }
+.st-layer.old { position: absolute; inset: 0; pointer-events: none; }
+.st-layer.new.fwd { transform-origin: 0 50%; animation-name: fxFlipInF, fxFlipOpIn; }
+.st-layer.new.back { transform-origin: 100% 50%; animation-name: fxFlipInB, fxFlipOpIn; }
+.st-layer.old.fwd { transform-origin: 100% 50%; animation-name: fxFlipOutF, fxFlipOpOut; }
+.st-layer.old.back { transform-origin: 0 50%; animation-name: fxFlipOutB, fxFlipOpOut; }
+.st-layer.calm.fwd.new { animation-name: fxCalmInF, fxCalmOpIn; }
+.st-layer.calm.back.new { animation-name: fxCalmInB, fxCalmOpIn; }
+.st-layer.calm.fwd.old { animation-name: fxCalmOutF, fxCalmOpOut; }
+.st-layer.calm.back.old { animation-name: fxCalmOutB, fxCalmOpOut; }
+@keyframes fxFlipInF { from { transform: translateX(30%) rotateY(62deg); } to { transform: none; } }
+@keyframes fxFlipInB { from { transform: translateX(-30%) rotateY(-62deg); } to { transform: none; } }
+@keyframes fxFlipOutF { from { transform: none; } to { transform: translateX(-55%) rotateY(-22deg); } }
+@keyframes fxFlipOutB { from { transform: none; } to { transform: translateX(55%) rotateY(22deg); } }
+@keyframes fxFlipOpIn { 0%, 22% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes fxFlipOpOut { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes fxCalmInF { from { transform: translateX(24px); } to { transform: none; } }
+@keyframes fxCalmInB { from { transform: translateX(-24px); } to { transform: none; } }
+@keyframes fxCalmOutF { from { transform: none; } to { transform: translateX(-24px); } }
+@keyframes fxCalmOutB { from { transform: none; } to { transform: translateX(24px); } }
+@keyframes fxCalmOpIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fxCalmOpOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes stBlink { 50% { opacity: 0; } }
 .m-scrim { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; }
 .b-lift.carried { transform: translateY(-6px) scale(1.05); filter: drop-shadow(0 14px 16px rgba(0,0,0,.28)); }
@@ -1353,7 +1406,7 @@ function systemDetailsHtml(id) {
 }
 function renderBottom() {
   if (mock.text) return renderKeyboard();
-  if (mock.settings) return renderTwin();
+  if (mock.settings) return renderSettingsBottom();
   if (theme.companion.layout === "artDock" && mock.dockQuick) return renderQuickOver();
   if (theme.companion.layout === "artDock") return renderDockBottom();
   const t = theme, c = t.companion;
@@ -2341,7 +2394,9 @@ function popupRowHtml(idx, data, label, button, w, selected, detail, icon) {
   return focusableHtml({ w, h: 44, rad: 14, idx, data, inner, elevated: false, ring: false, grow: false, fill: selected ? `#14${text}` : "#00000000", fillFocused: `#24${text}` });
 }
 function popupHtml() {
-  if (mock.quick) return quickPanelHtml();
+  // Settings is closed here: its animation memory starts over.
+  MOT.page = null; MOT.flip = null; MOT.detail = null; if (MOT.fold.popup) { MOT.fold.popup.open = false; MOT.fold.popup.last = ""; }
+  if (mock.quick || (MOT.fold.quick && MOT.fold.quick.last)) { const q = quickPanelHtml(); if (q || mock.quick) return q; }
   const t = theme, scrim = `background:rgba(0,0,0,${t.colors.background && isDark() ? 0.55 : 0.4})`;
   const titleHtml = (title, sub) => `<div style="padding:0 6px 10px"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${t.type.tileTitleSize + 2}px;color:${css(t.glass.text)}">${esc(title)}</div>${sub ? `<div style="${labelStyle()};color:${css(t.glass.textMuted)}">${esc(sub)}</div>` : ""}</div>`;
   let n = 1000;
@@ -2972,7 +3027,7 @@ const DEV = {
   controllers: [{ id: "c1", name: "Thor controls", kind: "Built in" }, { id: "c7", name: "8BitDo Ultimate 2", kind: "Bluetooth · 80%" }],
   access: { nearby: true, write: true }, denied: 0,
 };
-const PREF = { appearance: "theme", hints: true, reduceMotion: false, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {} };
+const PREF = { appearance: "theme", hints: true, motion: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {} };
 const ST_CARDS = [
   { id: "thor", title: "My Thor", grey: "Wi-Fi; Bluetooth; Controllers…", tint: 0, rows: [["wifi", "Wi-Fi", "wifi", "wifi"], ["bluetooth", "Bluetooth", "bluetooth", "bluetooth"], ["controllers", "Controllers", "gamepad", "controllers"], ["screen", "Screen", "display", "screen"], ["sound", "Sound", "sound", "sound"], ["battery", "Battery", "battery", "battery"], ["storage", "Storage", "storage", "storage"], ["time", "Date & time", "clock", "time", true]] },
   { id: "wiis", title: "Wii-S", grey: "Theme; Clock & hints; Menu sounds…", tint: 1, rows: [["theme", "Theme", "palette", "theme"], ["clock", "Clock, hints & motion", "clock", "hints"], ["sounds", "Menu sounds", "music", "sounds"], ["art", "Box art", "image", "art"], ["widgets", "Widgets", "widget", "widgets"], ["games", "Games folder", "folder", "games"], ["bottom", "Bottom screen", "screens", "bottom"], ["homeapp", "Home app", "home", "home"]] },
@@ -3022,6 +3077,59 @@ function appearanceLabel(v = PREF.appearance) { return { theme: "As the theme sa
 function setAppearance(v) { PREF.appearance = v; const el = $("#previewDark"); if (el && (v === "light" || v === "dark")) el.checked = v === "dark"; if (el && v === "theme") el.checked = false; }
 
 // ---- every row's value and detail ----
+// ---- Settings motion (the same three strengths as the app: Off, Calm, Normal) ----
+const MOTION_MS = { off: { flip: 0, fold: 0, fade: 0 }, calm: { flip: 250, fold: 250, fade: 120 }, normal: { flip: 480, fold: 400, fade: 160 } };
+const MOTION_EASE = "cubic-bezier(.4, 0, .2, 1)";
+function motionLevel() {
+  if (!document.getElementById("previewMotion")?.checked) return "off";
+  if (PREF.motion) return PREF.motion;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "off";
+  return theme.motion.reduceMotion ? "calm" : "normal";
+}
+function motionTitle() { return { off: "Off", calm: "Calm", normal: "Normal" }[motionLevel()]; }
+const motionMs = (kind) => MOTION_MS[motionLevel()][kind];
+const MOT = { fold: {}, page: null, flip: null, detail: null };
+/** An overlay (a popup or the quick panel) that folds out when it appears and folds away when it goes. html: the overlay now, "" when closed. */
+function foldTrack(name, kind, html) {
+  const m = (MOT.fold[name] = MOT.fold[name] || { open: false, at: 0, last: "" }), now = performance.now(), ms = motionMs("fold"), lvl = motionLevel();
+  const wrap = (h, dir, el) => `<div class="fx ${kind} ${lvl} ${dir}" style="--fx-ms:${ms}ms;--fx-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}">${h}</div>`;
+  if (html) {
+    if (!m.open) { m.open = true; m.at = now; }
+    m.last = html;
+    const el = now - m.at;
+    if (ms > 0 && el < ms) { clearTimeout(m.t); m.t = setTimeout(() => { if (mock.settings || mock.quick) stGo(); }, ms - el + 30); return wrap(html, "in", el); }
+    return html;
+  }
+  if (m.open) { m.open = false; m.at = now; }
+  const el = now - m.at;
+  if (m.last && ms > 0 && el < ms) { clearTimeout(m.t); m.t = setTimeout(() => renderAll(), ms - el + 30); return wrap(m.last, "out", el); }
+  m.last = ""; return "";
+}
+const ST_DEPTH = (k) => (!k.card ? 0 : !k.page ? 1 : 2);
+/** Forward is deeper or to the next card (the cards wrap); back is the other way. */
+function stForward(a, b) {
+  if (ST_DEPTH(a) !== ST_DEPTH(b)) return ST_DEPTH(b) > ST_DEPTH(a);
+  if (a.card !== b.card) { const i = ST_CARDS.findIndex((c) => c.id === a.card), j = ST_CARDS.findIndex((c) => c.id === b.card); return i < 0 || j < 0 || (j - i + ST_CARDS.length) % ST_CARDS.length === 1; }
+  return true;
+}
+/** The settings page area: when the page changes the old one slides off while the new one flips in. Only this area moves. */
+function flipTrack(r, body) {
+  const key = { card: r.card || null, page: r.page || null }, now = performance.now(), ms = motionMs("flip"), lvl = motionLevel();
+  const prev = MOT.page;
+  if (prev && (prev.key.card !== key.card || prev.key.page !== key.page)) MOT.flip = ms > 0 ? { at: now, fwd: stForward(prev.key, key), old: prev.body } : null;
+  MOT.page = { key, body };
+  const f = MOT.flip;
+  if (!f || ms <= 0 || now - f.at >= ms) { MOT.flip = null; return `<div class="st-stage"><div class="st-layer">${body}</div></div>`; }
+  const el = now - f.at, dir = f.fwd ? "fwd" : "back", st = `--fx-ms:${ms}ms;--fx-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}`;
+  clearTimeout(MOT.flipT); MOT.flipT = setTimeout(() => { if (mock.settings) stGo(); }, ms - el + 30);
+  return `<div class="st-stage moving"><div class="st-layer old ${lvl} ${dir}" style="${st}">${f.old}</div><div class="st-layer new ${lvl} ${dir}" style="${st}">${body}</div></div>`;
+}
+/** The detail pane changing rows: a quick cross-fade (not a flip). */
+function detailFade(row) {
+  const prev = MOT.detail; MOT.detail = row;
+  const ms = motionMs("fade"), el = document.querySelector("#topScreen [data-scroll^='detail:']");
+  if (prev && prev !== row && ms > 0 && el && el.parentElement) el.parentElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: MOTION_EASE });
+}
 function stValue(id) {
   const d = DEV, w = d.wifi;
   switch (id) {
@@ -3034,7 +3142,7 @@ function stValue(id) {
     case "storage": return `${d.storage[0].free} GB free`;
     case "time": return `${stTime()} · ${clock12() ? "12-hour" : "24-hour"}`;
     case "theme": return `${theme.name} · ${isDark() ? "Dark" : "Light"}`;
-    case "clock": return `Hints ${PREF.hints ? "on" : "off"}${PREF.reduceMotion ? " · Calm" : ""}`;
+    case "clock": return `Hints ${PREF.hints ? "on" : "off"} · Motion ${motionTitle()}`;
     case "sounds": return soundsOn() ? "On" : "Off";
     case "art": return PREF.art ? `On · ${[PREF.artFolder, PREF.libretro, PREF.sgdb].filter(Boolean).length} sources` : "Off";
     case "widgets": return PREF.widgets || "No folder";
@@ -3111,7 +3219,7 @@ function stDetail(id) {
           Btn("import", "Import a theme file…", () => stAndroid("themeFile")), Btn("builtin", "Use the built-in theme", () => stConfirm("theme.builtin", "Use the built-in theme?", "Your imported theme is removed from this Thor.", "Use built-in", () => {}))] };
     case "clock":
       return { title: "Clock, hints & motion", text: "These override the theme on this Thor; the theme file stays as it is.",
-        controls: [Sw("hints", "Button hints", PREF.hints, (v) => (PREF.hints = v)), Sw("motion", "Reduce motion", PREF.reduceMotion, (v) => (PREF.reduceMotion = v)), Sw("date", "Show the date", PREF.showDate, (v) => (PREF.showDate = v))] };
+        controls: [Sw("hints", "Button hints", PREF.hints, (v) => (PREF.hints = v)), Ch("motion", "Motion", motionTitle(), pickFrom("motion.level", "Motion", [{ id: "off", title: "Off", sub: "No animation, everything is instant", icon: "moon" }, { id: "calm", title: "Calm", sub: "A short, soft fade", icon: "clock" }, { id: "normal", title: "Normal", sub: "Panels fold out and pages flip", icon: "play" }], motionLevel(), (v) => { PREF.motion = v; })), Sw("date", "Show the date", PREF.showDate, (v) => (PREF.showDate = v))] };
     case "sounds":
       return { title: "Menu sounds", text: "The little sounds as you move around. On here wins over a theme that has them off.",
         controls: [Sw("on", "Menu sounds", soundsOn(), setSoundsOn), Btn("choose", "Choose sounds", () => stOpenPage("events"))] };
@@ -3511,6 +3619,7 @@ function detailTopHtml(det, art, tint, scrollId, keyPrefix, w, h, c, idx) {
 /** A clipped column that scrolls to keep the focused control whole (see stScrollTo). */
 const scrollBox = (id, inner, gap) => `<div class="st-scroll" data-scroll="${id}" style="position:relative;height:calc(100% + 12px);margin:-6px;overflow:hidden"><div class="st-inner" style="display:flex;flex-direction:column;gap:${gap}px;padding:6px;transition:transform .22s cubic-bezier(.2,.7,.2,1)">${inner}</div></div>`;
 function renderSettingsTop() {
+  if (MOT.fold.quick) { MOT.fold.quick.open = false; MOT.fold.quick.last = ""; }
   const t = theme, r = mock.settings, c = stc(), pad = t.spacing.screenPadding, W = 833 - 2 * pad, H = 356;
   let n = 0; const idx = () => n++;
   let crumb = "Wii-S", title = "Settings", body = "", hints = [["A", "OK"], ["B", "Close"]];
@@ -3558,7 +3667,8 @@ function renderSettingsTop() {
   const header = `<div style="display:flex;align-items:center;height:44px;flex:none;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(12, 500, css(t.colors.textMuted), "white-space:nowrap")}">${crumb}</span><span style="font-family:${c.display};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap">${esc(title)}</span></div><span style="margin-left:auto">${statusPillHtml()}</span></div>`;
   const footer = `<div class="st-foot" style="height:32px;flex:none;display:flex;align-items:center;justify-content:flex-end">${hintsHtml(hints)}</div>`;
   const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
-  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(false)}"></div><div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${body}</div>${footer}</div>${toastEl}${stPopupTopHtml(c)}${sheetHtml()}${frameGlowHtml()}</div>`;
+  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(false)}"></div><div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${flipTrack(r, body)}</div>${footer}</div>${toastEl}${foldTrack("popup", "popup", stPopupTopHtml(c))}${sheetHtml()}${frameGlowHtml()}</div>`;
+  detailFade(r.card && !r.page ? r.row : null);
 }
 function pageItemTopHtml(it, w, c, idx, r) {
   if (it.kind === "label") return `<div style="${txt(12, 600, c.muted, "padding:8px 14px 2px;text-transform:none")}">${esc(it.text)}</div>`;
@@ -3682,7 +3792,8 @@ function quickPress(key) {
   if (key === "left" || key === "right") { if (c && c.kind === "slider") stSlide(c, key === "left" ? -1 : 1); else playSound("bump"); return; }
   if (key === "A") stRunCtl(c);
 }
-function quickPanelHtml() {
+function quickPanelHtml() { return foldTrack("quick", "panel", quickPanelBody()); }
+function quickPanelBody() {
   const q = mock.quick; if (!q) return "";
   const c = stc(), d = new Date(), items = quickItems();
   let n = 3000; const idx = () => n++;
@@ -3694,8 +3805,7 @@ function quickPanelHtml() {
     return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3">${tileIcon(it.icon, 19, c.text)}<span style="${txt(14, 600, c.text, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>` });
   }).join("");
   const head = `<div style="display:flex;align-items:flex-end;gap:10px;padding:0 4px 4px"><div style="display:flex;flex-direction:column"><span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:1.05;color:${c.text}">${esc(stTime())}</span><span style="${txt(13, 500, c.muted)}">${esc(d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }))}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:6px;${txt(14, 600, c.text)}">${BATTERY(c.text)}${DEV.power.percent}%</span></div>`;
-  const slide = q.anim && !theme.motion.reduceMotion && $("#previewMotion").checked ? `animation:quickIn ${theme.motion.pageSlideMs}ms cubic-bezier(.2,.8,.2,1) both;` : "";
-  return `<div class="m-scrim" style="background:rgba(0,0,0,.25);justify-content:flex-end;align-items:stretch;padding:16px"><div class="m-popup" style="${glassCss("border-radius:24px;")}width:320px;padding:16px;gap:6px;${slide}">${head}${rows}</div></div>`;
+  return `<div class="m-scrim" style="background:rgba(0,0,0,.25);justify-content:flex-end;align-items:stretch;padding:16px"><div class="m-popup" style="${glassCss("border-radius:24px;")}width:320px;padding:16px;gap:6px">${head}${rows}</div></div>`;
 }
 
 // ---- the bottom screen: Settings' touch twin, the keyboard and the Quick page ----
@@ -3708,95 +3818,36 @@ function twSlider(tw, value, c, h = 30) {
   return `<span data-twslider="${esc(tw)}" style="position:relative;flex:1;min-width:60px;height:${h}px;display:flex;align-items:center;cursor:pointer;touch-action:none"><span style="position:absolute;left:0;right:0;height:8px;border-radius:4px;background:rgba(${rgb(theme.glass.text)},0.16)"></span><span style="position:absolute;left:0;width:${value}%;height:8px;border-radius:4px;background:${css(c.pill)}"></span><span style="position:absolute;left:calc(${value}% - 12px);width:24px;height:24px;border-radius:12px;background:${css(theme.glass.fill)};border:2px solid ${css(c.pill)};box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.2)"></span></span>`;
 }
 /** A detail's controls drawn for fingers: tap the switches, drag the sliders, chips for short choices. */
-function twCtlHtml(ctl, tw, c, first) {
-  if (ctl.kind === "note") return `<div style="${txt(12, 500, c.muted, "line-height:1.4")}">${esc(ctl.text)}</div>`;
-  if (ctl.kind === "button") return twBtn(tw, ctl.label, c, { primary: first && !ctl.plain, ext: ctl.ext });
-  const box = (inner, h = 48) => `<div data-tw="${esc(tw)}" style="min-height:${h}px;border-radius:14px;background:${css(c.soft)};display:flex;align-items:center;gap:10px;padding:0 14px;box-sizing:border-box;cursor:pointer">${inner}</div>`;
-  const label = `<span style="${txt(14, 600, c.text, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0")}">${esc(ctl.label)}</span>`;
-  if (ctl.kind === "switch") return box(`${label}<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${ctl.on ? "On" : "Off"}</span>${switchPill(ctl.on, c)}</span>`);
-  if (ctl.kind === "item") return box(`${ctl.icon ? tileIcon(ctl.icon, 18, c.muted) : ""}${label}<span style="margin-left:auto;${txt(12, 500, ctl.value === "This one" ? css(stTint("thor")) : c.muted, "white-space:nowrap")}">${esc(ctl.value)}</span>`);
-  if (ctl.kind === "slider") return `<div style="border-radius:14px;background:${css(c.soft)};padding:8px 14px 4px;display:flex;flex-direction:column;gap:2px"><div style="display:flex">${label}<span style="margin-left:auto;${txt(13, 600, c.text)}">${ctl.value}%</span></div>${twSlider(tw, ctl.value, c)}</div>`;
-  if (ctl.kind === "choice") {
-    const spec = ctl.open.spec; if (!spec) return box(`${label}<span style="margin-left:auto;${txt(12, 500, c.muted)}">${esc(ctl.value)}</span>`);
-    const [, , options, selected] = spec;
-    if (options.length > 4) return box(`${label}<span style="margin-left:auto;display:flex;align-items:center;gap:2px;${txt(12, 500, c.muted)}">${esc(ctl.value)}${tileIcon("chevron", 15, c.muted, 2)}</span>`);
-    const chips = options.map((o) => { const on = String(o.id) === String(selected); return `<button type="button" data-tw="${esc(`chip:${tw}:${o.id}`)}" style="border:0;height:34px;padding:0 12px;border-radius:17px;cursor:pointer;background:${on ? css(c.pill) : css(c.soft2)};${txt(13, 600, on ? c.pillText : c.text)}">${esc(o.title)}</button>`; }).join("");
-    return `<div style="display:flex;flex-direction:column;gap:6px"><span style="${txt(12, 600, c.muted)}">${esc(ctl.label)}</span><div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div></div>`;
-  }
-  return "";
+/** What the controller does where Settings is now: the one line the bottom screen shows (as controllerLine in the app). */
+function stControllerLine(r) {
+  const p = r.popup;
+  if (p && p.kind === "text") return "Type on this screen's keyboard, or with Android's. A saves it, B cancels.";
+  if (p && p.kind === "choice") return "Move to an option and press A. B closes this without changing anything.";
+  if (p) return "Cancel is highlighted first. A confirms, B cancels.";
+  if (r.page === "test") return "Press any button or move a stick to see it light up. Hold B to leave.";
+  if (r.page === "report") return "Up and Down scroll the report. B goes back.";
+  if (r.page) return "Up and Down move through the list. A chooses, B goes back.";
+  if (r.card) return "Up and Down pick a row, Right opens its controls. L1 and R1 change card.";
+  return "Left and Right pick a card, A opens it. B or Start closes Settings.";
 }
-function twDetailHtml(det, art, tint, c, scope) {
-  let firstBtn = true;
-  const ctls = (det.controls || []).map((ctl) => { const f = ctl.kind === "button" && firstBtn; if (ctl.kind === "button") firstBtn = false; return twCtlHtml(ctl, `${scope}:${ctl.k}`, c, f); }).join("");
-  return `<div class="tw-scroll" style="${glassCss("border-radius:20px;")}flex:1;min-width:0;height:100%;box-sizing:border-box;padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><div style="font-family:${c.display};font-weight:600;font-size:17px;color:${c.text};line-height:1.2">${esc(det.title)}</div><div style="${txt(12, 500, c.muted, "line-height:1.4;margin-top:4px")}">${esc(det.text || "")}</div></div>${art ? illustration(art, 72, 54, c.text, css(tint), 2.6) : ""}</div>
-    ${det.facts && det.facts.length ? factsHtml(det.facts, c) : ""}${det.extra || ""}${ctls}</div>`;
-}
-function renderTwin() {
-  const t = theme, r = mock.settings, c = stc(), H = 380;
-  const cur = stFocusKey();
-  let crumb = "Wii-S", title = "Settings", body = "";
-  if (!r.card) {
-    body = `<div style="display:flex;flex-direction:column;gap:10px;height:100%">${ST_CARDS.map((card) => {
-      const tint = stTint(card.id), on = cur === `card:${card.id}`;
-      return `<div data-tw="card:${card.id}" style="${glassCss("border-radius:20px;")}height:110px;display:flex;align-items:center;gap:14px;padding:0 16px 0 10px;cursor:pointer;flex:none;${on ? `box-shadow:0 0 0 3px ${css(t.colors.focusRing)};` : ""}"><div style="width:120px;height:90px;border-radius:14px;background:rgba(${rgb(tint)},${isDark() ? 0.16 : 0.1});display:flex;align-items:center;justify-content:center;flex:none">${illustration(card.id, 112, 84, c.text, css(tint), 2.4)}</div><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span style="font-family:${c.display};font-weight:600;font-size:18px;color:${c.text}">${esc(card.title)}</span><span style="${txt(13, 500, c.muted, "line-height:1.4")}">${esc(card.grey)}</span></div><span style="margin-left:auto">${tileIcon("chevron", 20, c.muted, 2)}</span></div>`;
-    }).join("")}</div>`;
-  } else if (!r.page) {
+/** The bottom screen while Settings is open on top: hints only. Where it is, what the controller does, a large Back (and Done). */
+function renderSettingsBottom() {
+  const t = theme, r = mock.settings, c = stc();
+  let crumb = "Settings", title = "Settings", hints = [["A", "Open"], ["B", "Close"]];
+  if (r.card) {
     const card = stCard(r.card), [, row] = stRowOf(r.row);
-    crumb = "Settings"; title = card.title;
-    const rows = card.rows.map((rw) => {
-      const sel = rw.id === r.row, dark = sel && r.pane === "detail", fg = dark ? c.pillText : c.text;
-      const bg = dark ? css(c.pill) : sel ? css(c.hl) : "transparent";
-      return `<div data-tw="row:${rw.id}" style="height:52px;border-radius:14px;background:${bg};display:flex;align-items:center;gap:9px;padding:0 10px;cursor:pointer;flex:none">${tileIcon(rw.icon, 19, fg)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(13, 600, fg, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(rw.title)}</span><span style="${txt(11, 500, dark ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(stValue(rw.id))}</span></div></div>`;
-    }).join("");
-    body = `<div style="display:flex;gap:10px;height:100%"><div class="tw-scroll" data-twrows="${card.id}" style="width:190px;flex:none;overflow-y:auto;display:flex;flex-direction:column;gap:4px">${rows}</div>${twDetailHtml(stDetail(r.row), row.art, stTint(card.id), c, "ctl")}</div>`;
-  } else {
-    const card = stCard(r.card), [, row] = stRowOf(r.row), p = stPage(r.page);
-    crumb = `${card.title} › ${row.title}`; title = p.title;
-    if (p.test) body = `<div style="${glassCss("border-radius:20px;")}height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px">${testDiagramHtml(c, 490, 204)}<div style="${txt(13, 500, c.muted, "text-align:center")}">Press the Thor's buttons. Tap Done or hold B to leave.</div></div>`;
-    else if (p.report) body = `<div style="display:flex;flex-direction:column;gap:10px;height:100%"><div class="tw-scroll" style="${glassCss("border-radius:20px;")}flex:1;min-height:0;overflow-y:auto;padding:12px 14px"><pre style="margin:0;font:11px/1.5 var(--mono, monospace);color:${c.text};white-space:pre-wrap">${esc(REPORT)}</pre></div><div style="display:flex;gap:10px">${p.items.map((b, i) => `<div style="flex:1">${twBtn(`item:${b.k}`, b.label, c, { primary: i === 0, ext: b.ext })}</div>`).join("")}</div></div>`;
-    else if (p.explain) body = `<div style="${glassCss("border-radius:20px;")}height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 36px;text-align:center">${illustration(p.explain.art, 160, 120, c.text, css(stTint(card.id)))}<div style="${txt(14, 500, c.text, "line-height:1.5")}">${esc(p.explain.text)}</div>${p.items.map((b, i) => twBtn(`item:${b.k}`, b.label, c, { primary: i === 0, ext: b.ext })).join("")}</div>`;
-    else {
-      const rows = p.items.map((it) => twItemHtml(it, c, cur)).join("");
-      const side = p.side ? (() => { const s = p.side(r.item); return `<div style="display:flex;gap:8px;flex:none">${stFocusables(s.controls).map((b, i) => `<div style="flex:1">${twBtn(`ctl:${b.k}`, b.label, c, { primary: i === 0, small: true })}</div>`).join("")}</div>`; })() : "";
-      body = `<div style="display:flex;flex-direction:column;gap:10px;height:100%"><div class="tw-scroll" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px">${rows}</div>${side}</div>`;
-    }
+    title = card.title; hints = [["A", "OK"], ["B", "Back"], ["L1/R1", "Card"]];
+    if (r.page) { const p = stPage(r.page); crumb = `Settings › ${card.title} › ${row.title}`; title = p.title; hints = p.hints; }
   }
-  const head = `<div style="height:48px;display:flex;align-items:center;gap:10px;flex:none">
-    <button type="button" data-tw="back" style="${glassCss("border-radius:22px;")}height:44px;padding:0 16px 0 10px;display:flex;align-items:center;gap:2px;cursor:pointer;${txt(15, 600, c.text)}"><span style="display:inline-flex;transform:scaleX(-1)">${tileIcon("chevron", 18, c.text, 2.2)}</span>Back</button>
-    <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center"><span style="${txt(11, 500, css(t.colors.textMuted), "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%")}">${esc(crumb)}</span><span style="font-family:${c.display};font-weight:700;font-size:18px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(title)}</span></div>
-    ${twBtn("done", "Done", c, { primary: true, w: 84 })}</div>`;
-  $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:14px 16px 16px;gap:10px">${head}<div style="flex:1;min-height:0;position:relative">${body}</div></div>${twPopupHtml(c)}${frameGlowHtml()}</div>`;
-  // Keep the row the top screen is on in view.
-  const rowsEl = document.querySelector("#bottomScreen [data-twrows]"), sel = rowsEl && rowsEl.querySelector(`[data-tw="row:${r.row}"]`);
-  if (sel) { const top = sel.offsetTop - rowsEl.offsetTop; if (top < rowsEl.scrollTop || top + sel.offsetHeight > rowsEl.scrollTop + rowsEl.clientHeight) rowsEl.scrollTop = Math.max(0, top - 60); }
+  if (r.popup) hints = [["A", "OK"], ["B", r.popup.kind === "choice" ? "Back" : "Cancel"]];
+  const atLanding = !r.card && !r.popup;
+  const done = atLanding ? "" : twBtn("done", "Done", c, { primary: true, h: 56 }).replace("width:100%", "width:100%;flex:.6");
+  const back = twBtn("back", atLanding ? "Close Settings" : "‹ Back", c, { h: 56 }).replace("width:100%", "width:100%;flex:1");
+  $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:16px 20px;gap:14px">
+    <div style="display:flex;flex-direction:column;flex:none"><span style="${txt(13, 500, css(t.colors.textMuted), "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(crumb)}</span><span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:1.2;color:${css(t.colors.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</span></div>
+    <div style="${glassCss("border-radius:24px;")}flex:1;min-height:0;box-sizing:border-box;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;gap:16px"><span style="${txt(13, 500, c.muted)}">On the top screen</span><span style="${txt(17, 600, c.text, "line-height:1.35")}">${esc(stControllerLine(r))}</span><div style="display:flex;gap:18px;align-items:center">${hintsHtml(hints)}</div></div>
+    <div style="display:flex;gap:12px;flex:none;height:56px">${back}${done}</div></div></div>`;
 }
-function twItemHtml(it, c, cur) {
-  if (it.kind === "label") return `<div style="${txt(12, 600, c.muted, "padding:6px 6px 0")}">${esc(it.text)}</div>`;
-  const on = cur === `item:${it.k}`;
-  const row = (inner) => `<div data-tw="item:${esc(it.k)}" style="${glassCss("border-radius:16px;")}height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;cursor:pointer;box-sizing:border-box;${on ? `box-shadow:inset 0 0 0 2px ${css(theme.colors.focusRing)};` : ""}">${inner}</div>`;
-  if (it.kind === "net") { const n = it.net; return row(`${barsSvg(n.bars, 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(n.ssid)}</span><span style="${txt(12, 500, n.connected ? css(stTint("thor")) : c.muted)}">${esc(n.connected ? "Connected" : { open: "Open", personal: "Secured", wpa3: "Secured (WPA3)", enterprise: "Work login" }[n.sec])} · ${esc(n.band)}</span></div><span style="margin-left:auto;display:flex;gap:8px">${n.sec !== "open" ? tileIcon("lock", 18, c.muted) : ""}${n.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span>`); }
-  if (it.kind === "dev") { const p = it.dev; return row(`${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(it.found ? "Tap to pair" : p.connected ? `Connected${p.battery ? ` · ${p.battery}%` : ""}` : "Paired")}</span></div>`); }
-  if (it.kind === "button") return twBtn(`item:${it.k}`, it.label, c, { ext: it.ext });
-  const right = it.kind === "switch" ? `<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>` : `<span style="margin-left:auto;${txt(12, 500, c.muted)}">${esc(it.value || "")}</span>`;
-  return row(`${it.icon ? tileIcon(it.icon, 20, c.text) : ""}<span style="${txt(15, 600, c.text)}">${esc(it.label)}</span>${right}`);
-}
-function twPopupHtml(c) {
-  const p = mock.settings && mock.settings.popup; if (!p || p.kind === "text") return "";
-  const sheet = (title, sub, inner) => `<div style="position:absolute;inset:0;z-index:20;background:rgba(0,0,0,${isDark() ? 0.55 : 0.4});display:flex;align-items:flex-end"><div style="${glassCss("border-radius:24px 24px 0 0;")}width:100%;padding:18px 16px 18px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px"><div><div style="font-family:${c.display};font-weight:600;font-size:18px;color:${c.text}">${esc(title)}</div>${sub ? `<div style="${txt(12, 500, c.muted, "margin-top:2px")}">${esc(sub)}</div>` : ""}</div>${inner}</div></div>`;
-  if (p.kind === "choice") {
-    const many = p.options.length > 4;
-    const opts = p.options.map((o) => { const sel = String(o.id) === String(p.selected); return many
-      ? `<div data-tw="pop:${esc(String(o.id))}" style="height:46px;border-radius:14px;display:flex;align-items:center;padding:0 14px;cursor:pointer;background:${sel ? css(c.hl) : "transparent"};${txt(15, 600, c.text)}">${esc(o.title)}<span style="margin-left:auto">${sel ? tileIcon("check", 20, c.text, 2.2) : ""}</span></div>`
-      : `<div data-tw="pop:${esc(String(o.id))}" style="flex:1;min-width:0;border-radius:16px;padding:12px;cursor:pointer;background:${sel ? css(c.hl) : css(c.soft)};display:flex;flex-direction:column;gap:6px">${tileIcon(o.icon || "settings", 24, c.text)}<span style="${txt(14, 600, c.text, "line-height:1.2")}">${esc(o.title)}</span>${sel ? `<span style="${txt(11, 600, c.muted)}">Current</span>` : ""}</div>`; }).join("");
-    return sheet(p.title, null, many ? `<div style="display:flex;flex-direction:column;gap:2px">${opts}</div>` : `<div style="display:flex;gap:8px">${opts}</div>`);
-  }
-  if (p.kind === "confirm") return sheet(p.title, p.line, `<div style="display:flex;gap:10px"><div style="flex:1">${twBtn("pop:cancel", "Cancel", c)}</div><div style="flex:1">${twBtn("pop:action", p.action, c, { primary: true })}</div></div>`);
-  if (p.kind === "info") return sheet(p.title, null, `${factsHtml(p.facts, c)}${p.buttons.map((b, i) => twBtn(`pop:${b.k}`, b.label, c, { primary: i === 0, ext: b.ext })).join("")}${twBtn("back", "Close", c)}`);
-  return "";
-}
-
-// ---- the keyboard (while a Text popup is open) ----
 const KB_LETTERS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const KB_SYMBOLS = ["1234567890", "@#$%&-+()/", "*\"':;!?,_", "=\\.<>[]"];
 function renderKeyboard() {
@@ -3861,17 +3912,6 @@ function twTap(tw) {
   const [kind, ...rest] = tw.split(":"), arg = rest.join(":");
   if (kind === "back") { stBack("Bottom"); return; }
   if (kind === "done") { stClose(); return; }
-  if (kind === "card") { stOpenCard(arg, "Bottom"); return; }
-  if (kind === "row") { r.row = arg; r.pane = "rows"; r.by = "Bottom"; mock.stMem[r.card] = arg; mock.stScroll[`detail:${arg}`] = 0; playSound("move"); stGo(); return; }
-  if (kind === "pop") { const p = r.popup; if (!p) return; p.focus = arg; stPopActivate(arg, "Bottom"); return; }
-  if (kind === "chip") { const [, k, opt] = tw.split(":"); const ctl = stFocusables(r.page ? stPage(r.page).items : stDetail(r.row).controls).find((x) => x.k === k); if (!ctl || !ctl.open.spec) return; r.pane = "detail"; r.ctl = k; r.by = "Bottom"; const spec = ctl.open.spec, o = spec[2].find((x) => String(x.id) === opt); playSound("select"); spec[4](o.id); stGo(); return; }
-  if (kind === "item") { const p = stPage(r.page), it = stFocusables(p.items).find((x) => x.k === arg); if (!it) return; r.item = arg; r.pane = "list"; r.by = "Bottom"; stRunCtl(it); if (it.kind !== "switch" && !mock.sheet && !r.popup && mock.settings) { playSound("move"); stGo(); } return; }
-  if (kind === "ctl") {
-    const list = r.page ? stFocusables(stPage(r.page).side(r.item).controls) : stFocusables(stDetail(r.row).controls), ctl = list.find((x) => x.k === arg); if (!ctl) return;
-    r.pane = "detail"; r.ctl = arg; r.by = "Bottom";
-    if (ctl.kind === "slider") { stGo(); return; }
-    stRunCtl(ctl); if (ctl.kind === "item" || ctl.kind === "note") stGo(); return;
-  }
 }
 function sliderTarget(tw) {
   const [scope, k] = tw.split(":");

@@ -240,7 +240,7 @@ Older theme files (schema 3 and before) have one palette; the launcher and the w
 
 ### Settings overhaul (2026-12-15)
 
-Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts & help) opening a list with a detail pane, with a quick panel on hold Start; Wi-Fi and Bluetooth are listed in Wii-S and you type passwords in Wii-S, with Android confirming; the bottom screen gets a touch twin of Settings while it is open on top, and a Quick page at any time. Everything below is **proposed** until you answer.
+Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts & help) opening a list with a detail pane, with a quick panel on hold Start; Wi-Fi and Bluetooth are listed in Wii-S and you type passwords in Wii-S, with Android confirming; the bottom screen gets a Quick page at any time (and, while Settings is open on top, hints only: see Settings motion below). Everything below is **proposed** until you answer.
 
 | Detail | Value | Status |
 |---|---|---|
@@ -252,7 +252,7 @@ Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts
 | Choice popup | Option cards 176 dp wide (was 150); the unfocused cards at 75 percent (was 55) | Proposed |
 | Quick panel | Rows 7 dp apart (was 4) so the focus ring never touches the next row; a row without permission says "Allow" | Proposed |
 | Quick tiles | A tile that needs a permission looks off, with a 15 dp lock and its subtitle | Proposed |
-| Bottom twin | Back and Done 48 dp tall; Appearance-style choices become a row that opens a list when the labels do not fit; the choice sheet sits under the header, is capped in height and scrolls; sheet dim 0.4 (light) or 0.55 (dark), panel at most 440 dp wide, radius 24 | Proposed |
+| Bottom screen in Settings | Replaces the touch twin (2026-12-15, your answer): the breadcrumb and page title, a card with one line on what the controller does and its button hints, a 56 dp Back ("Close Settings" on the landing page) and a Done 0.6 times its width; no copy of the lists or switches; the keyboard fills it while a text popup is open | Proposed |
 | Bottom tabs | With more than three pages only the open tab shows its label; the strip is 44 dp tall | Proposed |
 | Quick button (art dock) | A round 40 dp glass button at the top right under the clock opens the Quick page | Proposed |
 | Bottom Details | Play (filled) and Pin / Unpin side by side, half the width each, 8 dp apart, under the facts | Proposed |
@@ -262,3 +262,21 @@ Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts
 | Big folders | "The folder is very big, so some games may be missing. Pick a folder closer to your games." under Found in Games settings | Proposed |
 
 From the whole-app audit (not built yet, waiting for your answer): one focus ring on every surface (dock tabs and dock apps included); a "Launching…" state on a card; a position cue in long lists; the "Suggested" badge moved off the collection covers; one shape for apps in the dock and the Apps grid.
+
+### Settings motion (2026-12-15)
+
+Your answers: panels fold out (the quick panel, choice, confirm and password popups) and pages flip (opening a card, moving between the three cards, going deeper and back); the flip style is "slide and flip": the old page slides off sideways while the new one turns in, forward from the right and back from the left; only the page area moves, the header and hint bar stay; you choose the strength in Settings. Everything below is **proposed** until you answer.
+
+| Detail | Value | Status |
+|---|---|---|
+| Motion setting | Wii-S › Clock, hints & motion › Motion: Off, Calm, Normal (replaces the Reduce motion switch). The old switch's stored value still works: on becomes Calm, off becomes Normal. Not chosen yet: Off when Android's "remove animations" is on, else Calm when the theme says reduce motion, else Normal | Proposed |
+| Off | Nothing animates in Settings, the quick panel or popups; every change is instant. The rest of Wii-S treats Off and Calm as "reduce motion" | Proposed |
+| Calm | A short fade with a small slide (24 dp); no 3D. Page 250 ms, fold 250 ms, row detail fade 120 ms | Proposed |
+| Normal | Page flip 480 ms, fold 400 ms, row detail cross-fade 160 ms | Proposed |
+| Easing | The Android standard ease (fast out, slow in) everywhere; no bounce | Proposed (reuses the ease the app already has) |
+| Page flip | New page: slides in 30% of its width and turns in from 62 degrees about its near edge. Old page: slides out 55% of the width and turns 22 degrees about the edge it leaves by. The old one is gone by halfway, the new one shows from 35%, so they overlap briefly. Perspective: camera distance 36 times the screen density. Back mirrors it. The page area is clipped (16 dp of slack at the sides, 6 dp above and below) only while it moves | Proposed |
+| Row detail | Moving between rows is a quick cross-fade, never a flip | Proposed |
+| Popup fold | Hinged on its top edge: tips down from 38 degrees while growing from 62% of its height, fades in over the first 62%; the dim fades with it | Proposed |
+| Quick panel fold | Hinged on its right edge: unfolds from 68 degrees and from 55% of its width, fades in over the first 62%; the dim to 25% fades with it; folds away the same way | Proposed |
+| Closing never blocks | A closing popup or panel takes no focus, keys or taps; B pressed again steps back at once | Proposed |
+| Tests | Screenshot tests run with Off, except settings-motion-* which pause the clock and step it by hand | Proposed |

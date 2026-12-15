@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.theme.DeviceLook
+import app.wiis.launcher.theme.MotionLevel
 import app.wiis.system.controls.AndroidScreen
 import app.wiis.system.controls.BtKind
 
@@ -49,6 +50,18 @@ fun rememberChoice(id: String): Choice? {
                 ),
                 look.clock,
             ) { v -> graph.themes.setLook { it.copy(clock = v) } }
+        }
+        "motion.level" -> {
+            val level by graph.themes.motion.collectAsStateWithLifecycle()
+            Choice(
+                "Motion",
+                listOf(
+                    ChoiceOption("off", "Off", "No animation, everything is instant", "moon"),
+                    ChoiceOption("calm", "Calm", "A short, soft fade", "clock"),
+                    ChoiceOption("normal", "Normal", "Panels fold out and pages flip", "play"),
+                ),
+                level.id,
+            ) { v -> graph.themes.setLook { it.copy(motion = MotionLevel.of(v)) } }
         }
         "screen.timeout" -> {
             val screen by host.controls.screen.collectAsStateWithLifecycle()

@@ -190,7 +190,9 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         else -> PageState.Listing
     }
 
-    val focus = remember { SettingsFocus() }
+    // One focus memory per page, so a page that is flipping away keeps its own while the next one starts.
+    val focusByPage = remember { mutableMapOf<PageKey, SettingsFocus>() }
+    fun focusFor(key: PageKey) = focusByPage.getOrPut(key) { SettingsFocus() }
     val reportScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -203,7 +205,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         when {
             r.popup is SettingsPopup.Text -> { graph.shared.setText(null); host.move { it.back() ?: it } }
             r.popup != null || r.page != null -> host.move { it.back() ?: it }
-            r.card != null && focus.inDetail -> focus.focusRow(r.row)
+            r.card != null && focusFor(PageKey(r.card, null)).inDetail -> focusFor(PageKey(r.card, null)).focusRow(r.row)
             else -> {
                 val b = r.back()
                 if (b == null) onClose() else host.move { b }
@@ -310,19 +312,48 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                         .focusRequester(main)
                         .focusGroup(),
                 ) {
-                    when {
-                        route.page != null -> key(route.page) { PageView(route, focus, reportScroll) }
-                        route.card != null -> key(route.card) { CardView(route, focus) }
-                        else -> Landing(route) { card ->
-                            feedback.emit(UiEvent.Select)
-                            host.move { SettingsRoute(card = card.id, row = session.lastRow[card.id] ?: card.rows.first().id) }
+                    val pageKey = PageKey(route.card, route.page)
+                    // Which way the page flips: deeper or to the next card is forward, back is back.
+                    val flip = remember { FlipDirection() }
+                    val forward = flip.forward(pageKey)
+                    // Each page keeps drawing the route it was opened with while it flips away.
+                    val routes = remember { mutableMapOf<PageKey, SettingsRoute>() }
+                    routes[pageKey] = route
+                    FlipHost(pageKey, forward, Modifier.fillMaxSize()) { k ->
+                        val r = if (k == pageKey) route else routes[k] ?: route
+                        when {
+                            k.page != null -> PageView(r, focusFor(k), reportScroll)
+                            k.card != null -> CardView(r, focusFor(k))
+                            else -> Landing(r) { card ->
+                                feedback.emit(UiEvent.Select)
+                                host.move { SettingsRoute(card = card.id, row = session.lastRow[card.id] ?: card.rows.first().id) }
+                            }
                         }
                     }
                 }
                 HintBar(hintsFor(route, networksState, devicesState), Modifier.height(32.dp).padding(top = 6.dp))
             }
-            route.popup?.let { p -> key(p) { SettingsPopupView(p) { back() } } }
+            // Popups fold out; one that is closing is drawn from what it was, and takes no input.
+            val lastPopup = remember { arrayOfNulls<SettingsPopup>(1) }
+            if (route.popup != null) lastPopup[0] = route.popup
+            val lastText = remember { arrayOfNulls<TextEntry>(1) }
+            if (text != null) lastText[0] = text
+            FoldHost(visible = route.popup != null) { progress, closing ->
+                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, progress, closing, text ?: lastText[0]) } }
+            }
         }
+    }
+}
+
+/** Remembers which way the last page change went, so the page that leaves and the one that arrives agree. */
+private class FlipDirection {
+    private var last: PageKey? = null
+    private var forward = true
+    fun forward(now: PageKey): Boolean {
+        val before = last
+        if (before != null && before != now) forward = isForward(before, now, SettingsTree.cards.map { it.id })
+        last = now
+        return forward
     }
 }
 
@@ -338,9 +369,9 @@ fun breadcrumb(route: SettingsRoute): Pair<String, String> {
 }
 
 /** What A does on a page that has no list to pick from yet (no permission, Wi-Fi off…). */
-private enum class PageState { Listing, AllowNearby, Other }
+internal enum class PageState { Listing, AllowNearby, Other }
 
-private fun hintsFor(route: SettingsRoute, networks: PageState = PageState.Listing, devices: PageState = PageState.Listing): List<Pair<String, String>> = when {
+internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.Listing, devices: PageState = PageState.Listing): List<Pair<String, String>> = when {
     route.popup != null -> listOf("A" to "OK", "B" to if (route.popup is SettingsPopup.Choice) "Back" else "Cancel")
     route.page == "test" -> listOf("B" to "Hold to leave")
     route.page == "networks" -> when (networks) {
@@ -554,7 +585,7 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
                 .onFocusChanged { focus.inDetail = it.hasFocus }
                 .focusGroup(),
         ) {
-            key(rowId) { RowDetail(rowId, Modifier.fillMaxSize()) }
+            FadeHost(rowId, Modifier.fillMaxSize()) { id -> RowDetail(id, Modifier.fillMaxSize()) }
         }
     }
 }

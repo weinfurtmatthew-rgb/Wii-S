@@ -4,7 +4,7 @@ import app.wiis.system.controls.AndroidScreen
 
 /**
  * Where Settings is, shared by both screens through SharedState.settings (null there: closed).
- * The top screen moves it with the controller and the bottom screen's twin with touch; each
+ * The top screen moves it with the controller and the bottom screen's Back with touch; each
  * screen draws whatever it says, so they always show the same place.
  *
  *  - [card] null: the landing page with the three cards; [row] is the highlighted card.

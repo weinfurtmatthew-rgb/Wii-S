@@ -88,4 +88,4 @@ class SettingsHost(
     fun say(rowId: String, message: String?) = session.say(rowId, message)
 }
 
-val LocalSettingsHost = staticCompositionLocalOf<SettingsHost> { error("No SettingsHost: draw rows inside SettingsScreen or SettingsTwin") }
+val LocalSettingsHost = staticCompositionLocalOf<SettingsHost> { error("No SettingsHost: draw rows inside SettingsScreen ") }
