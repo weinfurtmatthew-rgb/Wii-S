@@ -1,0 +1,166 @@
+package app.wiis.launcher.settings.rows
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wiis.launcher.settings.LocalSettingsHost
+import app.wiis.launcher.theme.DeviceLook
+import app.wiis.system.controls.AndroidScreen
+import app.wiis.system.controls.BtKind
+
+/** One option of a choice: [short] is its chip label on the bottom screen. */
+data class ChoiceOption(val id: String, val title: String, val line: String = "", val icon: String? = null, val short: String = title)
+
+/** A choice popup's contents: its title, options, the current one, and what picking does. */
+class Choice(val title: String, val options: List<ChoiceOption>, val current: String?, val pick: (String) -> Unit)
+
+/** The choices Settings has (SettingsPopup.Choice ids). Null for an unknown id. */
+@Composable
+fun rememberChoice(id: String): Choice? {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    return when (id) {
+        "theme.appearance" -> {
+            val appearance by graph.appearance.collectAsStateWithLifecycle()
+            val theme by graph.themes.theme.collectAsStateWithLifecycle()
+            val says = when (theme.appearance) { "light" -> "Light"; "dark" -> "Dark"; else -> "Follows Android" }
+            val android = if (isSystemInDarkTheme()) "Dark" else "Light"
+            Choice(
+                "Appearance",
+                listOf(
+                    ChoiceOption("theme", "As the theme says", "${theme.name}: $says", "palette", short = "Theme"),
+                    ChoiceOption("system", "Follow Android", "Now $android", "settings", short = "Android"),
+                    ChoiceOption("light", "Light", "Always light", "sun"),
+                    ChoiceOption("dark", "Dark", "Always dark", "moon"),
+                ),
+                appearance,
+            ) { graph.setAppearance(it) }
+        }
+        "time.clock" -> {
+            val look by graph.themes.look.collectAsStateWithLifecycle()
+            val android = if (graph.themes.androidUses24Hour()) "Now 24-hour" else "Now 12-hour"
+            Choice(
+                "Wii-S clock",
+                listOf(
+                    ChoiceOption(DeviceLook.CLOCK_ANDROID, "Follow Android", android, "settings", short = "Android"),
+                    ChoiceOption("12", "12-hour", "9:41 PM", "clock"),
+                    ChoiceOption("24", "24-hour", "21:41", "clock"),
+                ),
+                look.clock,
+            ) { v -> graph.themes.setLook { it.copy(clock = v) } }
+        }
+        "screen.timeout" -> {
+            val screen by host.controls.screen.collectAsStateWithLifecycle()
+            val options = listOf(30_000L, 60_000L, 120_000L, 300_000L, 600_000L, 1_800_000L)
+            Choice(
+                "Screen off after",
+                options.map { ChoiceOption(it.toString(), timeoutLabel(it)) },
+                options.minByOrNull { kotlin.math.abs(it - screen.timeoutMillis) }?.toString(),
+            ) { v ->
+                if (!host.controls.setScreenTimeout(v.toLong())) host.say("screen", "Allow Wii-S to change system settings first.")
+            }
+        }
+        "bottom.method" -> {
+            val method by graph.bottomMethod.collectAsStateWithLifecycle()
+            Choice(
+                "How the bottom screen is shown",
+                listOf(
+                    ChoiceOption("window", "Window", "A window of Wii-S's home screen", "screens"),
+                    ChoiceOption("app", "App", "Its own app, placed on the bottom screen", "screens"),
+                ),
+                method,
+            ) { graph.setBottomMethod(it) }
+        }
+        else -> null
+    }
+}
+
+fun timeoutLabel(millis: Long): String = when {
+    millis < 60_000 -> "${millis / 1000} seconds"
+    millis == 60_000L -> "1 minute"
+    else -> "${millis / 60_000} minutes"
+}
+
+/** A Confirm popup's contents: Cancel is always the other button (and focused first). */
+class Confirm(val title: String, val line: String, val action: String, val handsOff: Boolean = false, val run: () -> Unit)
+
+/** The confirmations Settings has (SettingsPopup.Confirm ids). Null for an unknown id. */
+@Composable
+fun rememberConfirm(id: String): Confirm? {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val key = id.substringBefore(':')
+    val arg = id.substringAfter(':', "")
+    return when (key) {
+        "storage.clearArt" -> Confirm("Clear box art?", "Every cover Wii-S has saved is deleted. They're fetched again as you need them.", "Clear box art") {
+            graph.art.clearAll()
+            graph.art.refreshSummary(graph.currentGames())
+            host.say("storage", "Box art cleared.")
+        }
+        "theme.builtIn" -> Confirm("Use the built-in theme?", "The imported theme is removed from this device.", "Use the built-in theme") {
+            graph.themes.reset()
+            host.say("theme", "Back to the built-in theme.")
+        }
+        "ra.signOut" -> Confirm("Sign out of RetroAchievements?", "Your username and key are removed from this device.", "Sign out") {
+            graph.raCredentials = null
+            host.say("ra", "Signed out.")
+        }
+        "art.removeKey" -> Confirm("Remove the SteamGridDB key?", "Art already fetched stays.", "Remove key") {
+            graph.steamGridKey = null
+            host.say("art", "Key removed. Art already fetched stays.")
+        }
+        "art.removeFolder" -> Confirm("Remove the art folder?", "Wii-S stops looking for covers in it. Your files stay where they are.", "Remove folder") {
+            graph.artFolder = null
+            host.say("art", "Art folder removed.")
+        }
+        "widgets.removeFolder" -> Confirm("Remove the widgets folder?", "HTML widgets on the page below Home stop showing. Your files stay where they are.", "Remove folder") {
+            graph.widgetsFolder = null
+            host.say("widgets", "Widgets folder removed.")
+        }
+        "bluetooth.device" -> {
+            val bt by host.controls.bluetooth.collectAsStateWithLifecycle()
+            val device = bt.paired.firstOrNull { it.address == arg }
+            val facts = listOfNotNull(
+                device?.kind?.let(::kindLabel),
+                if (device?.connected == true) "Connected" else "Not connected",
+                device?.battery?.let { "Battery $it%" },
+            ).joinToString(" · ")
+            Confirm(device?.name ?: "Bluetooth device", facts, "Connect, disconnect or forget in Android", handsOff = true) {
+                host.android(AndroidScreen.Bluetooth)
+            }
+        }
+        "wifi.network" -> {
+            val wifi by host.controls.wifi.collectAsStateWithLifecycle()
+            val c = wifi.connection
+            val facts = listOfNotNull(
+                if (c?.internet == true) "Connected, internet works" else "Connected, no internet",
+                c?.linkMbps?.let { "$it Mbps" },
+                c?.band?.label,
+                c?.ip,
+            ).joinToString(" · ")
+            Confirm(arg, facts, "Forget or change in Android", handsOff = true) { host.android(AndroidScreen.Wifi) }
+        }
+        else -> null
+    }
+}
+
+fun kindLabel(kind: BtKind): String = when (kind) {
+    BtKind.Controller -> "Controller"
+    BtKind.Headphones -> "Headphones"
+    BtKind.Speaker -> "Speaker"
+    BtKind.Keyboard -> "Keyboard"
+    BtKind.Mouse -> "Mouse"
+    BtKind.Phone -> "Phone"
+    BtKind.Computer -> "Computer"
+    BtKind.Watch -> "Watch"
+    BtKind.Other -> "Device"
+}
+
+fun kindIcon(kind: BtKind): String = when (kind) {
+    BtKind.Controller -> "gamepad"
+    BtKind.Headphones -> "headphones"
+    BtKind.Speaker -> "sound"
+    BtKind.Keyboard -> "keyboard"
+    else -> "bluetooth"
+}

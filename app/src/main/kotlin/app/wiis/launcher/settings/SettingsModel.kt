@@ -90,6 +90,14 @@ sealed interface SettingsCommand {
     data object AskNearby : SettingsCommand
     /** A folder picker: "art", "widgets" or "roms". */
     data class PickFolder(val what: String) : SettingsCommand
+    /** A file picker: "theme", or "sound:<event>" for a menu sound. */
+    data class PickFile(val what: String) : SettingsCommand
+    /** Android's Location screen (Wi-Fi networks are listed only while Location is on). */
+    data object OpenLocation : SettingsCommand
+    /** A web page in the browser (where to get an API key). */
+    data class OpenUrl(val url: String) : SettingsCommand
+    /** Android's share sheet with [text] (the report). */
+    data class Share(val text: String) : SettingsCommand
 }
 
 data class SettingsCard(

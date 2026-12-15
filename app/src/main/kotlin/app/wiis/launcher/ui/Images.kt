@@ -33,7 +33,8 @@ interface ImageSource {
 
 class GraphImageSource(private val graph: AppGraph) : ImageSource {
     override val artUpdates: Flow<String> get() = graph.art.updates
-    override suspend fun art(game: Game, sizePx: Int): Bitmap? = graph.art.load(game, sizePx)
+    // Box art turned off in Settings hides the art already fetched too.
+    override suspend fun art(game: Game, sizePx: Int): Bitmap? = if (!graph.artEnabled) null else graph.art.load(game, sizePx)
     override suspend fun icon(app: AppEntry): Bitmap? = graph.apps.icon(app)
     override suspend fun remote(url: String, sizePx: Int): Bitmap? = graph.remoteImages.load(url, sizePx)
 }

@@ -1,29 +1,569 @@
 package app.wiis.launcher.settings
 
+import android.view.InputDevice
+import android.view.MotionEvent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wiis.designsystem.BatteryIcon
+import app.wiis.designsystem.Illustration
+import app.wiis.designsystem.LocalUiFeedback
+import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.TileIcon
+import app.wiis.designsystem.UiEvent
+import app.wiis.designsystem.WifiIcon
+import app.wiis.designsystem.WiisTile
+import app.wiis.designsystem.glassBox
+import app.wiis.designsystem.wiisBackground
 import app.wiis.launcher.graph
-import app.wiis.launcher.home.PopupLayer
-import app.wiis.launcher.system.SettingsPanel
+import app.wiis.launcher.settings.controls.LocalTouchScreen
+import app.wiis.launcher.settings.rows.ControllerTestState
+import app.wiis.launcher.settings.rows.LocalItemFocus
+import app.wiis.launcher.settings.rows.PAGE_TITLES
+import app.wiis.launcher.settings.rows.RowDetail
+import app.wiis.launcher.settings.rows.SettingsPage
+import app.wiis.launcher.settings.rows.StickState
+import app.wiis.launcher.ui.ArtBackground
+import app.wiis.launcher.ui.BgSubject
+import app.wiis.launcher.ui.DotsBackground
+import app.wiis.launcher.ui.HintBar
+import app.wiis.launcher.ui.rememberClockText
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.floor
 
 /**
  * Settings on the top screen, full screen over Home, drawn from [route] (shared with the bottom
  * screen). B steps back one level ([SettingsRoute.back]); [onClose] when that leaves Settings.
+ * Start closes it from anywhere (HeroHome passes Start on to its own toggle).
  *
- * STUB: shows the 0.6 popup until the new Settings replace it.
+ * [embedded]: inside an older layout's third section, which has its own background and header.
  */
 @Composable
-fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: () -> Unit) {
-    val graph = LocalContext.current.graph
-    val old = when (route.row) { "theme", "sounds", "art", "widgets", "ra", "report" -> route.row; else -> "theme" }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val height = (maxHeight.value - 56 - 36).toInt().coerceAtLeast(240)
-        PopupLayer(onDismiss = onClose, width = (maxWidth - 48.dp).coerceAtMost(800.dp)) {
-            SettingsPanel(old, onPage = { graph.shared.openSettings(SettingsRoute.forOldPage(it)) }, onPickRomFolder = onPickRomFolder, height = height.dp)
+fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: () -> Unit, embedded: Boolean = false) {
+    val context = LocalContext.current
+    val graph = context.graph
+    val style = LocalWiis.current
+    val feedback = LocalUiFeedback.current
+    val controls = rememberSystemControls()
+    val session = graph.settingsSession
+
+    // Fresh values while shown; read again on coming back from Android's screens.
+    DisposableEffect(controls) {
+        controls.start()
+        onDispose { controls.stop() }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, controls) {
+        val observer = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) { controls.refresh(); graph.themes.refreshDeviceClock() }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    val runner = rememberSettingsRunner(controls, onPickRomFolder)
+    LaunchedEffect(runner) { graph.shared.settingsCommands.collect { runner.run(it) } }
+    val host = remember(controls, runner) { SettingsHost(graph, controls, SettingsScreenSide.Top, runner::run) }
+    val currentRoute by rememberUpdatedState(route)
+
+    // Done on either screen's keyboard: the popup closes, then what was typed is used.
+    val text by graph.shared.text.collectAsStateWithLifecycle()
+    LaunchedEffect(text?.done) {
+        val entry = text ?: return@LaunchedEffect
+        if (!entry.done) return@LaunchedEffect
+        graph.shared.setText(null)
+        host.move { if (it.popup is SettingsPopup.Text) it.copy(popup = null) else it }
+        runner.onText(entry)
+    }
+
+    // Each card remembers its last row (this session).
+    LaunchedEffect(route.card, route.row) {
+        val card = route.card ?: return@LaunchedEffect
+        route.row?.let { session.lastRow[card] = it }
+    }
+
+    // Focus goes back to the control that opened a popup when it closes.
+    val main = remember { FocusRequester() }
+    var hadPopup by remember { mutableStateOf(false) }
+    LaunchedEffect(route.popup != null) {
+        if (route.popup != null) { runCatching { main.saveFocusedChild() }; hadPopup = true; return@LaunchedEffect }
+        if (!hadPopup) return@LaunchedEffect
+        hadPopup = false
+        withFrameNanos { }
+        runCatching { main.restoreFocusedChild() }
+    }
+
+    val focus = remember { SettingsFocus() }
+    val reportScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val test = session.test
+    var bHold by remember { mutableStateOf<Job?>(null) }
+
+    fun back() {
+        val r = currentRoute
+        feedback.emit(UiEvent.Back)
+        when {
+            r.popup is SettingsPopup.Text -> { graph.shared.setText(null); host.move { it.back() ?: it } }
+            r.popup != null || r.page != null -> host.move { it.back() ?: it }
+            r.card != null && focus.inDetail -> focus.focusRow(r.row)
+            else -> {
+                val b = r.back()
+                if (b == null) onClose() else host.move { b }
+            }
+        }
+    }
+
+    fun switchCard(delta: Int) {
+        val cards = SettingsTree.cards
+        val i = cards.indexOfFirst { it.id == currentRoute.card }.takeIf { it >= 0 } ?: return
+        val next = cards[(i + delta + cards.size) % cards.size]
+        feedback.emit(UiEvent.Tab)
+        host.move { SettingsRoute(card = next.id, row = session.lastRow[next.id] ?: next.rows.first().id) }
+    }
+
+    fun onKey(e: KeyEvent): Boolean {
+        val r = currentRoute
+        // The controller test sees every button; holding B for a second leaves it.
+        if (r.page == "test" && r.popup == null) {
+            val name = ControllerTestState.nameOf(e.key)
+            if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
+                if (name != null) test.pressed.value = test.pressed.value + name
+                if (e.key == Key.ButtonB) bHold = scope.launch { delay(1_000); test.reset(); back() }
+            }
+            if (e.type == KeyEventType.KeyUp) {
+                if (name != null) test.pressed.value = test.pressed.value - name
+                if (e.key == Key.ButtonB) bHold?.cancel()
+            }
+            return e.key != Key.Back || e.type == KeyEventType.KeyUp || run { back(); true }
+        }
+        val isBack = e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape
+        if (isBack) {
+            if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) back()
+            return true
+        }
+        if (e.type != KeyEventType.KeyDown) return false
+        return when (e.key) {
+            Key.ButtonL1, Key.ButtonR1 -> {
+                if (r.card != null && r.page == null && r.popup == null) switchCard(if (e.key == Key.ButtonL1) -1 else 1)
+                true
+            }
+            Key.ButtonY -> when {
+                r.popup != null -> true
+                r.page == "networks" -> { feedback.emit(UiEvent.Select); controls.scanWifi(); true }
+                r.page == "devices" -> { feedback.emit(UiEvent.Select); controls.stopDiscovery(); controls.startDiscovery(); true }
+                else -> false
+            }
+            Key.DirectionUp, Key.DirectionDown -> {
+                if (r.page == "report" && r.popup == null) {
+                    val step = with(density) { 96.dp.toPx() } * if (e.key == Key.DirectionUp) -1 else 1
+                    scope.launch { reportScroll.animateScrollBy(step) }
+                    true
+                } else false
+            }
+            else -> false
+        }
+    }
+
+    // Sticks and triggers for the controller test.
+    val view = LocalView.current
+    DisposableEffect(view, route.page == "test") {
+        if (route.page == "test") {
+            view.setOnGenericMotionListener { _, m ->
+                if (m.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK || m.action != MotionEvent.ACTION_MOVE) return@setOnGenericMotionListener false
+                test.sticks.value = StickState(
+                    lx = m.getAxisValue(MotionEvent.AXIS_X), ly = m.getAxisValue(MotionEvent.AXIS_Y),
+                    rx = m.getAxisValue(MotionEvent.AXIS_Z), ry = m.getAxisValue(MotionEvent.AXIS_RZ),
+                    lt = maxOf(m.getAxisValue(MotionEvent.AXIS_LTRIGGER), m.getAxisValue(MotionEvent.AXIS_BRAKE)),
+                    rt = maxOf(m.getAxisValue(MotionEvent.AXIS_RTRIGGER), m.getAxisValue(MotionEvent.AXIS_GAS)),
+                )
+                true
+            }
+        }
+        onDispose { view.setOnGenericMotionListener(null); test.reset() }
+    }
+
+    BackHandler { back() }
+
+    CompositionLocalProvider(LocalSettingsHost provides host, LocalTouchScreen provides false) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { onKey(it) },
+        ) {
+            if (!embedded) {
+                when (style.spec.colors.backgroundStyle) {
+                    "art", "artLight" -> ArtBackground(BgSubject.Plain, Modifier.fillMaxSize())
+                    "dots" -> DotsBackground(BgSubject.Plain, Modifier.fillMaxSize())
+                    else -> Box(Modifier.fillMaxSize().wiisBackground(style))
+                }
+            }
+            val pad = style.spec.spacing.screenPadding
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = 14.dp, bottom = 6.dp)),
+            ) {
+                SettingsHeader(route, showStatus = !embedded)
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .focusRequester(main)
+                        .focusGroup(),
+                ) {
+                    when {
+                        route.page != null -> key(route.page) { PageView(route, focus, reportScroll) }
+                        route.card != null -> key(route.card) { CardView(route, focus) }
+                        else -> Landing(route) { card ->
+                            feedback.emit(UiEvent.Select)
+                            host.move { SettingsRoute(card = card.id, row = session.lastRow[card.id] ?: card.rows.first().id) }
+                        }
+                    }
+                }
+                HintBar(hintsFor(route), Modifier.height(32.dp).padding(top = 6.dp))
+            }
+            route.popup?.let { p -> key(p) { SettingsPopupView(p) { back() } } }
+        }
+    }
+}
+
+/** The breadcrumb and title of where Settings is. */
+fun breadcrumb(route: SettingsRoute): Pair<String, String> {
+    val card = SettingsTree.card(route.card)
+    val row = card?.rows?.firstOrNull { it.id == route.row }
+    return when {
+        card == null -> "Wii-S" to "Settings"
+        route.page != null -> "Settings › ${card.title} › ${row?.title ?: ""}" to (PAGE_TITLES[route.page] ?: route.page)
+        else -> "Settings" to card.title
+    }
+}
+
+private fun hintsFor(route: SettingsRoute): List<Pair<String, String>> = when {
+    route.popup != null -> listOf("A" to "OK", "B" to if (route.popup is SettingsPopup.Choice) "Back" else "Cancel")
+    route.page == "test" -> listOf("B" to "Hold to leave")
+    route.page == "networks" -> listOf("A" to "Join", "Y" to "Scan", "B" to "Back")
+    route.page == "devices" -> listOf("A" to "OK", "Y" to "Search", "B" to "Back")
+    route.page == "events" -> listOf("A" to "Play", "B" to "Back")
+    route.page == "report" -> listOf("↕" to "Scroll", "A" to "OK", "B" to "Back")
+    route.page != null -> listOf("A" to "OK", "B" to "Back")
+    route.card != null -> listOf("A" to "OK", "B" to "Back", "L1/R1" to "Card")
+    else -> listOf("A" to "Open", "B" to "Close")
+}
+
+@Composable
+private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean) {
+    val style = LocalWiis.current
+    val (crumb, title) = breadcrumb(route)
+    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                crumb,
+                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 14.sp, color = style.textMuted),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                title,
+                style = style.heading.copy(lineHeight = (style.spec.type.wordmarkSize * 0.9f + 4).sp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (showStatus) SettingsStatus()
+    }
+}
+
+/** Time, Wi-Fi and battery, as on Home's status pill (from the same device state as the rows). */
+@Composable
+private fun SettingsStatus() {
+    val style = LocalWiis.current
+    val controls = rememberSystemControls()
+    val wifi by controls.wifi.collectAsStateWithLifecycle()
+    val power by controls.power.collectAsStateWithLifecycle()
+    val text = style.clock.copy(fontSize = (style.spec.type.clockSize * 0.8f).sp, color = style.glassText)
+    Row(
+        Modifier.glassBox(style, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WifiIcon(16.dp, style.glassText, connected = wifi.connection != null)
+        BatteryIcon(18.dp, style.glassText, power.percent)
+        power.percent?.let { Text("$it%", style = text, maxLines = 1) }
+        Text(rememberClockText(), style = text, maxLines = 1)
+    }
+}
+
+/** Where focus is inside a card's page, and how to put it back on a row. */
+private class SettingsFocus {
+    var inDetail by mutableStateOf(false)
+    val rows = mutableMapOf<String, FocusRequester>()
+    fun row(id: String): FocusRequester = rows.getOrPut(id) { FocusRequester() }
+    fun focusRow(id: String?) { id?.let { runCatching { row(it).requestFocus() } } }
+}
+
+// ---- Landing ----------------------------------------------------------------------------------
+
+@Composable
+private fun Landing(route: SettingsRoute, onOpen: (SettingsCard) -> Unit) {
+    val host = LocalSettingsHost.current
+    val requesters = remember { SettingsTree.cards.associate { it.id to FocusRequester() } }
+    val target = route.row?.takeIf { it in requesters } ?: SettingsTree.cards.first().id
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { requesters.getValue(target).requestFocus() } }
+    LaunchedEffect(route.row, route.by) {
+        if (route.by == SettingsScreenSide.Bottom) runCatching { requesters[route.row]?.requestFocus() }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val gap = 16.dp
+        val w = minOf(250.dp, (maxWidth - gap * 2 - 16.dp) / 3)
+        val h = minOf(300.dp, maxHeight - 16.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+            SettingsTree.cards.forEach { card ->
+                LandingCard(
+                    card,
+                    Modifier
+                        .size(w, h)
+                        .focusRequester(requesters.getValue(card.id))
+                        .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.row != card.id) host.move { r -> r.copy(row = card.id) } },
+                ) { onOpen(card) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LandingCard(card: SettingsCard, modifier: Modifier, onClick: () -> Unit) {
+    val style = LocalWiis.current
+    val shape = RoundedCornerShape(24.dp)
+    WiisTile(
+        onClick = onClick,
+        shape = shape,
+        fill = style.glassFill,
+        fillFocused = style.glassFill,
+        ringRadius = 24.dp,
+        clickSound = null,
+        modifier = modifier,
+    ) {
+        Column(
+            Modifier.fillMaxSize().border(1.dp, style.glassBorder, shape).padding(20.dp),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Illustration(card.art, Modifier.fillMaxWidth().height(120.dp), style.glassText, style.accent)
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(card.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = style.glassText), maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                card.rows.joinToString(", ") { it.title },
+                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = style.glassTextMuted),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.height(36.dp),
+            )
+        }
+    }
+}
+
+// ---- A card's page ----------------------------------------------------------------------------
+
+private val ROW_HEIGHT = 44.dp
+private val ROW_GAP = 4.dp
+
+@Composable
+private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
+    val host = LocalSettingsHost.current
+    val card = SettingsTree.card(route.card) ?: return
+    val values = rememberSettingsValues()
+    val detail = remember { FocusRequester() }
+    val rowId = route.row?.takeIf { id -> card.rows.any { it.id == id } } ?: card.rows.first().id
+    LaunchedEffect(Unit) { withFrameNanos { }; focus.focusRow(rowId) }
+    LaunchedEffect(route.row, route.by) {
+        if (route.by == SettingsScreenSide.Bottom && route.popup == null) focus.focusRow(route.row)
+    }
+    DisposableEffect(Unit) { onDispose { focus.inDetail = false; focus.rows.clear() } }
+    Row(Modifier.fillMaxSize()) {
+        // The rows, in a glass column; only whole rows show, and the list scrolls a row at a time.
+        BoxWithConstraints(
+            Modifier
+                .width(300.dp)
+                .fillMaxHeight()
+                .glassBox(LocalWiis.current, RoundedCornerShape(24.dp))
+                .padding(8.dp),
+        ) {
+            val fit = floor((maxHeight + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)).toInt().coerceAtLeast(1)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .height((ROW_HEIGHT + ROW_GAP) * fit - ROW_GAP)
+                    .focusRestorer(focus.row(rowId))
+                    .focusGroup()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(ROW_GAP),
+            ) {
+                card.rows.forEach { row ->
+                    SettingsRowItem(
+                        row,
+                        value = rowValue(row.id, values),
+                        showing = row.id == rowId && focus.inDetail,
+                        modifier = Modifier
+                            .focusRequester(focus.row(row.id))
+                            .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.row != row.id) host.move { r -> r.copy(row = row.id) } },
+                    ) { runCatching { detail.requestFocus() } }
+                }
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .focusRequester(detail)
+                .onFocusChanged { focus.inDetail = it.hasFocus }
+                .focusGroup(),
+        ) {
+            key(rowId) { RowDetail(rowId, Modifier.fillMaxSize()) }
+        }
+    }
+}
+
+/** A row: icon, title, its value in grey; the light highlight with focus, a dark pill while its detail has focus. */
+@Composable
+private fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val style = LocalWiis.current
+    val fg = if (showing) style.tabActiveText else style.glassText
+    val muted = if (showing) style.tabActiveText.copy(alpha = 0.75f) else style.glassTextMuted
+    WiisTile(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        fill = if (showing) style.tabActiveFill else Color.Transparent,
+        fillFocused = if (showing) style.tabActiveFill else style.glassText.copy(alpha = 0.12f),
+        ring = false,
+        elevated = false,
+        grow = false,
+        clickSound = null,
+        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TileIcon(row.icon, 20.dp, fg)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                row.title + if (row.handsOff) " ↗" else "",
+                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = fg),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.weight(1f).width(8.dp))
+            if (value != null) {
+                Text(
+                    value,
+                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = muted),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp).fillMaxWidth(0.5f).wrapEnd(),
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.wrapEnd(): Modifier = this
+
+// ---- Pages ------------------------------------------------------------------------------------
+
+@Composable
+private fun PageView(route: SettingsRoute, focus: SettingsFocus, reportScroll: androidx.compose.foundation.ScrollState) {
+    val host = LocalSettingsHost.current
+    val page = route.page ?: return
+    val items = remember { LinkedHashMap<String, FocusRequester>() }
+    var count by remember { mutableIntStateOf(0) }
+    var hasFocus by remember { mutableStateOf(false) }
+    val container = remember { FocusRequester() }
+    val itemFocus: (String) -> Modifier = { id ->
+        Modifier
+            .focusRequester(items.getOrPut(id) { FocusRequester() })
+            .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.item != id) host.move { r -> r.copy(item = id) } }
+    }
+    SideEffect { count = items.size }
+    // Focus the highlighted item (or the first) on opening, and whenever the list loses it.
+    LaunchedEffect(count, hasFocus) {
+        if (hasFocus || route.popup != null) return@LaunchedEffect
+        withFrameNanos { }
+        val target = route.item?.let { items[it] } ?: items.values.firstOrNull()
+        runCatching { target?.requestFocus() ?: container.requestFocus() }
+    }
+    LaunchedEffect(route.item, route.by) {
+        if (route.by == SettingsScreenSide.Bottom && route.popup == null) route.item?.let { id -> items[id]?.let { runCatching { it.requestFocus() } } }
+    }
+    DisposableEffect(Unit) { onDispose { focus.inDetail = false } }
+    CompositionLocalProvider(LocalItemFocus provides itemFocus) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .focusRequester(container)
+                .onFocusChanged { hasFocus = it.hasFocus }
+                .focusGroup(),
+        ) {
+            SettingsPage(page, Modifier.fillMaxSize(), reportScroll)
         }
     }
 }

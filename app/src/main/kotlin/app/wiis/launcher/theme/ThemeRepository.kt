@@ -2,6 +2,8 @@ package app.wiis.launcher.theme
 
 import android.content.Context
 import android.net.Uri
+import android.text.format.DateFormat
+import androidx.core.content.edit
 import app.wiis.designsystem.ThemeSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,13 +11,53 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
 /**
+ * This device's own choices that win over the theme (Settings › Wii-S › Clock, hints & motion and
+ * Date & time): stored in prefs, the theme file stays as it is. Null: as the theme says.
+ */
+data class DeviceLook(
+    /** "android" (Android's 12/24-hour setting), "12" or "24". */
+    val clock: String = CLOCK_ANDROID,
+    val hints: Boolean? = null,
+    val reduceMotion: Boolean? = null,
+    val showDate: Boolean? = null,
+) {
+    /** [spec] with these choices applied; [android24] is Android's own 24-hour setting. */
+    fun applyTo(spec: ThemeSpec, android24: Boolean): ThemeSpec = spec.copy(
+        header = spec.header.copy(
+            clock24h = when (clock) { "12" -> false; "24" -> true; else -> android24 },
+            showDate = showDate ?: spec.header.showDate,
+        ),
+        hints = spec.hints.copy(show = hints ?: spec.hints.show),
+        motion = spec.motion.copy(reduceMotion = reduceMotion ?: spec.motion.reduceMotion),
+    )
+
+    companion object {
+        const val CLOCK_ANDROID = "android"
+    }
+}
+
+/**
  * The active theme: an imported theme.json (exported from the Design Workbench) if there is one,
- * otherwise the built-in proposal in assets/theme/default.json.
+ * otherwise the built-in proposal in assets/theme/default.json, with this device's [DeviceLook]
+ * applied over it. Every screen reads [spec], so the device's choices reach them all.
  */
 class ThemeRepository(private val context: Context) {
     private val file = File(context.filesDir, "theme.json")
+    private val prefs by lazy { context.getSharedPreferences("wiis", Context.MODE_PRIVATE) }
 
-    private val _spec = MutableStateFlow(load())
+    private val _theme = MutableStateFlow(load())
+
+    /** The theme as its file says, before the device's own choices. */
+    val theme: StateFlow<ThemeSpec> = _theme.asStateFlow()
+
+    private val _look = MutableStateFlow(loadLook())
+    val look: StateFlow<DeviceLook> = _look.asStateFlow()
+
+    private var android24 = android24()
+
+    private val _spec = MutableStateFlow(_look.value.applyTo(_theme.value, android24))
+
+    /** What the screens draw from: the theme with the device's choices applied. */
     val spec: StateFlow<ThemeSpec> = _spec.asStateFlow()
 
     val isImported: Boolean get() = file.exists()
@@ -36,17 +78,66 @@ class ThemeRepository(private val context: Context) {
         val spec = ThemeSpec.parse(text)
         require(spec.schema <= SUPPORTED_SCHEMA) { "This theme needs a newer version of Wii-S." }
         file.writeText(ThemeSpec.encode(spec))
-        _spec.value = spec
+        _theme.value = spec
+        publish()
         spec
     }
 
     fun reset() {
         file.delete()
-        _spec.value = builtIn()
+        _theme.value = builtIn()
+        publish()
+    }
+
+    /** Changes this device's own choices (they're kept until changed again). */
+    fun setLook(change: (DeviceLook) -> DeviceLook) {
+        val next = change(_look.value)
+        prefs.edit {
+            putString(KEY_CLOCK, next.clock)
+            putBool(KEY_HINTS, next.hints)
+            putBool(KEY_MOTION, next.reduceMotion)
+            putBool(KEY_DATE, next.showDate)
+        }
+        _look.value = next
+        publish()
+    }
+
+    /** Android's 12/24-hour setting may have changed (coming back from Android's settings). */
+    fun refreshDeviceClock() {
+        val now = android24()
+        if (now != android24) { android24 = now; publish() }
+    }
+
+    /** Android's own 12/24-hour setting. */
+    fun androidUses24Hour(): Boolean = android24
+
+    private fun publish() {
+        _spec.value = _look.value.applyTo(_theme.value, android24)
+    }
+
+    private fun android24(): Boolean = runCatching { DateFormat.is24HourFormat(context) }.getOrDefault(false)
+
+    private fun loadLook(): DeviceLook = runCatching {
+        DeviceLook(
+            clock = prefs.getString(KEY_CLOCK, null) ?: DeviceLook.CLOCK_ANDROID,
+            hints = prefs.getBool(KEY_HINTS),
+            reduceMotion = prefs.getBool(KEY_MOTION),
+            showDate = prefs.getBool(KEY_DATE),
+        )
+    }.getOrDefault(DeviceLook())
+
+    private fun android.content.SharedPreferences.getBool(key: String): Boolean? = if (contains(key)) getBoolean(key, false) else null
+
+    private fun android.content.SharedPreferences.Editor.putBool(key: String, value: Boolean?) {
+        if (value == null) remove(key) else putBoolean(key, value)
     }
 
     private companion object {
         const val MAX_BYTES = 1_000_000
         const val SUPPORTED_SCHEMA = 4
+        const val KEY_CLOCK = "look_clock"
+        const val KEY_HINTS = "look_hints"
+        const val KEY_MOTION = "look_reduce_motion"
+        const val KEY_DATE = "look_show_date"
     }
 }

@@ -156,6 +156,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch { graph.shared.openApps.collect { selectSection(Section.Apps) } }
         viewModelScope.launch { graph.pins.collect { pins -> local.update { it.copy(pinned = Pins.resolve(pins, games)) } } }
         viewModelScope.launch { graph.shared.openSystemPage.collect { page -> openSettings(page) } }
+        viewModelScope.launch { graph.shared.rescans.collect { if (rootUri() != null) rescan(silent = false) } }
         viewModelScope.launch { graph.collections.collect { file -> local.update { it.copy(collections = CollectionsModel.resolve(file, series, games)).withCollectionView() } } }
         local.update { it.copy(emulators = graph.emulatorPackageSet) }
         viewModelScope.launch { graph.board.collect { file -> local.update { it.withBoard(file) } } }
@@ -580,7 +581,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 if (silent && added > 0) showMessage("Found $added new game${if (added == 1) "" else "s"}")
             }.onFailure { e ->
                 local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
-                showMessage("Scan failed: ${e.message}. Pick the ROM folder again from the System screen.", error = true)
+                showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
             }
         }
     }
