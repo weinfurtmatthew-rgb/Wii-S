@@ -147,8 +147,10 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
         pages.forEachIndexed { i, p ->
             val on = state.currentPage == i
             val fg = if (on) style.tabActiveText else style.glassTextMuted
+            // More than three pages: only the open tab keeps its label, the others are icons.
+            val label = on || pages.size <= 3
             Row(
-                Modifier.weight(1f).height(36.dp).clip(shape)
+                Modifier.weight(if (label) 1f else 0.45f).height(36.dp).clip(shape)
                     .then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
                     .clickable { scope.launch { state.animateScrollToPage(i) } }
                     .padding(horizontal = 6.dp),
@@ -156,7 +158,7 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PageIconView(p.icon, 17.dp, fg)
-                Text(p.label, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = fg), maxLines = 1, softWrap = false)
+                if (label) Text(p.label, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = fg), maxLines = 1, softWrap = false)
             }
         }
     }
