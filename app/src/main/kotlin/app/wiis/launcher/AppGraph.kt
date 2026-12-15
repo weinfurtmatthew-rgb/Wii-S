@@ -113,7 +113,8 @@ class AppGraph(val context: Application) {
 
     val themes = ThemeRepository(context)
     val fonts = FontRepository(context, scope)
-    val sounds = SoundEngine(context, scope)
+    /** Built on first use (it reads prefs and the sounds folder), which is the theme service, off the main thread. */
+    val sounds by lazy { SoundEngine(context, scope) }
     val art by lazy { ArtRepository(context, registry, scope).also { configureArt(it) } }
 
     /** Every theme change fetches its fonts and rebuilds its sounds. */
@@ -278,42 +279,70 @@ class AppGraph(val context: Application) {
         }
     }
 
-    /** Writes in order on one IO thread: to .tmp, then renamed into place, never on the main thread. */
+    /** Reads and writes in order on one IO thread: to .tmp, then renamed into place, never on the main thread. */
     private val writer = Dispatchers.IO.limitedParallelism(1)
 
-    private fun saveJsonFile(file: File, text: String) {
-        scope.launch(writer) { runCatching { app.wiis.emulator.art.writeAtomically(file, text.toByteArray()) } }
+    /**
+     * A JSON file behind a StateFlow. It starts as [default] and the file is read on the IO thread
+     * (not in Application.onCreate); [loaded] turns true once it is in. An edit made before that
+     * waits its turn on the same thread, so it applies to what the file held and the file is never
+     * written from the defaults. Every write saves the newest value, so the last edit always wins.
+     */
+    private inner class JsonState<T : Any>(
+        private val file: File,
+        private val serializer: kotlinx.serialization.KSerializer<T>,
+        default: T,
+    ) {
+        private val _state = MutableStateFlow(default)
+        val state: StateFlow<T> = _state.asStateFlow()
+        private val _loaded = MutableStateFlow(false)
+        val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
+        init {
+            scope.launch(writer) {
+                loadJsonFile(file, serializer)?.let { _state.value = it }
+                _loaded.value = true
+            }
+        }
+
+        fun edit(change: (T) -> T) {
+            if (_loaded.value) apply(change) else scope.launch(writer) { apply(change) }
+        }
+
+        private fun apply(change: (T) -> T) {
+            val changed = synchronized(this) {
+                val next = change(_state.value)
+                (next != _state.value).also { if (it) _state.value = next }
+            }
+            if (!changed) return
+            scope.launch(writer) {
+                val text = collectionsJson.encodeToString(serializer, _state.value)
+                runCatching { app.wiis.emulator.art.writeAtomically(file, text.toByteArray()) }
+            }
+        }
     }
 
     // ---- Collections (device-level: the series you kept, renamed or hid, and your own) ----
 
     private val collectionsJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val collectionsFile = File(context.filesDir, "collections.json")
-    private val _collections = MutableStateFlow(loadJsonFile(collectionsFile, CollectionsFile.serializer()) ?: CollectionsFile())
+    private val collectionsState = JsonState(File(context.filesDir, "collections.json"), CollectionsFile.serializer(), CollectionsFile())
 
     /** What you did with collections; the series themselves are found in the library's titles. */
-    val collections: StateFlow<CollectionsFile> = _collections.asStateFlow()
+    val collections: StateFlow<CollectionsFile> = collectionsState.state
 
-    fun editCollections(change: (CollectionsFile) -> CollectionsFile) {
-        val next = change(_collections.value)
-        _collections.value = next
-        saveJsonFile(collectionsFile, collectionsJson.encodeToString(CollectionsFile.serializer(), next))
-    }
+    fun editCollections(change: (CollectionsFile) -> CollectionsFile) = collectionsState.edit(change)
 
     // ---- The page below Home (device-level: your tiles and where they are) ----
 
-    private val boardFile = File(context.filesDir, "board.json")
-    private val _board = MutableStateFlow(loadJsonFile(boardFile, BoardFile.serializer()) ?: BoardFile())
+    private val boardState = JsonState(File(context.filesDir, "board.json"), BoardFile.serializer(), BoardFile())
 
     /** The tiles below Home, in their saved order (see Board). Empty and not yet seeded on a first start. */
-    val board: StateFlow<BoardFile> = _board.asStateFlow()
+    val board: StateFlow<BoardFile> = boardState.state
 
-    fun editBoard(change: (BoardFile) -> BoardFile) {
-        val next = change(_board.value)
-        if (next == _board.value) return
-        _board.value = next
-        saveJsonFile(boardFile, collectionsJson.encodeToString(BoardFile.serializer(), next))
-    }
+    /** False until board.json has been read: the page must not be seeded or rewritten from the empty start. */
+    val boardLoaded: StateFlow<Boolean> = boardState.loaded
+
+    fun editBoard(change: (BoardFile) -> BoardFile) = boardState.edit(change)
 
     // ---- Widgets (device-level: your HTML widgets folder, and the Android widgets on the page) ----
 
@@ -365,6 +394,9 @@ data class Session(val game: Game, val emulatorName: String, val usesBothScreens
 data class CompanionStatus(val displayId: Int, val mode: String, val sinceMillis: Long)
 
 class SharedState {
+    /** The display Home (the top screen) is on: games and apps launch there, whichever screen asked. */
+    @Volatile var topDisplayId: Int = android.view.Display.DEFAULT_DISPLAY
+
     private val _focus = MutableStateFlow<Focus>(Focus.None)
     val focus: StateFlow<Focus> = _focus.asStateFlow()
 

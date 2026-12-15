@@ -22,7 +22,8 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests, lint, APKs
-        run: ./gradlew testDebugUnitTest :app:lintDebug assembleDebug assembleRelease :benchmark:assembleBenchmark --stacktrace
+        run: ./gradlew testDebugUnitTest :app:lintDebug :emulator:lintDebug :core:designsystem:lintDebug :core:system:lintDebug assembleDebug assembleRelease :benchmark:assembleBenchmark --stacktrace
+      # assembleRelease above is the release check: it runs R8 (minify + shrink) and signing config resolution.
       - name: Name the APK
         run: cp app/build/outputs/apk/release/app-release.apk "Wii-S-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}.apk"
       - uses: actions/upload-artifact@v4

@@ -32,6 +32,8 @@ class PerfMonitor {
                 if (coldStartMs == null) coldStartMs = SystemClock.uptimeMillis() - Process.getStartUptimeMillis()
             }
         }
+        // JankStats has no release call; switching tracking off is what detaches the old one's frame listener.
+        jankStats?.isTrackingEnabled = false
         jankStats = JankStats.createAndTrack(activity.window) { frame ->
             frames++
             if (frame.isJank) jankFrames++

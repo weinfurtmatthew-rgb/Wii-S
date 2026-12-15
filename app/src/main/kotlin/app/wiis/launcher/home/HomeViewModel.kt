@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -163,6 +164,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         local.update { it.copy(emulators = graph.emulatorPackageSet) }
         viewModelScope.launch { graph.board.collect { file -> local.update { it.withBoard(file) } } }
         viewModelScope.launch { graph.apps.apps.collect { if (it.isNotEmpty()) seedBoard() } }
+        viewModelScope.launch { graph.boardLoaded.first { it }; seedBoard() }
         refreshWeek()
         refreshRecent()
         viewModelScope.launch { graph.widgetsFolderFlow.collect { refreshWidgetLists() } }
@@ -356,7 +358,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         ).withCollectionView()
     }
 
-    fun launchApp(app: AppEntry) = graph.apps.launch(app)
+    fun launchApp(app: AppEntry) = graph.apps.launch(app, graph.shared.topDisplayId)
 
     private fun restoreTarget(shelves: List<Shelf>): FocusTarget? {
         val token = SystemClock.uptimeMillis()
@@ -400,7 +402,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     /** A first start: the page gets a clock, the last game played, this week, a few shortcuts, collections and apps. */
     private fun seedBoard() {
-        if (graph.board.value.seeded || games.isEmpty()) return
+        if (!graph.boardLoaded.value || graph.board.value.seeded || games.isEmpty()) return
         val apps = graph.apps.apps.value
         if (apps.isEmpty()) return
         val picked = BoardApps.pick(apps, graph.dock.value, graph.emulatorPackageSet, graph.context.packageName)
@@ -409,6 +411,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     private fun editBoard(change: (BoardFile) -> BoardFile?): Boolean {
+        if (!graph.boardLoaded.value) return false
         val next = change(graph.board.value) ?: return false
         graph.editBoard { next }
         local.update { it.withBoard(graph.board.value) }
@@ -547,11 +550,28 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun onFolderPicked(uri: Uri?) {
         uri ?: return
-        graph.context.contentResolver.takePersistableUriPermission(
-            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-        )
+        val resolver = graph.context.contentResolver
+        try {
+            resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            showMessage("Android wouldn't keep access to that folder. Pick it again, or try another folder.", error = true)
+            return
+        } catch (e: RuntimeException) {
+            showMessage("Couldn't use that folder. Try another one.", error = true)
+            return
+        }
         graph.prefs.edit { putString(KEY_ROOT, uri.toString()) }
+        releaseUnusedGrants(resolver, keep = setOfNotNull(uri, graph.artFolder, graph.widgetsFolder))
         rescan(silent = false)
+    }
+
+    /** Android keeps only a limited number of folder grants per app: let go of the ones nothing uses any more. */
+    private fun releaseUnusedGrants(resolver: android.content.ContentResolver, keep: Set<Uri>) {
+        runCatching {
+            resolver.persistedUriPermissions
+                .filter { android.provider.DocumentsContract.isTreeUri(it.uri) && it.uri !in keep }
+                .forEach { resolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        }
     }
 
     fun rescan() = rescan(silent = false)
@@ -643,7 +663,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         launching = true
         viewModelScope.launch {
             // Off the main thread: some emulators read the ROM file's first line while the launch is built.
-            val r = try { withContext(Dispatchers.IO) { graph.launcher.launch(game, choice) } } finally { launching = false }
+            val r = try { withContext(Dispatchers.IO) { graph.launcher.launch(game, choice, displayId = graph.shared.topDisplayId) } } finally { launching = false }
             onLaunchResult(game, r)
         }
     }

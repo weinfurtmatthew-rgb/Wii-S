@@ -12,6 +12,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import app.wiis.emulator.art.readCapped
+import app.wiis.emulator.art.writeAtomically
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -50,9 +51,11 @@ class RaRepository(
     private val mutex = Mutex()
     private val matches = mutableMapOf<String, Pair<Int, Long>>()
     private var matchesLoaded = false
-    private val progress = mutableMapOf<Int, Pair<Long, RaGameProgress>>()
-    private var completion: Pair<Long, List<RaCompletionEntry>>? = null
-    private var recent: Pair<Long, List<RaRecent>>? = null
+    // Read and written from several IO threads (the page, the board tile, sign-in): a concurrent
+    // map, and immutable pairs swapped whole.
+    private val progress = java.util.concurrent.ConcurrentHashMap<Int, Pair<Long, RaGameProgress>>()
+    @Volatile private var completion: Pair<Long, List<RaCompletionEntry>>? = null
+    @Volatile private var recent: Pair<Long, List<RaRecent>>? = null
 
     init { dir.mkdirs() }
 
@@ -147,11 +150,15 @@ class RaRepository(
         return RaHash.ofFile(game.systemId, game.sizeBytes, { resolver.openInputStream(uri) ?: throw IOException("Can't open ${game.fileName}") }, random)
     }
 
-    private fun gameList(console: Int, creds: RaCredentials): List<RaGameListEntry> {
+    internal fun gameList(console: Int, creds: RaCredentials): List<RaGameListEntry> {
         val file = File(dir, "games-$console.json")
         val fresh = file.exists() && System.currentTimeMillis() - file.lastModified() < WEEK
-        val text = if (fresh) file.readText() else fetch(url("API_GetGameList.php", creds, "i" to console, "h" to 1, "f" to 1)).also { file.writeText(it) }
-        return RaParse.gameList(text)
+        if (fresh) runCatching { return RaParse.gameList(file.readText()) }
+        // Parsed first: an error page or a bad body is never cached (for a week), only a list that reads.
+        val text = fetch(url("API_GetGameList.php", creds, "i" to console, "h" to 1, "f" to 1))
+        val list = RaParse.gameList(text)
+        runCatching { writeAtomically(file, text.toByteArray()) }
+        return list
     }
 
     private fun loadMatches() {
@@ -166,7 +173,7 @@ class RaRepository(
     }
 
     private fun saveMatches() {
-        File(dir, "matches.tsv").writeText(matches.entries.joinToString("\n") { (uri, v) -> "$uri\t${v.first}\t${v.second}" })
+        runCatching { writeAtomically(File(dir, "matches.tsv"), matches.entries.joinToString("\n") { (uri, v) -> "$uri\t${v.first}\t${v.second}" }.toByteArray()) }
     }
 
     // ---- progress ----
@@ -208,11 +215,22 @@ class RaRepository(
     }
 }
 
-/** GET returning the body; throws [RaHttpException] on a non-200 answer. */
+/** True for an https URL on retroachievements.org itself (no other host, port or login in it). */
+fun isRetroAchievementsUrl(url: String): Boolean = runCatching {
+    val u = URL(url)
+    u.protocol == "https" && u.host == "retroachievements.org" && (u.port == -1 || u.port == 443) && u.userInfo == null
+}.getOrDefault(false)
+
+/**
+ * GET returning the body; throws [RaHttpException] on a non-200 answer. The URL carries the Web API
+ * key, so it must be retroachievements.org, and redirects are not followed (a 3xx is a failure).
+ */
 fun httpText(url: String): String {
+    require(isRetroAchievementsUrl(url)) { "The RetroAchievements key only goes to retroachievements.org" }
     val conn = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 8_000
         readTimeout = 20_000
+        instanceFollowRedirects = false
         setRequestProperty("User-Agent", "Wii-S launcher")
     }
     try {

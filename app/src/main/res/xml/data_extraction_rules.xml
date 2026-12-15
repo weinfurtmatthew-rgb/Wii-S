@@ -1,10 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The RetroAchievements username and Web API key stay on this device: never in backups or transfers. -->
+<!--
+  What a cloud backup or a device-to-device transfer leaves out (minSdk 33, so these rules are all
+  that is needed; there is no legacy fullBackupContent file).
+  - wiis_secrets: the RetroAchievements username and Web API key and the SteamGridDB key stay on this device.
+  - library.json, ra/ (matches and game lists), art/ (images and its index): they describe folder
+    grants and files that do not survive a restore. A restored copy would point at nothing, so they
+    are rebuilt by the first scan instead.
+  - fonts/: downloaded again for the theme when it is next used.
+  Kept: collections.json, board.json, theme.json, sounds/ and the preferences (your choices).
+-->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="wiis_secrets.xml" />
+        <exclude domain="file" path="library.json" />
+        <exclude domain="file" path="ra/" />
+        <exclude domain="file" path="art/" />
+        <exclude domain="file" path="fonts/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="wiis_secrets.xml" />
+        <exclude domain="file" path="library.json" />
+        <exclude domain="file" path="ra/" />
+        <exclude domain="file" path="art/" />
+        <exclude domain="file" path="fonts/" />
     </device-transfer>
 </data-extraction-rules>
