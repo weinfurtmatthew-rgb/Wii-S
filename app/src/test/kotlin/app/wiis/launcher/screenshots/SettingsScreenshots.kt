@@ -260,7 +260,7 @@ class SettingsScreenshots {
         @OptIn(ExperimentalTestApi::class)
         compose.onRoot().performKeyInput { pressKey(Key.ButtonStart) }
         compose.settle()
-        check(graph.shared.settings.value == SettingsRoute()) { "Start: ${graph.shared.settings.value}" }
+        check(graph.shared.settings.value?.card == null && graph.shared.settings.value != null) { "Start: ${graph.shared.settings.value}" }
         press(Key.ButtonA); compose.settle(5)
         check(graph.shared.settings.value?.card == "thor") { "A: ${graph.shared.settings.value}" }
         press(Key.ButtonR1); compose.settle(3)

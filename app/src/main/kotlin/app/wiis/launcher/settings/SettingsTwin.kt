@@ -84,7 +84,7 @@ fun SettingsTwin(route: SettingsRoute) {
 @Composable
 private fun Tap(onClick: () -> Unit, modifier: Modifier = Modifier, fill: Color = Color.Transparent, shape: RoundedCornerShape = RoundedCornerShape(14.dp), content: @Composable () -> Unit) {
     WiisTile(onClick = onClick, shape = shape, fill = fill, fillFocused = fill, ring = false, grow = false, elevated = false, modifier = modifier) {
-        Box(contentAlignment = Alignment.CenterStart) { content() }
+        Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.CenterStart) { content() }
     }
 }
 
