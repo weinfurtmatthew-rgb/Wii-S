@@ -14,6 +14,7 @@ import app.wiis.emulator.SystemDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -148,6 +149,12 @@ class ArtRepository(
 
     private var prefetchJob: Job? = null
 
+    // Guarded by this: who is running a prefetch, the newest list asked for meanwhile, and which
+    // clearAll the running pass belongs to.
+    private var runToken: Any? = null
+    private var pending: List<Game>? = null
+    @Volatile private var generation = 0
+
     fun hasArt(game: Game): Boolean = index.found.containsKey(game.uri)
 
     /** Decoded art at roughly [targetPx] on its longest side, or null if none is cached. */
@@ -161,46 +168,84 @@ class ArtRepository(
         }
     }
 
-    /** Fetches art for every game that has none yet. Safe to call repeatedly. */
+    /**
+     * Fetches art for every game that has none yet. Safe to call repeatedly: while a run is going, a
+     * call only leaves its game list behind, and when the run ends it goes again if that list differs.
+     */
     fun prefetch(games: List<Game>, force: Boolean = false) {
-        if (prefetchJob?.isActive == true) return
-        val active = providers
-        if (active.isEmpty()) return
+        if (providers.isEmpty()) return
+        val token = Any()
+        synchronized(this) {
+            if (runToken != null) { pending = games; return }
+            runToken = token
+        }
         prefetchJob = scope.launch(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            val todo = games.filter { g ->
-                !fileFor(g).exists() && (force || (index.missed[g.uri]?.let { now - it > RETRY_MISS_MS } ?: true))
-            }
-            _status.value = _status.value.copy(running = true, checked = 0, total = todo.size, lastError = null)
-            val gate = Semaphore(PARALLEL)
-            val jobs = todo.map { game ->
-                launch {
-                    gate.withPermit {
-                        val system = registry.system(game.systemId)
-                        val outcome = lookupArt(active, game, system) { provider, e ->
-                            _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
-                        }
-                        val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }
-                        synchronized(this@ArtRepository) {
-                            index = when {
-                                hit != null -> {
-                                    writeAtomically(fileFor(game), hit.second)
-                                    index.copy(found = index.found + (game.uri to hit.first), missed = index.missed - game.uri)
-                                }
-                                // A provider that failed (offline, 429, 5xx, too big) didn't say "none": try again next time.
-                                outcome is ArtLookup.Failed -> index
-                                else -> index.copy(missed = index.missed + (game.uri to System.currentTimeMillis()))
-                            }
-                            _status.value = _status.value.copy(checked = _status.value.checked + 1)
-                        }
-                        if (hit != null) _updates.tryEmit(game.uri)
+            try {
+                var current = games
+                var forced = force
+                while (true) {
+                    val active = providers
+                    if (active.isEmpty()) break
+                    prefetchPass(active, current, forced)
+                    val next = synchronized(this@ArtRepository) {
+                        val n = pending
+                        pending = null
+                        if (n == null || n.map { it.uri }.toSet() == current.map { it.uri }.toSet() || runToken !== token) {
+                            if (runToken === token) runToken = null
+                            null
+                        } else n
                     }
+                    current = next ?: break
+                    forced = false
+                }
+            } finally {
+                synchronized(this@ArtRepository) { if (runToken === token) runToken = null }
+            }
+        }
+    }
+
+    private suspend fun prefetchPass(active: List<ArtProvider>, games: List<Game>, force: Boolean) = coroutineScope {
+        val gen = generation
+        val now = System.currentTimeMillis()
+        val todo = games.filter { g ->
+            !fileFor(g).exists() && (force || (index.missed[g.uri]?.let { now - it > RETRY_MISS_MS } ?: true))
+        }
+        _status.value = _status.value.copy(running = true, checked = 0, total = todo.size, lastError = null)
+        val gate = Semaphore(PARALLEL)
+        val jobs = todo.map { game ->
+            launch {
+                gate.withPermit {
+                    val system = registry.system(game.systemId)
+                    val outcome = lookupArt(active, game, system) { provider, e ->
+                        _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
+                    }
+                    val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }
+                    var landed = false
+                    synchronized(this@ArtRepository) {
+                        // clearAll ran meanwhile: this answer belongs to a library that was just wiped.
+                        if (gen != generation) return@synchronized
+                        index = when {
+                            hit != null -> {
+                                writeAtomically(fileFor(game), hit.second)
+                                landed = true
+                                index.copy(found = index.found + (game.uri to hit.first), missed = index.missed - game.uri)
+                            }
+                            // A provider that failed (offline, 429, 5xx, too big) didn't say "none": try again next time.
+                            outcome is ArtLookup.Failed -> index
+                            else -> index.copy(missed = index.missed + (game.uri to System.currentTimeMillis()))
+                        }
+                        val checked = _status.value.checked + 1
+                        _status.value = _status.value.copy(checked = checked)
+                        // Often enough that being killed mid-run loses little: the files are on disk, the index says so.
+                        if (checked % SAVE_EVERY == 0) saveIndex()
+                    }
+                    if (landed) _updates.tryEmit(game.uri)
                 }
             }
-            jobs.forEach { it.join() }
-            saveIndex()
-            _status.value = summarize(games).copy(running = false, lastError = _status.value.lastError)
         }
+        jobs.forEach { it.join() }
+        saveIndex()
+        _status.value = summarize(games).copy(running = false, lastError = _status.value.lastError)
     }
 
     fun refreshSummary(games: List<Game>) {
@@ -215,11 +260,16 @@ class ArtRepository(
 
     fun clearAll() {
         prefetchJob?.cancel()
-        dir.listFiles()?.forEach { it.deleteRecursively() }
-        dir.mkdirs()
+        synchronized(this) {
+            generation++
+            runToken = null
+            pending = null
+            dir.listFiles()?.forEach { it.deleteRecursively() }
+            dir.mkdirs()
+            index = ArtIndex()
+            saveIndex()
+        }
         memory.evictAll()
-        synchronized(this) { index = ArtIndex() }
-        saveIndex()
     }
 
     private fun summarize(games: List<Game>): ArtStatus {
@@ -241,12 +291,13 @@ class ArtRepository(
     }.getOrDefault(ArtIndex())
 
     private fun saveIndex() {
-        writeAtomically(indexFile, json.encodeToString(ArtIndex.serializer(), index).toByteArray())
+        synchronized(this) { writeAtomically(indexFile, json.encodeToString(ArtIndex.serializer(), index).toByteArray()) }
     }
 
     companion object {
         const val RETRY_MISS_MS = 7L * 24 * 60 * 60 * 1000
         private const val PARALLEL = 3
+        private const val SAVE_EVERY = 25
 
         fun sha1(text: String): String =
             MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }

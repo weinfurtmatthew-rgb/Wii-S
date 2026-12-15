@@ -1,6 +1,7 @@
 package app.wiis.launcher.home
 
 import android.os.Bundle
+import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -44,6 +45,8 @@ class HomeActivity : ComponentActivity() {
             CrashScreen.show(this, report ?: "Wii-S couldn't start. Close it and open it again.")
             return
         }
+        // Games and apps started from Home open on this activity's screen (the bottom screen's Play button too).
+        graph.shared.topDisplayId = runCatching { display.displayId }.getOrDefault(Display.DEFAULT_DISPLAY)
         enableEdgeToEdge()
         hideStatusBar()
         graph.perf.refreshHz = RefreshRate.preferHighest(this)
@@ -56,7 +59,8 @@ class HomeActivity : ComponentActivity() {
                 graph.bottomMethod.collect { method ->
                     if (method == "window") showBottom() else {
                         hideBottom()
-                        graph.companionPlacer.ensurePlaced(force = true, from = this@HomeActivity)
+                        // Already showing (it reports itself while started): don't relaunch it on every return from a game.
+                        if (graph.shared.companion.value == null) graph.companionPlacer.ensurePlaced(force = true, from = this@HomeActivity)
                     }
                 }
             }

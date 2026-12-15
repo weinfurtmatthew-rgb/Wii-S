@@ -53,9 +53,7 @@ class LibraryStore(private val file: File) {
         next.games.isNotEmpty() || old == null || old.games.isEmpty() || asked
 
     fun save(snapshot: LibrarySnapshot) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.encodeToString(LibrarySnapshot.serializer(), snapshot))
-        tmp.renameTo(file)
+        app.wiis.emulator.art.writeAtomically(file, json.encodeToString(LibrarySnapshot.serializer(), snapshot).toByteArray())
     }
 }
 

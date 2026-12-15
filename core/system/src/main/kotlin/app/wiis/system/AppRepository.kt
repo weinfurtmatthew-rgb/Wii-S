@@ -84,7 +84,9 @@ class AppRepository(
         }
     }
 
-    fun launch(entry: AppEntry) {
-        launcherApps.startMainActivity(entry.component, entry.user, null, null)
+    /** Starts [entry], on [displayId] when given (the caller's own screen), else wherever Android puts it. */
+    fun launch(entry: AppEntry, displayId: Int? = null) {
+        val options = displayId?.let { android.app.ActivityOptions.makeBasic().setLaunchDisplayId(it).toBundle() }
+        launcherApps.startMainActivity(entry.component, entry.user, null, options)
     }
 }

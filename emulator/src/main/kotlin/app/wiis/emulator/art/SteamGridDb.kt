@@ -125,22 +125,31 @@ class SteamGridDb(
     }
 }
 
+/** True for a URL under https://www.steamgriddb.com/api/v2/ (the host exactly, no login or other port). */
+internal fun isSteamGridApiUrl(url: String): Boolean = runCatching {
+    val u = URL(url)
+    u.protocol == "https" && u.host == "www.steamgriddb.com" && (u.port == -1 || u.port == 443) && u.userInfo == null &&
+        u.path.startsWith("/api/v2/")
+}.getOrDefault(false)
+
 /**
  * GET for SteamGridDB: with [key] as a bearer token for its API (never for anything else), without
  * one for its images. The body for 200; null for 404; otherwise an error worth showing.
  */
 internal fun steamGridGet(url: String, key: String?): ByteArray? {
-    if (key != null) require(url.startsWith(SteamGridDb.API + "/")) { "The SteamGridDB key only goes to steamgriddb.com" }
+    if (key != null) require(isSteamGridApiUrl(url)) { "The SteamGridDB key only goes to steamgriddb.com" }
     val conn = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 8_000
         readTimeout = 20_000
         setRequestProperty("User-Agent", "Wii-S launcher")
-        if (key != null) setRequestProperty("Authorization", "Bearer $key")
+        // A request with the key never follows a redirect (it could point anywhere); images may.
+        if (key != null) { instanceFollowRedirects = false; setRequestProperty("Authorization", "Bearer $key") }
     }
     try {
         return when (val code = conn.responseCode) {
             200 -> conn.inputStream.use { it.readCapped(conn.contentLengthLong) }
             404 -> null
+            in 300..399 -> throw IOException("SteamGridDB sent the request somewhere else")
             401, 403 -> throw IOException("SteamGridDB didn't accept the API key")
             429 -> throw IOException("SteamGridDB is busy (too many requests); try again later")
             else -> throw IOException("HTTP $code")

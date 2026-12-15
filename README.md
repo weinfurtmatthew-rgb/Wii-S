@@ -11,6 +11,23 @@ A dual-screen game launcher for the **AYN Thor**: Android 13, built with Kotlin 
 Every push builds an APK in GitHub Actions (**Actions → Android → latest run → `wii-s-apk`**).
 Pushing a `v*` tag publishes a GitHub Release with the APK attached.
 
+## Setup
+
+1. **JDK 17 or newer** (21 is what development uses; CI uses 17).
+2. **Android SDK** with the pieces the build needs:
+   ```sh
+   sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
+   ```
+3. **`local.properties`** in the repo root (not committed) pointing at it: `sdk.dir=/path/to/android-sdk`.
+4. Optional, behind a Maven mirror: `-ProbolectricRepo=<mirror url>` makes Robolectric download its Android image from there. `-PwiisFonts=<folder of TTFs>` lets screenshot tests use the theme's fonts instead of the system font.
+5. Run the tests and lint the way CI does:
+   ```sh
+   ./gradlew testDebugUnitTest :app:lintDebug :emulator:lintDebug :core:designsystem:lintDebug :core:system:lintDebug
+   ```
+   On a small machine add `-Dorg.gradle.jvmargs=-Xmx2g --max-workers=2`.
+
+The full build, test and release-APK steps are in [`.github/workflows/android.yml`](.github/workflows/android.yml).
+
 ## Build
 
 JDK 17+ and an Android SDK with platform 36.
