@@ -9,12 +9,9 @@ import app.wiis.launcher.graph
 import app.wiis.launcher.settings.SettingsCommand
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.TextEntry
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
  * The Wii-S side of the quick settings and the bottom keyboard: device-level preferences
@@ -30,13 +27,19 @@ interface SettingsHost {
     val soundsMuted: StateFlow<Boolean>
     fun setSoundsMuted(muted: Boolean)
 
+    /** Menu sounds were turned on on this device, over a theme that has them off. */
+    val soundsForceOn: StateFlow<Boolean> get() = MutableStateFlow(false)
+
+    /** Settings › Menu sounds' switch: on (even over a theme with sounds off) or off. */
+    fun setMenuSounds(on: Boolean) = setSoundsMuted(!on)
+
     /** Opens Settings on the top screen at [route] (from either screen). */
     fun openSettings(route: SettingsRoute)
 
     /**
      * From the bottom screen: opens Settings on top at [route], then has the top screen run
-     * [command] (an Android screen, a permission). Commands are only run while Settings is open on
-     * top, so Settings opens first and the command follows once it is showing.
+     * [command] (an Android screen, a permission). The command waits in SharedState until the top
+     * screen's Settings is showing and takes it.
      */
     fun handOff(route: SettingsRoute, command: SettingsCommand)
 
@@ -62,32 +65,25 @@ class GraphSettingsHost(private val graph: AppGraph) : SettingsHost {
     override fun setAppearance(value: String) = graph.setAppearance(value)
     override val soundsMuted: StateFlow<Boolean> get() = graph.sounds.muted
     override fun setSoundsMuted(muted: Boolean) = graph.sounds.setMuted(muted)
+    override val soundsForceOn: StateFlow<Boolean> get() = graph.sounds.forceOn
+    override fun setMenuSounds(on: Boolean) = graph.sounds.setMenuSounds(on)
     override fun openSettings(route: SettingsRoute) = graph.shared.openSettings(route)
 
     override fun handOff(route: SettingsRoute, command: SettingsCommand) {
         graph.shared.openSettings(route)
-        // SharedState.settingsCommands keeps nothing for later: wait until the top screen's
-        // Settings is showing (and collecting) before sending.
-        graph.scope.launch(Dispatchers.Main) {
-            delay(HAND_OFF_DELAY_MS)
-            if (graph.shared.settings.value != null) graph.shared.sendSettingsCommand(command)
-        }
+        graph.shared.sendSettingsCommand(command)
     }
 
     override val text: StateFlow<TextEntry?> get() = graph.shared.text
     override fun editText(change: (TextEntry) -> TextEntry) = graph.shared.editText(change)
     override fun setText(entry: TextEntry?) = graph.shared.setText(entry)
-
-    companion object {
-        /** How long Settings gets to open on top before a hand-off command is sent. */
-        const val HAND_OFF_DELAY_MS = 450L
-    }
 }
 
 /** A [SettingsHost] that only keeps state, for screenshot tests and samples. */
-class PreviewSettingsHost(appearance: String = "theme", muted: Boolean = false, text: TextEntry? = null) : SettingsHost {
+class PreviewSettingsHost(appearance: String = "theme", muted: Boolean = false, text: TextEntry? = null, forceOn: Boolean = false) : SettingsHost {
     override val appearance = MutableStateFlow(appearance)
     override val soundsMuted = MutableStateFlow(muted)
+    override val soundsForceOn = MutableStateFlow(forceOn)
     override val text = MutableStateFlow(text)
 
     /** Where Settings was opened, newest last. */
@@ -98,6 +94,7 @@ class PreviewSettingsHost(appearance: String = "theme", muted: Boolean = false, 
 
     override fun setAppearance(value: String) { appearance.value = value }
     override fun setSoundsMuted(muted: Boolean) { soundsMuted.value = muted }
+    override fun setMenuSounds(on: Boolean) { soundsMuted.value = !on; soundsForceOn.value = on }
     override fun openSettings(route: SettingsRoute) { opened += route }
     override fun handOff(route: SettingsRoute, command: SettingsCommand) { opened += route; commands += command }
     override fun editText(change: (TextEntry) -> TextEntry) = text.update { it?.let(change) }

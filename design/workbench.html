@@ -1955,6 +1955,8 @@ Object.assign(TILE_ICONS, {
   external: "M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19h11a1.5 1.5 0 0 0 1.5-1.5V14M13.5 4.5h6v6M19.5 4.5 11 13",
   check: "M5 12.5l4.5 4.5L19 7.5",
   moon: "M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z",
+  headphones: "M4.5 15v-3a7.5 7.5 0 0 1 15 0v3M4.5 14.5H7a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H6A1.5 1.5 0 0 1 4.5 18zM19.5 14.5H17a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h1a1.5 1.5 0 0 0 1.5-1.5z",
+  keyboard: "M4.5 6.5h15A2 2 0 0 1 21.5 8.5v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M8 14h8",
 });
 /** Settings' line drawings, 160 × 120 grid: lines in the text colour, accent in the accent colour. */
 const ILLUSTRATIONS = {
@@ -3567,7 +3569,7 @@ function pageItemTopHtml(it, w, c, idx, r) {
   }
   if (it.kind === "dev") {
     const p = it.dev, sub = it.found ? "Press A to pair" : p.connected ? `Connected${p.battery ? ` · ${p.battery}%` : ""}` : "Paired";
-    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${it.found ? tileIcon("plus", 20, c.muted) : tileIcon("chevron", 18, c.muted)}</span></div>${edgeOverlay(16)}`;
+    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${it.found ? tileIcon("plus", 20, c.muted) : tileIcon("chevron", 18, c.muted)}</span></div>${edgeOverlay(16)}`;
     return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
   }
   // A row on a page: glass, 52 dp; the side detail's row keeps the darker pill while focus is in it.
@@ -3774,7 +3776,7 @@ function twItemHtml(it, c, cur) {
   const on = cur === `item:${it.k}`;
   const row = (inner) => `<div data-tw="item:${esc(it.k)}" style="${glassCss("border-radius:16px;")}height:56px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px;cursor:pointer;box-sizing:border-box;${on ? `box-shadow:inset 0 0 0 2px ${css(theme.colors.focusRing)};` : ""}">${inner}</div>`;
   if (it.kind === "net") { const n = it.net; return row(`${barsSvg(n.bars, 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(n.ssid)}</span><span style="${txt(12, 500, n.connected ? css(stTint("thor")) : c.muted)}">${esc(n.connected ? "Connected" : { open: "Open", personal: "Secured", wpa3: "Secured (WPA3)", enterprise: "Work login" }[n.sec])} · ${esc(n.band)}</span></div><span style="margin-left:auto;display:flex;gap:8px">${n.sec !== "open" ? tileIcon("lock", 18, c.muted) : ""}${n.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span>`); }
-  if (it.kind === "dev") { const p = it.dev; return row(`${tileIcon(p.kind === "controller" ? "gamepad" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(it.found ? "Tap to pair" : p.connected ? `Connected${p.battery ? ` · ${p.battery}%` : ""}` : "Paired")}</span></div>`); }
+  if (it.kind === "dev") { const p = it.dev; return row(`${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(it.found ? "Tap to pair" : p.connected ? `Connected${p.battery ? ` · ${p.battery}%` : ""}` : "Paired")}</span></div>`); }
   if (it.kind === "button") return twBtn(`item:${it.k}`, it.label, c, { ext: it.ext });
   const right = it.kind === "switch" ? `<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>` : `<span style="margin-left:auto;${txt(12, 500, c.muted)}">${esc(it.value || "")}</span>`;
   return row(`${it.icon ? tileIcon(it.icon, 20, c.text) : ""}<span style="${txt(15, 600, c.text)}">${esc(it.label)}</span>${right}`);

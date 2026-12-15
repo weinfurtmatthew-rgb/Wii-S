@@ -383,20 +383,47 @@ class SharedState {
     /** Where Settings is on both screens; null: closed (see SettingsRoute). */
     private val _settings = MutableStateFlow<SettingsRoute?>(null)
     val settings: StateFlow<SettingsRoute?> = _settings.asStateFlow()
-    fun openSettings(route: SettingsRoute = SettingsRoute()) { _settings.value = route }
-    fun moveSettings(change: (SettingsRoute) -> SettingsRoute) = _settings.update { it?.let(change) }
-    fun closeSettings() { _settings.value = null; _text.value = null }
+    fun openSettings(route: SettingsRoute = SettingsRoute()) {
+        // A field left over from earlier must not follow Settings into its next opening.
+        if (route.popup !is app.wiis.launcher.settings.SettingsPopup.Text) _text.value = null
+        _settings.value = route
+    }
+    fun moveSettings(change: (SettingsRoute) -> SettingsRoute) {
+        _settings.update { it?.let(change) }
+        // Leaving the Text popup (a bottom-screen tap, B, a new page) closes the keyboard with it.
+        if (_settings.value?.popup !is app.wiis.launcher.settings.SettingsPopup.Text) _text.value = null
+    }
+    fun closeSettings() { _settings.value = null; _text.value = null; _pendingCommands.value = emptyList() }
 
     /** The text field being typed into on either screen (the bottom screen's keyboard types here). */
     private val _text = MutableStateFlow<TextEntry?>(null)
     val text: StateFlow<TextEntry?> = _text.asStateFlow()
-    fun setText(entry: TextEntry?) { _text.value = entry }
+    fun setText(entry: TextEntry?) {
+        _text.value = entry
+        // Cancel on the bottom keyboard: no field means no Text popup either.
+        if (entry == null) _settings.update { r -> if (r?.popup is app.wiis.launcher.settings.SettingsPopup.Text) r.copy(popup = null) else r }
+    }
     fun editText(change: (TextEntry) -> TextEntry) = _text.update { it?.let(change) }
 
     /** What the bottom screen asks the top screen to do for Settings (Android screens, permissions, pickers). */
-    private val _settingsCommands = MutableSharedFlow<SettingsCommand>(extraBufferCapacity = 8)
-    val settingsCommands: SharedFlow<SettingsCommand> = _settingsCommands.asSharedFlow()
-    fun sendSettingsCommand(command: SettingsCommand) { _settingsCommands.tryEmit(command) }
+    private val _pendingCommands = MutableStateFlow<List<SettingsCommand>>(emptyList())
+
+    /**
+     * Commands waiting for the top screen's Settings. They stay here until it takes them, so one
+     * sent while Settings is still opening (or between two of its compositions) is not lost. In
+     * memory only: a Wi-Fi password inside one is never saved.
+     */
+    val pendingSettingsCommands: StateFlow<List<SettingsCommand>> = _pendingCommands.asStateFlow()
+    fun sendSettingsCommand(command: SettingsCommand) { _pendingCommands.update { it + command } }
+
+    /** Takes (and clears) every waiting command, oldest first. */
+    fun takeSettingsCommands(): List<SettingsCommand> {
+        while (true) {
+            val current = _pendingCommands.value
+            if (current.isEmpty()) return current
+            if (_pendingCommands.compareAndSet(current, emptyList())) return current
+        }
+    }
 
     fun setFocus(f: Focus) { _focus.value = f }
     fun startSession(s: Session) { _session.value = s }

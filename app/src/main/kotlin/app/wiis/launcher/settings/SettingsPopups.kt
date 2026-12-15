@@ -71,7 +71,7 @@ private fun RequestFocusAfterFrame(requester: FocusRequester) {
 
 /**
  * Pick one: up to four options as big cards side by side (icon, title, one grey line; the current
- * one marked, the others at 55% until focused), more as a list with a check mark.
+ * one marked, the others at 75% until focused), more as a list with a check mark.
  */
 @Composable
 private fun ChoicePopup(id: String, onDismiss: () -> Unit) {
@@ -82,7 +82,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit) {
     RequestFocusAfterFrame(requesters[start])
     val pick: (String) -> Unit = { choice.pick(it); onDismiss() }
     if (choice.options.size <= 4) {
-        val cardWidth = 150.dp
+        val cardWidth = 176.dp
         PopupLayer(onDismiss, cardWidth * choice.options.size + 12.dp * (choice.options.size - 1) + 40.dp) {
             Column {
                 PopupTitle(choice.title, "")
@@ -101,9 +101,9 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit) {
                                 .size(cardWidth - 4.dp, 156.dp)
                                 .focusRequester(requesters[i])
                                 .onFocusChanged { focused = it.isFocused }
-                                .alpha(if (focused) 1f else 0.55f),
+                                .alpha(if (focused) 1f else 0.75f),
                         ) {
-                            Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                                     TileIcon(o.icon ?: "settings", 30.dp, style.glassText)
                                     Spacer(Modifier.weight(1f))
@@ -151,12 +151,13 @@ private fun ConfirmPopup(id: String, onDismiss: () -> Unit) {
             PopupTitle(confirm.title, "")
             if (confirm.line.isNotEmpty()) Text(confirm.line, style = muted(14), modifier = Modifier.padding(horizontal = 6.dp))
             Row(Modifier.padding(top = 6.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionTile("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f).focusRequester(cancel))
+                ActionTile("Cancel", onClick = onDismiss, centered = true, modifier = Modifier.weight(1f).height(48.dp).focusRequester(cancel))
                 ActionTile(
                     if (confirm.handsOff) "${confirm.action} ↗" else confirm.action,
                     onClick = { onDismiss(); confirm.run() },
                     emphasized = true,
-                    modifier = Modifier.weight(1.4f),
+                    centered = true,
+                    modifier = Modifier.weight(1.4f).height(48.dp),
                 )
             }
         }
@@ -197,8 +198,8 @@ private fun TextPopup(onDismiss: () -> Unit) {
                 SettingSwitch("Show", !e.masked, onChange = { show -> shared.editText { it.copy(masked = !show) } })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionTile("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f))
-                ActionTile(e.action, onClick = { shared.editText { it.copy(done = true) } }, emphasized = true, modifier = Modifier.weight(1.4f))
+                ActionTile("Cancel", onClick = onDismiss, centered = true, modifier = Modifier.weight(1f).height(48.dp))
+                ActionTile(e.action, onClick = { shared.editText { it.copy(done = true) } }, emphasized = true, centered = true, modifier = Modifier.weight(1.4f).height(48.dp))
             }
             Text(
                 "Type on the bottom screen or with Android's keyboard",

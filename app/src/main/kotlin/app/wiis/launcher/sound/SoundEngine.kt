@@ -70,7 +70,7 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
 
     /** Whether menu sounds play, for a theme whose sounds are [themeEnabled]. */
     fun menuSoundsOn(themeEnabled: Boolean, muted: Boolean = _muted.value, forceOn: Boolean = _forceOn.value): Boolean =
-        !muted && (themeEnabled || forceOn)
+        menuSoundsPlay(themeEnabled, muted, forceOn)
 
     /** Quiet the focus "move" sound briefly, e.g. while a screen restores focus on its own. */
     fun quietMoves(ms: Long = 400) {
@@ -180,3 +180,6 @@ class AppFeedback(
         view.performHapticFeedback(constant)
     }
 }
+
+/** The rule behind "Menu sounds: On": not turned off here, and the theme has them on or they were turned on here. */
+fun menuSoundsPlay(themeEnabled: Boolean, muted: Boolean, forceOn: Boolean): Boolean = !muted && (themeEnabled || forceOn)

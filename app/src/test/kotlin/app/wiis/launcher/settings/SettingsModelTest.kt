@@ -11,7 +11,12 @@ import app.wiis.system.controls.StorageState
 import app.wiis.system.controls.WifiConnection
 import app.wiis.system.controls.WifiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import app.wiis.launcher.SharedState
+import app.wiis.system.controls.WifiSecurity
+import app.wiis.system.controls.isAcceptableWifiPassword
 import org.junit.Test
 
 class SettingsRouteTest {
@@ -110,5 +115,60 @@ class SettingsValuesTest {
         assertEquals("4.2 MB", formatBytes((4.2 * 1024 * 1024).toLong()))
         assertEquals("0%", percent(-1f))
         assertEquals("100%", percent(2f))
+    }
+}
+
+class SettingsSharedStateTest {
+    private val typing = TextEntry("wifi.password:Home", "Password for Home", masked = true, action = "Join")
+
+    @Test fun cancelOnTheBottomKeyboardClosesTheTextPopup() {
+        val shared = SharedState()
+        shared.setText(typing)
+        shared.openSettings(SettingsRoute("thor", "wifi", page = "networks", popup = SettingsPopup.Text(typing.id)))
+        shared.setText(null)
+        assertNull(shared.settings.value?.popup)
+        assertEquals("networks", shared.settings.value?.page)
+    }
+
+    @Test fun openingSettingsAndLeavingTheTextPopupForgetTheField() {
+        val shared = SharedState()
+        shared.setText(typing)
+        shared.openSettings(SettingsRoute("thor", "wifi"))
+        assertNull(shared.text.value)
+
+        shared.setText(typing)
+        shared.moveSettings { it.copy(popup = SettingsPopup.Text(typing.id)) }
+        assertNotNull(shared.text.value)
+        shared.moveSettings { it.copy(popup = null) }
+        assertNull(shared.text.value)
+    }
+
+    @Test fun aCommandSentBeforeTheTopScreenListensIsKeptUntilTaken() {
+        val shared = SharedState()
+        shared.openSettings(SettingsRoute("thor", "wifi"))
+        shared.sendSettingsCommand(SettingsCommand.AskNearby)
+        shared.sendSettingsCommand(SettingsCommand.OpenLocation)
+        assertEquals(listOf(SettingsCommand.AskNearby, SettingsCommand.OpenLocation), shared.takeSettingsCommands())
+        assertTrue(shared.takeSettingsCommands().isEmpty())
+        shared.sendSettingsCommand(SettingsCommand.AskNearby)
+        shared.closeSettings()
+        assertTrue(shared.takeSettingsCommands().isEmpty())
+    }
+}
+
+class WifiPasswordTest {
+    @Test fun theProblemAgreesWithWhatAndroidAccepts() {
+        val cases = listOf("", "short", "longenough", "x".repeat(63), "x".repeat(64), "0123456789abcdef".repeat(4), "pässwörtlang")
+        for (security in listOf(WifiSecurity.Personal, WifiSecurity.Wpa3)) {
+            for (password in cases) {
+                assertEquals("$security '$password'", isAcceptableWifiPassword(security, password), wifiPasswordProblem(security, password) == null)
+            }
+        }
+        assertNull(wifiPasswordProblem(WifiSecurity.Open, null))
+    }
+
+    @Test fun theLandingPageHasNoCrumb() {
+        assertEquals("" to "Settings", breadcrumb(SettingsRoute()))
+        assertEquals("Settings" to "My Thor", breadcrumb(SettingsRoute(card = "thor", row = "wifi")))
     }
 }

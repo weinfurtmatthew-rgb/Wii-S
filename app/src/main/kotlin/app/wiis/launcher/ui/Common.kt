@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -185,7 +186,7 @@ fun MessageBar(text: String, modifier: Modifier = Modifier) {
 
 /** A text button for menus and settings: a tile with a label. */
 @Composable
-fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, emphasized: Boolean = false) {
+fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, emphasized: Boolean = false, centered: Boolean = false) {
     val style = LocalWiis.current
     WiisTile(
         onClick = onClick,
@@ -194,14 +195,19 @@ fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
         fill = if (emphasized) style.accent else style.tile,
         fillFocused = if (emphasized) style.accent else style.tileFocused,
         elevated = false,
+        grow = !centered,
     ) {
-        Text(
-            label,
-            style = style.body.copy(color = if (emphasized) style.tabActiveText else style.text),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
-        )
+        val text: @Composable () -> Unit = {
+            Text(
+                label,
+                style = style.body.copy(color = if (emphasized) style.tabActiveText else style.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
+            )
+        }
+        // Centred: for a tile whose height the caller sets and that keeps it (a popup's two buttons share one: no grow).
+        if (centered) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { text() } else text()
     }
 }
 

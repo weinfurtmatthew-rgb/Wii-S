@@ -1,6 +1,7 @@
 package app.wiis.launcher.settings.rows
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -33,6 +39,7 @@ import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.settings.controls.LocalTouchScreen
+import app.wiis.launcher.settings.controls.SettingButton
 
 /**
  * How a page's items take focus: the top screen gives each item a FocusRequester and follows it
@@ -56,7 +63,11 @@ fun PageItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
+    /** A mark at the end of the row, inside the glass (a lock): every row of a list reserves the same slot, so right edges line up. */
+    badge: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    /** On the top screen: the width every row of the list gives [trailing], so the rows' right edges line up. */
+    trailingWidth: Dp? = null,
 ) {
     val style = LocalWiis.current
     val host = LocalSettingsHost.current
@@ -81,36 +92,38 @@ fun PageItem(
                     Text(title, style = strong(15), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!subtitle.isNullOrEmpty()) Text(subtitle, style = muted(12), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (badge != null) { Spacer(Modifier.width(12.dp)); badge() }
             }
         }
-        if (trailing != null) trailing()
+        if (trailing != null) {
+            if (trailingWidth != null && !LocalTouchScreen.current) {
+                Row(Modifier.width(trailingWidth), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { trailing() }
+            } else {
+                trailing()
+            }
+        }
     }
 }
 
 private fun lerpGlass(fill: Color, text: Color): Color = androidx.compose.ui.graphics.lerp(fill, text, 0.12f).copy(alpha = maxOf(fill.alpha, 0.9f))
 
-/** A small pill button at the end of a page row ("Use my file…", "Remove"). */
+/**
+ * An inline button in a page (Allow, Share, Use my file…): the detail pane's button, as wide as its
+ * label. [primary] is the page's main action (the filled one).
+ */
 @Composable
-fun SmallButton(id: String, label: String, onClick: () -> Unit) {
-    val style = LocalWiis.current
+fun SmallButton(id: String, label: String, primary: Boolean = false, onClick: () -> Unit) {
     val host = LocalSettingsHost.current
-    WiisTile(
+    SettingButton(
+        label,
         onClick = {
             if (host.touch) host.move { it.copy(item = id) }
             onClick()
         },
-        shape = RoundedCornerShape(50),
-        fill = style.glassFill,
-        fillFocused = lerpGlass(style.glassFill, style.glassText),
-        ring = false,
-        grow = false,
-        elevated = false,
-        modifier = LocalItemFocus.current(id).height(itemHeight()),
-    ) {
-        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(label, style = strong(13), maxLines = 1)
-        }
-    }
+        modifier = LocalItemFocus.current(id),
+        primary = primary,
+        fullWidth = false,
+    )
 }
 
 /** A glass card explaining why a page is empty, with its buttons below (they take focus on top). */
@@ -123,6 +136,7 @@ fun ExplainerCard(title: String, text: String, buttons: @Composable () -> Unit =
     ) {
         Text(title, style = strong(16))
         Text(text, style = muted(13))
+        Spacer(Modifier.height(2.dp))
         buttons()
     }
 }
@@ -160,3 +174,20 @@ fun RowIcon(id: String) = TileIcon(id, 20.dp, LocalWiis.current.glassText)
 
 @Composable
 internal fun StateText(text: String) = Text(text, style = muted(13).copy(fontWeight = FontWeight.Medium), maxLines = 1)
+
+/**
+ * Fades the last [fade] of a scrolling area out while there is more below it, so a cut-off list or
+ * pane reads as "scrolls" and not as "broken".
+ */
+fun Modifier.bottomFade(scroll: ScrollState, fade: Dp = 28.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        if (scroll.canScrollForward) {
+            val h = fade.toPx().coerceAtMost(size.height)
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }

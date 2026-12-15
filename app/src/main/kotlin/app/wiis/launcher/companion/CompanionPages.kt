@@ -125,7 +125,7 @@ fun CompanionPager(
     val tabs = style.spec.companion.pageStyle != "dots" && pages.size > 1
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (tabs || showClock) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (tabs) PageTabs(pages, pagerState, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                 if (showClock) ClockText(style.clock.copy(color = style.text))
             }
@@ -150,7 +150,7 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
             // More than three pages: only the open tab keeps its label, the others are icons.
             val label = on || pages.size <= 3
             Row(
-                Modifier.weight(if (label) 1f else 0.45f).height(36.dp).clip(shape)
+                Modifier.weight(if (label) 1f else 0.45f).height(44.dp).clip(shape)
                     .then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
                     .clickable { scope.launch { state.animateScrollToPage(i) } }
                     .padding(horizontal = 6.dp),

@@ -56,6 +56,7 @@ import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.sound.menuSoundsPlay
 import app.wiis.launcher.settings.controls.SettingButton
 import app.wiis.launcher.settings.controls.SettingChoiceRow
 import app.wiis.launcher.settings.controls.SettingSlider
@@ -107,6 +108,8 @@ fun QuickPanel(onClose: () -> Unit, onOpenSettings: (SettingsRoute) -> Unit) {
     val access by controls.access.collectAsStateWithLifecycle()
     val appearance by host.appearance.collectAsStateWithLifecycle()
     val muted by host.soundsMuted.collectAsStateWithLifecycle()
+    val forceOn by host.soundsForceOn.collectAsStateWithLifecycle()
+    val soundsOn = menuSoundsPlay(style.spec.sounds.enabled, muted, forceOn)
 
     BackHandler(onBack = onClose)
     val slide = remember { Animatable(if (motion.reduceMotion) 1f else 0f) }
@@ -138,10 +141,11 @@ fun QuickPanel(onClose: () -> Unit, onOpenSettings: (SettingsRoute) -> Unit) {
                 .glassBox(style, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            // The focus ring reaches 4 dp out of its row: 7 dp between rows keeps it off the next one.
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            PanelHeader(power.percent, QuickValues.battery(power), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp))
+            PanelHeader(power.percent, QuickValues.battery(power), Modifier.padding(start = 4.dp, end = 4.dp))
             if (access.writeSettings) {
                 SettingSlider(
                     "Brightness", screen.brightness, { controls.setBrightness(it) }, QuickValues.percent(screen.brightness),
@@ -152,7 +156,7 @@ fun QuickPanel(onClose: () -> Unit, onOpenSettings: (SettingsRoute) -> Unit) {
                 // (on a device without that page the row only says so).
                 val allow = remember(controls) { controls.androidScreen(AndroidScreen.WriteSettings) }
                 SettingChoiceRow(
-                    "Brightness", if (allow != null) "Allow…" else "Not allowed",
+                    "Brightness", if (allow != null) "Allow" else "Not allowed",
                     onClick = { allow?.let { runCatching { context.startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
                     modifier = Modifier.focusRequester(first), icon = "display", handsOff = allow != null, enabled = allow != null,
                 )
@@ -165,8 +169,7 @@ fun QuickPanel(onClose: () -> Unit, onOpenSettings: (SettingsRoute) -> Unit) {
             SettingChoiceRow("Wi-Fi", QuickValues.wifi(wifi), { onOpenSettings(SettingsRoute("thor", "wifi", page = "networks")) }, icon = "wifi")
             SettingChoiceRow("Bluetooth", QuickValues.bluetooth(bluetooth), { onOpenSettings(SettingsRoute("thor", "bluetooth", page = "devices")) }, icon = "bluetooth")
             SettingChoiceRow("Light/Dark", QuickValues.appearanceLabel(appearance), { host.setAppearance(QuickValues.nextAppearance(appearance)) }, icon = "moon")
-            SettingSwitch("Menu sounds", !muted, { on -> host.setSoundsMuted(!on) }, icon = "music")
-            Spacer(Modifier.height(4.dp))
+            SettingSwitch("Menu sounds", soundsOn, { on -> host.setMenuSounds(on) }, icon = "music")
             SettingButton("All settings", { onOpenSettings(SettingsRoute()) }, primary = true)
         }
     }

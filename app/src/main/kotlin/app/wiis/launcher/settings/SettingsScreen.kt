@@ -56,6 +56,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +95,7 @@ import app.wiis.launcher.ui.BgSubject
 import app.wiis.launcher.ui.DotsBackground
 import app.wiis.launcher.ui.HintBar
 import app.wiis.launcher.ui.rememberClockText
+import app.wiis.system.controls.ScanBlock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -124,7 +132,12 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     }
 
     val runner = rememberSettingsRunner(controls, onPickRomFolder)
-    LaunchedEffect(runner) { graph.shared.settingsCommands.collect { runner.run(it) } }
+    // Commands from the bottom screen wait in SharedState until this screen takes them.
+    LaunchedEffect(runner) {
+        graph.shared.pendingSettingsCommands.collect { waiting ->
+            if (waiting.isNotEmpty()) graph.shared.takeSettingsCommands().forEach { runner.run(it) }
+        }
+    }
     val host = remember(controls, runner) { SettingsHost(graph, controls, SettingsScreenSide.Top, runner::run) }
     val currentRoute by rememberUpdatedState(route)
 
@@ -136,6 +149,11 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         graph.shared.setText(null)
         host.move { if (it.popup is SettingsPopup.Text) it.copy(popup = null) else it }
         runner.onText(entry)
+    }
+
+    // A Text popup without a field (the bottom keyboard's Cancel, a stale route) is dead weight: close it.
+    LaunchedEffect(text == null, route.popup is SettingsPopup.Text) {
+        if (text == null && route.popup is SettingsPopup.Text) host.move { if (it.popup is SettingsPopup.Text) it.copy(popup = null) else it }
     }
 
     // Each card remembers its last row (this session).
@@ -153,6 +171,23 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         hadPopup = false
         withFrameNanos { }
         runCatching { main.restoreFocusedChild() }
+    }
+
+    // The Wi-Fi and Bluetooth pages only list something once Android allows it: the hints say what A does until then.
+    val access by controls.access.collectAsStateWithLifecycle()
+    val wifiState by controls.wifi.collectAsStateWithLifecycle()
+    val scanState by controls.wifiScan.collectAsStateWithLifecycle()
+    val btState by controls.bluetooth.collectAsStateWithLifecycle()
+    val refusals by session.nearbyRefusals.collectAsStateWithLifecycle()
+    val networksState = when {
+        !access.nearby -> if (refusals >= 2) PageState.Other else PageState.AllowNearby
+        wifiState.enabled == false || scanState.blocked == ScanBlock.WifiOff || scanState.blocked == ScanBlock.LocationOff -> PageState.Other
+        else -> PageState.Listing
+    }
+    val devicesState = when {
+        !btState.available || !btState.on -> PageState.Other
+        !access.nearby && btState.paired.isEmpty() -> if (refusals >= 2) PageState.Other else PageState.AllowNearby
+        else -> PageState.Listing
     }
 
     val focus = remember { SettingsFocus() }
@@ -284,7 +319,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                         }
                     }
                 }
-                HintBar(hintsFor(route), Modifier.height(32.dp).padding(top = 6.dp))
+                HintBar(hintsFor(route, networksState, devicesState), Modifier.height(32.dp).padding(top = 6.dp))
             }
             route.popup?.let { p -> key(p) { SettingsPopupView(p) { back() } } }
         }
@@ -296,17 +331,28 @@ fun breadcrumb(route: SettingsRoute): Pair<String, String> {
     val card = SettingsTree.card(route.card)
     val row = card?.rows?.firstOrNull { it.id == route.row }
     return when {
-        card == null -> "Wii-S" to "Settings"
+        card == null -> "" to "Settings"
         route.page != null -> "Settings › ${card.title} › ${row?.title ?: ""}" to (PAGE_TITLES[route.page] ?: route.page)
         else -> "Settings" to card.title
     }
 }
 
-private fun hintsFor(route: SettingsRoute): List<Pair<String, String>> = when {
+/** What A does on a page that has no list to pick from yet (no permission, Wi-Fi off…). */
+private enum class PageState { Listing, AllowNearby, Other }
+
+private fun hintsFor(route: SettingsRoute, networks: PageState = PageState.Listing, devices: PageState = PageState.Listing): List<Pair<String, String>> = when {
     route.popup != null -> listOf("A" to "OK", "B" to if (route.popup is SettingsPopup.Choice) "Back" else "Cancel")
     route.page == "test" -> listOf("B" to "Hold to leave")
-    route.page == "networks" -> listOf("A" to "Join", "Y" to "Scan", "B" to "Back")
-    route.page == "devices" -> listOf("A" to "OK", "Y" to "Search", "B" to "Back")
+    route.page == "networks" -> when (networks) {
+        PageState.Listing -> listOf("A" to "Join", "Y" to "Scan", "B" to "Back")
+        PageState.AllowNearby -> listOf("A" to "Allow", "B" to "Back")
+        PageState.Other -> listOf("A" to "OK", "B" to "Back")
+    }
+    route.page == "devices" -> when (devices) {
+        PageState.Listing -> listOf("A" to "OK", "Y" to "Search", "B" to "Back")
+        PageState.AllowNearby -> listOf("A" to "Allow", "B" to "Back")
+        PageState.Other -> listOf("A" to "OK", "B" to "Back")
+    }
     route.page == "events" -> listOf("A" to "Play", "B" to "Back")
     route.page == "report" -> listOf("↕" to "Scroll", "A" to "OK", "B" to "Back")
     route.page != null -> listOf("A" to "OK", "B" to "Back")
@@ -375,13 +421,14 @@ private fun Landing(route: SettingsRoute, onOpen: (SettingsCard) -> Unit) {
         if (route.by == SettingsScreenSide.Bottom) runCatching { requesters[route.row]?.requestFocus() }
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val gap = 16.dp
+        // The focused card grows by up to 8 dp and its ring adds 4: the gap leaves room for both.
+        val gap = 24.dp
         val w = minOf(250.dp, (maxWidth - gap * 2 - 16.dp) / 3)
         val h = minOf(300.dp, maxHeight - 16.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
             SettingsTree.cards.forEach { card ->
                 LandingCard(
-                    card,
+                    card, w, h,
                     Modifier
                         .size(w, h)
                         .focusRequester(requesters.getValue(card.id))
@@ -393,9 +440,12 @@ private fun Landing(route: SettingsRoute, onOpen: (SettingsCard) -> Unit) {
 }
 
 @Composable
-private fun LandingCard(card: SettingsCard, modifier: Modifier, onClick: () -> Unit) {
+private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Modifier, onClick: () -> Unit) {
     val style = LocalWiis.current
+    val motion = style.spec.motion
     val shape = RoundedCornerShape(24.dp)
+    val listStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = style.glassTextMuted)
+    val list = wholeItems(card.rows.map { it.title }, listStyle, width - 42.dp)
     WiisTile(
         onClick = onClick,
         shape = shape,
@@ -404,7 +454,13 @@ private fun LandingCard(card: SettingsCard, modifier: Modifier, onClick: () -> U
         ringRadius = 24.dp,
         clickSound = null,
         modifier = modifier,
-    ) {
+    ) { focused ->
+        // The focused card grows and lifts; its text is moved back by what that does to it, so the
+        // titles stay on one line across the three cards.
+        val p by animateFloatAsState(if (focused) 1f else 0f, if (motion.reduceMotion) tween(0) else tween(160), label = "titleHold")
+        val grow = minOf(motion.focusScale, 1f + 2f * motion.focusGrowMax.coerceAtLeast(0) / maxOf(width.value, height.value)) - 1f
+        val textCentre = height.value / 2f - 20f - 32f
+        val hold = (motion.focusLift - textCentre * grow) * p
         Column(
             Modifier.fillMaxSize().border(1.dp, style.glassBorder, shape).padding(20.dp),
             horizontalAlignment = Alignment.Start,
@@ -413,16 +469,31 @@ private fun LandingCard(card: SettingsCard, modifier: Modifier, onClick: () -> U
                 Illustration(card.art, Modifier.fillMaxWidth().height(120.dp), style.glassText, style.accent)
             }
             Spacer(Modifier.height(14.dp))
-            Text(card.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = style.glassText), maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                card.rows.joinToString(", ") { it.title },
-                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = style.glassTextMuted),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.height(36.dp),
-            )
+            Column(Modifier.graphicsLayer { translationY = hold.dp.toPx() }) {
+                Text(card.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = style.glassText), maxLines = 1)
+                Spacer(Modifier.height(4.dp))
+                Text(list, style = listStyle, maxLines = 2, modifier = Modifier.height(36.dp))
+            }
         }
+    }
+}
+
+/**
+ * [items] joined with commas, as many whole items as fit in [maxLines] lines of [width], then ", …"
+ * when some are left out (a list never cuts an item in half).
+ */
+@Composable
+internal fun wholeItems(items: List<String>, textStyle: TextStyle, width: Dp, maxLines: Int = 2): String {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(items, textStyle, width, density) {
+        val w = with(density) { width.roundToPx() }
+        for (n in items.size downTo 1) {
+            val text = items.take(n).joinToString(", ") + if (n < items.size) ", …" else ""
+            val r = measurer.measure(text, textStyle, maxLines = maxLines, overflow = TextOverflow.Clip, constraints = Constraints(maxWidth = w))
+            if (!r.didOverflowHeight && !r.didOverflowWidth) return@remember text
+        }
+        items.firstOrNull().orEmpty()
     }
 }
 
@@ -508,26 +579,26 @@ private fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean, 
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             TileIcon(row.icon, 20.dp, fg)
             Spacer(Modifier.width(10.dp))
+            // The title comes first and keeps what it needs; the value is right-aligned in what is
+            // left, cut with "…", and left out when under 40 dp would remain.
             Text(
                 row.title + if (row.handsOff) " ↗" else "",
                 style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = fg),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
             )
-            Spacer(Modifier.weight(1f).width(8.dp))
-            if (value != null) {
-                Text(
-                    value,
-                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = muted),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 8.dp).fillMaxWidth(0.5f).wrapEnd(),
-                )
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+                if (value != null && maxWidth >= 48.dp) {
+                    Text(
+                        value,
+                        style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = muted),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
             }
         }
     }
 }
-
-private fun Modifier.wrapEnd(): Modifier = this
 
 // ---- Pages ------------------------------------------------------------------------------------
 

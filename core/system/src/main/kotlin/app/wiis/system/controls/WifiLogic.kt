@@ -106,20 +106,18 @@ internal object WifiLogic {
             .filterValues { aps -> aps.maxBy { it.rssi }.enhancedOpen }.keys
 
     /**
-     * Whether Android will accept [password] for a network with [security]: WPA2 needs 8..63
-     * printable ASCII characters (or 64 hex digits), WPA3 at least one; open networks need none.
+     * Whether Android will accept [password] for a network with [security]: WPA2 and WPA3 personal
+     * need 8..63 printable ASCII characters (what WifiNetworkSuggestion's setWpa2Passphrase and
+     * setWpa3Passphrase take; a 64-digit hex key is not accepted there), open networks need none.
      * Enterprise and other kinds can't be joined from Wii-S at all.
      */
     fun isValidPassword(security: WifiSecurity, password: String?): Boolean = when (security) {
         WifiSecurity.Open -> true
-        WifiSecurity.Personal -> password != null &&
-            ((password.length in 8..63 && password.isPrintableAscii()) || (password.length == 64 && password.all { it.isHexDigit() }))
-        WifiSecurity.Wpa3 -> password != null && password.length in 1..128 && password.isPrintableAscii()
+        WifiSecurity.Personal, WifiSecurity.Wpa3 -> password != null && password.length in 8..63 && password.isPrintableAscii()
         WifiSecurity.Enterprise, WifiSecurity.Other -> false
     }
 
     private fun String.isPrintableAscii() = all { it.code in 0x20..0x7E }
-    private fun Char.isHexDigit() = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 
     private val ENTERPRISE_TYPES = setOf(
         WifiInfo.SECURITY_TYPE_EAP,

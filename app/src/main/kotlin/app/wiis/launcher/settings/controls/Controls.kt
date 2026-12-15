@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +45,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
@@ -294,6 +301,8 @@ fun SettingButton(
     primary: Boolean = false,
     handsOff: Boolean = false,
     enabled: Boolean = true,
+    /** False: as wide as its label (an inline button in a page row), the same pill otherwise. */
+    fullWidth: Boolean = true,
 ) {
     val style = LocalWiis.current
     val fg = if (primary) style.tabActiveText else style.glassText
@@ -306,8 +315,15 @@ fun SettingButton(
         fillFocused = if (primary) style.accent else null,
         height = 48.dp,
         center = true,
+        fullWidth = fullWidth,
     ) {
-        Text(label, style = rowLabel(style).copy(color = fg, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            label,
+            style = rowLabel(style).copy(color = fg, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (fullWidth) Modifier else Modifier.padding(horizontal = 8.dp),
+        )
         if (handsOff) {
             Spacer(Modifier.width(6.dp))
             ControlIcon("handsOff", 14.dp, fg.copy(alpha = 0.8f))
@@ -428,6 +444,7 @@ private fun ControlRow(
     fillFocused: Color? = null,
     height: Dp? = null,
     center: Boolean = false,
+    fullWidth: Boolean = true,
     clickSound: UiEvent? = UiEvent.Select,
     content: @Composable RowScope.(focused: Boolean) -> Unit,
 ) {
@@ -444,7 +461,7 @@ private fun ControlRow(
         val base = fill ?: style.tile
         Row(
             modifier
-                .fillMaxWidth()
+                .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
                 .height(h)
                 .clip(shape)
                 .background(if (pressed) fillFocused ?: style.tileFocused else base)
@@ -458,9 +475,21 @@ private fun ControlRow(
             verticalAlignment = Alignment.CenterVertically,
         ) { content(false) }
     } else {
+        // Focus moving into a control that is cut off by its scrolling pane brings it into view, with room for the fade.
+        val bring = remember { BringIntoViewRequester() }
+        val scope = rememberCoroutineScope()
+        var size by remember { mutableStateOf(IntSize.Zero) }
+        val margin = with(LocalDensity.current) { 32.dp.toPx() }
         WiisTile(
             onClick = { if (enabled) onClick() else feedback.emit(UiEvent.Bump) },
-            modifier = modifier.fillMaxWidth().height(h),
+            modifier = modifier
+                .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
+                .height(h)
+                .bringIntoViewRequester(bring)
+                .onSizeChanged { size = it }
+                .onFocusChanged { f ->
+                    if (f.isFocused) scope.launch { bring.bringIntoView(Rect(0f, -margin, size.width.toFloat(), size.height + margin)) }
+                },
             shape = shape,
             fill = fill ?: style.tile,
             fillFocused = fillFocused ?: style.tileFocused,
@@ -470,7 +499,7 @@ private fun ControlRow(
             grow = false,
         ) { focused ->
             Row(
-                Modifier.fillMaxSize().then(dim).padding(horizontal = 14.dp),
+                (if (fullWidth) Modifier.fillMaxSize() else Modifier.fillMaxHeight()).then(dim).padding(horizontal = 14.dp),
                 horizontalArrangement = arrangement,
                 verticalAlignment = Alignment.CenterVertically,
             ) { content(focused) }

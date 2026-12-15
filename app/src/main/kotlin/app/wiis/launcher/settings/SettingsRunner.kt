@@ -17,6 +17,7 @@ import app.wiis.system.controls.AndroidScreen
 import app.wiis.system.controls.SystemControls
 import app.wiis.system.controls.WifiNetwork
 import app.wiis.system.controls.WifiSecurity
+import app.wiis.system.controls.isAcceptableWifiPassword
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,7 +97,12 @@ class SettingsRunner internal constructor(
         runCatching { startForResult(intent) }.onFailure { say(row, "Android couldn't open that here.") }
     }
 
-    internal fun onReturned() {
+    internal fun onReturned(resultCode: Int = android.app.Activity.RESULT_OK) {
+        // Android's "Save this network?" sheet was closed without saving: nothing is connecting.
+        val joining = session.joining.value
+        if (joining != null && resultCode != android.app.Activity.RESULT_OK && controls.wifi.value.connection?.ssid != joining) {
+            session.joining.value = null
+        }
         controls.refresh()
         graph.themes.refreshDeviceClock()
     }
@@ -146,17 +152,21 @@ class SettingsRunner internal constructor(
                 val key = text.trim()
                 if (key.isEmpty()) { say("art", "Paste your API key first."); return }
                 session.setBusy("art.key", true)
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) { graph.steamGrid.test(key) }
-                    say("art", result.fold(
-                        onSuccess = {
-                            graph.steamGridKey = key
-                            graph.art.prefetch(graph.currentGames(), force = true)
-                            "SteamGridDB is on. Fetching art for games that have none…"
-                        },
-                        onFailure = { "Couldn't connect: ${it.message}. Check the key and the Wi-Fi." },
-                    ))
-                    session.setBusy("art.key", false)
+                // On the app's scope: closing Settings mid-test must not leave the row on "Checking…".
+                graph.scope.launch {
+                    try {
+                        val result = withContext(Dispatchers.IO) { graph.steamGrid.test(key) }
+                        say("art", result.fold(
+                            onSuccess = {
+                                graph.steamGridKey = key
+                                graph.art.prefetch(graph.currentGames(), force = true)
+                                "SteamGridDB is on. Fetching art for games that have none…"
+                            },
+                            onFailure = { "Couldn't connect: ${it.message}. Check the key and the Wi-Fi." },
+                        ))
+                    } finally {
+                        session.setBusy("art.key", false)
+                    }
                 }
             }
             id == "ra.user" -> {
@@ -170,11 +180,16 @@ class SettingsRunner internal constructor(
                 val creds = RaCredentials(session.raUser.orEmpty(), text.trim())
                 if (creds.user.isEmpty() || creds.key.isEmpty()) { say("ra", "Enter both the username and the Web API key."); return }
                 say("ra", "Checking…")
-                scope.launch {
-                    say("ra", graph.ra.test(creds).fold(
-                        onSuccess = { profile -> graph.raCredentials = creds; "Signed in as ${profile.user.ifEmpty { creds.user }} · ${profile.totalPoints} points." },
-                        onFailure = { "Couldn't sign in: ${it.message}. Check the username, the key and the Wi-Fi." },
-                    ))
+                session.setBusy("ra", true)
+                graph.scope.launch {
+                    try {
+                        say("ra", graph.ra.test(creds).fold(
+                            onSuccess = { profile -> graph.raCredentials = creds; "Signed in as ${profile.user.ifEmpty { creds.user }} · ${profile.totalPoints} points." },
+                            onFailure = { "Couldn't sign in: ${it.message}. Check the username, the key and the Wi-Fi." },
+                        ))
+                    } finally {
+                        session.setBusy("ra", false)
+                    }
                 }
             }
         }
@@ -206,7 +221,7 @@ fun rememberSettingsRunner(controls: SystemControls, onPickRomFolder: () -> Unit
     val graph = context.graph
     val scope = rememberCoroutineScope()
     val runner = remember(controls) { SettingsRunner(graph, controls, context, scope, onPickRomFolder) }
-    val android = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { runner.onReturned() }
+    val android = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { runner.onReturned(it.resultCode) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> runner.onPermissions(r.values.all { it }) }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { runner.onFolder(it) }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { runner.onFile(it) }
@@ -218,17 +233,17 @@ fun rememberSettingsRunner(controls: SystemControls, onPickRomFolder: () -> Unit
 }
 
 /**
- * Why Android would refuse [password] for a network with [security], or null when it is fine
- * (WPA2/WPA3 personal: 8 to 63 characters, or 64 hex digits).
+ * Why Android would refuse [password] for a network with [security], or null when it is fine. It
+ * agrees with [isAcceptableWifiPassword] for WPA2/WPA3 personal: 8 to 63 printable ASCII characters.
  */
 fun wifiPasswordProblem(security: WifiSecurity, password: String?): String? {
     if (security != WifiSecurity.Personal && security != WifiSecurity.Wpa3) return null
+    if (isAcceptableWifiPassword(security, password)) return null
     val p = password.orEmpty()
     return when {
         p.isEmpty() -> "Type the network's password first."
         p.length < 8 -> "That password is too short: Wi-Fi passwords have at least 8 characters."
-        p.length == 64 && p.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' } -> null
         p.length > 63 -> "That password is too long: Wi-Fi passwords have at most 63 characters."
-        else -> null
+        else -> "Wi-Fi passwords use plain letters, digits and symbols only (no accents or emoji)."
     }
 }

@@ -45,6 +45,7 @@ import app.wiis.designsystem.UiEvent
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.settings.SettingsCommand
 import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.sound.menuSoundsPlay
 import app.wiis.launcher.settings.controls.ControlIcon
 import app.wiis.launcher.settings.controls.LocalTouchScreen
 import app.wiis.launcher.settings.controls.SettingButton
@@ -88,6 +89,8 @@ fun QuickPage(visible: Boolean = true, modifier: Modifier = Modifier) {
     val power by controls.power.collectAsStateWithLifecycle()
     val access by controls.access.collectAsStateWithLifecycle()
     val muted by host.soundsMuted.collectAsStateWithLifecycle()
+    val forceOn by host.soundsForceOn.collectAsStateWithLifecycle()
+    val soundsOn = menuSoundsPlay(LocalWiis.current.spec.sounds.enabled, muted, forceOn)
 
     CompositionLocalProvider(LocalTouchScreen provides true) {
         Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -95,13 +98,15 @@ fun QuickPage(visible: Boolean = true, modifier: Modifier = Modifier) {
                 val wifiHidden = !access.nearby && wifi.connection?.ssid == null && QuickValues.wifiOn(wifi)
                 QuickTile(
                     "Wi-Fi", if (wifiHidden) ALLOW else QuickValues.wifi(wifi), "wifi",
-                    on = QuickValues.wifiOn(wifi),
+                    on = QuickValues.wifiOn(wifi) && !wifiHidden,
+                    locked = wifiHidden,
                     onClick = { host.openSettings(if (wifiHidden) WIFI else WIFI_NETWORKS) },
                     modifier = Modifier.weight(1f),
                 )
                 QuickTile(
                     "Bluetooth", if (!access.nearby && bluetooth.on) ALLOW else QuickValues.bluetooth(bluetooth), "bluetooth",
-                    on = bluetooth.on,
+                    on = bluetooth.on && access.nearby,
+                    locked = !access.nearby && bluetooth.on,
                     onClick = { host.openSettings(if (!access.nearby) BLUETOOTH else BLUETOOTH_DEVICES) },
                     modifier = Modifier.weight(1f),
                 )
@@ -116,9 +121,9 @@ fun QuickPage(visible: Boolean = true, modifier: Modifier = Modifier) {
                     modifier = Modifier.weight(1f),
                 )
                 QuickTile(
-                    "Menu sounds", if (muted) "Off" else "On", "music",
-                    on = !muted,
-                    onClick = { host.setSoundsMuted(!muted) },
+                    "Menu sounds", if (soundsOn) "On" else "Off", "music",
+                    on = soundsOn,
+                    onClick = { host.setMenuSounds(!soundsOn) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -152,6 +157,8 @@ private fun QuickTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     handsOff: Boolean = false,
+    /** Android hasn't allowed Wii-S this yet: the tile looks off and carries a small lock. */
+    locked: Boolean = false,
 ) {
     val style = LocalWiis.current
     val feedback = LocalUiFeedback.current
@@ -182,7 +189,8 @@ private fun QuickTile(
                 Text(state, style = TextStyle(fontFamily = style.fonts.body, fontSize = 13.sp, color = muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (handsOff) ControlIcon("handsOff", 13.dp, muted, Modifier.align(Alignment.TopEnd).padding(top = 12.dp))
+        if (locked) ControlIcon("lock", 15.dp, muted, Modifier.align(Alignment.TopEnd).padding(top = 12.dp))
+        else if (handsOff) ControlIcon("handsOff", 13.dp, muted, Modifier.align(Alignment.TopEnd).padding(top = 12.dp))
     }
 }
 

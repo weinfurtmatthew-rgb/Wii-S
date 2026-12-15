@@ -3,6 +3,7 @@ package app.wiis.launcher.settings.rows
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,7 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -38,6 +41,7 @@ import app.wiis.launcher.settings.SettingsPopup
 import app.wiis.launcher.settings.controls.LocalTouchScreen
 import app.wiis.launcher.settings.controls.SettingChips
 import app.wiis.launcher.settings.controls.SettingChoiceRow
+import app.wiis.launcher.settings.controls.rowValue
 
 /** Text sizes and gaps for a detail pane: the controller's on top, a little smaller for fingers below. */
 internal object DetailSizes {
@@ -55,9 +59,11 @@ fun DetailPane(title: String, explanation: String?, art: String?, modifier: Modi
     val style = LocalWiis.current
     val touch = LocalTouchScreen.current
     val pad = if (touch) 14.dp else 20.dp
+    val scroll = rememberScrollState()
     Box(modifier.glassBox(style, RoundedCornerShape(if (touch) 20.dp else 24.dp)).clip(RoundedCornerShape(if (touch) 20.dp else 24.dp))) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pad),
+            // Taller than the pane: it scrolls (a finger below, focus moving down on top) and fades out at the bottom.
+            Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).padding(pad),
             verticalArrangement = Arrangement.spacedBy(DetailSizes.gap()),
         ) {
             Row(verticalAlignment = Alignment.Top) {
@@ -118,9 +124,25 @@ fun ChoiceControl(id: String, label: String) {
     val choice = rememberChoice(id) ?: return
     val current = choice.options.firstOrNull { it.id == choice.current }
     if (LocalTouchScreen.current && choice.options.size <= 4) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label, style = strong(13, FontWeight.Medium))
-            SettingChips(choice.options.map { it.id to it.short }, choice.current, onPick = { choice.pick(it) }, Modifier.fillMaxWidth())
+        // Chips only while every label fits its chip; otherwise the row that opens the list sheet.
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val style = LocalWiis.current
+        val chipText = rowValue(style).copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val n = choice.options.size
+            val chipWidth = (maxWidth - 8.dp * (n - 1)) / n - 20.dp
+            val fits = choice.options.all { o ->
+                with(density) { measurer.measure(o.short, chipText, maxLines = 1).size.width.toDp() } <= chipWidth
+            }
+            if (fits) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(label, style = strong(13, FontWeight.Medium))
+                    SettingChips(choice.options.map { it.id to it.short }, choice.current, onPick = { choice.pick(it) }, Modifier.fillMaxWidth())
+                }
+            } else {
+                SettingChoiceRow(label, current?.title ?: "", onClick = { host.popup(SettingsPopup.Choice(id, choice.current)) })
+            }
         }
     } else {
         SettingChoiceRow(label, current?.title ?: "", onClick = { host.popup(SettingsPopup.Choice(id, choice.current)) })

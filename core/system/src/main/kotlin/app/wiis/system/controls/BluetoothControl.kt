@@ -53,6 +53,9 @@ internal class BluetoothControl(private val app: Context, private val scope: Cor
     @Volatile private var a2dp: BluetoothProfile? = null
     @Volatile private var headset: BluetoothProfile? = null
     private var registered = false
+
+    /** Between register() and unregister(): a profile proxy that arrives after unregister() is closed again. */
+    @Volatile private var active = false
     private var discoveryTimeout: Job? = null
 
     private val canConnect get() = app.has(Manifest.permission.BLUETOOTH_CONNECT)
@@ -64,6 +67,11 @@ internal class BluetoothControl(private val app: Context, private val scope: Cor
 
     private val profileListener = object : BluetoothProfile.ServiceListener {
         override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+            if (!active) {
+                // unregister() ran before Android answered: nobody will close this proxy later.
+                runCatching { adapter?.closeProfileProxy(profile, proxy) }
+                return
+            }
             when (profile) {
                 BluetoothProfile.A2DP -> a2dp = proxy
                 BluetoothProfile.HEADSET -> headset = proxy
@@ -144,6 +152,7 @@ internal class BluetoothControl(private val app: Context, private val scope: Cor
 
     fun register() {
         val a = adapter ?: return
+        active = true
         if (!registered) {
             val filter = IntentFilter().apply {
                 addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
@@ -158,7 +167,8 @@ internal class BluetoothControl(private val app: Context, private val scope: Cor
                 addAction(ACTION_BATTERY_LEVEL_CHANGED)
             }
             // Sent by the Bluetooth app (not system_server): a not-exported receiver would miss them.
-            runCatching { ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_EXPORTED) }
+            // Only senders that hold BLUETOOTH_CONNECT (the Bluetooth app does) can reach it.
+            runCatching { ContextCompat.registerReceiver(app, receiver, filter, Manifest.permission.BLUETOOTH_CONNECT, null, ContextCompat.RECEIVER_EXPORTED) }
                 .onSuccess { registered = true }
             runCatching { a.getProfileProxy(app, profileListener, BluetoothProfile.A2DP) }
             runCatching { a.getProfileProxy(app, profileListener, BluetoothProfile.HEADSET) }
@@ -167,6 +177,7 @@ internal class BluetoothControl(private val app: Context, private val scope: Cor
     }
 
     fun unregister() {
+        active = false
         stopDiscovery()
         if (registered) runCatching { app.unregisterReceiver(receiver) }
         registered = false

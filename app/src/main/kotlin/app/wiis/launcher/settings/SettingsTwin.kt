@@ -6,7 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -42,6 +44,7 @@ import app.wiis.designsystem.glassBox
 import app.wiis.launcher.graph
 import app.wiis.launcher.settings.controls.LocalTouchScreen
 import app.wiis.launcher.settings.rows.RowDetail
+import app.wiis.launcher.settings.rows.bottomFade
 import app.wiis.launcher.settings.rows.SettingsPage
 import app.wiis.launcher.settings.rows.muted
 import app.wiis.launcher.settings.rows.rememberChoice
@@ -101,9 +104,9 @@ private fun TwinHeader(route: SettingsRoute) {
                 val back = route.back()
                 if (back == null) host.graph.shared.closeSettings() else host.move { back }
             },
-            modifier = Modifier.height(40.dp),
+            modifier = Modifier.height(48.dp),
             fill = style.glassFill,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
         ) {
             Text("‹ Back", style = strong(14).copy(color = style.glassText), modifier = Modifier.padding(horizontal = 14.dp))
         }
@@ -113,9 +116,9 @@ private fun TwinHeader(route: SettingsRoute) {
         }
         Tap(
             onClick = { host.graph.shared.closeSettings() },
-            modifier = Modifier.height(40.dp),
+            modifier = Modifier.height(48.dp),
             fill = style.tabActiveFill,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
         ) {
             Text("Done", style = strong(14).copy(color = style.tabActiveText), modifier = Modifier.padding(horizontal = 18.dp))
         }
@@ -137,9 +140,12 @@ private fun TwinLanding() {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Illustration(card.art, Modifier.size(120.dp, 86.dp), style.glassText, style.accent)
                     Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(card.title, style = strong(18), maxLines = 1)
-                        Text(card.rows.joinToString(", ") { it.title }, style = muted(13), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    BoxWithConstraints(Modifier.weight(1f)) {
+                        val textWidth = maxWidth
+                        Column {
+                            Text(card.title, style = strong(18), maxLines = 1)
+                            Text(wholeItems(card.rows.map { it.title }, muted(13), textWidth), style = muted(13), maxLines = 2)
+                        }
                     }
                     Text("›", style = strong(22).copy(color = style.glassTextMuted))
                 }
@@ -191,9 +197,16 @@ private fun TwinCard(route: SettingsRoute) {
     }
 }
 
-/** A sheet over the twin: the screen dimmed, a glass panel in the middle; a tap outside closes it. */
+/** Under the twin's header (10 + 48 + 10 dp): a sheet never covers it. */
+private val SheetTop = 68.dp
+
+/**
+ * A sheet over the twin: the screen dimmed, a glass panel in the middle of what is below the
+ * header, as tall as its content up to that room; a tap outside closes it. The panel's [list]
+ * part scrolls when the panel is capped.
+ */
 @Composable
-private fun Sheet(content: @Composable () -> Unit) {
+private fun Sheet(content: @Composable ColumnScope.() -> Unit) {
     val style = LocalWiis.current
     val host = LocalSettingsHost.current
     Box(
@@ -201,17 +214,18 @@ private fun Sheet(content: @Composable () -> Unit) {
             .fillMaxSize()
             .background(Color.Black.copy(alpha = if (style.glassIsDark) 0.55f else 0.4f))
             .clickable(remember { MutableInteractionSource() }, indication = null) { host.closePopup() },
-        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            Modifier
-                .widthIn(max = 440.dp)
-                .padding(16.dp)
-                .glassBox(style, RoundedCornerShape(24.dp))
-                .clickable(remember { MutableInteractionSource() }, indication = null) { }
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) { content() }
+        Box(Modifier.fillMaxSize().padding(top = SheetTop, bottom = 10.dp), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .widthIn(max = 440.dp)
+                    .padding(horizontal = 16.dp)
+                    .glassBox(style, RoundedCornerShape(24.dp))
+                    .clickable(remember { MutableInteractionSource() }, indication = null) { }
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { content() }
+        }
     }
 }
 
@@ -222,7 +236,8 @@ private fun TwinChoice(id: String) {
     val choice = rememberChoice(id) ?: return
     Sheet {
         Text(choice.title, style = strong(17))
-        Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val scroll = rememberScrollState()
+        Column(Modifier.weight(1f, fill = false).bottomFade(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             choice.options.forEach { o ->
                 val on = o.id == choice.current
                 Tap(

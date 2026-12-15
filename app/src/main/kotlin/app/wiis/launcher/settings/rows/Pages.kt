@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,7 +28,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.SOUND_EVENTS
-import app.wiis.designsystem.TILE_ICON_PATHS
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.CrashLog
 import app.wiis.launcher.settings.LocalSettingsHost
@@ -71,7 +72,7 @@ fun SettingsPage(page: String, modifier: Modifier = Modifier, reportScroll: Scro
     if (page == "report") { ReportPage(reportScroll, modifier); return }
     if (page == "test") { ControllerTestPage(modifier); return }
     Column(
-        modifier.fillMaxSize().verticalScroll(scroll),
+        modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).padding(top = 8.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(if (LocalTouchScreen.current) 6.dp else 8.dp),
     ) {
         when (page) {
@@ -102,22 +103,24 @@ private fun NetworksPage() {
     val wifi by host.controls.wifi.collectAsStateWithLifecycle()
     val access by host.controls.access.collectAsStateWithLifecycle()
     val refusals by host.session.nearbyRefusals.collectAsStateWithLifecycle()
-    LaunchedEffect(access.nearby) { if (access.nearby) host.controls.scanWifi() }
+    // Both screens compose this page; only the top one scans (Android allows 4 scans per 2 minutes).
+    val top = !LocalTouchScreen.current
+    LaunchedEffect(access.nearby, top) { if (access.nearby && top) host.controls.scanWifi() }
     val blocked = if (!access.nearby) ScanBlock.NeedsPermission else scan.blocked
     when {
         wifi.enabled == false || blocked == ScanBlock.WifiOff -> ExplainerCard("Wi-Fi is off", "Android turns Wi-Fi on and off. Its panel opens over Wii-S.") {
-            SmallButton("wifiPanel", "Wi-Fi on/off…") { host.android(AndroidScreen.WifiPanel) }
+            SmallButton("wifiPanel", "Wi-Fi on/off…", primary = true) { host.android(AndroidScreen.WifiPanel) }
         }
         blocked == ScanBlock.NeedsPermission -> ExplainerCard(
             "Allow Wii-S to see networks",
             "Android shows Wi-Fi networks only to apps allowed \"Nearby devices\" and \"Location\". Allow asks twice: allow Nearby devices, then Location (choose Precise). Wii-S only lists the networks; nothing leaves the Thor.",
         ) {
-            if (refusals >= 2) SmallButton("appSettings", "Open app settings") { host.android(AndroidScreen.AppDetails) }
-            else SmallButton("allow", "Allow") { host.command(SettingsCommand.AskNearby) }
+            if (refusals >= 2) SmallButton("appSettings", "Open app settings", primary = true) { host.android(AndroidScreen.AppDetails) }
+            else SmallButton("allow", "Allow", primary = true) { host.command(SettingsCommand.AskNearby) }
         }
         blocked == ScanBlock.LocationOff -> ExplainerCard("Location is off", "Android lists Wi-Fi networks only while Location is on. Turn it on in Android, or pick a network in Android's Wi-Fi panel.") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallButton("location", "Location settings…") { host.command(SettingsCommand.OpenLocation) }
+                SmallButton("location", "Location settings…", primary = true) { host.command(SettingsCommand.OpenLocation) }
                 SmallButton("wifiPanel", "Wi-Fi panel…") { host.android(AndroidScreen.WifiPanel) }
             }
         }
@@ -132,7 +135,8 @@ private fun NetworksPage() {
                     n.ssid, n.ssid, facts,
                     onClick = { pickNetwork(host, n) },
                     leading = { SignalBars(n.bars, style.glassText) },
-                    trailing = if ("lock" in TILE_ICON_PATHS && n.security != WifiSecurity.Open) ({ RowIcon("lock") }) else null,
+                    // Every row reserves the lock's place, so open networks end where the others do.
+                    badge = { if (n.security != WifiSecurity.Open) RowIcon("lock") else Spacer(Modifier.size(20.dp)) },
                 )
             }
             Text("Saved networks, forgetting one and hidden networks: Wi-Fi on/off… opens Android's panel.", style = muted(12), modifier = Modifier.padding(4.dp))
@@ -158,21 +162,23 @@ private fun DevicesPage() {
     val context = LocalContext.current
     val connectAllowed = access.nearby || bt.paired.isNotEmpty() || hasPermission(context, "android.permission.BLUETOOTH_CONNECT")
     val canSearch = bt.on && (access.nearby || hasPermission(context, "android.permission.BLUETOOTH_SCAN"))
-    DisposableEffect(canSearch) {
-        if (canSearch) host.controls.startDiscovery()
-        onDispose { if (canSearch) host.controls.stopDiscovery() }
+    // Only the top screen searches: the bottom twin shows the same list and must not start it twice.
+    val searches = canSearch && !LocalTouchScreen.current
+    DisposableEffect(searches) {
+        if (searches) host.controls.startDiscovery()
+        onDispose { if (searches) host.controls.stopDiscovery() }
     }
     when {
         !bt.available -> ExplainerCard("No Bluetooth", "This device has no Bluetooth.")
         !bt.on -> ExplainerCard("Bluetooth is off", "Android asks before Bluetooth turns on.") {
-            SmallButton("turnOn", "Turn on") { host.command(SettingsCommand.TurnOnBluetooth) }
+            SmallButton("turnOn", "Turn on", primary = true) { host.command(SettingsCommand.TurnOnBluetooth) }
         }
         !connectAllowed -> ExplainerCard(
             "Allow Wii-S to see devices",
             "Android shows Bluetooth devices only to apps allowed \"Nearby devices\".",
         ) {
-            if (refusals >= 2) SmallButton("appSettings", "Open app settings") { host.android(AndroidScreen.AppDetails) }
-            else SmallButton("allow", "Allow") { host.command(SettingsCommand.AskNearby) }
+            if (refusals >= 2) SmallButton("appSettings", "Open app settings", primary = true) { host.android(AndroidScreen.AppDetails) }
+            else SmallButton("allow", "Allow", primary = true) { host.command(SettingsCommand.AskNearby) }
         }
         else -> {
             PageHeading("Paired")
@@ -208,6 +214,7 @@ private fun EventsPage() {
             custom[event]?.let { "Your file: $it" } ?: "The theme's sound",
             onClick = { graph.sounds.play(event, force = true) },
             leading = { RowIcon("music") },
+            trailingWidth = 330.dp,
             trailing = {
                 SmallButton("$event:file", "Use my file…") { host.command(SettingsCommand.PickFile("sound:$event")) }
                 if (custom.containsKey(event)) SmallButton("$event:theme", "Use the theme's sound") { graph.sounds.clearCustom(event) }
@@ -233,12 +240,14 @@ private fun SourcesPage() {
         "folder", "1. Your art folder", folderNameOf(folder)?.let { "$it · images named like your games" } ?: "None · images named like your games (e.g. ES-DE's downloaded_media)",
         onClick = { host.command(SettingsCommand.PickFolder("art")) },
         leading = { RowIcon("folder") },
+        trailingWidth = 240.dp,
         trailing = { if (folder != null) SmallButton("folder:remove", "Remove") { host.popup(SettingsPopup.Confirm("art.removeFolder")) } },
     )
     PageItem(
         "libretro", "2. libretro thumbnails", "Free, no account. Not Switch or Steam",
         onClick = { graph.artLibretro = !libretro; host.say("art", "libretro thumbnails ${if (!libretro) "on" else "off"}.") },
         leading = { RowIcon("image") },
+        trailingWidth = 240.dp,
         trailing = { StateText(if (libretro) "On" else "Off") },
     )
     PageItem(
@@ -246,6 +255,7 @@ private fun SourcesPage() {
         when { "art.key" in busy -> "Checking the key…"; key != null -> "On · your key is saved"; else -> "Needs your free key · every platform" },
         onClick = { host.askText("art.key", "SteamGridDB API key", masked = true, action = "Save and test") },
         leading = { RowIcon("image") },
+        trailingWidth = 240.dp,
         trailing = {
             SmallButton("steamgriddb:get", "Get a key") { host.command(SettingsCommand.OpenUrl("https://www.steamgriddb.com/profile/preferences/api")) }
             if (key != null) SmallButton("steamgriddb:remove", "Remove key") { host.popup(SettingsPopup.Confirm("art.removeKey")) }
@@ -268,14 +278,14 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
             host.session.report.value = withContext(Dispatchers.Default) { runCatching { buildReport(context, host.graph) }.getOrElse { "Couldn't make the report: ${it.message}" } }
         }
     }
-    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallButton("share", "Share") { report?.let { host.command(SettingsCommand.Share(it)) } }
+    Column(modifier.fillMaxSize().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            SmallButton("share", "Share", primary = true) { report?.let { host.command(SettingsCommand.Share(it)) } }
             SmallButton("save", "Save to Downloads") {
                 val text = report ?: return@SmallButton
                 host.say("report", runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(context, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" })
             }
-            Box(Modifier.weight(1f).padding(start = 6.dp).align(androidx.compose.ui.Alignment.CenterVertically)) {
+            Box(Modifier.weight(1f).padding(start = 6.dp)) {
                 Text(messages["report"] ?: if (LocalTouchScreen.current) "" else "Up and Down scroll the report.", style = muted(12), maxLines = 2)
             }
         }
@@ -285,7 +295,7 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 color = style.glassText,
-                modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(14.dp),
+                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).padding(14.dp),
             )
         }
     }

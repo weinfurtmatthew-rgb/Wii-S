@@ -458,7 +458,9 @@ fun HeroHomeScreen(
                     Key.ButtonL1 -> { presses.l1++; feedback.emit(UiEvent.Tab); actions.cycleSection(-1); true }
                     Key.ButtonR1 -> { presses.r1++; feedback.emit(UiEvent.Tab); actions.cycleSection(+1); true }
                     Key.ButtonStart -> {
-                        if (e.nativeKeyEvent.repeatCount == 0 && startHold == null) {
+                        if (e.nativeKeyEvent.repeatCount == 0) {
+                            // A fresh press: whatever an earlier one left (its KeyUp may never have come) is dropped.
+                            startHold?.cancel()
                             startHeld = false
                             startHold = holdScope.launch {
                                 delay(spec.motion.holdMs.toLong().coerceAtLeast(200))

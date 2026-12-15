@@ -177,6 +177,13 @@ internal fun CompanionScreen() {
     val settings by graph.shared.settings.collectAsStateWithLifecycle()
     val typing by graph.shared.text.collectAsStateWithLifecycle()
 
+    // One pager for every game and system, so the page you're on stays put while focus moves, and
+    // while the keyboard or the Settings twin covers it (so it sits above their early returns).
+    val pages = remember(tokens.showStats, tokens.showAchievements) {
+        listOfNotNull(CompanionPage.Details, CompanionPage.Stats.takeIf { tokens.showStats }, CompanionPage.Achievements.takeIf { tokens.showAchievements }, CompanionPage.Quick)
+    }
+    val pagerState = rememberPagerState { pages.size }
+
     // Typing on top: the keyboard. Settings open on top: the same place, for touch.
     typing?.let { entry ->
         Box(Modifier.fillMaxSize().wiisBackground(style).safeDrawingPadding()) { BottomKeyboard(entry) }
@@ -211,12 +218,6 @@ internal fun CompanionScreen() {
             else -> null
         }
     }
-    val pages = remember(tokens.showStats, tokens.showAchievements) {
-        listOfNotNull(CompanionPage.Details, CompanionPage.Stats.takeIf { tokens.showStats }, CompanionPage.Achievements.takeIf { tokens.showAchievements }, CompanionPage.Quick)
-    }
-    // One pager for every game and system, so the page you're on stays put while focus moves.
-    val pagerState = rememberPagerState { pages.size }
-
     Box(
         Modifier
             .fillMaxSize()

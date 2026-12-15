@@ -176,7 +176,7 @@ fun ConsoleGlyph(systemId: String, size: Dp, color: Color, modifier: Modifier = 
  * Line icons for the tiles below Home (original drawings on the 24-unit grid, the same path data
  * as tileIcon() in design/workbench.html): "wifi", "bluetooth", "display", "sound", "settings",
  * "clock", "week", "trophy", "dice", "play", "plus", "code" (HTML widgets), "widget" (Android widgets); and for
- * Settings: "gamepad", "battery", "storage", "palette", "music", "image", "folder", "screens", "home", "report", "info", "lock", "chevron", "external", "check", "moon".
+ * Settings: "gamepad", "battery", "storage", "palette", "music", "image", "folder", "screens", "home", "report", "info", "lock", "chevron", "external", "check", "moon", and the Bluetooth kinds "headphones" and "keyboard".
  */
 val TILE_ICON_PATHS: Map<String, String> = mapOf(
     "wifi" to "M3.2 9.2a12.5 12.5 0 0 1 17.6 0M6.3 12.4a8 8 0 0 1 11.4 0M9.4 15.6a3.6 3.6 0 0 1 5.2 0M12 19.2h.01",
@@ -209,6 +209,9 @@ val TILE_ICON_PATHS: Map<String, String> = mapOf(
     "external" to "M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19h11a1.5 1.5 0 0 0 1.5-1.5V14M13.5 4.5h6v6M19.5 4.5 11 13",
     "check" to "M5 12.5l4.5 4.5L19 7.5",
     "moon" to "M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z",
+    // Bluetooth device kinds (headphones, keyboard); the other kinds reuse "gamepad", "sound" and "bluetooth".
+    "headphones" to "M4.5 15v-3a7.5 7.5 0 0 1 15 0v3M4.5 14.5H7a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H6A1.5 1.5 0 0 1 4.5 18zM19.5 14.5H17a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h1a1.5 1.5 0 0 0 1.5-1.5z",
+    "keyboard" to "M4.5 6.5h15A2 2 0 0 1 21.5 8.5v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M8 14h8",
 )
 
 @Composable
