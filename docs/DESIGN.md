@@ -237,3 +237,28 @@ Your answers: "Use steamdb as well as what's currently being used" (read as Stea
 
 Older theme files (schema 3 and before) have one palette; the launcher and the workbench use it in both modes, so an imported Draft 3 looks the same in light and dark.
 
+
+### Settings overhaul (2026-12-15)
+
+Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts & help) opening a list with a detail pane, with a quick panel on hold Start; Wi-Fi and Bluetooth are listed in Wii-S and you type passwords in Wii-S, with Android confirming; the bottom screen gets a touch twin of Settings while it is open on top, and a Quick page at any time. Everything below is **proposed** until you answer.
+
+| Detail | Value | Status |
+|---|---|---|
+| Start | A tap opens Settings; holding Start for half a second opens the quick panel | **Your answer** (quick panel on hold); the half second is proposed |
+| Landing cards | Three cards with line-art drawings; gap between cards 24 dp; each card's grey list cuts on whole items and ends ", …"; titles stay level when a card lifts | Proposed |
+| Rows column | Title first and never cut short; the value is right-aligned and hidden when under 48 dp of room remains | Proposed |
+| Lists (level 3) | Fixed right-hand button slots: 330 dp (sound events), 240 dp (box art sources); 8 dp top margin | Proposed |
+| Scrolling | Detail panes and lists scroll to the focused item and fade at the bottom (28 dp) when more is below | Proposed |
+| Choice popup | Option cards 176 dp wide (was 150); the unfocused cards at 75 percent (was 55) | Proposed |
+| Quick panel | Rows 7 dp apart (was 4) so the focus ring never touches the next row; a row without permission says "Allow" | Proposed |
+| Quick tiles | A tile that needs a permission looks off, with a 15 dp lock and its subtitle | Proposed |
+| Bottom twin | Back and Done 48 dp tall; Appearance-style choices become a row that opens a list when the labels do not fit; the choice sheet sits under the header, is capped in height and scrolls; sheet dim 0.4 (light) or 0.55 (dark), panel at most 440 dp wide, radius 24 | Proposed |
+| Bottom tabs | With more than three pages only the open tab shows its label; the strip is 44 dp tall | Proposed |
+| Quick button (art dock) | A round 40 dp glass button at the top right under the clock opens the Quick page | Proposed |
+| Bottom Details | Play (filled) and Pin / Unpin side by side, half the width each, 8 dp apart, under the facts | Proposed |
+| Bottom touch targets | Filter chips and the range chip 44 dp tall, its menu rows at least 44 dp (menu 56 dp down); "Set up" at least 44 dp; page dots keep their size but each has a 44 dp tap box | Proposed |
+| Icons | Headphones and keyboard line icons (also in the workbench) | Proposed |
+| Wi-Fi password | 8 to 63 printable characters; a 64-digit hex key is not accepted, since Android would refuse it | Proposed |
+| Big folders | "The folder is very big, so some games may be missing. Pick a folder closer to your games." under Found in Games settings | Proposed |
+
+From the whole-app audit (not built yet, waiting for your answer): one focus ring on every surface (dock tabs and dock apps included); a "Launching…" state on a card; a position cue in long lists; the "Suggested" badge moved off the collection covers; one shape for apps in the dock and the Apps grid.

@@ -626,3 +626,15 @@ Each iteration runs **Plan → Construct → Review → Fix → Ship** and ends 
 6. **Milestone 0:** approve the 48-hour scope as written?
 
 I will not start Milestone 0 until you answer these.
+
+### 0.7.0 Settings overhaul (2026-12-15)
+
+| Piece | State |
+|---|---|
+| Full-screen Settings: three cards, list and detail, popups | Built; shots in app/build/screenshots (settings-*) |
+| Wi-Fi, Bluetooth, controllers, screen, sound, battery, storage, time | Built; needs a check on the Thor |
+| Quick panel (hold Start) and bottom Quick page | Built |
+| Bottom twin of Settings and the bottom keyboard | Built |
+| Library and art safety, safer launching | Built |
+| Play and Pin on the bottom screen | Built |
+| Left for later | One focus ring everywhere, launch feedback, release signing key, baseline profile |
