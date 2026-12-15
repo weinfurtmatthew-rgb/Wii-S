@@ -239,6 +239,8 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .status-pill[data-pill]::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 /* Home flips to Settings: the whole top screen turns about its vertical axis like a card, Home on the front, Settings on the back (not mirrored). */
 .cf { position: absolute; inset: 0; pointer-events: none; }
+/* Behind the turning card: the theme's own background, dimmed, instead of a black hole. */
+.cf::before { content: ""; position: absolute; inset: 0; background: rgba(10, 12, 20, .45); }
 .cf-s { position: absolute; inset: 0; perspective: 1800px; }
 .cf-card { position: absolute; inset: 0; transform-style: preserve-3d; }
 .cf-face { position: absolute; inset: 0; backface-visibility: hidden; }
@@ -3102,16 +3104,19 @@ const CARD = { open: false, face: null, from: null, at: 0, t: 0 };
 /** The top screen. Opening or closing Settings flips the whole screen over like a card: Home on the front, Settings on the back. */
 function renderTop() {
   const host = $("#topScreen"), open = !!mock.settings, now = performance.now(), ms = motionMs("card"), lvl = motionLevel();
+  // What is on screen right now, with its painted background (the art background is filled in after a render, so the stored face lacks it).
+  const shown = host.querySelector(".cf") ? null : host.innerHTML;
   renderTopInner();
   const face = host.innerHTML;
   if (CARD.face === null) CARD.open = open;
-  else if (CARD.open !== open) { CARD.open = open; CARD.from = ms > 0 ? CARD.face : null; CARD.at = now; }
+  else if (CARD.open !== open) { CARD.open = open; CARD.from = ms > 0 ? (shown || CARD.face) : null; CARD.at = now; }
   CARD.face = face;
   const el = now - CARD.at;
   if (!CARD.from || ms <= 0 || el >= ms) { CARD.from = null; return; }
   // The face that is leaving is a picture of what was there: no ids, no focus, nothing to press.
-  const snap = CARD.from.replace(/\bid="/g, 'data-oid="');
-  host.innerHTML = `<div class="cf ${lvl} ${open ? "opening" : "closing"}" style="--cf-ms:${ms}ms;--cf-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}"><div class="cf-s"><div class="cf-card"><div class="cf-face cf-front"${open ? " data-snap" : ""}>${open ? snap : face}</div><div class="cf-face cf-back"${open ? "" : " data-snap"}>${open ? face : snap}</div></div></div></div>`;
+  // Its ids are renamed so they don't clash with the live face, and its SVG gradients follow the new names.
+  const snap = CARD.from.replace(/\bid="([^"]+)"/g, 'id="cf-$1"').replace(/url\(#([^)]+)\)/g, "url(#cf-$1)").replace(/href="#([^"]+)"/g, 'href="#cf-$1"');
+  host.innerHTML = `<div class="cf ${lvl} ${open ? "opening" : "closing"}" style="--cf-ms:${ms}ms;--cf-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE};${backgroundCss(false)}"><div class="cf-s"><div class="cf-card"><div class="cf-face cf-front"${open ? " data-snap" : ""}>${open ? snap : face}</div><div class="cf-face cf-back"${open ? "" : " data-snap"}>${open ? face : snap}</div></div></div></div>`;
   clearTimeout(CARD.t); CARD.t = setTimeout(() => renderAll(), ms - el + 30);
 }
 /** Where each balloon grows from: the status pill's centre, in the popup's own pixels (its top right corner if there is no pill). */
