@@ -11,14 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/**
- * The device Settings shows. Production leaves it null and gets AppGraph.systemControls; screenshot
- * tests and samples provide a PreviewSystemControls.
- */
-val LocalSystemControls = staticCompositionLocalOf<SystemControls?> { null }
-
-@Composable
-fun rememberSystemControls(): SystemControls = LocalSystemControls.current ?: LocalContext.current.graph.systemControls
 
 /**
  * Settings' memory for this session, shared by both screens (one per process, in AppGraph): each

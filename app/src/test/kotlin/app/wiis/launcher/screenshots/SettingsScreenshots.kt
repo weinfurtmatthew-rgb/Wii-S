@@ -42,7 +42,7 @@ import app.wiis.launcher.home.HomeUiState
 import app.wiis.launcher.home.LibraryStatus
 import app.wiis.launcher.home.Section
 import app.wiis.launcher.home.SystemEntry
-import app.wiis.launcher.settings.LocalSystemControls
+import app.wiis.launcher.settings.controls.LocalSystemControls
 import app.wiis.launcher.settings.SettingsPopup
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen

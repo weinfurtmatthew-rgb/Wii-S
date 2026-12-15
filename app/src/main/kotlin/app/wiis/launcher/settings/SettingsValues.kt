@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import app.wiis.launcher.settings.controls.rememberSystemControls
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
