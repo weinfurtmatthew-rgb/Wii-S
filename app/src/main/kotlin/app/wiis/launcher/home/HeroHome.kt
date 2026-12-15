@@ -145,6 +145,8 @@ import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.CoverMosaic
 import app.wiis.launcher.ui.SystemRing
+import app.wiis.launcher.ui.LaunchVeil
+import app.wiis.launcher.ui.LocalLaunching
 import app.wiis.system.AppEntry
 import app.wiis.system.DeviceStatus
 import kotlin.math.ceil
@@ -171,6 +173,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.lifecycle.Lifecycle
@@ -417,7 +420,7 @@ fun HeroHomeScreen(
         nav.onFocus = { spot -> if (spot.page != 1 && editing != null) actions.boardEndEdit() }
     }
 
-    CompositionLocalProvider(LocalVerticalNav provides nav) {
+    CompositionLocalProvider(LocalVerticalNav provides nav, LocalLaunching provides state.launching) {
     Box(
         Modifier
             .fillMaxSize()
@@ -456,8 +459,9 @@ fun HeroHomeScreen(
                 if (editing?.carrying != null && (e.key == Key.ButtonSelect || e.key == Key.ButtonX)) return@onPreviewKeyEvent true
                 if (editing != null && e.key in listOf(Key.ButtonL1, Key.ButtonR1, Key.ButtonStart)) actions.boardEndEdit()
                 when (e.key) {
-                    Key.ButtonL1 -> { presses.l1++; feedback.emit(UiEvent.Tab); actions.cycleSection(-1); true }
-                    Key.ButtonR1 -> { presses.r1++; feedback.emit(UiEvent.Tab); actions.cycleSection(+1); true }
+                    // Shoulder buttons and Select act once per press; a held key repeating does nothing.
+                    Key.ButtonL1 -> { if (e.nativeKeyEvent.repeatCount == 0) { presses.l1++; feedback.emit(UiEvent.Tab); actions.cycleSection(-1) }; true }
+                    Key.ButtonR1 -> { if (e.nativeKeyEvent.repeatCount == 0) { presses.r1++; feedback.emit(UiEvent.Tab); actions.cycleSection(+1) }; true }
                     Key.ButtonStart -> {
                         if (e.nativeKeyEvent.repeatCount == 0) {
                             // A fresh press: whatever an earlier one left (its KeyUp may never have come) is dropped.
@@ -474,6 +478,7 @@ fun HeroHomeScreen(
                     }
                     // Select: what you can do with the highlighted item, and the settings at the bottom.
                     Key.ButtonSelect -> {
+                        if (e.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
                         feedback.emit(UiEvent.Select)
                         when (focused) {
                             is Focused.Nav, Focused.Other, Focused.None -> openPopup { actions.openSettings(null) }
@@ -517,7 +522,10 @@ fun HeroHomeScreen(
                 caption = if (captionInHeader) ({ Caption(focused, state, inHeader = true) }) else null,
                 nameplate = if (nameplate) ({ Nameplate(info, focused, it) }) else null,
             )
-            Spacer(Modifier.height((spec.spacing.headerGap * 0.75f).roundToInt().dp))
+            // Room for the focused card's ring under the nameplate: ring and gap, the card's growth
+            // and lift, then 12 dp clear.
+            val ringReach = spec.shape.focusRingWidth + spec.shape.focusRingGap + spec.motion.focusGrowMax + spec.motion.focusLift
+            Spacer(Modifier.height(max((spec.spacing.headerGap * 0.75f).roundToInt(), ringReach + 12).dp))
             HeroBody(
                 state, actions, onFocused,
                 onAdd = { target -> openPopup { adding = target } },
@@ -573,6 +581,7 @@ fun HeroHomeScreen(
                 onPick = { c -> feedback.emit(UiEvent.Select); actions.addToCollection(c.id, game); picking = null },
                 onNew = { picking = null; naming = Naming("New collection", "") { name -> actions.createCollection(name, game) } },
                 onDismiss = { feedback.emit(UiEvent.Back); picking = null },
+                gameUri = game.uri,
             )
         }
         naming?.let { n ->
@@ -807,9 +816,9 @@ private fun TabsPill(current: Section, actions: HeroActions, onFocused: (Focused
                 modifier = Modifier.onFocusChanged { if (it.isFocused) onFocused(Focused.Nav(s)) },
                 shape = RoundedCornerShape(min(style.spec.shape.tabRadius, 40).dp),
                 fill = if (active) style.tabActiveFill else Color.Transparent,
-                fillFocused = if (active) style.tabActiveFill else navFocusFill(),
+                fillFocused = if (active) style.tabActiveFill else Color.Transparent,
                 clickSound = UiEvent.Tab,
-                ring = false,
+                ring = true,
                 elevated = false,
             ) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -832,7 +841,7 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
     val style = LocalWiis.current
     val ty = style.spec.type
     val sub = when (focused) {
-        is Focused.Nav, is Focused.DockApp, is Focused.AppTile -> ""
+        is Focused.Nav, is Focused.DockApp -> ""
         else -> info.meta.ifEmpty { info.label }
     }
     val visible = style.spec.layout.focusCaption && info.title.isNotEmpty()
@@ -892,18 +901,33 @@ private fun Caption(focused: Focused, state: HomeUiState, inHeader: Boolean) {
 private fun captionFor(f: Focused, state: HomeUiState, style: WiisStyle): CaptionInfo {
     val spec = style.spec
     fun systemName(id: String) = state.systems.firstOrNull { it.id == id }?.name ?: id
-    // A, Y and X on any game; the dock leaves out whole hints from the end when they don't fit.
-    fun play(game: Game) = listOf("A" to "Play", "Y" to "Emulator", "X" to if (state.isPinned(game)) "Unpin" else "Pin")
+    // A and X on any game, then Select for its menu (Y's emulator choice is in that menu), always last
+    // of these; the dock leaves out whole hints from the end when they don't fit.
+    fun play(game: Game) = listOf("A" to "Play", "X" to if (state.isPinned(game)) "Unpin" else "Pin", "Select" to "Menu")
+    // The title is left out where the card already shows it: the caption keeps only what the card doesn't say.
     return when (f) {
-        is Focused.Hero -> CaptionInfo("Last played", f.game.title, systemName(f.game.systemId), style.systemColor(f.game.systemId), play(f.game))
-        is Focused.System -> CaptionInfo("System", f.entry.name, gamesCount(f.entry.count), systemTint(f.entry.id, style), listOf("A" to "Open"))
+        is Focused.Hero -> CaptionInfo("Last played", "", systemName(f.game.systemId), style.systemColor(f.game.systemId), play(f.game))
+        is Focused.System -> CaptionInfo("System", f.entry.name, gamesCount(f.entry.count), systemTint(f.entry.id, style), listOf("A" to "Open", "Select" to "Menu"))
         is Focused.Pinned -> CaptionInfo("Pinned", f.game.title, systemName(f.game.systemId), style.systemColor(f.game.systemId), play(f.game))
-        is Focused.InGrid -> CaptionInfo(systemName(f.game.systemId), f.game.title, "", style.systemColor(f.game.systemId), play(f.game) + ("B" to "Back"))
-        is Focused.Nav -> CaptionInfo(if (spec.nav.style == "dock") "Go to" else "Tabs", sectionLabel(f.section, style), "", style.accent, listOf("A" to "Open", "L1/R1" to "Switch"))
-        is Focused.DockApp -> CaptionInfo("App", f.app.label, "", style.accent, listOf("A" to "Open", "Y" to "Change"))
-        is Focused.AppTile -> CaptionInfo("App", f.app.label, "", style.accent, listOf("A" to "Open", "Select" to "Menu"))
+        is Focused.InGrid -> {
+            val at = state.viewGames.indexOfFirst { it.uri == f.game.uri }
+            val place = if (at >= 0) "${at + 1} of ${state.viewGames.size}" else ""
+            CaptionInfo(
+                systemName(f.game.systemId), f.game.title, listOf(systemName(f.game.systemId), place).filter { it.isNotEmpty() }.joinToString(" · "),
+                style.systemColor(f.game.systemId), play(f.game) + ("B" to "Back"),
+            )
+        }
+        is Focused.Nav -> CaptionInfo(
+            if (spec.nav.style == "dock") "Go to" else "Tabs", sectionLabel(f.section, style), "", style.accent,
+            listOf("A" to "Open", "L1/R1" to "Switch", "Start" to "Settings", "Hold Start" to "Quick"),
+        )
+        is Focused.DockApp -> CaptionInfo("App", f.app.label, "", style.accent, listOf("A" to "Open", "Y" to "Change", "Select" to "Menu"))
+        is Focused.AppTile -> {
+            val at = state.apps.indexOfFirst { it.key == f.app.key }
+            CaptionInfo("Apps", if (at >= 0) "${at + 1} of ${state.apps.size}" else "", "", style.accent, listOf("A" to "Open", "Select" to "Menu"))
+        }
         is Focused.Collection -> CaptionInfo(
-            "Collection", f.entry.name, gamesCount(f.entry.games.size) + if (f.entry.suggested) " · suggested" else "",
+            "Collection", "", "",
             style.accent, listOf("A" to "Open", "Select" to "Menu"),
         )
         is Focused.Tile -> tileCaption(f, state, style)
@@ -911,7 +935,7 @@ private fun captionFor(f: Focused, state: HomeUiState, style: WiisStyle): Captio
             "Below Home", if (f.col < 0) "This page is empty" else "Empty space", "", style.accent,
             if (state.board.edit?.sticky == true) listOf("A" to "Add", "B" to "Done") else listOf("A" to "Add"),
         )
-        Focused.Other, Focused.None -> CaptionInfo("", "", "", style.accent, listOf("A" to "Select", "B" to "Home"))
+        Focused.Other, Focused.None -> CaptionInfo("", "", "", style.accent, listOf("B" to "Home", "Hold Start" to "Quick"))
     }
 }
 
@@ -1190,7 +1214,7 @@ private fun HeroCard(
             .focusTarget(HomeViewModel.KEY_HERO, target, actions)
             .navSpot(HomeViewModel.KEY_HERO, "hero", page = 0)
             .onFocusChanged { if (it.isFocused) onFocused(Focused.Hero(game)) },
-    ) {
+    ) { focused ->
         Box(Modifier.fillMaxSize()) {
             Cover(game, sizePx, color)
             val meta = listOfNotNull(
@@ -1235,8 +1259,10 @@ private fun HeroCard(
                 }
                 PromptChip(spec.hero.prompt)
             }
-            SystemRing(color, shape)
+            // The console-colour edge steps aside for the focus ring: one ring at a time.
+            if (!focused) SystemRing(color, shape)
             ConsoleMark(game.systemId)
+            LaunchVeil(game, withTitle = true)
         }
     }
 }
@@ -1559,37 +1585,53 @@ private fun PinnedRow(games: List<Game>, innerW: Int, target: HeroFocus?, action
     }
 }
 
-/** The bottom row before anything is pinned: one card that says how. */
+/**
+ * The bottom row before anything is pinned: one card that says how. When the page leaves less
+ * than its full height it drops the second line first and keeps a minimum height; below that it
+ * waits out of sight (whole rows only) rather than shrink to a sliver.
+ */
 @Composable
 private fun PinHintCard(height: Dp) {
     val style = LocalWiis.current
     val spec = style.spec
-    Row(
-        Modifier
-            .height(height)
-            .glassBox(style, RoundedCornerShape(spec.glass.radius.dp))
-            .padding(start = 22.dp, end = 28.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(40.dp).background(style.hintColor("X"), CircleShape), contentAlignment = Alignment.Center) {
-            Text("X", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, lineHeight = 17.sp, color = style.hintBadgeText))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                "Pin your games here",
-                style = TextStyle(
-                    fontFamily = style.fonts.display,
-                    fontWeight = FontWeight(spec.type.tabWeight.coerceIn(100, 900)),
-                    fontSize = spec.type.tileTitleSize.sp,
-                    color = style.glassText,
-                ),
-                maxLines = 1,
-            )
-            Text("Press X on any game to add it to this row.", style = style.label.copy(color = style.glassTextMuted), maxLines = 1)
+    BoxWithConstraints {
+        val room = maxHeight
+        if (room < PIN_HINT_MIN) return@BoxWithConstraints
+        // Two lines while they fit (the card only shrinks to PIN_HINT_TWO_LINES), then just the title.
+        val full = room >= PIN_HINT_TWO_LINES
+        val h = if (room >= height) height else room
+        val badge = if (full) 40.dp else 28.dp
+        Row(
+            Modifier
+                .height(h)
+                .glassBox(style, RoundedCornerShape(spec.glass.radius.dp))
+                .padding(start = 22.dp, end = 28.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(badge).background(style.hintColor("X"), CircleShape), contentAlignment = Alignment.Center) {
+                Text("X", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = if (full) 17.sp else 13.sp, lineHeight = if (full) 17.sp else 13.sp, color = style.hintBadgeText))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    "Pin your games here",
+                    style = TextStyle(
+                        fontFamily = style.fonts.display,
+                        fontWeight = FontWeight(spec.type.tabWeight.coerceIn(100, 900)),
+                        fontSize = spec.type.tileTitleSize.sp,
+                        color = style.glassText,
+                    ),
+                    maxLines = 1,
+                )
+                if (full) Text("Press X on any game to add it to this row.", style = style.label.copy(color = style.glassTextMuted), maxLines = 1)
+            }
         }
     }
 }
+
+/** The least height the empty-pins card keeps (its title line only), and the least for both lines. */
+private val PIN_HINT_MIN = 44.dp
+private val PIN_HINT_TWO_LINES = 76.dp
 
 @Composable
 private fun ArtTile(game: Game, size: Int, key: String, target: HeroFocus?, actions: HeroActions, modifier: Modifier = Modifier, onFocus: () -> Unit) {
@@ -1608,11 +1650,12 @@ private fun ArtTile(game: Game, size: Int, key: String, target: HeroFocus?, acti
             .size(size.dp)
             .focusTarget(key, target, actions)
             .onFocusChanged { if (it.isFocused) onFocus() },
-    ) {
+    ) { focused ->
         Box(Modifier.fillMaxSize()) {
             Cover(game, sizePx, color, titleSize = max(11, (style.spec.type.tileTitleSize * size / 160f).roundToInt()))
-            SystemRing(color, shape)
+            if (!focused) SystemRing(color, shape)
             ConsoleMark(game.systemId)
+            LaunchVeil(game)
         }
     }
 }
@@ -1742,6 +1785,19 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
     }
 }
 
+/** The dark "Suggested" badge: on a collection's card, and beside a suggested collection in the Add menu. */
+@Composable
+internal fun SuggestedBadge(modifier: Modifier = Modifier) {
+    val style = LocalWiis.current
+    Text(
+        "Suggested",
+        style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText),
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.background(style.hintBadge, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+    )
+}
+
 /** A collection: four covers edge to edge, a glass strip with its name and count; "Suggested" until you keep it. */
 @Composable
 private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, target: HeroFocus?, actions: HeroActions, modifier: Modifier, onFocus: () -> Unit) {
@@ -1772,17 +1828,14 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, target: HeroFoc
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
+                // The badge sits with the count under the name, never over the covers.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
+                    if (entry.suggested) SuggestedBadge()
+                }
             }
         }
         Box(Modifier.fillMaxSize()) {
-            if (entry.suggested) {
-                Text(
-                    "Suggested",
-                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText),
-                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp).background(style.hintBadge, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
             if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
         }
     }
@@ -2079,9 +2132,8 @@ internal fun Modifier.navSpot(
         }
 }
 
-/** The text colour at 12%: fill of a focused, inactive navigation button (light and dark). */
-@Composable
-private fun navFocusFill(): Color = LocalWiis.current.text.copy(alpha = 0.12f)
+/** The dock's apps are rounded squares, like the same apps in the Apps grid. */
+private val DOCK_APP_RADIUS = 12.dp
 
 /** Shoulder-button presses, so the L1/R1 badges can dip like keys. */
 @Stable
@@ -2103,15 +2155,18 @@ private class Glider(private val scope: CoroutineScope) {
     private val right = Animatable(0f)
     private val bottom = Animatable(0f)
     private val alpha = Animatable(0f)
+    private val corner = Animatable(0f)
     private var placed by mutableStateOf(false)
 
     /** Glides to [target]; appears in place when it was hidden, or when [glide] is off. */
-    fun show(target: Rect, ms: Int, glide: Boolean) {
+    fun show(target: Rect, ms: Int, glide: Boolean, cornerPx: Float = -1f) {
         val appear = !placed || alpha.value < 0.02f || !glide || ms <= 0
         val spec = smooth((ms * 0.6f).toInt())
         fun go(a: Animatable<Float, AnimationVector1D>, to: Float) =
             scope.launch(start = CoroutineStart.UNDISPATCHED) { if (appear) a.snapTo(to) else a.animateTo(to, spec) }
         go(left, target.left); go(top, target.top); go(right, target.right); go(bottom, target.bottom)
+        // A pill (corner under 0) is half its height; an app's rounded square keeps its own corner.
+        go(corner, if (cornerPx >= 0f) cornerPx else target.height / 2f)
         placed = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) { alpha.animateTo(1f, if (ms <= 0) snap() else tween(ms * 2 / 3)) }
     }
@@ -2125,6 +2180,21 @@ private class Glider(private val scope: CoroutineScope) {
         if (!placed || a <= 0f) return
         val h = bottom.value - top.value
         drawRoundRect(color.copy(alpha = color.alpha * a), Offset(left.value, top.value), Size(right.value - left.value, h), CornerRadius(h / 2f))
+    }
+
+    /** The focus ring: [width] thick, [gap] clear of the target, following its corner. */
+    fun DrawScope.drawRing(color: Color, width: Float, gap: Float) {
+        val a = alpha.value
+        if (!placed || a <= 0f) return
+        val out = gap + width / 2f
+        val r = corner.value + out
+        drawRoundRect(
+            color.copy(alpha = color.alpha * a),
+            Offset(left.value - out, top.value - out),
+            Size(right.value - left.value + 2 * out, bottom.value - top.value + 2 * out),
+            CornerRadius(r),
+            style = Stroke(width),
+        )
     }
 }
 
@@ -2160,9 +2230,13 @@ private fun NavDock(state: HomeUiState, actions: HeroActions, onFocused: (Focuse
     val highlight = remember(scope) { Glider(scope) }
     val pillAt = bounds["nav:${state.section.name}"]
     LaunchedEffect(pillAt) { pillAt?.let { pill.show(it, ms, glide = nav.pillMotion != "jump") } }
-    val halo = with(density) { 4.dp.toPx() }
-    val highlightAt = focusedKey?.takeIf { nav.focusGlide }?.let { key -> bounds[key]?.let { if (key.startsWith("app:")) it.inflate(halo) else it } }
-    LaunchedEffect(highlightAt) { if (highlightAt != null) highlight.show(highlightAt, ms, glide = true) else highlight.hide(ms) }
+    // Focus is the one mint ring (3 dp, 1 dp gap) as on every tile; an app's ring follows its rounded square.
+    val appCorner = with(density) { DOCK_APP_RADIUS.toPx() }
+    val ringWidth = with(density) { style.spec.shape.focusRingWidth.dp.toPx() }
+    val ringGap = with(density) { style.spec.shape.focusRingGap.dp.toPx() }
+    val highlightAt = focusedKey?.takeIf { nav.focusGlide }?.let { key -> bounds[key] }
+    val highlightCorner = if (focusedKey?.startsWith("app:") == true) appCorner else -1f
+    LaunchedEffect(highlightAt) { if (highlightAt != null) highlight.show(highlightAt, ms, glide = true, cornerPx = highlightCorner) else highlight.hide(ms) }
 
     // Rises into place whenever Home opens or comes back.
     val rise = remember { Animatable(0f) }
@@ -2172,15 +2246,15 @@ private fun NavDock(state: HomeUiState, actions: HeroActions, onFocused: (Focuse
     val riseBy = with(density) { 24.dp.toPx() }
 
     val pillColor = style.tabActiveFill
-    val highlightColor = navFocusFill()
+    val ringColor = style.focusRing
     Row(
         Modifier
             .graphicsLayer { translationY = rise.value * riseBy; alpha = 1f - rise.value }
             .glassBox(style, CircleShape)
             .onPlaced { dock[0] = it; items.keys.forEach(::measure) }
             .drawBehind {
-                with(highlight) { draw(highlightColor) }
                 with(pill) { draw(pillColor) }
+                with(highlight) { drawRing(ringColor, ringWidth, ringGap) }
             }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2198,10 +2272,11 @@ private fun NavDock(state: HomeUiState, actions: HeroActions, onFocused: (Focuse
             WiisTile(
                 onClick = { actions.launchApp(app) },
                 onSecondary = { actions.openDockPicker(slot) },
-                shape = CircleShape,
+                shape = RoundedCornerShape(DOCK_APP_RADIUS),
                 fill = Color.Transparent,
-                fillFocused = if (nav.focusGlide) Color.Transparent else navFocusFill(),
-                ring = false,
+                fillFocused = Color.Transparent,
+                // With the gliding ring on, the dock draws it; otherwise the tile does.
+                ring = !nav.focusGlide,
                 elevated = false,
                 grow = false,
                 modifier = Modifier
@@ -2241,9 +2316,9 @@ private fun NavButton(
         shape = CircleShape,
         // The dock draws the dark pill and the light highlight; they glide between buttons.
         fill = Color.Transparent,
-        fillFocused = if (nav.focusGlide || active) Color.Transparent else navFocusFill(),
+        fillFocused = Color.Transparent,
         clickSound = UiEvent.Tab,
-        ring = false,
+        ring = !nav.focusGlide,
         elevated = false,
         grow = false,
         modifier = modifier

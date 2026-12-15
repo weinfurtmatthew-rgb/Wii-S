@@ -75,7 +75,7 @@ fun rowValue(rowId: String, v: SettingsValues): String? = when (rowId) {
     "storage" -> v.storage.volumes.firstOrNull { !it.removable }?.let { "${formatBytes(it.freeBytes)} free" }
     "time" -> listOf(v.time, if (v.clock24) "24-hour" else "12-hour").filter { it.isNotEmpty() }.joinToString(" · ")
     "theme" -> "${v.themeName} · ${if (v.dark) "Dark" else "Light"}"
-    "clock" -> "Hints ${onOff(v.hints)} · Motion ${v.motion.title}"
+    "clock" -> "Hints ${onOff(v.hints)}" + if (v.motion != app.wiis.launcher.theme.MotionLevel.Normal) " · ${v.motion.title}" else ""
     "sounds" -> onOff(v.menuSounds).replaceFirstChar { it.uppercase() }
     "art" -> if (!v.artOn) "Off" else "On · ${v.artSources} source${if (v.artSources == 1) "" else "s"}"
     "widgets" -> v.widgetsFolder ?: "No folder"

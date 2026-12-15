@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.TileIcon
 import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.ui.ActionTile
@@ -139,6 +141,8 @@ fun MenuRow(
     selected: Boolean = false,
     detail: String? = null,
     leading: (@Composable () -> Unit)? = null,
+    /** After the label (a badge), before the detail and the button hint. */
+    trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val style = LocalWiis.current
@@ -160,8 +164,9 @@ fun MenuRow(
                 style = TextStyle(fontFamily = style.fonts.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = trailing == null),
             )
+            if (trailing != null) { Box(Modifier.width(8.dp)); trailing(); Box(Modifier.weight(1f)) }
             if (detail != null) Text(detail, style = style.label.copy(color = style.glassTextMuted), maxLines = 1, modifier = Modifier.padding(start = 10.dp))
             if (button != null) HintBadgeOnly(button)
         }
@@ -170,16 +175,23 @@ fun MenuRow(
 
 /** Add to collection…: your collections and the series Wii-S offers, then a new one. */
 @Composable
-fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPick: (CollectionEntry) -> Unit, onNew: () -> Unit, onDismiss: () -> Unit) {
+fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPick: (CollectionEntry) -> Unit, onNew: () -> Unit, onDismiss: () -> Unit, gameUri: String? = null) {
+    val style = LocalWiis.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     PopupLayer(onDismiss, 400.dp) {
         Column {
             PopupTitle("Add to collection", gameTitle)
             Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MenuRow("New collection…", null, Modifier.focusRequester(first), onClick = onNew)
+                MenuRow("New collection…", null, Modifier.focusRequester(first), leading = { TileIcon("plus", 16.dp, style.glassText) }, onClick = onNew)
                 collections.forEach { c ->
-                    MenuRow(if (c.suggested) "${c.name} (suggested)" else c.name, null) { onPick(c) }
+                    // A check for the collections that already hold the game; suggested ones wear the Collections page's badge.
+                    val has = gameUri != null && c.games.any { it.uri == gameUri }
+                    MenuRow(
+                        c.name, null,
+                        leading = { if (has) TileIcon("check", 16.dp, style.glassText, strokeUnits = 2.4f) else Box(Modifier.size(16.dp)) },
+                        trailing = if (c.suggested) ({ SuggestedBadge() }) else null,
+                    ) { onPick(c) }
                 }
             }
         }
