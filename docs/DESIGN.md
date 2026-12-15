@@ -37,7 +37,7 @@ These are fixed for now. Each can become a token if you want control over it:
 | 2026-11-14 | Top screen | "Jump back in" card for the last game + systems grid beside it + recent games row | **Your answer** (direction) |
 | 2026-11-14 | Bottom screen | The focused game's art with an Android app dock and app-drawer button | **Your answer** (direction) |
 | 2026-11-14 | Tiles | Full box art in a thin ring of the console's colour, small console mark top right | **Your answer** (direction) |
-| 2026-11-14 | Focus | Grow and bounce only; no focus ring, no glow | **Your answer** (direction) |
+| 2026-11-14 | Focus | ~~Grow and bounce only; no focus ring, no glow~~ Superseded: you said remove or refine, so it is the 3 dp mint ring with a 1 dp gap (see "Focus ring" below and "Design audit fixes") | Superseded |
 | 2026-11-14 | Console marks | Original line drawings of console shapes (no makers' logos) | **Your answer** (direction) |
 | 2026-11-14 | Draft 2 (`design/themes/draft-2-2026-11-14.json`, now the proposal in `default.json`) | Implements the answers above, keeps Draft 1's three changes; every other value is my proposal | **Draft, open to change.** Not approved |
 | 2026-11-14 | Your edits to Draft 2 (`design/themes/draft-2-your-edits-2026-11-14.json`) | Systems A to Z; grey accent `#C2C2C2`; grey active tab `#999999`; Recently played `#008CB4`; glow colour `#1A0A52` (shows on the bottom screen in this layout); bottom screen "Large cover + details" | **Draft, open to change.** Not approved. Note: white tab text on `#999999` is 2.9:1 |
@@ -262,3 +262,41 @@ Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts
 | Big folders | "The folder is very big, so some games may be missing. Pick a folder closer to your games." under Found in Games settings | Proposed |
 
 From the whole-app audit (not built yet, waiting for your answer): one focus ring on every surface (dock tabs and dock apps included); a "Launching…" state on a card; a position cue in long lists; the "Suggested" badge moved off the collection covers; one shape for apps in the dock and the Apps grid.
+
+### Design audit fixes (2026-12-15)
+
+From the whole-app audit; you said to go ahead with all of it. Every value below is a proposal until you approve it.
+
+**One radius scale.** Every corner comes from one of these, so nothing is a one-off:
+
+| Shape | Radius |
+|---|---|
+| Cards and glass tiles (Jump back in, systems, collections, apps, pinned, board tiles) | The theme's `glass.radius` / `shape.tileRadius` (18 dp) |
+| The focus ring | The tile's own radius plus the ring's offset (1 dp gap + 3 dp ring), so it stays concentric; a circle stays a circle |
+| Bottom-screen cards | `shape.cardRadius` less 4 dp, at least 10 dp |
+| Popups | `shape.dialogRadius`, at most 28 dp |
+| Menu rows | 14 dp |
+| Dock and header pills | Fully round |
+| Dock apps | Rounded square, 12 dp (same family as the Apps grid) |
+| Badges and chips | Fully round |
+
+| Detail | Value | Status |
+|---|---|---|
+| Focus ring everywhere | The same 3 dp mint ring, 1 dp gap, on tiles, cards, dock tabs and dock apps (it glides along the dock). Fills stay only for menu rows. The console-colour edge on a focused card steps aside so there is one ring, not two | Proposed |
+| Focus ring follows the tile | The ring takes its corner from the tile's own shape, unless a radius is given | Proposed |
+| Dock apps | Rounded squares (12 dp), not circles | Proposed |
+| All games icon | A shelf of books (two spines and one leaning) in the Icons file and the workbench, so it no longer matches the Collections tab | Proposed |
+| Pin hint card on a short page | Keeps at least 44 dp: the second line goes first, then the card waits out of sight (whole rows) | Proposed |
+| "Suggested" badge | Beside the game count under a collection's name, not over the covers; the same badge in the Add to collection menu | Proposed |
+| Add to collection | A check mark before collections that already hold the game; a plus before "New collection…" | Proposed |
+| Nameplate | Left out where the card already names the item (Jump back in, collections, whose card now carries the Suggested badge); in a grid it adds the place ("Nintendo DS · 8 of 22"); on Apps it reads "3 of 24" | Proposed |
+| Button hints | A game: "A Play", "X Pin", "Select Menu" (Y Emulator lives in that menu); a system, collection, app: "Select Menu" last; in a system's games "B Back" after it; the dock: "A Open, L1/R1 Switch, Start Settings, Hold Start Quick"; an empty page: "B Home, Hold Start Quick" | Proposed |
+| Held buttons | L1, R1 and Select act once per press; a held key does not repeat them. D-pad hold-to-scroll is unchanged | Fix |
+| Launching | The card dims (black at 55%) and says "Launching…" (with the title on the big card) until the launch fails, the screen changes, or 4 s pass; a second A does nothing meanwhile | Proposed |
+| Space under the header | At least ring + gap + card growth + lift + 12 dp (28 dp), so the focused card's ring never touches the nameplate | Proposed |
+| Bottom: achievements list | Fades out over its last 28 dp while more is below, as Settings does | Proposed |
+| Bottom: trophy counts | A line "Unlocked of total, by rarity" (10.5 sp, muted) under the three counts | Proposed |
+| Bottom: page tabs | 16 dp between the last tab and the clock (was 10) | Proposed |
+| Bottom: Set up | "Opens on the top screen" under the button | Proposed |
+| Bottom: System details | The cover's colour wash is clipped to the card's rounded corners | Fix |
+| Not changed | Tile title clipping and the "DS" corner tab clipping appear only on the test fixtures' placeholder art, so nothing was changed | Note |

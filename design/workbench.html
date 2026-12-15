@@ -1470,7 +1470,7 @@ function consoleIcon(sys, size, color, sw = 1.7) {
     case "cube": return S(`<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><circle cx="12" cy="12" r="3.6"/>`);
     case "slim": return S(`<rect x="8" y="2" width="8" height="20" rx="2"/><path d="M10 6h4"/><circle cx="12" cy="17.5" r="1.2"/>`);
     case "lid": return S(`<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="10" cy="13" r="3.6"/><path d="M15.5 11h2.5M15.5 14h2.5"/>`);
-    case "stack": return S(`<rect x="7" y="3" width="13" height="13" rx="2.5"/><rect x="4" y="8" width="13" height="13" rx="2.5"/>`);
+    case "stack": return S(`<rect x="2.5" y="4.5" width="4.5" height="15" rx="1.2"/><rect x="8.5" y="4.5" width="4.5" height="15" rx="1.2"/><path d="M15.2 6.3l3.8-1.2 3.3 12.4-3.8 1z"/>`);
     default: return S(`<rect x="2.5" y="8" width="19" height="9" rx="4.5"/><path d="M6.5 12.5h3M8 11v3"/><circle cx="15.5" cy="11.6" r="0.9"/><circle cx="17.6" cy="13.6" r="0.9"/>`);
   }
 }
@@ -1489,7 +1489,7 @@ function consoleGlyph(sys, size, color, sw = 2.2, gradient = null) {
     case "cube": return S(`<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="12" cy="12" r="3.8"/>`);
     case "slim": return S(`<rect x="8" y="2.5" width="8" height="19" rx="2.2"/><path d="M10.5 6.5h3"/>`);
     case "lid": return S(`<rect x="3" y="6.5" width="18" height="12.5" rx="2.2"/><circle cx="12" cy="12.75" r="3.6"/>`);
-    case "stack": return S(`<rect x="3.5" y="8.5" width="12" height="12" rx="2.6"/><path d="M8.5 8.5V5.6c0-1.2.9-2.1 2.1-2.1h7.8c1.2 0 2.1.9 2.1 2.1v7.8c0 1.2-.9 2.1-2.1 2.1h-2.9"/>`);
+    case "stack": return S(`<rect x="2.5" y="4.5" width="4.5" height="15" rx="1.2"/><rect x="8.5" y="4.5" width="4.5" height="15" rx="1.2"/><path d="M15.2 6.3l3.8-1.2 3.3 12.4-3.8 1z"/>`);
     default: return S(`<rect x="2.5" y="8" width="19" height="9.5" rx="4.75"/><path d="M7.5 10.75v4M5.5 12.75h4M15.5 11.5h.01M18 13.75h.01"/>`);
   }
 }

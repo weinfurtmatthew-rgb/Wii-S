@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -76,7 +77,7 @@ fun WiisTile(
     clickSound: UiEvent? = UiEvent.Select,
     ring: Boolean = true,
     elevated: Boolean = true,
-    /** Corner radius of the focus ring's tile; the theme's tile radius when null. */
+    /** Corner radius of the focus ring's tile; when null it follows the tile's own shape. */
     ringRadius: androidx.compose.ui.unit.Dp? = null,
     /** False: no grow, lift or bob on focus (the dock shows focus with its gliding highlight). */
     grow: Boolean = true,
@@ -126,7 +127,7 @@ fun WiisTile(
 
     val ringWidth = spec.shape.focusRingWidth.dp
     val ringGap = spec.shape.focusRingGap.dp
-    val radius = ringRadius ?: spec.shape.tileRadius.dp
+    val themeRadius = spec.shape.tileRadius.dp
     val baseFill = fill ?: style.tile
     val focusFill = fillFocused ?: style.tileFocused
 
@@ -196,7 +197,13 @@ fun WiisTile(
                 drawContent()
                 if (ring && ringWidth.value > 0f && focusProgress > 0.01f) {
                     val outset = ringGap.toPx() + ringWidth.toPx() / 2
-                    val r = radius.toPx() + outset
+                    // The ring follows the tile's own corners (a circle, a rounded square), unless told a radius.
+                    val corner = ringRadius?.toPx() ?: when (val o = tileShape.createOutline(size, layoutDirection, this)) {
+                        is Outline.Rounded -> o.roundRect.topLeftCornerRadius.x
+                        is Outline.Rectangle -> 0f
+                        else -> themeRadius.toPx()
+                    }
+                    val r = corner + outset
                     drawRoundRect(
                         color = style.focusRing.copy(alpha = style.focusRing.alpha * focusProgress.coerceIn(0f, 1f)),
                         topLeft = Offset(-outset, -outset),

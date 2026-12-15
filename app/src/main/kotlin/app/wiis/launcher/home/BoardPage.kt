@@ -83,6 +83,7 @@ import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.CoverMosaic
 import app.wiis.launcher.ui.LocalImageSource
+import app.wiis.launcher.ui.LaunchVeil
 import app.wiis.launcher.ui.SystemRing
 import app.wiis.system.AppEntry
 import kotlinx.coroutines.delay
@@ -339,15 +340,15 @@ private fun BoardTileView(
                     this.shape = shape
                 }
             },
-    ) {
+    ) { focused ->
         Box(Modifier.fillMaxSize().clip(shape)) {
             val px = with(LocalDensity.current) { maxOf(w, h).roundToPx() }
             when {
                 r.missing != null -> Missing(t, r.missing)
                 t.kind == Board.APP -> AppFace(r.app!!, p.w > 1)
-                t.kind == Board.GAME -> GameFace(r.game!!, px, p, null, shape)
-                t.kind == Board.RANDOM -> GameFace(r.game!!, px, p, "Random", shape, icon = "dice")
-                t.kind == Board.LAST_PLAYED -> GameFace(r.game!!, px, p, "Last played", shape, played = state.heroPlayedMillis)
+                t.kind == Board.GAME -> GameFace(r.game!!, px, p, null, shape, ring = !focused)
+                t.kind == Board.RANDOM -> GameFace(r.game!!, px, p, "Random", shape, icon = "dice", ring = !focused)
+                t.kind == Board.LAST_PLAYED -> GameFace(r.game!!, px, p, "Last played", shape, played = state.heroPlayedMillis, ring = !focused)
                 t.kind == Board.COLLECTION -> CollectionFace(r.collection!!, px, p)
                 t.kind == Board.SHORTCUT -> ShortcutFace(t.ref, r.app, p.w > 1)
                 t.kind == Board.CLOCK -> ClockFace(p)
@@ -364,6 +365,7 @@ private fun BoardTileView(
                     if (edit != null) Box(Modifier.matchParentSize().pointerInput(t.id, edit) { detectTapGestures(onTap = { open() }) })
                 }
             }
+            if (t.kind in PLAY_KINDS) r.game?.let { LaunchVeil(it, withTitle = p.w > 1) }
             // Arranging: every tile shows it can move.
             if (edit?.sticky == true && !carried) Box(Modifier.matchParentSize().dashed(style.glassText.copy(alpha = 0.45f), radius.toFloat()))
             if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
@@ -500,7 +502,7 @@ private fun AppFace(app: AppEntry, wide: Boolean) {
  * a glass strip naming it. [label] ("Random", "Last played") sits in a chip at the top.
  */
 @Composable
-private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: RoundedCornerShape, icon: String? = null, played: Long = 0) {
+private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: RoundedCornerShape, icon: String? = null, played: Long = 0, ring: Boolean = true) {
     val style = LocalWiis.current
     val color = style.systemColor(game.systemId)
     val wide = p.w > p.h
@@ -525,14 +527,15 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
                     Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().glassBox(style, RoundedCornerShape(max(8, style.spec.glass.radius - 8).dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text(game.title, style = titleStyle(style, 15), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val meta = listOfNotNull(label, if (played > 0) "Played ${formatPlaytime(played)}" else null).joinToString(" · ")
+                    // "Last played · Played 3 h" says it twice: with a playtime the label drops.
+                    val meta = listOfNotNull(label.takeIf { played <= 0 || it != "Last played" }, if (played > 0) "Played ${formatPlaytime(played)}" else null).joinToString(" · ")
                     if (meta.isNotEmpty()) Text(meta, style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
                 }
             } else if (label != null) {
                 Chip(label, icon, Modifier.align(Alignment.TopStart).padding(7.dp))
             }
         }
-        SystemRing(color, shape)
+        if (ring) SystemRing(color, shape)
     }
 }
 

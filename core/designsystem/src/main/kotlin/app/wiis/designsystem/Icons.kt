@@ -72,7 +72,8 @@ fun ConsoleIcon(systemId: String, size: Dp, color: Color, modifier: Modifier = M
                 ConsoleShape.Cube -> { rect(4.5f, 4.5f, 15f, 15f, 3f); circle(12f, 12f, 3.6f) }
                 ConsoleShape.Slim -> { rect(8f, 2f, 8f, 20f, 2f); line(10f, 6f, 14f, 6f); circle(12f, 17.5f, 1.2f) }
                 ConsoleShape.Lid -> { rect(3f, 7f, 18f, 12f, 2f); circle(10f, 13f, 3.6f); line(15.5f, 11f, 18f, 11f); line(15.5f, 14f, 18f, 14f) }
-                ConsoleShape.Stack -> { rect(7f, 3f, 13f, 13f, 2.5f); rect(4f, 8f, 13f, 13f, 2.5f) }
+                // All games: a shelf of books (two spines and one leaning), not the Collections cards.
+                ConsoleShape.Stack -> { rect(2.5f, 4.5f, 4.5f, 15f, 1.2f); rect(8.5f, 4.5f, 4.5f, 15f, 1.2f); line(15.2f, 6.3f, 19f, 5.1f); line(19f, 5.1f, 22.3f, 17.5f); line(22.3f, 17.5f, 18.5f, 18.5f); line(18.5f, 18.5f, 15.2f, 6.3f) }
                 ConsoleShape.Pad -> { rect(2.5f, 8f, 19f, 9f, 4.5f); line(6.5f, 12.5f, 9.5f, 12.5f); line(8f, 11f, 8f, 14f); circle(15.5f, 11.6f, 0.9f); circle(17.6f, 13.6f, 0.9f) }
             }
         }
@@ -165,7 +166,7 @@ fun ConsoleGlyph(systemId: String, size: Dp, color: Color, modifier: Modifier = 
             ConsoleShape.Cube -> { rect(4f, 4f, 16f, 16f, 3.5f); circle(12f, 12f, 3.8f) }
             ConsoleShape.Slim -> { rect(8f, 2.5f, 8f, 19f, 2.2f); path("M10.5 6.5h3") }
             ConsoleShape.Lid -> { rect(3f, 6.5f, 18f, 12.5f, 2.2f); circle(12f, 12.75f, 3.6f) }
-            ConsoleShape.Stack -> { rect(3.5f, 8.5f, 12f, 12f, 2.6f); path("M8.5 8.5V5.6c0-1.2.9-2.1 2.1-2.1h7.8c1.2 0 2.1.9 2.1 2.1v7.8c0 1.2-.9 2.1-2.1 2.1h-2.9") }
+            ConsoleShape.Stack -> { rect(2.5f, 4.5f, 4.5f, 15f, 1.2f); rect(8.5f, 4.5f, 4.5f, 15f, 1.2f); path("M15.2 6.3l3.8-1.2 3.3 12.4-3.8 1z") }
             ConsoleShape.Pad -> { rect(2.5f, 8f, 19f, 9.5f, 4.75f); path("M7.5 10.75v4M5.5 12.75h4M15.5 11.5h.01M18 13.75h.01") }
         }
     }

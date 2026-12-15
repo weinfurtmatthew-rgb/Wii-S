@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -146,5 +148,28 @@ internal fun CoverMosaic(games: List<Game>, sizePx: Int, modifier: Modifier = Mo
                 }
             }
         }
+    }
+}
+
+/** The game being started, for its cards to dim (null: none). Provided by the home screen. */
+internal val LocalLaunching = compositionLocalOf<Game?> { null }
+
+/**
+ * Over a card while its game starts: the card dims and says "Launching…" (with the title on a card
+ * wide enough, [withTitle]). Nothing when this card's game isn't the one starting.
+ */
+@Composable
+internal fun BoxScope.LaunchVeil(game: Game, withTitle: Boolean = false) {
+    val launching = LocalLaunching.current
+    if (launching?.uri != game.uri) return
+    val style = LocalWiis.current
+    Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+        Text(
+            if (withTitle) "Launching ${game.title}…" else "Launching…",
+            style = style.label.copy(color = Color.White, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp),
+        )
     }
 }

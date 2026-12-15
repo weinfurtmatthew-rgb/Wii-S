@@ -22,7 +22,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -126,7 +132,7 @@ fun CompanionPager(
     val tabs = style.spec.companion.pageStyle != "dots" && pages.size > 1
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (tabs || showClock) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (tabs) PageTabs(pages, pagerState, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                 if (showClock) ClockText(style.clock.copy(color = style.text))
             }
@@ -201,6 +207,8 @@ fun SystemDetailsPage(id: String, name: String, games: Int, played: Int, emulato
                 .fillMaxHeight()
                 .width(200.dp)
                 .glassBox(style, RoundedCornerShape(style.spec.shape.cardRadius.dp))
+                // The colour wash stays inside the card's rounded corners.
+                .clip(RoundedCornerShape(style.spec.shape.cardRadius.dp))
                 .drawBehind { drawRect(Brush.linearGradient(listOf(color.copy(alpha = 0.18f), color.copy(alpha = 0.05f)))) },
             contentAlignment = Alignment.Center,
         ) {
@@ -603,7 +611,7 @@ fun AchievementsPage(
 ) {
     when (result) {
         null -> EmptyPage("Loading achievements…", "")
-        RaResult.NotSetUp -> EmptyPage("Connect RetroAchievements", "Add your RetroAchievements username and Web API key on the top screen.", "Set up", onSetUp)
+        RaResult.NotSetUp -> EmptyPage("Connect RetroAchievements", "Add your RetroAchievements username and Web API key on the top screen.", "Set up", onSetUp, note = "Opens on the top screen")
         RaResult.Unsupported -> EmptyPage("No RetroAchievements here", "RetroAchievements has no sets for this system.")
         is RaResult.NoMatch -> EmptyPage(
             "No achievement set found",
@@ -653,6 +661,8 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
                             }
                         }
                     }
+                    // What the three counts are.
+                    Text("Unlocked of total, by rarity", style = TextStyle(fontFamily = style.fonts.body, fontSize = 10.5.sp, color = style.glassTextMuted), maxLines = 1)
                 }
                 if (!c.achievementsRing) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -662,7 +672,8 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
                 }
             }
             FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("locked", "Locked", PageIcon.Lock), Triple("unlocked", "Unlocked", PageIcon.Check)), filter) { filter = it }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val listState = rememberLazyListState()
+            LazyColumn(Modifier.weight(1f).bottomFade(listState), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(shown, key = { it.id }) { a -> AchievementRow(a, players) }
             }
         },
@@ -726,7 +737,8 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
                 }
             }
             FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("progress", "In progress", PageIcon.Trend), Triple("finished", "Finished", PageIcon.Check)), filter) { filter = it }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val listState = rememberLazyListState()
+            LazyColumn(Modifier.weight(1f).bottomFade(listState), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(shown, key = { it.gameId }) { g ->
                     Row(
                         Modifier.fillMaxWidth().glassBox(style, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
@@ -800,7 +812,7 @@ private fun HeaderCard(art: @Composable () -> Unit, title: String, line: @Compos
     val style = LocalWiis.current
     Row(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         art()
-        Column(Modifier.weight(1f).height(96.dp), verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)) {
+        Column(Modifier.weight(1f).heightIn(min = 96.dp), verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
             Text(title, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 19.5.sp, color = style.glassText), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(
                 Modifier.clip(CircleShape).background(style.glassText.copy(alpha = 0.07f)).border(1.dp, style.glassText.copy(alpha = 0.1f), CircleShape).padding(start = 6.dp, end = 9.dp, top = 2.dp, bottom = 2.dp),
@@ -902,8 +914,22 @@ private fun raDateTime(text: String, style: WiisStyle): String? = raInstant(text
 
 // ---- Shared pieces ------------------------------------------------------------------------------
 
+/** Fades the last 28 dp of a list out while more is below it, as Settings does: a cut-off row reads as "scrolls". */
+private fun Modifier.bottomFade(state: LazyListState, fade: Dp = 28.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        if (state.canScrollForward) {
+            val h = fade.toPx().coerceAtMost(size.height)
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
+
 @Composable
-fun EmptyPage(title: String, text: String, action: String? = null, onAction: () -> Unit = {}) {
+fun EmptyPage(title: String, text: String, action: String? = null, onAction: () -> Unit = {}, note: String? = null) {
     val style = LocalWiis.current
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
         Text(title, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = style.text), textAlign = TextAlign.Center)
@@ -916,6 +942,7 @@ fun EmptyPage(title: String, text: String, action: String? = null, onAction: () 
             ) {
                 Text(action, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = style.tabActiveText))
             }
+            if (note != null) Text(note, style = style.label, textAlign = TextAlign.Center)
         }
     }
 }

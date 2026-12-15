@@ -109,6 +109,8 @@ data class HomeUiState(
     val htmlWidgets: List<HtmlWidgetEntry> = emptyList(),
     val widgetsFolderSet: Boolean = false,
     val androidWidgets: List<AndroidWidgetChoice> = emptyList(),
+    /** The game being started: its card is dimmed with "Launching…" and a second A does nothing. */
+    val launching: Game? = null,
 )
 
 /** Unidirectional: the screen calls intents (functions); state flows back as one immutable value. */
@@ -635,15 +637,21 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         launchGame(game)
     }
 
-    private var launching = false
+    private var launchClear: kotlinx.coroutines.Job? = null
 
     fun launchGame(game: Game, choice: EmulatorChoice? = null) {
         local.update { it.copy(picker = null) }
-        if (launching) return
-        launching = true
+        // One launch at a time: a second A while one is starting does nothing.
+        if (local.value.launching != null) return
+        local.update { it.copy(launching = game) }
+        // Whatever happens, the card is not dimmed for ever.
+        launchClear?.cancel()
+        launchClear = viewModelScope.launch { delay(LAUNCH_FEEDBACK_MS); local.update { it.copy(launching = null) } }
         viewModelScope.launch {
             // Off the main thread: some emulators read the ROM file's first line while the launch is built.
-            val r = try { withContext(Dispatchers.IO) { graph.launcher.launch(game, choice) } } finally { launching = false }
+            val r = withContext(Dispatchers.IO) { graph.launcher.launch(game, choice) }
+            // A launch that failed frees the card at once; one that worked keeps it dimmed while the emulator opens.
+            if (r !is LaunchResult.Launched) { launchClear?.cancel(); local.update { it.copy(launching = null) } }
             onLaunchResult(game, r)
         }
     }
@@ -662,6 +670,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun openPicker(game: Game) {
+        if (local.value.launching != null) return
         val options = graph.launcher.choicesFor(game.systemId).mapNotNull { c ->
             val def = graph.registry.emulator(c.emulator) ?: return@mapNotNull null
             val label = c.vars["core"]?.let { "${def.name} · $it" } ?: def.name
@@ -678,6 +687,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
      * the library in the background if the last scan is stale.
      */
     fun onReturnedHome() {
+        launchClear?.cancel()
+        local.update { it.copy(launching = null) }
         val ended = graph.shared.endSession()
         if (ended != null) {
             val now = System.currentTimeMillis()
@@ -724,6 +735,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun token() = SystemClock.uptimeMillis()
 
     companion object {
+        /** How long a launched game's card stays dimmed if the emulator never takes the screen. */
+        const val LAUNCH_FEEDBACK_MS = 4_000L
         const val KEY_ROOT = "rom_root"
         const val RECENT_ID = "recent"
         private const val STALE_SCAN_MS = 10 * 60_000L

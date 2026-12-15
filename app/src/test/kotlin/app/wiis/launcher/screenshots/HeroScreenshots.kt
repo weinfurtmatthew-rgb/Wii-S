@@ -165,7 +165,7 @@ class HeroScreenshots {
         compose.onRoot().captureRoboImage(File(outDir, "top-21-add-to-collection.png").path)
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonB) }
         settle()
-        check(where(live) == "Star Courier @ 28,68") { "focus after closing: ${where(live)}" }
+        check(where(live) == "Star Courier @ 28,78") { "focus after closing: ${where(live)}" }
         live.selectSection(Section.Collections)
         live.state = live.state.copy(heroFocus = HeroFocus(HomeViewModel.colKey("s:t:paper"), 77L))
         settle()

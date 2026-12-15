@@ -127,6 +127,8 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
                 // Global buttons work from anywhere on the top screen.
                 .onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    // A held shoulder button or Select repeats: only the first press counts.
+                    if (e.nativeKeyEvent.repeatCount > 0 && !inSettings && (e.key == Key.ButtonL1 || e.key == Key.ButtonR1 || e.key == Key.ButtonSelect)) return@onPreviewKeyEvent true
                     when (e.key) {
                         // Inside a Settings card, L1/R1 are Settings' own (previous and next card).
                         Key.ButtonL1, Key.ButtonR1 -> if (inSettings && state.settings?.card != null) false else {
