@@ -141,6 +141,39 @@ class SettingsFeelBreakerTest {
         compose.onNodeWithText("All settings").assertExists()
     }
 
+    /** With Settings open over Home, no arrow key may put focus on a Home element hidden under it. */
+    @Test fun arrowsNeverLeakFocusToHomeUnderSettings() {
+        home(MotionLevel.Normal)
+        pressRoot(Key.ButtonStart)
+        advance(800)
+        val settingsTexts = listOf("My Thor", "Wii-S", "Accounts & help")
+        val leaks = mutableListOf<String>()
+        for (k in listOf(Key.DirectionRight, Key.DirectionLeft, Key.DirectionUp, Key.DirectionDown)) {
+            repeat(5) {
+                press(k)
+                val n = compose.onAllNodes(isFocused()).fetchSemanticsNodes()
+                val text = n.joinToString { node -> node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString { it.text } ?: "" }
+                if (n.size != 1 || settingsTexts.none { text.contains(it) }) leaks += "$k: ${n.size} focused, text='$text'"
+            }
+        }
+        check(leaks.isEmpty()) { leaks.joinToString("\n") }
+    }
+
+    private fun bAfterStart(gap: Int) {
+        home(MotionLevel.Normal)
+        pressRoot(Key.ButtonStart)
+        if (gap > 0) advance(gap)
+        pressRoot(Key.ButtonB)
+        advance(1_000)
+        check(route() == null) { "B $gap ms after Start did nothing: ${route()}" }
+    }
+
+    /** B in the first frames of the opening (Settings has not taken focus yet) still closes it. */
+    @Test fun bRightAfterStartCloses() = bAfterStart(0)
+    @Test fun bOneFrameAfterStartCloses() = bAfterStart(16)
+    @Test fun bTwoFramesAfterStartCloses() = bAfterStart(32)
+    @Test fun bFourFramesAfterStartCloses() = bAfterStart(64)
+
     /** Control for the test above: the same hold of Start, without "All settings" before it, deflates (this passes today). */
     @OptIn(ExperimentalTestApi::class)
     @Test fun controlQuickPanelDeflatesFromHoldStart() {
@@ -197,6 +230,52 @@ class SettingsFeelBreakerTest {
         advance(100)
         check(route() == null) { "B: ${route()}" }
         compose.onNodeWithText("My Thor").assertDoesNotExist()
+    }
+
+    private fun showScreen(fontScale: Float, route: SettingsRoute, bottom: Boolean = false) {
+        graph.setAppearance("light")
+        graph.shared.openSettings(route)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val inputMode = LocalInputModeManager.current
+            var ready by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
+            if (ready) {
+                val spec by graph.themes.spec.collectAsState()
+                val d = androidx.compose.ui.platform.LocalDensity.current
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale)) {
+                    WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                        CompositionLocalProvider(LocalSystemControls provides PreviewSystemControls(), LocalSettingsMotion provides MotionLevel.Off) {
+                            val r by graph.shared.settings.collectAsState()
+                            r?.let { if (bottom) app.wiis.launcher.settings.SettingsBottom(it) else SettingsScreen(it, onClose = {}, onPickRomFolder = {}) }
+                        }
+                    }
+                }
+            }
+        }
+        advance(1_500)
+    }
+
+    private fun overflowed(text: String): Boolean {
+        val node = compose.onAllNodesWithText(text).fetchSemanticsNodes().first()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        return results.first().hasVisualOverflow
+    }
+
+    /** With Android's largest font (2x) a landing card's title is still whole: "Accounts & help" is cut to "Accounts &" at the moment. */
+    @Test fun landingCardTitleIsWholeAtLargestFont() {
+        showScreen(2f, SettingsRoute())
+        check(!overflowed("Accounts & help")) { "the card title is cut at font scale 2" }
+    }
+
+    /** The bottom card at the largest font keeps its title whole and its hints above the buttons. */
+    @Test fun bottomCardAtLargestFontStaysInside() {
+        showScreen(2f, SettingsRoute("help", "ra"), bottom = true)
+        check(!overflowed("Accounts & help")) { "the bottom card's title is cut at font scale 2" }
+        val hintBottom = compose.onNodeWithText("Back").fetchSemanticsNode().boundsInRoot.bottom
+        val button = compose.onNodeWithText("‹ Back").fetchSemanticsNode().boundsInRoot
+        check(hintBottom <= button.top) { "the hint row ($hintBottom) runs into the Back button (${button.top})" }
     }
 
     /** A very long network name must show whole (it may wrap, it may not be cut with "…"). */
