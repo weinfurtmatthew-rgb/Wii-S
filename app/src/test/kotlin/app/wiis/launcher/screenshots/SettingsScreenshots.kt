@@ -195,6 +195,10 @@ class SettingsScreenshots {
     @Test fun report() { open(SettingsRoute("help", "report", page = "report")); shot("settings-28-report") }
 
     @Test fun choicePopup() { open(SettingsRoute("wiis", "theme", popup = SettingsPopup.Choice("theme.appearance", "theme"))); shot("settings-30-choice-cards") }
+    @Test fun choicePopupDark() { open(SettingsRoute("wiis", "theme", popup = SettingsPopup.Choice("theme.appearance", "theme")), dark = true); shot("settings-30-choice-cards-dark") }
+    @Test fun choiceMotion() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "normal"))); shot("settings-33-choice-motion") }
+    @Test fun choiceMotionDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "calm")), dark = true); shot("settings-33-choice-motion-dark") }
+    @Test fun choiceIcons() { open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons") }
     @Test fun choiceList() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("settings-31-choice-list") }
     @Test fun confirmPopup() { open(SettingsRoute("thor", "storage", popup = SettingsPopup.Confirm("storage.clearArt"))); shot("settings-32-confirm") }
 

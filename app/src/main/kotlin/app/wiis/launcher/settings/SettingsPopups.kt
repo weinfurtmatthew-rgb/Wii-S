@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,18 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import app.wiis.designsystem.ColorTokens
+import app.wiis.designsystem.toColorOr
+import app.wiis.launcher.settings.rows.ChoicePreview
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -83,8 +96,9 @@ private fun RequestFocusAfterFrame(requester: FocusRequester) {
 }
 
 /**
- * Pick one: up to four options as big cards side by side (icon, title, one grey line; the current
- * one marked, the others at 75% until focused), more as a list with a check mark.
+ * Pick one: up to four options as big cards side by side (a picture or a large icon in the middle,
+ * the title and one grey line under it; the current one marked, the others at 75% until focused),
+ * more as a list with a check mark.
  */
 @Composable
 private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
@@ -116,19 +130,21 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
                                 .onFocusChanged { focused = it.isFocused }
                                 .alpha(if (focused) 1f else 0.75f),
                         ) {
-                            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                    TileIcon(o.icon ?: "settings", 30.dp, style.glassText)
-                                    Spacer(Modifier.weight(1f))
-                                    if (current) {
-                                        Box(Modifier.size(22.dp).background(style.glassText, CircleShape), contentAlignment = Alignment.Center) {
-                                            Text("✓", style = strong(12).copy(color = style.glassFill.copy(alpha = 1f)))
-                                        }
+                            Box(Modifier.fillMaxSize().padding(12.dp)) {
+                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    // A picture of what the option does (Appearance, Motion), else its icon, centred and large.
+                                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                        if (o.preview != null) ChoicePreviewArt(o.preview, Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT))
+                                        else TileIcon(o.icon ?: "settings", 40.dp, style.glassText)
+                                    }
+                                    Text(o.title, style = strong(15), maxLines = 2, textAlign = TextAlign.Center)
+                                    if (o.line.isNotEmpty()) Text(o.line, style = muted(12), minLines = 2, maxLines = 2, textAlign = TextAlign.Center)
+                                }
+                                if (current) {
+                                    Box(Modifier.align(Alignment.TopEnd).size(22.dp).background(style.glassText, CircleShape), contentAlignment = Alignment.Center) {
+                                        Text("✓", style = strong(12).copy(color = style.glassFill.copy(alpha = 1f)))
                                     }
                                 }
-                                Spacer(Modifier.weight(1f))
-                                Text(o.title, style = strong(15), maxLines = 2)
-                                if (o.line.isNotEmpty()) Text(o.line, style = muted(12), maxLines = 2)
                             }
                         }
                     }
@@ -220,6 +236,70 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().height(18.dp),
             )
+        }
+    }
+}
+
+private val PREVIEW_WIDTH = 76.dp
+private val PREVIEW_HEIGHT = 50.dp
+
+/**
+ * What an option looks like, small: the app in light, in dark, or split in half (the theme or
+ * Android decides); and what Motion does, drawn as still frames: Off is the end state only, Calm the
+ * same panel at three strengths of fade, Normal a pill growing into a panel out of the top right corner.
+ */
+@Composable
+private fun ChoicePreviewArt(preview: ChoicePreview, modifier: Modifier) {
+    val style = LocalWiis.current
+    val spec by LocalSettingsHost.current.graph.themes.spec.collectAsStateWithLifecycle()
+    val light = spec.resolve(false).colors
+    val dark = spec.resolve(true).colors
+    val ink = style.glassText
+    Canvas(modifier) {
+        val radius = CornerRadius(8.dp.toPx())
+        val w = size.width
+        val h = size.height
+        fun swatch(c: ColorTokens, from: Float, to: Float) = clipRect(from, 0f, to, h) {
+            drawRect(c.background.toColorOr(Color.White))
+            val text = c.text.toColorOr(Color.Black)
+            val tile = c.tile.toColorOr(Color.LightGray)
+            // A tiny Home: the wordmark, the status pill and two tiles.
+            drawRoundRect(text, Offset(7.dp.toPx(), 7.dp.toPx()), Size(18.dp.toPx(), 4.dp.toPx()), CornerRadius(2.dp.toPx()))
+            drawRoundRect(c.surface.toColorOr(Color.White), Offset(w - 27.dp.toPx(), 5.dp.toPx()), Size(20.dp.toPx(), 8.dp.toPx()), CornerRadius(4.dp.toPx()))
+            drawRoundRect(tile, Offset(7.dp.toPx(), 20.dp.toPx()), Size(27.dp.toPx(), 23.dp.toPx()), CornerRadius(4.dp.toPx()))
+            drawRoundRect(tile, Offset(40.dp.toPx(), 20.dp.toPx()), Size(29.dp.toPx(), 23.dp.toPx()), CornerRadius(4.dp.toPx()))
+        }
+        when (preview) {
+            ChoicePreview.Light, ChoicePreview.Dark, ChoicePreview.LightAndDark -> {
+                clipPath(Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, radius)) }) {
+                    when (preview) {
+                        ChoicePreview.Light -> swatch(light, 0f, w)
+                        ChoicePreview.Dark -> swatch(dark, 0f, w)
+                        else -> { swatch(light, 0f, w / 2f); swatch(dark, w / 2f, w) }
+                    }
+                }
+                drawRoundRect(ink.copy(alpha = 0.25f), size = size, cornerRadius = radius, style = Stroke(1.dp.toPx()))
+            }
+            // Off: nothing moves, only the end state.
+            ChoicePreview.MotionOff -> drawRoundRect(ink, Offset(8.dp.toPx(), 6.dp.toPx()), Size(w - 16.dp.toPx(), h - 12.dp.toPx()), radius, style = Stroke(2.dp.toPx()))
+            // Calm: the same panel fading in, three steps.
+            ChoicePreview.MotionCalm -> {
+                val pw = (w - 2 * 4.dp.toPx() - 2 * 6.dp.toPx()) / 3f
+                for (i in 0 until 3) {
+                    drawRoundRect(ink.copy(alpha = 0.18f + 0.41f * i), Offset(4.dp.toPx() + i * (pw + 6.dp.toPx()), 6.dp.toPx()), Size(pw, h - 12.dp.toPx()), CornerRadius(5.dp.toPx()))
+                }
+            }
+            // Normal: a pill at the top right growing into a panel (the corner stays put).
+            ChoicePreview.MotionNormal -> {
+                val right = w - 4.dp.toPx()
+                val top = 4.dp.toPx()
+                listOf(0.3f to 0.18f, 0.62f to 0.4f, 1f to 1f).forEachIndexed { i, (grow, alpha) ->
+                    val rw = 18.dp.toPx() + (w - 8.dp.toPx() - 18.dp.toPx()) * grow
+                    val rh = 8.dp.toPx() + (h - 8.dp.toPx() - 8.dp.toPx()) * grow
+                    val r = CornerRadius((rh / 2f).coerceAtMost(if (i == 2) 8.dp.toPx() else rh / 2f))
+                    drawRoundRect(ink.copy(alpha = alpha), Offset(right - rw, top), Size(rw, rh), r, style = Stroke(if (i == 2) 2.dp.toPx() else 1.5.dp.toPx()))
+                }
+            }
         }
     }
 }

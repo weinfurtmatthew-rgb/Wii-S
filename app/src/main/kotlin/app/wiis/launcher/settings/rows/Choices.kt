@@ -10,8 +10,18 @@ import app.wiis.launcher.theme.MotionLevel
 import app.wiis.system.controls.AndroidScreen
 import app.wiis.system.controls.BtKind
 
-/** One option of a choice: [short] is its chip label on the bottom screen. */
-data class ChoiceOption(val id: String, val title: String, val line: String = "", val icon: String? = null, val short: String = title)
+/** A small picture of what an option does, drawn on its card instead of an icon (the popup draws them). */
+enum class ChoicePreview { Light, Dark, LightAndDark, MotionOff, MotionCalm, MotionNormal }
+
+/** One option of a choice: [short] is its chip label on the bottom screen; [preview] replaces the icon on the top screen's cards. */
+data class ChoiceOption(
+    val id: String,
+    val title: String,
+    val line: String = "",
+    val icon: String? = null,
+    val short: String = title,
+    val preview: ChoicePreview? = null,
+)
 
 /** A choice popup's contents: its title, options, the current one, and what picking does. */
 class Choice(val title: String, val options: List<ChoiceOption>, val current: String?, val pick: (String) -> Unit)
@@ -30,10 +40,10 @@ fun rememberChoice(id: String): Choice? {
             Choice(
                 "Appearance",
                 listOf(
-                    ChoiceOption("theme", "As the theme says", "${theme.name}: $says", "palette", short = "Theme"),
-                    ChoiceOption("system", "Follow Android", "Now $android", "settings", short = "Android"),
-                    ChoiceOption("light", "Light", "Always light", "sun"),
-                    ChoiceOption("dark", "Dark", "Always dark", "moon"),
+                    ChoiceOption("theme", "As the theme says", "${theme.name}: $says", "palette", short = "Theme", preview = ChoicePreview.LightAndDark),
+                    ChoiceOption("system", "Follow Android", "Now $android", "settings", short = "Android", preview = ChoicePreview.LightAndDark),
+                    ChoiceOption("light", "Light", "Always light", "sun", preview = ChoicePreview.Light),
+                    ChoiceOption("dark", "Dark", "Always dark", "moon", preview = ChoicePreview.Dark),
                 ),
                 appearance,
             ) { graph.setAppearance(it) }
@@ -56,9 +66,9 @@ fun rememberChoice(id: String): Choice? {
             Choice(
                 "Motion",
                 listOf(
-                    ChoiceOption("off", "Off", "No animation, everything is instant", "moon"),
-                    ChoiceOption("calm", "Calm", "A short, soft fade", "clock"),
-                    ChoiceOption("normal", "Normal", "Panels fold out and pages flip", "play"),
+                    ChoiceOption("off", "Off", "No animation, everything is instant", "moon", preview = ChoicePreview.MotionOff),
+                    ChoiceOption("calm", "Calm", "A short, soft fade", "clock", preview = ChoicePreview.MotionCalm),
+                    ChoiceOption("normal", "Normal", "Grows out of the status pill, pages slide", "play", preview = ChoicePreview.MotionNormal),
                 ),
                 level.id,
             ) { v -> graph.themes.setLook { it.copy(motion = MotionLevel.of(v)) } }
