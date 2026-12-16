@@ -102,4 +102,16 @@ class BreakerArtTest {
         assertNotNull("the art is found under the new key", bitmap)
         assertTrue("the art file is on disk and the index must still say so", repo.hasArt(game(1, "treeC")))
     }
+
+    /** F4 says a cut-off download is not kept; only the header is looked at, so a PNG or JPEG cut off after it is. */
+    @Test fun `a picture cut off half way is not accepted as box art`() {
+        val rnd = java.util.Random(5)
+        val bmp = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888).apply { for (x in 0 until 120) for (y in 0 until 120) setPixel(x, y, rnd.nextInt() or 0xFF000000.toInt()) }
+        for (format in listOf(Bitmap.CompressFormat.PNG, Bitmap.CompressFormat.JPEG)) {
+            val full = ByteArrayOutputStream().also { bmp.compress(format, 90, it) }.toByteArray()
+            val cut = full.copyOf(full.size / 2)
+            assertTrue("the whole $format is accepted", app.wiis.emulator.art.looksLikeImage(full))
+            assertTrue("half of a $format (${cut.size} of ${full.size} bytes) was accepted and would be saved as art", !app.wiis.emulator.art.looksLikeImage(cut))
+        }
+    }
 }
