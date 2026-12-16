@@ -319,7 +319,7 @@ fun RevealHost(
                     .graphicsLayer {
                         val v = t.value.coerceIn(0f, 1f)
                         when (drawn) {
-                            MotionLevel.Off -> Unit
+                            MotionLevel.Off -> alpha = if (open || t.value > 0f) 1f else 0f
                             MotionLevel.Calm -> alpha = ((v - CALM_SPLIT) / (1f - CALM_SPLIT)).coerceIn(0f, 1f)
                             MotionLevel.Normal -> {
                                 clip = true

@@ -184,8 +184,8 @@ class SettingsRevealLevelLatchTest {
         check(isBlue(px(shot(), 0))) { "Off after a Calm motion did not snap the next open: ${px(shot(), 0)}" }
     }
 
-    /** The level changes during a motion and the motion turns round at once: the new level is used for the reversal. */
-    @Test fun reversalAfterLevelChangeUsesTheNewLevel() {
+    /** The level changes to Off during a motion and the motion turns round at once: Off is used for the reversal. */
+    @Test fun reversalAfterChangeToOffUsesOff() {
         setup(MotionLevel.Normal)
         open = true
         advance(16 * 5)
