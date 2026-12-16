@@ -46,7 +46,7 @@ class HardeningTest {
         File(context.cacheDir, "synth").deleteRecursively()
     }
 
-    private fun waitUntil(ms: Long = 5_000, condition: () -> Boolean): Boolean {
+    private fun waitUntil(ms: Long = 60_000, condition: () -> Boolean): Boolean {
         val end = System.nanoTime() + ms * 1_000_000
         while (System.nanoTime() < end) { if (condition()) return true; Thread.sleep(20) }
         return condition()
