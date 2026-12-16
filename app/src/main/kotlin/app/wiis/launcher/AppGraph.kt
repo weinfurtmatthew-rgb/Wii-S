@@ -90,7 +90,7 @@ val Context.graph: AppGraph get() = (applicationContext as WiisApplication).grap
  * build time and APK size for a dozen singletons; revisit if the graph grows past that.
  */
 class AppGraph(val context: Application) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BackgroundErrors.handler)
 
     val registry: EmulatorRegistry by lazy {
         EmulatorRegistry.parse(context.assets.open("emulators.json").bufferedReader().use { it.readText() })
@@ -121,10 +121,15 @@ class AppGraph(val context: Application) {
     fun startThemeServices() {
         scope.launch {
             themes.spec.collect { spec ->
-                fonts.ensure(spec.type)
-                sounds.apply(spec.sounds)
+                // One failure (a full disk, a bad sound) must not end the collection for good.
+                guarded { fonts.ensure(spec.type) }
+                guarded { sounds.apply(spec.sounds) }
             }
         }
+    }
+
+    private inline fun guarded(block: () -> Unit) {
+        try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { BackgroundErrors.report(e) }
     }
 
     // ---- Play sessions, RetroAchievements, web images ----

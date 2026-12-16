@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import app.wiis.emulator.ra.RaCredentials
 import app.wiis.launcher.AppGraph
+import app.wiis.launcher.SaveFailedException
 import app.wiis.launcher.graph
 import app.wiis.launcher.settings.rows.EVENT_LABELS
 import app.wiis.system.controls.AndroidScreen
@@ -135,10 +136,10 @@ class SettingsRunner internal constructor(
         pendingFile = null
         uri ?: return
         if (what == "theme") {
-            say("theme", graph.themes.import(uri).fold({ "Applied \"${it.name}\"." }, { "That file isn't a Wii-S theme: ${it.message}" }))
+            say("theme", graph.themes.import(uri).fold({ "Applied \"${it.name}\"." }, { if (it is SaveFailedException) it.message.orEmpty() else "That file isn't a Wii-S theme: ${it.message}" }))
         } else {
             val event = what.removePrefix("sound:")
-            say("sounds", graph.sounds.importCustom(event, uri).fold({ "\"$it\" now plays for ${EVENT_LABELS[event] ?: event}." }, { "Couldn't use that file: ${it.message}" }))
+            say("sounds", graph.sounds.importCustom(event, uri).fold({ "\"$it\" now plays for ${EVENT_LABELS[event] ?: event}." }, { if (it is SaveFailedException) it.message.orEmpty() else "Couldn't use that file: ${it.message}" }))
         }
     }
 

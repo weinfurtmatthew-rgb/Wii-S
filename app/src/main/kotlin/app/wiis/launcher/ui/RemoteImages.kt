@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import app.wiis.emulator.art.readCapped
+import app.wiis.emulator.art.sniffImage
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -24,12 +25,22 @@ class RemoteImages(private val dir: File) {
             dir.mkdirs()
             val file = File(dir, sha1(url))
             if (!file.exists()) {
-                val bytes = runCatching { fetch(url) }.getOrNull() ?: return@withContext null
+                // Only a picture is kept: a Wi-Fi sign-in page would otherwise be the badge for good.
+                val bytes = runCatching { fetch(url) }.getOrNull()?.takeIf { sniffImage(it) != null } ?: return@withContext null
                 val tmp = File(dir, file.name + ".tmp")
-                tmp.writeBytes(bytes)
-                if (!tmp.renameTo(file)) { tmp.delete(); return@withContext null }
+                try {
+                    tmp.writeBytes(bytes)
+                    if (!tmp.renameTo(file)) return@withContext null
+                } catch (e: java.io.IOException) {
+                    return@withContext null
+                } finally {
+                    tmp.delete()
+                }
             }
-            decode(file, sizePx)?.also { memory.put(key, it) }
+            val bitmap = decode(file, sizePx)
+            // A cached file that no longer decodes is dropped, so the next look fetches it again.
+            if (bitmap == null) file.delete() else memory.put(key, bitmap)
+            bitmap
         }
     }
 

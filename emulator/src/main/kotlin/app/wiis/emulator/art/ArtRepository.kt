@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -33,6 +34,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What asking every provider about one game came to. */
 sealed interface ArtLookup {
@@ -49,12 +51,18 @@ internal suspend fun lookupArt(
     game: Game,
     system: SystemDef?,
     onError: (ArtProvider, Exception) -> Unit = { _, _ -> },
+    accept: (ByteArray) -> Boolean = { true },
 ): ArtLookup {
     var failed = false
     for (provider in providers) {
         try {
             val bytes = provider.find(game, system)
-            if (bytes != null && bytes.isNotEmpty()) return ArtLookup.Hit(provider.id, bytes)
+            if (bytes != null && bytes.isNotEmpty()) {
+                if (accept(bytes)) return ArtLookup.Hit(provider.id, bytes)
+                // A Wi-Fi sign-in page or a cut-off download: a failure of this source, so the next one is still asked.
+                failed = true
+                onError(provider, java.io.IOException(NOT_A_PICTURE))
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -65,14 +73,22 @@ internal suspend fun lookupArt(
     return if (failed) ArtLookup.Failed else ArtLookup.None
 }
 
+internal const val NOT_A_PICTURE = "didn't send a picture (a Wi-Fi sign-in page?)"
+internal const val ART_SAVE_FAILED = "Couldn't save art. The storage may be full."
+
 /** Writes [bytes] to a .tmp file beside [target], then renames it over, so a crash never leaves half a file. */
 fun writeAtomically(target: File, bytes: ByteArray) {
     target.parentFile?.mkdirs()
     val tmp = File(target.parentFile, target.name + ".tmp")
-    tmp.writeBytes(bytes)
-    if (!tmp.renameTo(target)) {
-        target.delete()
-        if (!tmp.renameTo(target)) { tmp.delete(); throw java.io.IOException("Couldn't save ${target.name}") }
+    try {
+        tmp.writeBytes(bytes)
+        if (!tmp.renameTo(target)) {
+            target.delete()
+            if (!tmp.renameTo(target)) throw java.io.IOException("Couldn't save ${target.name}")
+        }
+    } catch (e: Throwable) {
+        tmp.delete()
+        throw e
     }
 }
 
@@ -93,6 +109,30 @@ fun java.io.InputStream.readCapped(declaredLength: Long = -1, limit: Int = MAX_D
         out.write(buf, 0, n)
     }
     return out.toByteArray()
+}
+
+/** More bytes than allowed came in. */
+class TooBigException(message: String = "Too big to download") : java.io.IOException(message)
+
+/** Wraps [out] so a failed write throws what [make] builds (a full disk, told apart from a read that failed). */
+class SaveGuard(private val out: java.io.OutputStream, private val make: () -> java.io.IOException) : java.io.OutputStream() {
+    override fun write(b: Int) = try { out.write(b) } catch (e: java.io.IOException) { throw make() }
+    override fun write(b: ByteArray, off: Int, len: Int) = try { out.write(b, off, len) } catch (e: java.io.IOException) { throw make() }
+    override fun flush() = try { out.flush() } catch (e: java.io.IOException) { throw make() }
+}
+
+/** Copies [input] to [out], reading at most [limit] + 1 bytes: more than [limit] throws [TooBigException]. Returns the bytes copied. */
+fun copyCapped(input: java.io.InputStream, out: java.io.OutputStream, limit: Long): Long {
+    val buf = ByteArray(16 * 1024)
+    var total = 0L
+    while (true) {
+        val n = input.read(buf, 0, minOf(buf.size.toLong(), limit + 1 - total).toInt().coerceAtLeast(1))
+        if (n < 0) break
+        total += n
+        if (total > limit) throw TooBigException()
+        out.write(buf, 0, n)
+    }
+    return total
 }
 
 /** One place box art can come from. Returns image bytes, or null when it has nothing for this game. */
@@ -152,8 +192,11 @@ class ArtRepository(
     // Guarded by this: who is running a prefetch, the newest list asked for meanwhile, and which
     // clearAll the running pass belongs to.
     private var runToken: Any? = null
-    private var pending: List<Game>? = null
+    private var pending: Pending? = null
     @Volatile private var generation = 0
+
+    /** What was asked for while a run was going: the games, whether to ignore remembered misses, and the sources. */
+    private class Pending(val games: List<Game>, val force: Boolean)
 
     fun hasArt(game: Game): Boolean = index.found.containsKey(game.uri)
 
@@ -164,7 +207,9 @@ class ArtRepository(
         val file = fileFor(game)
         if (!file.exists()) return null
         return withContext(Dispatchers.IO) {
-            decodeSampled(file, targetPx)?.also { memory.put(key, it) }
+            val bitmap = decodeSampled(file, targetPx)
+            if (bitmap == null) forget(game) else memory.put(key, bitmap)
+            bitmap
         }
     }
 
@@ -176,7 +221,7 @@ class ArtRepository(
         if (providers.isEmpty()) return
         val token = Any()
         synchronized(this) {
-            if (runToken != null) { pending = games; return }
+            if (runToken != null) { pending = Pending(games, force || pending?.force == true); return }
             runToken = token
         }
         prefetchJob = scope.launch(Dispatchers.IO) {
@@ -190,16 +235,25 @@ class ArtRepository(
                     val next = synchronized(this@ArtRepository) {
                         val n = pending
                         pending = null
-                        if (n == null || n.map { it.uri }.toSet() == current.map { it.uri }.toSet() || runToken !== token) {
-                            if (runToken === token) runToken = null
+                        // Go again for a different list, a forced ask, or a source added while this pass ran.
+                        val worthIt = n != null && (n.force || n.games.map { it.uri }.toSet() != current.map { it.uri }.toSet() || providers !== active)
+                        if (!worthIt || runToken !== token) {
+                            if (runToken === token) { runToken = null; _status.value = _status.value.copy(running = false) }
                             null
                         } else n
                     }
-                    current = next ?: break
-                    forced = false
+                    if (next == null) break
+                    current = next.games
+                    forced = next.force
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _status.value = _status.value.copy(lastError = ART_SAVE_FAILED)
             } finally {
-                synchronized(this@ArtRepository) { if (runToken === token) runToken = null }
+                synchronized(this@ArtRepository) {
+                    if (runToken === token) { runToken = null; _status.value = _status.value.copy(running = false) }
+                }
             }
         }
     }
@@ -212,23 +266,31 @@ class ArtRepository(
         }
         _status.value = _status.value.copy(running = true, checked = 0, total = todo.size, lastError = null)
         val gate = Semaphore(PARALLEL)
+        // Lookups that failed one after another; a dead network or a rate limit stops the pass (L2).
+        val failedInARow = AtomicInteger()
         val jobs = todo.map { game ->
             launch {
                 gate.withPermit {
+                    if (failedInARow.get() >= GIVE_UP_AFTER) return@withPermit
                     val system = registry.system(game.systemId)
-                    val outcome = lookupArt(active, game, system) { provider, e ->
+                    val outcome = lookupArt(active, game, system, { provider, e ->
                         _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
-                    }
+                    }, ::looksLikeImage)
                     val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }
                     var landed = false
+                    var saveFailed = false
                     synchronized(this@ArtRepository) {
                         // clearAll ran meanwhile: this answer belongs to a library that was just wiped.
                         if (gen != generation) return@synchronized
                         index = when {
-                            hit != null -> {
+                            hit != null -> try {
                                 writeAtomically(fileFor(game), hit.second)
                                 landed = true
                                 index.copy(found = index.found + (game.uri to hit.first), missed = index.missed - game.uri)
+                            } catch (e: java.io.IOException) {
+                                saveFailed = true
+                                _status.value = _status.value.copy(lastError = ART_SAVE_FAILED)
+                                index
                             }
                             // A provider that failed (offline, 429, 5xx, too big) didn't say "none": try again next time.
                             outcome is ArtLookup.Failed -> index
@@ -239,6 +301,7 @@ class ArtRepository(
                         // Often enough that being killed mid-run loses little: the files are on disk, the index says so.
                         if (checked % SAVE_EVERY == 0) saveIndex()
                     }
+                    if (outcome is ArtLookup.Failed || saveFailed) failedInARow.incrementAndGet() else failedInARow.set(0)
                     if (landed) _updates.tryEmit(game.uri)
                 }
             }
@@ -246,6 +309,16 @@ class ArtRepository(
         jobs.forEach { it.join() }
         saveIndex()
         _status.value = summarize(games).copy(running = false, lastError = _status.value.lastError)
+    }
+
+    /** Drops art that can't be decoded (an old sign-in page, a cut-off file) so the next fetch replaces it. */
+    private fun forget(game: Game) {
+        synchronized(this) {
+            fileFor(game).delete()
+            index = index.copy(found = index.found - game.uri)
+            saveIndex()
+        }
+        memory.snapshot().keys.filter { it.startsWith("${game.uri}@") }.forEach { memory.remove(it) }
     }
 
     fun refreshSummary(games: List<Game>) {
@@ -290,14 +363,22 @@ class ArtRepository(
         if (indexFile.exists()) json.decodeFromString(ArtIndex.serializer(), indexFile.readText()) else ArtIndex()
     }.getOrDefault(ArtIndex())
 
+    /** A failed save keeps the index in memory; the next save tries again. */
     private fun saveIndex() {
-        synchronized(this) { writeAtomically(indexFile, json.encodeToString(ArtIndex.serializer(), index).toByteArray()) }
+        synchronized(this) {
+            try {
+                writeAtomically(indexFile, json.encodeToString(ArtIndex.serializer(), index).toByteArray())
+            } catch (e: java.io.IOException) {
+                _status.value = _status.value.copy(lastError = ART_SAVE_FAILED)
+            }
+        }
     }
 
     companion object {
         const val RETRY_MISS_MS = 7L * 24 * 60 * 60 * 1000
         private const val PARALLEL = 3
         private const val SAVE_EVERY = 25
+        private const val GIVE_UP_AFTER = 8
 
         fun sha1(text: String): String =
             MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -366,9 +447,14 @@ class LocalArtFolder(private val resolver: ContentResolver, private val treeUri:
     private data class Entry(val uri: Uri, val folders: List<String>)
 
     @Volatile private var index: Map<String, List<Entry>>? = null
+    private val building = kotlinx.coroutines.sync.Mutex()
+
+    /** The folder is walked once, however many lookups ask at the same time. */
+    private suspend fun folderIndex(): Map<String, List<Entry>> =
+        index ?: building.withLock { index ?: buildIndex().also { index = it } }
 
     override suspend fun find(game: Game, system: SystemDef?): ByteArray? {
-        val entries = (index ?: buildIndex().also { index = it })[key(game.fileName.substringBeforeLast('.'))] ?: return null
+        val entries = folderIndex()[key(game.fileName.substringBeforeLast('.'))] ?: return null
         val preferred = entries.firstOrNull { e ->
             system != null && e.folders.any { f ->
                 val n = SystemDetector.normalize(f)

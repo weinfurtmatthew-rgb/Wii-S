@@ -8,6 +8,12 @@ import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.HapticFeedbackConstants
 import android.view.View
+import app.wiis.emulator.art.SaveGuard
+import app.wiis.emulator.art.TooBigException
+import app.wiis.emulator.art.copyCapped
+import app.wiis.emulator.art.writeAtomically
+import app.wiis.launcher.SaveFailedException
+import app.wiis.launcher.BackgroundErrors
 import app.wiis.designsystem.HapticTokens
 import app.wiis.designsystem.SOUND_EVENTS
 import app.wiis.designsystem.SoundTokens
@@ -32,6 +38,8 @@ import java.io.File
 class SoundEngine(private val context: Context, private val scope: CoroutineScope) {
     private val customDir = File(context.filesDir, "sounds").apply { mkdirs() }
     private val renderDir = File(context.cacheDir, "synth").apply { mkdirs() }
+    // A pick that was cut short by the process dying leaves its copy behind.
+    init { customDir.listFiles()?.filter { it.extension == "tmp" }?.forEach { it.delete() } }
     private val prefs = context.getSharedPreferences("sounds", Context.MODE_PRIVATE)
     private val lock = Mutex()
 
@@ -88,17 +96,38 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
         pool?.play(id, volume, volume, 1, 0, 1f)
     }
 
-    /** Copies an audio file you picked into app storage and uses it for [event]. */
+    /**
+     * Copies an audio file you picked into app storage and uses it for [event]. The copy goes to a
+     * .tmp file first, so a refused or failed pick leaves the sound that was there.
+     */
     fun importCustom(event: String, uri: Uri): Result<String> = runCatching {
         require(event in SOUND_EVENTS)
         val name = displayName(uri) ?: "sound"
         val ext = name.substringAfterLast('.', "").lowercase().takeIf { it in AUDIO_EXTENSIONS } ?: "ogg"
-        customDir.listFiles()?.filter { it.nameWithoutExtension == event }?.forEach { it.delete() }
         val target = File(customDir, "$event.$ext")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { out -> input.copyTo(out) }
-        } ?: error("Couldn't open that file.")
-        require(target.length() in 1..MAX_CUSTOM_BYTES) { target.delete(); "Pick a short sound (under 5 MB)." }
+        val tmp = File(customDir, target.name + ".tmp")
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
+            val size = input.use { source ->
+                customDir.mkdirs()
+                val out = try { tmp.outputStream() } catch (e: java.io.IOException) { throw SaveFailedException(SOUND_SAVE_FAILED) }
+                out.use { copyCapped(source, SaveGuard(out) { SaveFailedException(SOUND_SAVE_FAILED) }, MAX_CUSTOM_BYTES) }
+            }
+            require(size > 0) { "Pick a short sound (under 5 MB)." }
+            try {
+                java.nio.file.Files.move(
+                    tmp.toPath(), target.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (e: java.io.IOException) {
+                throw SaveFailedException(SOUND_SAVE_FAILED)
+            }
+        } catch (e: TooBigException) {
+            throw IllegalArgumentException("Pick a short sound (under 5 MB).")
+        } finally {
+            tmp.delete()
+        }
+        customDir.listFiles()?.filter { it.nameWithoutExtension == event && it.name != target.name }?.forEach { it.delete() }
         prefs.edit { putString("name_$event", name) }
         _custom.value = customFiles()
         reload()
@@ -112,41 +141,67 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
         reload()
     }
 
+    private fun customFile(event: String): File? =
+        customDir.listFiles()?.firstOrNull { it.extension != "tmp" && it.nameWithoutExtension == event }
+
     private fun customFiles(): Map<String, String> =
         customDir.listFiles().orEmpty()
-            .filter { it.nameWithoutExtension in SOUND_EVENTS }
+            .filter { it.extension != "tmp" && it.nameWithoutExtension in SOUND_EVENTS }
             .associate { it.nameWithoutExtension to (prefs.getString("name_${it.nameWithoutExtension}", null) ?: it.name) }
 
     private fun reload() {
         scope.launch(Dispatchers.IO) {
-            lock.withLock {
-                val newPool = SoundPool.Builder()
-                    .setMaxStreams(4)
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build(),
-                    )
-                    .build()
-                val newIds = HashMap<String, Int>()
-                for (event in SOUND_EVENTS) {
-                    val file = customDir.listFiles()?.firstOrNull { it.nameWithoutExtension == event }
-                        ?: tokens.events[event]?.let { spec ->
-                            File(renderDir, "$event-${spec.hashCode().toUInt()}.wav").apply {
-                                if (!exists()) writeBytes(Synth.wav(Synth.render(spec)))
-                            }
-                        }
-                        ?: continue
-                    newIds[event] = newPool.load(file.path, 1)
-                }
-                val old = pool
-                pool = newPool
-                ids = newIds
-                old?.release()
+            try {
+                lock.withLock { rebuild() }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // Sounds are a nicety: a full disk or a bad sound must never stop the launcher.
+                BackgroundErrors.report(e)
             }
         }
     }
+
+    /** Builds a pool from the custom files and the theme's synthesised sounds; one bad event stays silent, the rest load. */
+    private fun rebuild() {
+        val newPool = SoundPool.Builder()
+            .setMaxStreams(4)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .build()
+        try {
+            val newIds = HashMap<String, Int>()
+            for (event in SOUND_EVENTS) {
+                try {
+                    val file = soundFile(event) ?: continue
+                    newIds[event] = newPool.load(file.path, 1)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    BackgroundErrors.report(e)
+                }
+            }
+            val old = pool
+            pool = newPool
+            ids = newIds
+            old?.release()
+        } catch (e: Throwable) {
+            // The old pool stays; this half-built one goes.
+            runCatching { newPool.release() }
+            throw e
+        }
+    }
+
+    private fun soundFile(event: String): File? =
+        customFile(event) ?: tokens.events[event]?.let { spec ->
+            File(renderDir, "$event-${spec.hashCode().toUInt()}.wav").also {
+                if (!it.exists()) writeAtomically(it, Synth.wav(Synth.render(spec)))
+            }
+        }
 
     private fun displayName(uri: Uri): String? =
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -157,6 +212,7 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
         const val KEY_MUTED = "muted"
         const val KEY_FORCE_ON = "force_on"
         const val MAX_CUSTOM_BYTES = 5L * 1024 * 1024
+        const val SOUND_SAVE_FAILED = "Couldn't save that sound. The storage may be full."
         val AUDIO_EXTENSIONS = setOf("ogg", "wav", "mp3", "m4a", "aac", "flac", "opus")
     }
 }
