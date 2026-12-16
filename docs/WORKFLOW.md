@@ -8,7 +8,7 @@ Your rule (2026-12-15): every change runs through five agents. Nothing ships unt
 | 2 | **builder** | Builds exactly the plan, in its own worktree: app, workbench and docs, with tests and screenshots | Yes |
 | 3 | **tester** | Tests everything the builder built against every acceptance check in the plan: full unit and screenshot suite, lint on all modules, the release build, the workbench in a real browser. Writes the missing tests | Tests only |
 | 4 | **breaker** | Tries to break it: odd input, fast and repeated presses, pressing during animations, both screens at once, no permission, no network, rotation and process death, empty and huge libraries, secrets leaking. Every break comes with the steps to repeat it | Failing tests only |
-| 5 | **reviewer** | The strictest check there is, design and backend: every pixel against DESIGN.md and the plan in light and dark on both screens, every line of code for correctness, threading, lifecycle, security, performance, accessibility, naming and dead code. Passes only with zero findings | No |
+| 5 | **reviewer** | The strictest check there is, design and backend: every pixel against DESIGN.md and the plan in light and dark on both screens, every line of code for correctness, threading, lifecycle, security, performance, accessibility, naming and dead code. Also measures against cited online sources (Android and Compose docs, Material 3, WCAG, comparable console interfaces). Passes only with zero findings, and always gives feedback: what works, what could be better, and approved values worth revisiting | No |
 
 ## The loop
 
@@ -17,7 +17,7 @@ Your rule (2026-12-15): every change runs through five agents. Nothing ships unt
 3. The **tester** and the **breaker** run on the builder's work, in parallel.
 4. Anything they find goes back to the **builder**. Steps 2 and 3 repeat until both report nothing.
 5. The **reviewer** checks the result. Any finding at all sends it back to step 2.
-6. Only a reviewer pass ("PASS, zero findings") is merged, pushed and sent to you.
+6. Only a reviewer pass ("PASS, zero findings") is merged, pushed and sent to you, together with the reviewer's feedback. Suggestions in the feedback are yours to decide; nothing in it changes without you.
 7. If the loop goes three rounds without a pass, the lead stops and tells you what is stuck instead of going round again.
 
 ## What no agent may do
