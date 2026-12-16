@@ -258,8 +258,11 @@ class SettingsRound2BreakerTest {
         val big = compose.onAllNodesWithText(ssid32, useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
         val cap = compose.onAllNodesWithText("Excellent", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: error("no caption")
         check(cap.top >= big.bottom - 1f) { "caption (${cap.top}) overlaps the name (bottom ${big.bottom}) at ${scale}x" }
-        val button = compose.onAllNodesWithText("Choose a network").fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: error("the pane's button is not reachable at ${scale}x")
-        val artLeft = button.right - 96f * density
+        // The pane scrolls, so at a big font the button may sit below the fold (clipped: no bounds) but must still exist.
+        val node = compose.onAllNodesWithText("Choose a network").fetchSemanticsNodes().firstOrNull() ?: error("the pane's button is not reachable at ${scale}x")
+        // Pane content width (the button's own width at 1x, 790 px), the same at every font size.
+        val paneRight = if (node.boundsInRoot.width > 0f) node.boundsInRoot.right else cap.left + 790f
+        val artLeft = paneRight - 96f * density
         check(big.right + 8f * density <= artLeft) { "the name (right ${big.right}) runs under the drawing (left $artLeft) at ${scale}x" }
     }
     @Test fun manyLineNamePaneAt1x() = manyLinePane(1f)
