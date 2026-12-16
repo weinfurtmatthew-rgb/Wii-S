@@ -1,0 +1,207 @@
+package app.wiis.launcher.screenshots
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.wiis.designsystem.UiFeedback
+import app.wiis.designsystem.WiisTheme
+import app.wiis.launcher.AppGraph
+import app.wiis.launcher.WiisApplication
+import app.wiis.launcher.home.HeroActions
+import app.wiis.launcher.home.HeroHomeScreen
+import app.wiis.launcher.home.HomeUiState
+import app.wiis.launcher.home.LibraryStatus
+import app.wiis.launcher.home.Section
+import app.wiis.launcher.settings.LocalSettingsMotion
+import app.wiis.launcher.settings.SettingsPopup
+import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.settings.SettingsScreen
+import app.wiis.launcher.settings.SettingsTree
+import app.wiis.launcher.settings.controls.LocalSystemControls
+import app.wiis.launcher.theme.MotionLevel
+import app.wiis.system.DeviceStatus
+import app.wiis.system.controls.PreviewSystemControls
+import app.wiis.system.controls.SystemControls
+import app.wiis.system.controls.WifiConnection
+import app.wiis.system.controls.WifiState
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The breaker's round 2 tests: Settings' own back handler inside Home, long big values at large fonts, row titles in the 324 dp column. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w833dp-h468dp-land-xhdpi")
+class SettingsRound2BreakerTest {
+    @get:Rule val compose = createComposeRule()
+    private val graph: AppGraph get() = ApplicationProvider.getApplicationContext<WiisApplication>().graph
+    private var level by mutableStateOf(MotionLevel.Normal)
+    private fun route() = graph.shared.settings.value
+
+    private fun advance(ms: Int) {
+        var left = ms
+        while (left > 0) { val step = minOf(left, 20); compose.mainClock.advanceTimeBy(step.toLong()); compose.waitForIdle(); left -= step }
+        Thread.sleep(20)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    private fun pressRoot(key: Key) { compose.onRoot().performKeyInput { pressKey(key) }; compose.waitForIdle() }
+
+    private fun home(start: MotionLevel, open: SettingsRoute? = null, controls: SystemControls = PreviewSystemControls(), fontScale: Float = 1f, behind: androidx.compose.ui.graphics.Color? = null) {
+        level = start
+        graph.setAppearance("light")
+        graph.shared.closeSettings()
+        open?.let { graph.shared.openSettings(it) }
+        val actions = object : HeroActions by NoActions {
+            override fun onStart() = if (graph.shared.settings.value == null) graph.shared.openSettings() else graph.shared.closeSettings()
+            override fun closeSettings() = graph.shared.closeSettings()
+            override fun openSettingsAt(route: SettingsRoute) = graph.shared.openSettings(route)
+        }
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val inputMode = LocalInputModeManager.current
+            var ready by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
+            if (ready) {
+                val spec by graph.themes.spec.collectAsState()
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale)) {
+                    WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                        CompositionLocalProvider(LocalSystemControls provides controls, LocalSettingsMotion provides level) {
+                            val r by graph.shared.settings.collectAsState()
+                            androidx.compose.foundation.layout.Box(if (behind != null) androidx.compose.ui.Modifier.fillMaxSize().background(behind) else androidx.compose.ui.Modifier.fillMaxSize()) {
+                            HeroHomeScreen(HomeUiState(section = Section.Games, library = LibraryStatus.Ready).copy(settings = r), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { route, close ->
+                                SettingsScreen(route, onClose = close, onPickRomFolder = {})
+                            }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        advance(2_000)
+    }
+
+    private fun layouts(text: String): List<TextLayoutResult> = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { n ->
+        val out = mutableListOf<TextLayoutResult>()
+        n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+        out.firstOrNull()
+    }
+
+    /** The controller test page says "hold B to leave": inside Home a short B must not leave it. */
+    @Test fun controllerTestPageNeedsAHoldOfB() {
+        home(MotionLevel.Off, open = SettingsRoute("thor", "controllers", page = "test"))
+        pressRoot(Key.ButtonB)
+        advance(200)
+        check(route()?.page == "test") { "a short B left the controller test: ${route()}" }
+    }
+
+    /** One B is one step, at every depth, including with a popup up. */
+    @Test fun oneBIsOneStepWithAPopup() {
+        home(MotionLevel.Off, open = SettingsRoute("thor", "storage", popup = SettingsPopup.Confirm("storage.clearArt")))
+        pressRoot(Key.ButtonB); advance(200)
+        check(route()?.popup == null && route()?.card == "thor") { "B with a popup closed more than the popup: ${route()}" }
+    }
+
+    @Test fun oneEscapeIsOneStepOnAPage() {
+        home(MotionLevel.Off, open = SettingsRoute("thor", "wifi", page = "networks"))
+        pressRoot(Key.Escape); advance(200)
+        check(route()?.card == "thor" && route()?.page == null) { "Escape: ${route()}" }
+    }
+
+    /** The quick panel opened from Settings' pill: B closes only the panel; the next B steps Settings back. */
+    @Test fun bAfterQuickPanelClosedStillReachesSettings() {
+        home(MotionLevel.Normal, open = SettingsRoute("thor", "wifi", page = "networks"))
+        compose.onNodeWithContentDescription("Quick settings").performClick(); compose.waitForIdle()
+        advance(800)
+        compose.onNodeWithText("All settings").assertExists()
+        pressRoot(Key.ButtonB); advance(600)
+        compose.onNodeWithText("All settings").assertDoesNotExist()
+        check(route()?.page == "networks") { "B closed the quick panel and more: ${route()}" }
+        pressRoot(Key.ButtonB); advance(600)
+        check(route()?.page == null && route()?.card == "thor") { "B after the panel: ${route()}" }
+    }
+
+    @Test fun escapeWhileQuickPanelIsUpOnlyClosesThePanel() {
+        home(MotionLevel.Normal, open = SettingsRoute("thor", "wifi", page = "networks"))
+        compose.onNodeWithContentDescription("Quick settings").performClick(); compose.waitForIdle()
+        advance(800)
+        pressRoot(Key.Escape); advance(600)
+        compose.onNodeWithText("All settings").assertDoesNotExist()
+        check(route()?.page == "networks") { "Escape went through the panel to Settings: ${route()}" }
+    }
+
+    private fun longWifi(ssid: String) = PreviewSystemControls(wifi = WifiState(enabled = true, connection = WifiConnection(ssid, bars = 4, internet = true, linkMbps = 866, ip = "192.168.1.23")))
+
+    private fun bigValueWhole(ssid: String, scale: Float) {
+        home(MotionLevel.Off, open = SettingsRoute("thor", "wifi"), controls = longWifi(ssid), fontScale = scale)
+        val big = layouts(ssid).lastOrNull() ?: error("no big value for $ssid")
+        check(!big.hasVisualOverflow) { "'$ssid' at ${scale}x is cut: ${big.lineCount} lines" }
+    }
+
+    private val ssid32 = "The-Quick-Brown-Fox-Jumps-Over-1"
+    @Test fun bigValue32At1_6x() = bigValueWhole(ssid32, 1.6f)
+    @Test fun bigValue32At2x() = bigValueWhole(ssid32, 2f)
+    @Test fun bigValueEmojiAt1x() = bigValueWhole("🏠Familie-Müller-Gästenetz-5G-🎮", 1f)
+    @Test fun bigValueRtlAt1_6x() = bigValueWhole("شبكة_المنزل_الكبيرة_جدا", 1.6f)
+    @Test fun bigValueNoSpacesAt1x() = bigValueWhole("A".repeat(32), 1f)
+
+    /**
+     * Calm splits the fade so Home is gone before Settings arrives: at the split nothing is drawn
+     * over the window, so the window's own background (a dark navy) shows through for a moment.
+     * Painting magenta behind the screen shows how much of it leaks mid-reveal.
+     */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun calmRevealNeverShowsTheWindowBehind() {
+        home(MotionLevel.Calm, behind = androidx.compose.ui.graphics.Color.Magenta)
+        pressRoot(Key.ButtonStart)
+        var worst = 0f
+        val shares = mutableListOf<String>()
+        var at = 0
+        val dir = java.io.File(System.getProperty("java.io.tmpdir"), "calm-leak").apply { mkdirs() }
+        while (at < 260) {
+            advance(10); at += 10
+            val f = java.io.File(dir, "f.png")
+            compose.onRoot().captureRoboImage(f.path)
+            val img = android.graphics.BitmapFactory.decodeFile(f.path)
+            var magenta = 0
+            for (y in 0 until img.height step 4) for (x in 0 until img.width step 4) {
+                val p = img.getPixel(x, y); val r = (p shr 16) and 255; val g = (p shr 8) and 255; val b = p and 255
+                if (r > 120 && b > 120 && g < r * 0.6f && g < b * 0.6f) magenta++
+            }
+            val share = magenta / ((img.width / 4f) * (img.height / 4f))
+            shares += "$at:${(share * 100).toInt()}"
+            worst = maxOf(worst, share)
+        }
+        check(worst < 0.05f) { "the window behind showed through ${(worst * 100).toInt()}% of the screen mid-reveal in Calm (ms:percent ${shares.joinToString(" ")})" }
+    }
+}
