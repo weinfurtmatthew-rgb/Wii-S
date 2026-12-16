@@ -28,6 +28,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
 import app.wiis.designsystem.LocalWiis
@@ -256,7 +258,15 @@ fun RevealHost(
     back: @Composable () -> Unit,
 ) {
     val t = remember { Animatable(if (open) 1f else 0f) }
-    LaunchedEffect(open, level) {
+    // The level that draws one motion is latched: a new level applies when open changes or once the
+    // reveal is settled at 0 or 1, never mid-motion (that would jump a frame).
+    var drawn by remember { mutableStateOf(level) }
+    LaunchedEffect(level) {
+        snapshotFlow { t.value <= 0f || t.value >= 1f }.first { it }
+        drawn = level
+    }
+    LaunchedEffect(open) {
+        drawn = level
         val to = if (open) 1f else 0f
         val ms = SettingsMotion.revealMs(level)
         when {
@@ -275,7 +285,7 @@ fun RevealHost(
     Box(
         modifier
             .fillMaxSize()
-            .then(if (level == MotionLevel.Calm && (open || backAlive)) Modifier.background(under) else Modifier)
+            .then(if (drawn == MotionLevel.Calm && (open || backAlive)) Modifier.background(under) else Modifier)
             .onGloballyPositioned { host = it.positionInRoot() },
     ) {
         Box(
@@ -284,7 +294,7 @@ fun RevealHost(
                 // Home is the leaving page while Settings opens: no focus.
                 .then(if (open) Modifier.focusProperties { canFocus = false } else Modifier)
                 // Calm: Home fades out first and Settings fades in after, so the two never show as text on text.
-                .then(if (level == MotionLevel.Calm) Modifier.graphicsLayer { alpha = 1f - (t.value / CALM_SPLIT).coerceIn(0f, 1f) } else Modifier),
+                .then(if (drawn == MotionLevel.Calm) Modifier.graphicsLayer { alpha = 1f - (t.value / CALM_SPLIT).coerceIn(0f, 1f) } else Modifier),
         ) { front() }
         if (open || backAlive) {
             // What is under the reveal: dimmed, and it takes no taps (the reveal is only part of the screen at first).
@@ -299,7 +309,7 @@ fun RevealHost(
                     .fillMaxSize()
                     .graphicsLayer {
                         val v = t.value.coerceIn(0f, 1f)
-                        when (level) {
+                        when (drawn) {
                             MotionLevel.Off -> Unit
                             MotionLevel.Calm -> alpha = ((v - CALM_SPLIT) / (1f - CALM_SPLIT)).coerceIn(0f, 1f)
                             MotionLevel.Normal -> {

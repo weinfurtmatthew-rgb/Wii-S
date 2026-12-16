@@ -69,7 +69,8 @@ data class ThemeSpec(
      * [c] darkened or lightened (the same hue, nearer black or white) until it has 3:1 against this
      * theme's glass over its background; unchanged when it already does.
      */
-    fun readableOnGlass(c: Color): Color {
+    fun readableOnGlass(c0: Color): Color {
+        val c = c0.copy(alpha = 1f)
         val bg = colors.background.toColorOr(Color.Black)
         val glassColour = glass.fill.toColorOr(Color.White).copy(alpha = glass.opacity.coerceIn(0f, 1f)).compositeOver(bg)
         fun ratio(x: Color): Float {

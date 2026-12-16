@@ -3227,8 +3227,14 @@ function slideTrack(r, body) {
   clearTimeout(MOT.slideT); MOT.slideT = setTimeout(() => { if (mock.settings) stGo(); }, ms - el + 30);
   return `<div class="st-stage moving"><div class="st-layer old ${lvl} ${dir}" style="${st}">${f.old}</div><div class="st-layer new ${lvl} ${dir}" style="${st}">${body}</div></div>`;
 }
-/** A row's value shows whole or not at all (as the app does): estimated from the text's width against what the 324 px row leaves. */
-function rowValueFits(row) { const v = String(stValue(row.id) || ""); return row.title.length * 8.1 + v.length * 6.6 + 8 + (row.handsOff ? 14 : 0) <= 266; }
+/** A row's value shows whole or not at all (as the app does): measured with the row's real fonts (title 14/600, value 12/500) against the 296 px a 324 px row leaves (icon, 10 px gaps, 8 px value padding). */
+const ROW_MEASURE = document.createElement("canvas").getContext("2d");
+function rowTextWidth(text, size, weight) { ROW_MEASURE.font = `${weight} ${size}px ${fontStack(theme.type.bodyFont)}`; return ROW_MEASURE.measureText(text).width; }
+function rowValueFits(row) {
+  const v = String(stValue(row.id) || "");
+  const used = 20 + 10 + rowTextWidth(row.title, 14, 600) + (row.handsOff ? 10 - 4 + 13 : 0) + 10 + 8;
+  return used + rowTextWidth(v, 12, 500) <= 296 + 0.5;
+}
 /** The detail pane changing rows: a quick cross-fade (not a flip). */
 function detailFade(row) {
   const prev = MOT.detail; MOT.detail = row;
