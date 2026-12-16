@@ -105,6 +105,8 @@ data class SettingsCard(
     val title: String,
     /** The card's line drawing (core/designsystem Illustrations). */
     val art: String,
+    /** The card's own colour: the id of one of the theme's system colours (docs/DESIGN.md › Settings feel). */
+    val colour: String,
     val rows: List<SettingsRow>,
 )
 
@@ -121,7 +123,7 @@ data class SettingsRow(
 object SettingsTree {
     val cards: List<SettingsCard> = listOf(
         SettingsCard(
-            "thor", "My Thor", art = "thor",
+            "thor", "My Thor", art = "thor", colour = "recent",
             rows = listOf(
                 SettingsRow("wifi", "Wi-Fi", "wifi"),
                 SettingsRow("bluetooth", "Bluetooth", "bluetooth"),
@@ -134,7 +136,7 @@ object SettingsTree {
             ),
         ),
         SettingsCard(
-            "wiis", "Wii-S", art = "wiis",
+            "wiis", "Wii-S", art = "wiis", colour = "snes",
             rows = listOf(
                 SettingsRow("theme", "Theme", "palette"),
                 SettingsRow("clock", "Clock, hints & motion", "clock"),
@@ -147,7 +149,7 @@ object SettingsTree {
             ),
         ),
         SettingsCard(
-            "help", "Accounts & help", art = "help",
+            "help", "Accounts & help", art = "help", colour = "nes",
             rows = listOf(
                 SettingsRow("ra", "RetroAchievements", "trophy"),
                 SettingsRow("report", "Report a problem", "report"),

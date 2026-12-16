@@ -79,6 +79,7 @@ import app.wiis.designsystem.UiEvent
 import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.WiisTile
 import app.wiis.launcher.graph
+import app.wiis.launcher.settings.cardAccent
 import app.wiis.system.controls.SystemControls
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -141,13 +142,13 @@ fun SettingSwitch(
     }
 }
 
-/** The 44 × 26 pill: the accent with its knob at the right when on, a quiet track when off. */
+/** The 44 × 26 pill: the card's colour (else the accent) with its knob at the right when on, a quiet track when off. */
 @Composable
 fun SwitchPill(on: Boolean, modifier: Modifier = Modifier) {
     val style = LocalWiis.current
     val reduce = style.spec.motion.reduceMotion
     val t by animateFloatAsState(if (on) 1f else 0f, if (reduce) tween(0) else tween(160), label = "switch")
-    val track = androidx.compose.ui.graphics.lerp(style.glassText.copy(alpha = 0.16f), style.accent, t)
+    val track = androidx.compose.ui.graphics.lerp(style.glassText.copy(alpha = 0.16f), cardAccent(), t)
     Box(modifier.size(44.dp, 26.dp).clip(CircleShape).background(track)) {
         Box(
             Modifier
@@ -240,11 +241,12 @@ fun SettingSlider(
     }
 }
 
-/** The track: filled with the accent up to [value], a round thumb at its end; dragged or tapped on the bottom screen. */
+/** The track: filled with the card's colour (else the accent) up to [value], a round thumb at its end; dragged or tapped on the bottom screen. */
 @Composable
 private fun SliderTrack(value: Float, enabled: Boolean, focused: Boolean, onDrag: ((Float) -> Unit)?, modifier: Modifier) {
     val style = LocalWiis.current
     val touch = onDrag != null
+    val fill = if (enabled) cardAccent() else style.glassTextMuted
     val trackH = if (touch) 8.dp else 6.dp
     val thumb = if (touch) 22.dp else if (focused) 18.dp else 14.dp
     val drag by rememberUpdatedState(onDrag)
@@ -280,13 +282,13 @@ private fun SliderTrack(value: Float, enabled: Boolean, focused: Boolean, onDrag
                 .width(width * value.coerceIn(0f, 1f))
                 .height(trackH)
                 .clip(CircleShape)
-                .background(if (enabled) style.accent else style.glassTextMuted),
+                .background(fill),
         )
         Box(
             Modifier
                 .offset(x = width * value.coerceIn(0f, 1f))
                 .size(thumb)
-                .background(if (enabled) style.accent else style.glassTextMuted, CircleShape)
+                .background(fill, CircleShape)
                 .border(if (touch) 3.dp else 2.dp, style.glassFill, CircleShape),
         )
     }

@@ -48,6 +48,8 @@ import kotlin.math.roundToInt
 sealed interface BgSubject {
     data class OfGame(val game: Game) : BgSubject
     data class OfSystem(val systemId: String) : BgSubject
+    /** A plain colour: the glow of whatever owns it (a Settings card). */
+    data class OfColour(val color: Color) : BgSubject
     data object Plain : BgSubject
 }
 
@@ -83,6 +85,7 @@ fun ArtBackground(subject: BgSubject, modifier: Modifier = Modifier) {
                     if (ready != null) Look.Art(ready) else Look.Pool(style.systemColor(subject.game.systemId))
                 }
                 is BgSubject.OfSystem -> Look.Pool(if (subject.systemId == "all") style.accent else style.systemColor(subject.systemId))
+                is BgSubject.OfColour -> Look.Pool(subject.color)
                 BgSubject.Plain -> Look.Plain
             }
         }
@@ -127,6 +130,7 @@ fun DotsBackground(subject: BgSubject, modifier: Modifier = Modifier) {
     val color = when (subject) {
         is BgSubject.OfGame -> style.systemColor(subject.game.systemId)
         is BgSubject.OfSystem -> if (subject.systemId == "all") style.accent else style.systemColor(subject.systemId)
+        is BgSubject.OfColour -> subject.color
         BgSubject.Plain -> style.accent
     }
     val alpha = (style.spec.colors.glowStrength * 2f).coerceIn(0f, 0.6f)

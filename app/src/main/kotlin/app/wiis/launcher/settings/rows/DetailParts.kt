@@ -38,6 +38,7 @@ import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.settings.SettingsPopup
+import app.wiis.launcher.settings.cardAccent
 import app.wiis.launcher.settings.controls.LocalTouchScreen
 import app.wiis.launcher.settings.controls.SettingChips
 import app.wiis.launcher.settings.controls.SettingChoiceRow
@@ -78,7 +79,7 @@ fun DetailPane(title: String, explanation: String?, art: String?, modifier: Modi
                 // The drawing only shows once it has been drawn (missing ones would all look alike).
                 if (art != null && art in ILLUSTRATIONS && !touch) {
                     Spacer(Modifier.width(12.dp))
-                    Illustration(art, Modifier.size(96.dp, 72.dp), style.glassText, style.accent)
+                    Illustration(art, Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
                 }
             }
             content()

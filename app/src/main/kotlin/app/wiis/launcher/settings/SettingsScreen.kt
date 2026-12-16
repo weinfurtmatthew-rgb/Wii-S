@@ -4,6 +4,7 @@ import app.wiis.launcher.settings.controls.rememberSystemControls
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -61,9 +63,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -292,16 +292,20 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
 
     BackHandler { back() }
 
-    CompositionLocalProvider(LocalSettingsHost provides host, LocalTouchScreen provides false) {
+    // The card in play owns the colour: the focused card on the landing page, else the card Settings is in.
+    val inCard = SettingsTree.card(route.card ?: route.row) ?: SettingsTree.cards.first()
+    val colour = style.systemColor(inCard.colour)
+    CompositionLocalProvider(LocalSettingsHost provides host, LocalTouchScreen provides false, LocalCardColour provides colour) {
         Box(
             Modifier
                 .fillMaxSize()
                 .onPreviewKeyEvent { onKey(it) },
         ) {
             if (!embedded) {
+                val glow = BgSubject.OfColour(colour)
                 when (style.spec.colors.backgroundStyle) {
-                    "art", "artLight" -> ArtBackground(BgSubject.Plain, Modifier.fillMaxSize())
-                    "dots" -> DotsBackground(BgSubject.Plain, Modifier.fillMaxSize())
+                    "art", "artLight" -> ArtBackground(glow, Modifier.fillMaxSize())
+                    "dots" -> DotsBackground(glow, Modifier.fillMaxSize())
                     else -> Box(Modifier.fillMaxSize().wiisBackground(style))
                 }
             }
@@ -417,7 +421,11 @@ private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean, pill: Pill
             )
             Text(
                 title,
-                style = style.heading.copy(lineHeight = (style.spec.type.wordmarkSize * 0.9f + 4).sp),
+                // Trim.None keeps the line's full height, so the tail of a "g" is not cut off.
+                style = style.heading.copy(
+                    lineHeight = (style.spec.type.wordmarkSize * 0.9f + 4).sp,
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+                ),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -487,15 +495,15 @@ private fun Landing(route: SettingsRoute, onOpen: (SettingsCard) -> Unit) {
 private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Modifier, onClick: () -> Unit) {
     val style = LocalWiis.current
     val motion = style.spec.motion
-    val shape = RoundedCornerShape(24.dp)
-    val listStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, color = style.glassTextMuted)
-    val list = wholeItems(card.rows.map { it.title }, listStyle, width - 42.dp)
+    val colour = cardColour(card)
+    val radius = style.spec.glass.radius.dp
+    val shape = RoundedCornerShape(radius)
     WiisTile(
         onClick = onClick,
         shape = shape,
         fill = style.glassFill,
         fillFocused = style.glassFill,
-        ringRadius = 24.dp,
+        ringRadius = radius,
         clickSound = null,
         modifier = modifier,
     ) { focused ->
@@ -503,41 +511,43 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
         // titles stay on one line across the three cards.
         val p by animateFloatAsState(if (focused) 1f else 0f, if (motion.reduceMotion) tween(0) else tween(160), label = "titleHold")
         val grow = minOf(motion.focusScale, 1f + 2f * motion.focusGrowMax.coerceAtLeast(0) / maxOf(width.value, height.value)) - 1f
-        val textCentre = height.value / 2f - 20f - 32f
+        val textCentre = height.value / 2f - 20f - LANDING_TEXT_HEIGHT / 2f
         val hold = (motion.focusLift - textCentre * grow) * p
         Column(
-            Modifier.fillMaxSize().border(1.dp, style.glassBorder, shape).padding(20.dp),
+            // The card's colour edge, at the focus ring's width.
+            Modifier.fillMaxSize().border(style.spec.shape.focusRingWidth.dp, colour, shape).padding(20.dp),
             horizontalAlignment = Alignment.Start,
         ) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Illustration(card.art, Modifier.fillMaxWidth().height(120.dp), style.glassText, style.accent)
+                Illustration(card.art, Modifier.fillMaxWidth().height(120.dp), colour, style.glassText)
             }
             Spacer(Modifier.height(14.dp))
             Column(Modifier.graphicsLayer { translationY = hold.dp.toPx() }) {
                 Text(card.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = style.glassText), maxLines = 1)
-                Spacer(Modifier.height(4.dp))
-                Text(list, style = listStyle, maxLines = 2, modifier = Modifier.height(36.dp))
+                Spacer(Modifier.height(8.dp))
+                RowIcons(card, colour, Modifier.height(ICON_STRIP_HEIGHT))
             }
         }
     }
 }
 
+/** What the title and the icon strip under the drawing add up to, for holding the title still while the card grows. */
+private val LANDING_TEXT_HEIGHT = 24f + 8f + 48f
+private val ICON_STRIP_HEIGHT = 48.dp
+
 /**
- * [items] joined with commas, as many whole items as fit in [maxLines] lines of [width], then ", …"
- * when some are left out (a list never cuts an item in half).
+ * The card's real row icons, 20 dp each and 8 dp apart: one line, or two even lines when there
+ * are many (nothing is cut off, and no list is shortened with "…").
  */
 @Composable
-internal fun wholeItems(items: List<String>, textStyle: TextStyle, width: Dp, maxLines: Int = 2): String {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    return remember(items, textStyle, width, density) {
-        val w = with(density) { width.roundToPx() }
-        for (n in items.size downTo 1) {
-            val text = items.take(n).joinToString(", ") + if (n < items.size) ", …" else ""
-            val r = measurer.measure(text, textStyle, maxLines = maxLines, overflow = TextOverflow.Clip, constraints = Constraints(maxWidth = w))
-            if (!r.didOverflowHeight && !r.didOverflowWidth) return@remember text
+private fun RowIcons(card: SettingsCard, colour: Color, modifier: Modifier = Modifier) {
+    val perLine = if (card.rows.size > 6) (card.rows.size + 1) / 2 else card.rows.size
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        card.rows.chunked(perLine).forEach { line ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                line.forEach { row -> TileIcon(row.icon, 20.dp, colour) }
+            }
         }
-        items.firstOrNull().orEmpty()
     }
 }
 
@@ -620,24 +630,28 @@ private fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean, 
         clickSound = null,
         modifier = modifier.fillMaxWidth().height(ROW_HEIGHT),
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TileIcon(row.icon, 20.dp, fg)
-            Spacer(Modifier.width(10.dp))
-            // The title comes first and keeps what it needs; the value is right-aligned in what is
-            // left, cut with "…", and left out when under 40 dp would remain.
-            Text(
-                row.title + if (row.handsOff) " ↗" else "",
-                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = fg),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                if (value != null && maxWidth >= 48.dp) {
-                    Text(
-                        value,
-                        style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = muted),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
+        Box(Modifier.fillMaxSize()) {
+            // The row whose controls are open wears its card's colour as a small bar at the left edge.
+            if (showing) Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).width(4.dp).height(20.dp).clip(CircleShape).background(cardAccent()))
+            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TileIcon(row.icon, 20.dp, fg)
+                Spacer(Modifier.width(10.dp))
+                // The title comes first and keeps what it needs; the value is right-aligned in what is
+                // left, cut with "…", and left out when under 40 dp would remain.
+                Text(
+                    row.title + if (row.handsOff) " ↗" else "",
+                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = fg),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+                    if (value != null && maxWidth >= 48.dp) {
+                        Text(
+                            value,
+                            style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = muted),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
                 }
             }
         }
