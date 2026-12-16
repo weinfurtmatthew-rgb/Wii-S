@@ -239,6 +239,8 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .status-pill[data-pill]::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 /* Settings grows out of the status pill: Settings is laid out at full size and clipped to a rounded rectangle that grows from the pill to the whole screen, over Home (dimmed to 25%, the quick panel's dim). Normal runs on a critically damped spring, Calm fades Settings in, Off swaps. */
 .rv { position: absolute; inset: 0; pointer-events: none; }
+/* Calm fades one page out and the other in: the theme's background stays under both, so nothing behind the screen shows between. */
+.rv.calm { background: var(--rv-under, #000); }
 .rv-layer { position: absolute; inset: 0; }
 .rv-set { will-change: clip-path, opacity; }
 .rv-dim { position: absolute; inset: 0; background: #000; opacity: 0; }
@@ -3039,7 +3041,7 @@ const SOUND_NAMES = { move: "Move", select: "Select", back: "Back", tab: "Switch
 const stCard = (id) => ST_CARDS.find((c) => c.id === id);
 const stRowOf = (id) => { for (const c of ST_CARDS) { const r = c.rows.find((x) => x.id === id); if (r) return [c, r]; } return [null, null]; };
 /** Each card owns one of the theme's system colours (proposal: docs/DESIGN.md, Settings feel): the backdrop glow, the drawing, the open-row marker and the on side of switches and sliders. */
-const stTint = (cardId) => stReadable(sysColor((stCard(cardId) || ST_CARDS[0]).colour));
+const stTint = (cardId) => { const id = (stCard(cardId) || ST_CARDS[0]).colour; return stReadable(theme.systemColors[id] || PROPOSAL.systemColors[id] || theme.colors.accent); };
 /** A colour darkened or lightened (same hue) until it has 3:1 against the glass over the background, as the app's cardColour does for any theme. */
 function stReadable(hex) {
   const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -3175,7 +3177,7 @@ function renderTop() {
   // Its ids are renamed so they don't clash with the live page, and its SVG gradients follow the new names.
   const snap = (h) => h.replace(/\bid="([^"]+)"/g, 'id="rv-$1"').replace(/url\(#([^)]+)\)/g, "url(#rv-$1)").replace(/href="#([^"]+)"/g, 'href="#rv-$1"');
   const homeHtml = open ? snap(RV.home || face) : face, setHtml = open ? face : snap(RV.set || face);
-  host.innerHTML = `<div class="rv ${lvl}"><div class="rv-layer rv-home${open ? "" : " rv-live"}"${open ? " data-snap" : ""}>${homeHtml}</div><div class="rv-dim"></div><div class="rv-layer rv-set${open ? " rv-live" : ""}"${open ? "" : " data-snap"}>${setHtml}</div></div>`;
+  host.innerHTML = `<div class="rv ${lvl}" style="--rv-under:${css(theme.colors.background)}"><div class="rv-layer rv-home${open ? "" : " rv-live"}"${open ? " data-snap" : ""}>${homeHtml}</div><div class="rv-dim"></div><div class="rv-layer rv-set${open ? " rv-live" : ""}"${open ? "" : " data-snap"}>${setHtml}</div></div>`;
   rvApply();
 }
 /** Where each balloon grows from: the status pill's centre, in the popup's own pixels (its top right corner if there is no pill). */
@@ -3225,6 +3227,8 @@ function slideTrack(r, body) {
   clearTimeout(MOT.slideT); MOT.slideT = setTimeout(() => { if (mock.settings) stGo(); }, ms - el + 30);
   return `<div class="st-stage moving"><div class="st-layer old ${lvl} ${dir}" style="${st}">${f.old}</div><div class="st-layer new ${lvl} ${dir}" style="${st}">${body}</div></div>`;
 }
+/** A row's value shows whole or not at all (as the app does): estimated from the text's width against what the 324 px row leaves. */
+function rowValueFits(row) { const v = String(stValue(row.id) || ""); return row.title.length * 8.1 + v.length * 6.6 + 8 + (row.handsOff ? 14 : 0) <= 266; }
 /** The detail pane changing rows: a quick cross-fade (not a flip). */
 function detailFade(row) {
   const prev = MOT.detail; MOT.detail = row;
@@ -3712,7 +3716,9 @@ function factsHtml(facts, c, cols = 2) {
 }
 /** The one big value a status pane leads with ("76%", a network's name), its small caption and an optional mark before it (signal bars). */
 function bigValueHtml(l, c) {
-  return `<div style="display:flex;align-items:flex-end;gap:12px;min-width:0">${l.mark ? `<span style="flex:none;padding-bottom:4px;display:inline-flex">${l.mark}</span>` : ""}<span style="font-family:${c.body};font-weight:700;font-size:32px;line-height:1.15;color:${c.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${esc(l.value)}</span>${l.caption ? `<span style="${txt(14, 500, c.muted, "padding-bottom:5px;white-space:nowrap")}">${esc(l.caption)}</span>` : ""}</div>`;
+  // A name is never cut with "…": over 14 characters it drops to 22px, wraps as many lines as it needs (at hyphens first) and its caption goes under it.
+  const long = (l.value || "").length > 14, cap = l.caption ? `<span style="${txt(14, 500, c.muted, long ? "padding-top:2px;display:block" : "padding-bottom:5px;white-space:nowrap")}">${esc(l.caption)}</span>` : "";
+  return `<div><div style="display:flex;align-items:${long ? "center" : "flex-end"};gap:12px;min-width:0">${l.mark ? `<span style="flex:none;padding-bottom:4px;display:inline-flex">${l.mark}</span>` : ""}<span style="font-family:${c.body};font-weight:700;font-size:${long ? 22 : 32}px;line-height:1.15;color:${c.text};${long ? "overflow-wrap:anywhere;flex:1" : "white-space:nowrap"};min-width:0">${esc(l.value)}</span>${long ? "" : cap}</div>${long ? cap : ""}</div>`;
 }
 /** A detail pane (top): the lead, a line of explanation only when it adds something, facts, extras, controls; the drawing at the top right. */
 function detailTopHtml(det, art, tint, scrollId, keyPrefix, w, h, c, idx) {
@@ -3751,7 +3757,7 @@ function renderSettingsTop() {
       hints = [["A", "OK"], ["B", "Back"], ["L1/R1", "Card"]];
       const rows = card.rows.map((row) => {
         const active = r.pane === "detail" && row.id === r.row, fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted;
-        const inner = `${active ? `<span style="position:absolute;left:4px;top:12px;width:4px;height:20px;border-radius:2px;background:${css(stTint(card.id))};z-index:4"></span>` : ""}<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(14, 600, fg, "white-space:nowrap;flex:none")}">${esc(row.title)}</span>${row.handsOff ? `<span style="display:inline-flex;margin-left:-4px;opacity:.8">${tileIcon("external", 13, mu, 2)}</span>` : ""}<span style="margin-left:auto;padding-left:8px;${txt(12, 500, mu, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0")}">${esc(stValue(row.id))}</span></div>`;
+        const inner = `${active ? `<span style="position:absolute;left:4px;top:12px;width:4px;height:20px;border-radius:2px;background:${css(stTint(card.id))};z-index:4"></span>` : ""}<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(14, 600, fg, "white-space:nowrap;flex:none")}">${esc(row.title)}</span>${row.handsOff ? `<span style="display:inline-flex;margin-left:-4px;opacity:.8">${tileIcon("external", 13, mu, 2)}</span>` : ""}<span style="margin-left:auto;padding-left:8px;${txt(12, 500, mu, "white-space:nowrap;min-width:0")}">${rowValueFits(row) ? esc(stValue(row.id)) : ""}</span></div>`;
         return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 324, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
       }).join("");
       const rowsCol = `<div style="width:324px;height:${H}px;flex:none;position:relative">${scrollBox(`rows:${card.id}`, rows, 4)}</div>`;

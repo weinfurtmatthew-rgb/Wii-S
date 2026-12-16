@@ -55,7 +55,13 @@ data class ThemeSpec(
      * switches with, whatever the theme.
      */
     fun systemColor(systemId: String): Color {
-        if (systemId.startsWith(CARD_COLOUR_PREFIX)) return readableOnGlass(systemColor(systemId.removePrefix(CARD_COLOUR_PREFIX)))
+        if (systemId.startsWith(CARD_COLOUR_PREFIX)) {
+            // A theme without this colour gets the default palette's, so the three cards always differ.
+            val id = systemId.removePrefix(CARD_COLOUR_PREFIX)
+            val own = systemColors[id].toColorOr(Color.Unspecified)
+            val base = if (own != Color.Unspecified) own else DEFAULT_SYSTEM_COLORS[id].toColorOr(colors.accent.toColorOr(Color(0xFFFF6B4A)))
+            return readableOnGlass(base)
+        }
         return systemColors[systemId].toColorOr(colors.accent.toColorOr(Color(0xFFFF6B4A)))
     }
 

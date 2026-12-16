@@ -348,7 +348,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                         }
                     }
                 }
-                HintBar(hintsFor(route, networksState, devicesState), Modifier.heightIn(min = 32.dp).padding(top = 6.dp))
+                HintBar(hintsFor(route, networksState, devicesState), Modifier.heightIn(min = 32.dp).padding(top = if (LocalDensity.current.fontScale > 1.3f) 14.dp else 6.dp))
             }
             // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
             if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen) { quick?.open(pill.bounds) }

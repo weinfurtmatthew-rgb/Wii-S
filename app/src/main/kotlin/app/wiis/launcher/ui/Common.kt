@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -158,10 +159,10 @@ fun Hint(button: String, label: String, modifier: Modifier = Modifier) {
         }
         Box(
             Modifier
-                .height(22.dp)
-                .then(if (button.length == 1) Modifier.width(22.dp) else Modifier)
+                // At least 22 dp, growing with the text so a large font does not cut the glyphs.
+                .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
                 .background(style.hintColor(button), shape)
-                .padding(horizontal = if (button.length == 1) 0.dp else 7.dp),
+                .padding(horizontal = if (button.length == 1) 3.dp else 7.dp, vertical = 1.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(button, style = style.label.copy(color = style.hintBadgeText), maxLines = 1, softWrap = false)

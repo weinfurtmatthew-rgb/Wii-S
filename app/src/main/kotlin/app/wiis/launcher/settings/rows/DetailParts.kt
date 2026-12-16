@@ -99,11 +99,13 @@ fun DetailPane(
 fun BigValue(value: String, caption: String? = null, leading: (@Composable () -> Unit)? = null) {
     // A name is never cut with "…": a long one gets a smaller size, may wrap to two lines, and the caption drops under it.
     val long = value.length > 14
-    val size = if (long) 22 else if (LocalTouchScreen.current) 26 else 32
+    // A long name steps down (and stops growing with the font past 1.3x), then wraps as many lines as it needs: nothing is cut.
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val size = if (long) 22f * (if (fontScale > 1.3f) 1.3f / fontScale else 1f) else if (LocalTouchScreen.current) 26f else 32f
     Column {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = if (long) Alignment.CenterVertically else Alignment.Bottom) {
             if (leading != null) { Box(Modifier.padding(bottom = 4.dp)) { leading() }; Spacer(Modifier.width(12.dp)) }
-            Text(value, style = strong(size, FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f, fill = false))
+            Text(value, style = strong(1, FontWeight.Bold).copy(fontSize = size.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph), modifier = Modifier.weight(1f, fill = long))
             if (caption != null && !long) {
                 Spacer(Modifier.width(10.dp))
                 Text(caption, style = muted(14), modifier = Modifier.padding(bottom = 5.dp))

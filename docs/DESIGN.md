@@ -313,10 +313,12 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Bottom card | The card hugs its content and sits right above Back and Done (the room left over is above it, not inside it); the card's drawing 140 dp tall (64 dp at the largest font) in its colour, its title 28 sp bold, the page or row under it 15 sp muted, the button hints, a 3 dp colour edge, radius `shape.cardRadius` less 4 dp (the scale's bottom-screen cards); the label and the sentence are gone. Back and Done unchanged (56 dp) | Proposed |
 | Card colour guard | A card's colour keeps 3:1 against the theme's glass over its background in light and dark, for every theme: when it would not, the same hue is darkened or lightened until it does (the default theme's three colours are unchanged) | Proposed |
 | Focused landing card | The colour edge is hidden while a card is focused, so only the one mint ring shows (as Home's tiles hide the console colour) | Proposed |
-| Long names | A big value never ends in "…": over 14 characters it drops to 22 sp, may wrap to two lines, and its caption goes under it | Proposed |
+| Long names | A big value never ends in "…" and is never cut: over 14 characters it drops to 22 sp (and stops growing with the font past 1.3x), wraps as many lines as it needs (at hyphens first, mid-word only inside one unbreakable token), and its caption goes under it | Proposed |
 | Storage and About leads | Storage: the free space ("301 GB free", "of 512 GB"); About: the device name with "Wii-S 0.8.1" beside it | Proposed |
 | Rows column width | 324 dp (was 300), so "Signed out" fits beside "RetroAchievements" | Proposed |
-| Calm hand-over | Home fades out over the first 45% of the 220 ms, then Settings fades in over the rest, so their text never mixes | Proposed |
+| Calm hand-over | Home fades out over the first 45% of the 220 ms, then Settings fades in over the rest, so their text never mixes; the theme's background sits under both so the window never shows between | Proposed |
+| Hint-bar badges | Each badge is at least 22 dp and grows with its letters, so a large font does not cut them; at 1.3x and above the bar sits 14 dp under the panes (was 6 dp) | Proposed |
+| Card colour fallback | A theme that lacks a card's system colour gets the default palette's, still through the 3:1 guard, so the three cards always differ | Proposed |
 | Large font | The landing card title may take two lines; the header and hint bar grow instead of clipping | Proposed |
 | Landing header | The title "Settings" keeps the tail of its "g" (the line's full height is kept) | Proposed |
 

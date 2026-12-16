@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import app.wiis.designsystem.LocalWiis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
@@ -268,7 +270,14 @@ fun RevealHost(
     if (open || held[0] == null) origin()?.let { held[0] = it }
     var host by remember { mutableStateOf(Offset.Zero) }
     val backAlive by remember { derivedStateOf { t.value > 0f } }
-    Box(modifier.fillMaxSize().onGloballyPositioned { host = it.positionInRoot() }) {
+    // Calm fades both pages, one out then the other in: the theme's own background sits under them, so the window never shows between.
+    val under = LocalWiis.current.background
+    Box(
+        modifier
+            .fillMaxSize()
+            .then(if (level == MotionLevel.Calm && (open || backAlive)) Modifier.background(under) else Modifier)
+            .onGloballyPositioned { host = it.positionInRoot() },
+    ) {
         Box(
             Modifier
                 .fillMaxSize()
