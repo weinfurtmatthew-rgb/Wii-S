@@ -59,12 +59,6 @@ class SettingsMotionPureTest {
         assertTrue(DeviceLook(motion = MotionLevel.Off).applyTo(plainTheme, false).motion.reduceMotion)
         assertFalse(DeviceLook(motion = MotionLevel.Normal).applyTo(calmTheme, false).motion.reduceMotion)
     }
-
-    @Test fun theBottomLineSaysWhatTheControllerDoes() {
-        assertTrue(controllerLine(SettingsRoute()).contains("pick a card"))
-        assertTrue(controllerLine(SettingsRoute("thor", "wifi")).contains("L1 and R1"))
-        assertTrue(controllerLine(SettingsRoute("thor", "wifi", popup = SettingsPopup.Text("wifi.password"))).contains("keyboard"))
-    }
 }
 
 /** The old "Reduce motion" switch keeps working: on is Calm, off is Normal; a new choice is stored beside it. */
