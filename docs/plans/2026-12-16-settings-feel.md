@@ -44,7 +44,7 @@ Earlier answers that still hold:
 **Rules shared with the other options**
 - These open Settings: tapping Start; Select menu → "Wii-S settings"; the quick panel's "All settings" and its rows; the bottom Quick page's "All settings".
 - Each of these reverses the transition: B on the landing page, Start, and the bottom screen's Back and Done.
-- Start or B pressed mid-motion reverses at once from the current position by retargeting an `Animatable`. It never restarts and never queues.
+- Start or B pressed mid-motion reverses at once from the current position by retargeting an `Animatable`. It never restarts and never queues. Changing Motion mid-reveal: Off takes effect at once (the reveal snaps to where it is heading); Calm and Normal changes wait until the reveal is settled (fully open or closed), and reversing mid-motion keeps the level being drawn.
 - The page that is leaving takes no focus, keys or taps. Use `canFocus = false` only, never `true`.
 - The pill, the backdrop and the dots never jump. Light and dark behave the same.
 - Settings opens at its last route: the landing page, a card page or a level-3 page.

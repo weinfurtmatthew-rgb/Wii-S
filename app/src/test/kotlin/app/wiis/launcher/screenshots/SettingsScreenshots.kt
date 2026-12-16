@@ -148,6 +148,28 @@ class SettingsScreenshots {
     }
 
     @Test fun landing() { open(SettingsRoute()); shot("settings-01-landing") }
+    /** The "g" of the landing title keeps its tail: ink reaches well below the baseline (the bottom of the "S"), in light and dark. Also pins the baseline, so the title does not move. */
+    @Test fun landingTitleKeepsItsDescender() = titleKeepsItsDescender(false, "settings-01-landing")
+    @Test fun landingTitleKeepsItsDescenderDark() = titleKeepsItsDescender(true, "settings-02-landing-dark")
+
+    private fun titleKeepsItsDescender(dark: Boolean, name: String) {
+        run {
+            open(SettingsRoute(), dark = dark); shot(name)
+            val b = android.graphics.BitmapFactory.decodeFile(File(outDir, "$name.png").path)
+            val lum = { x: Int, y: Int -> val p = b.getPixel(x, y); ((p shr 16) and 255) + ((p shr 8) and 255) + (p and 255) }
+            val bg = lum(10, 10)
+            val ink = { x: Int, y: Int -> kotlin.math.abs(lum(x, y) - bg) > 240 }
+            // The title sits at the top left (2x): "S" is the first glyph, the "g" the second to last.
+            fun bottomOf(x0: Int, x1: Int): Int { var last = -1; for (y in 40 until 150) for (x in x0 until x1) if (ink(x, y)) last = y; return last }
+            val sBottom = bottomOf(56, 84)
+            val gBottom = bottomOf(210, 252)
+            check(sBottom > 0 && gBottom > 0) { "$name: no title ink found" }
+            println("TITLE $name sBottom=$sBottom gBottom=$gBottom")
+            check(sBottom in 107..113) { "$name: the title moved (S ends at $sBottom px, 2x; was 110)" }
+            check(gBottom - sBottom >= 8) { "$name: the g reaches only ${gBottom - sBottom}px (2x) below the baseline; its tail is clipped" }
+        }
+    }
+
     @Test fun landingDark() { open(SettingsRoute(row = "wiis"), dark = true); shot("settings-02-landing-dark") }
 
     /** Every row's detail, card by card. */

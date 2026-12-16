@@ -3116,7 +3116,18 @@ const MOT = { fold: {}, page: null, slide: null, detail: null };
  * moves it linearly over 220 ms and fades, Off jumps. Start or B mid-motion only changes the target:
  * the same x and speed carry on, nothing restarts or queues.
  */
-const RV = { x: 0, v: 0, target: 0, open: null, home: null, set: null, pill: null, homePill: null, raf: 0, last: 0 };
+const RV = { drawn: null, x: 0, v: 0, target: 0, open: null, home: null, set: null, pill: null, homePill: null, raf: 0, last: 0 };
+/**
+ * The level that draws the reveal is latched, as in the app: Off applies at once (the reveal snaps to
+ * its target, even mid-motion); Calm and Normal changes apply only once x is settled at 0 or 1
+ * (reversing mid-motion keeps the drawn level).
+ */
+function rvLevel() {
+  const cur = motionLevel();
+  if (cur === "off") { RV.drawn = "off"; if (RV.open !== null && (RV.raf || RV.x !== RV.target)) { cancelAnimationFrame(RV.raf); RV.raf = 0; RV.last = 0; RV.x = RV.target; RV.v = 0; } }
+  else if (!RV.drawn || RV.x <= 0 || RV.x >= 1) RV.drawn = cur;
+  return RV.drawn;
+}
 /** Critically damped spring step (no overshoot): the same curve as the app's smooth(ms). */
 function rvStep(dt, ms) {
   const w = 5.8 / (ms / 1000), e0 = RV.x - RV.target, v0 = RV.v, k = Math.exp(-w * dt);
@@ -3126,7 +3137,7 @@ function rvStep(dt, ms) {
 /** The clip and the dim for the current x, written straight to the layers (no re-render per frame). */
 function rvApply() {
   const root = document.querySelector("#topScreen .rv"); if (!root) return;
-  const set = root.querySelector(".rv-set"), dim = root.querySelector(".rv-dim"), x = Math.max(0, Math.min(1, RV.x)), lvl = motionLevel();
+  const set = root.querySelector(".rv-set"), dim = root.querySelector(".rv-dim"), x = Math.max(0, Math.min(1, RV.x)), lvl = RV.drawn || motionLevel();
   dim.style.opacity = String(0.25 * x);
   // Calm: Home fades out first and Settings fades in after, so the two never show as text on text.
   const home = root.querySelector(".rv-home");
@@ -3138,17 +3149,19 @@ function rvApply() {
 }
 const SettingsEase = (t) => { const a = Math.max(0, Math.min(1, t)); return a * a * (3 - 2 * a); };
 function rvLoop(now) {
-  const ms = motionMs("reveal"), dt = Math.min(0.05, Math.max(0, (now - (RV.last || now)) / 1000));
+  const lv = rvLevel(), ms = MOTION_MS[lv].reveal, dt = Math.min(0.05, Math.max(0, (now - (RV.last || now)) / 1000));
   RV.last = now;
-  if (motionLevel() === "calm") { const d = dt * 1000 / ms; RV.x = RV.target > RV.x ? Math.min(RV.target, RV.x + d) : Math.max(RV.target, RV.x - d); RV.v = 0; }
+  if (lv === "off") { renderAll(); return; }
+  if (lv === "calm") { const d = dt * 1000 / ms; RV.x = RV.target > RV.x ? Math.min(RV.target, RV.x + d) : Math.max(RV.target, RV.x - d); RV.v = 0; }
   else rvStep(dt, Math.max(1, ms));
-  const done = motionLevel() === "calm" ? RV.x === RV.target : Math.abs(RV.x - RV.target) < 0.0015 && Math.abs(RV.v) < 0.02;
+  const done = lv === "calm" ? RV.x === RV.target : Math.abs(RV.x - RV.target) < 0.0015 && Math.abs(RV.v) < 0.02;
   if (done) { RV.x = RV.target; RV.v = 0; RV.raf = 0; RV.last = 0; renderAll(); return; }
   rvApply(); RV.raf = requestAnimationFrame(rvLoop);
 }
 /** The top screen. Opening Settings grows it out of the status pill over Home; closing shrinks it back into the pill. */
 function renderTop() {
-  const host = $("#topScreen"), open = !!mock.settings, ms = motionMs("reveal"), lvl = motionLevel();
+  const host = $("#topScreen"), open = !!mock.settings;
+  const lvl = rvLevel(), ms = MOTION_MS[lvl].reveal;
   // What is on screen right now, with its painted background (an art background is filled in after a render, so a stored face lacks it).
   const shown = host.querySelector(".rv") ? null : host.innerHTML;
   renderTopInner();
@@ -3229,6 +3242,8 @@ function slideTrack(r, body) {
 }
 /** A row's value shows whole or not at all (as the app does): measured with the row's real fonts (title 14/600, value 12/500) against the 296 px a 324 px row leaves (icon, 10 px gaps, 8 px value padding). */
 const ROW_MEASURE = document.createElement("canvas").getContext("2d");
+// Fonts that load late change the widths: measure again (and redraw) when they have.
+if (document.fonts) { document.fonts.ready.then(() => renderAll()); document.fonts.addEventListener?.("loadingdone", () => renderAll()); }
 function rowTextWidth(text, size, weight) { ROW_MEASURE.font = `${weight} ${size}px ${fontStack(theme.type.bodyFont)}`; return ROW_MEASURE.measureText(text).width; }
 function rowValueFits(row) {
   const v = String(stValue(row.id) || "");

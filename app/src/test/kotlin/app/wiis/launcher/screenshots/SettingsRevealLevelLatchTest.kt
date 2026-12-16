@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Round 4: RevealHost latches the Motion level for one motion. Two hosts side by side get the same
+ * Round 4: RevealHost latches the Calm/Normal level for one motion (Off is never latched: it applies at once). Two hosts side by side get the same
  * open/close; the left one's level is changed at chosen moments, the right one is the control.
  * Front is red, Settings is blue, so a pixel says which page, dimmed or half faded, is showing.
  */
@@ -162,23 +162,26 @@ class SettingsRevealLevelLatchTest {
         check(isRed(px(shot(), 0))) { "Off did not snap closed: ${px(shot(), 0)}" }
     }
 
-    /** Off chosen in the middle of a Calm motion: that motion finishes as Calm, and the next open and close snap. */
+    /** Off chosen in the middle of a Calm motion takes effect at once (Off is never latched): the reveal finishes in a frame, and the next close and open snap. */
     @Test fun offAfterLatchedCalmMotionSnapsOnTheNextOpenAndClose() {
         setup(MotionLevel.Calm)
         open = true
         advance(16 * 5)
+        check(!isBlue(px(shot(), 0))) { "should still be mid-motion before Off is chosen" }
         levelA = MotionLevel.Off
-        advance(16)
-        // The motion that was running is Calm and finishes: nothing jumps.
-        repeat(30) { advance(16); check(worstDiff(shot()) <= 0.01f) { "the latched Calm motion differed from its control" } }
+        advance(32)
+        // The motion that was running finishes at once; the Calm control is still going.
+        check(isBlue(px(shot(), 0))) { "Off chosen mid-Calm did not finish the reveal at once: ${px(shot(), 0)}" }
+        check(!isBlue(px(shot(), 1))) { "the Calm control should still be moving" }
+        advance(300)
         check(isBlue(px(shot(), 0))) { "Settings not open at the end" }
         // The next close is Off: one frame.
         open = false
         advance(48)
-        check(isRed(px(shot(), 0))) { "Off after a latched Calm did not snap the close: ${px(shot(), 0)}" }
+        check(isRed(px(shot(), 0))) { "Off after a Calm motion did not snap the close: ${px(shot(), 0)}" }
         open = true
         advance(48)
-        check(isBlue(px(shot(), 0))) { "Off after a latched Calm did not snap the next open: ${px(shot(), 0)}" }
+        check(isBlue(px(shot(), 0))) { "Off after a Calm motion did not snap the next open: ${px(shot(), 0)}" }
     }
 
     /** The level changes during a motion and the motion turns round at once: the new level is used for the reversal. */

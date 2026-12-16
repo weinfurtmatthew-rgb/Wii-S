@@ -244,7 +244,8 @@ fun BalloonHost(
  * revealed: a rounded rectangle grows from the pill's bounds (and radius) to the whole screen, so
  * nothing is scaled. Home stays under it, dimmed up to 25% (the quick panel's dim). Normal runs it
  * on [smooth] (a critically damped spring, no overshoot, settling in [SettingsMotion.revealMs]);
- * Calm fades Settings in over Home; Off swaps them. It always turns round at once from where it
+ * Calm fades Settings in over Home; Off swaps them (and takes effect at once, even mid-motion; Calm and
+ * Normal changes wait until the reveal is settled). It always turns round at once from where it
  * is: [open] changing mid-motion retargets the one animation, nothing restarts or queues.
  * The page that is leaving (Home while opening, Settings while closing) takes no focus and no taps.
  */
@@ -258,20 +259,28 @@ fun RevealHost(
     back: @Composable () -> Unit,
 ) {
     val t = remember { Animatable(if (open) 1f else 0f) }
-    // The level that draws one motion is latched: a new level applies when open changes or once the
-    // reveal is settled at 0 or 1, never mid-motion (that would jump a frame).
+    // The level that draws one motion is latched. Off always applies at once (even mid-motion: the
+    // reveal snaps to where it is heading). Calm and Normal apply only once the reveal is settled at
+    // 0 or 1, never mid-motion (that would jump a frame), and a reversal does not change that.
     var drawn by remember { mutableStateOf(level) }
+    val openNow by rememberUpdatedState(open)
     LaunchedEffect(level) {
-        snapshotFlow { t.value <= 0f || t.value >= 1f }.first { it }
-        drawn = level
+        if (level == MotionLevel.Off) {
+            drawn = level
+            t.snapTo(if (openNow) 1f else 0f)
+        } else {
+            snapshotFlow { t.value <= 0f || t.value >= 1f }.first { it }
+            drawn = level
+        }
     }
     LaunchedEffect(open) {
-        drawn = level
+        if (level == MotionLevel.Off || t.value <= 0f || t.value >= 1f) drawn = level
         val to = if (open) 1f else 0f
-        val ms = SettingsMotion.revealMs(level)
+        val lv = drawn
+        val ms = SettingsMotion.revealMs(lv)
         when {
             ms <= 0 -> t.snapTo(to)
-            level == MotionLevel.Calm -> t.animateTo(to, SettingsMotion.spec(ms))
+            lv == MotionLevel.Calm -> t.animateTo(to, SettingsMotion.spec(ms))
             else -> t.animateTo(to, smooth(ms))
         }
     }

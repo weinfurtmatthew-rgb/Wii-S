@@ -65,6 +65,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -409,6 +410,16 @@ internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.List
     else -> listOf("A" to "Open", "B" to "Close")
 }
 
+/**
+ * Measures with all the height it wants but reports no more than the parent allows, and draws from
+ * the top as usual. The header row is 44 dp tall and its crumb takes a line, so the title was only
+ * given what was left and its text box (which text is clipped to) ended above the tail of a "g".
+ */
+private fun Modifier.overflowBelow(): Modifier = layout { measurable, constraints ->
+    val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    layout(p.width, minOf(p.height, constraints.maxHeight)) { p.place(0, 0) }
+}
+
 @Composable
 private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean, pill: PillAnchor) {
     val style = LocalWiis.current
@@ -422,7 +433,7 @@ private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean, pill: Pill
             )
             Text(
                 title,
-                // Trim.None keeps the line's full height, so the tail of a "g" is not cut off.
+                modifier = Modifier.overflowBelow(),
                 style = style.heading.copy(
                     lineHeight = (style.spec.type.wordmarkSize * 0.9f + 4).sp,
                     lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),

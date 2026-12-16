@@ -2,7 +2,7 @@
 // (Poppins from /opt/wiis-fonts, through Google Fonts' own URLs) and checks, for every Settings row, that a value is
 // shown if and only if it really fits, in three situations:
 //   loaded   - fonts there before anything renders
-//   stale    - the page renders while the font file is still loading, the font arrives afterwards, no new render
+//   stale    - the page renders while the font file is still loading, the font arrives afterwards; the page must measure again on its own (fonts' loadingdone, fired here per card)
 //   zoom     - the browser's own text size 1.25x (the DOM scales; the rows must still agree with themselves)
 // Run: node design/tools/check-row-values-fonts.js $PWD/design/workbench.html  (exit 1 on a mismatch)
 const { chromium } = require('playwright');
@@ -45,7 +45,7 @@ const FONT_DIR = process.env.WIIS_FONTS || '/opt/wiis-fonts';
         const bad = [];
         for (const c of ST_CARDS) {
           mock.settings = { card: c.id, row: c.rows[0].id, pane: 'rows' };
-          if (mode === 'stale') { document.getElementById('topScreen').innerHTML = window.__shots[c.id]; } else { renderAll(); await new Promise(r => setTimeout(r, 60)); }
+          if (mode === 'stale') { document.fonts.dispatchEvent(new Event('loadingdone')); await new Promise(r => setTimeout(r, 60)); } else { renderAll(); await new Promise(r => setTimeout(r, 60)); }
           const parts = [...document.querySelectorAll('#topScreen .st-part')];
           c.rows.forEach((row, i) => {
             const part = parts[i]; if (!part) return;
