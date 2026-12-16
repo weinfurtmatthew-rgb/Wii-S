@@ -276,6 +276,16 @@ class SettingsRound2BreakerTest {
     @Test fun paneEdgeIs790At1x() = paneEdge(1f)
     @Test fun paneEdgeIs790At1_6x() = paneEdge(1.6f)
     @Test fun paneEdgeIs790At2x() = paneEdge(2f)
+    /** Round 4: the 790 px the many-line test adds to the caption's left is the pane's real content width (the primary button's own width at 1x), and the caption's left does not move with the font. */
+    private fun paneWidth(scale: Float) {
+        home(MotionLevel.Off, open = SettingsRoute("thor", "wifi"), controls = longWifi(ssid32), fontScale = scale)
+        val cap = compose.onAllNodesWithText("Excellent", useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
+        check(cap.left == 778f) { "the pane's content left moved to ${cap.left} at ${scale}x" }
+        val btn = compose.onAllNodesWithText("Choose a network").fetchSemanticsNodes().first().boundsInRoot
+        if (btn.width > 0f) check(btn.right - cap.left == 790f && btn.left == cap.left) { "the button spans ${btn.left}..${btn.right}, not caption left + 790" }
+    }
+    @Test fun paneContentWidthIs790At1x() = paneWidth(1f)
+    @Test fun paneContentWidthIs790At2x() = paneWidth(2f)
     @Test fun manyLineNamePaneAt1x() = manyLinePane(1f)
     @Test fun manyLineNamePaneAt1_6x() = manyLinePane(1.6f)
     @Test fun manyLineNamePaneAt2x() = manyLinePane(2f)
