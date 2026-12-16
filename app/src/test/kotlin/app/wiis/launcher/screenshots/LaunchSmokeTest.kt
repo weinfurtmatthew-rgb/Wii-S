@@ -346,6 +346,7 @@ class LaunchSmokeTest {
         val games = graph.currentGames()
         val themes = File("../design/themes").listFiles { f -> f.extension == "json" }.orEmpty().sortedBy { it.name }
         org.junit.Assert.assertTrue("no theme files found", themes.isNotEmpty())
+        seedFontFolders(themes)
         for (file in themes) for (appearance in listOf("theme", "dark")) {
             val imported = graph.themes.import(android.net.Uri.fromFile(file))
             org.junit.Assert.assertTrue("${file.name}: ${imported.exceptionOrNull()}", imported.isSuccess)
@@ -374,6 +375,23 @@ class LaunchSmokeTest {
         }
         graph.themes.reset()
         graph.setAppearance("theme")
+    }
+
+    /**
+     * Every font family the saved themes name is put in the font folder as copies of the Poppins files, so the font
+     * repository finds them and no test asks Google Fonts (the families are only stand-ins here, as in every screenshot).
+     */
+    private fun seedFontFolders(themes: List<File>) {
+        val poppins = File("src/main/res/font").listFiles { f -> f.name.startsWith("poppins") && f.extension == "ttf" }.orEmpty().ifEmpty {
+            File("/opt/wiis-fonts").listFiles { f -> f.extension == "ttf" }.orEmpty()
+        }
+        org.junit.Assert.assertTrue("a font file to copy", poppins.isNotEmpty())
+        val families = themes.flatMap { Regex(""""(?:displayFont|bodyFont)"\s*:\s*"([^"]+)"""").findAll(it.readText()).map { m -> m.groupValues[1] }.toList() }
+            .filter { !it.equals("Poppins", ignoreCase = true) && !it.equals("System", ignoreCase = true) && it.isNotBlank() }.toSet()
+        for (family in families) {
+            val folder = File(app.filesDir, "fonts/" + family.replace(Regex("[^A-Za-z0-9]"), "_")).apply { mkdirs() }
+            for (weight in 1..9) poppins.first().copyTo(File(folder, "${weight * 100}.ttf"), overwrite = true)
+        }
     }
 
     /** A library like a real one: every system, playtime on some games, box art on most. */
