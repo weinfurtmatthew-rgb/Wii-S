@@ -265,6 +265,17 @@ class SettingsRound2BreakerTest {
         val artLeft = paneRight - 96f * density
         check(big.right + 8f * density <= artLeft) { "the name (right ${big.right}) runs under the drawing (left $artLeft) at ${scale}x" }
     }
+    /** Guards the guard: the 790 px pane width the many-line test falls back on really is caption-left to button-right wherever the button is measurable (and its box at 2x is reported, not skipped). */
+    private fun paneEdge(scale: Float) {
+        home(MotionLevel.Off, open = SettingsRoute("thor", "wifi"), controls = longWifi(ssid32), fontScale = scale)
+        val cap = compose.onAllNodesWithText("Excellent", useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
+        val node = compose.onAllNodesWithText("Choose a network").fetchSemanticsNodes().first().boundsInRoot
+        println("PANEEDGE ${scale}x capLeft=${cap.left} button=$node width=${node.width} right-minus-capLeft=${node.right - cap.left}")
+        if (node.width > 0f) check(kotlin.math.abs((node.right - cap.left) - 790f) <= 2f) { "pane edge at ${scale}x is ${node.right - cap.left} px from the caption, not 790: the fallback in manyLinePane reads the wrong edge" }
+    }
+    @Test fun paneEdgeIs790At1x() = paneEdge(1f)
+    @Test fun paneEdgeIs790At1_6x() = paneEdge(1.6f)
+    @Test fun paneEdgeIs790At2x() = paneEdge(2f)
     @Test fun manyLineNamePaneAt1x() = manyLinePane(1f)
     @Test fun manyLineNamePaneAt1_6x() = manyLinePane(1.6f)
     @Test fun manyLineNamePaneAt2x() = manyLinePane(2f)
