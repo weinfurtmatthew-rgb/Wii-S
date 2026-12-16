@@ -19,11 +19,13 @@ import app.wiis.emulator.SystemDetector
 import app.wiis.launcher.Session
 import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.graph
+import androidx.lifecycle.viewModelScope
 import app.wiis.launcher.home.HomeViewModel
 import app.wiis.launcher.home.LibraryStatus
 import app.wiis.launcher.home.SeriesFinder
 import app.wiis.launcher.settings.rows.unreadableNote
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,6 +45,12 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])
 class LibraryFlowTest {
+
+    private val viewModels = ArrayList<HomeViewModel>()
+    /** A view model the test made; its scope is stopped when the test ends, so nothing of it runs on into the next test. */
+    private fun started(vm: HomeViewModel): HomeViewModel = vm.also { viewModels += it }
+    @org.junit.After fun stopViewModels() { viewModels.forEach { it.viewModelScope.cancel() } }
+
     private val app get() = ApplicationProvider.getApplicationContext<WiisApplication>()
     private val context: Context get() = app
 
@@ -149,7 +157,7 @@ class LibraryFlowTest {
     @Test fun `a quiet scan that could not read a folder keeps the old library and says nothing, one you ask for replaces it and says so`() {
         val tree = setUp(unreadable = setOf("snes"))
         seedOldLibrary(tree)
-        val vm = HomeViewModel(app.graph)
+        val vm = started(HomeViewModel(app.graph))
         val watch = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         assertTrue(pump { vm.state.value.games.size == 3 })
         pump(2_000) { false }
@@ -172,7 +180,7 @@ class LibraryFlowTest {
         app.graph.prefs.edit { putString(HomeViewModel.KEY_ROOT, tree.toString()) }
         // The save has no room: a directory sits where its .tmp would go.
         File(app.filesDir, "library.json.tmp").mkdirs()
-        val vm = HomeViewModel(app.graph)
+        val vm = started(HomeViewModel(app.graph))
         val watch = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         assertTrue(pump { vm.state.value.games.size == 3 })
         assertTrue(pump { vm.state.value.message != null })
@@ -183,7 +191,7 @@ class LibraryFlowTest {
     }
 
     @Test fun `the older of two quick libraries never overwrites the newer`() {
-        val vm = HomeViewModel(app.graph)
+        val vm = started(HomeViewModel(app.graph))
         val watch = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         val holdFirst = CountDownLatch(1)
         val first = listOf(game(1), game(2))
@@ -199,7 +207,7 @@ class LibraryFlowTest {
     }
 
     @Test fun `coming back from a game and changing the layout do not work the series out again`() {
-        val vm = HomeViewModel(app.graph)
+        val vm = started(HomeViewModel(app.graph))
         val watch = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         var runs = 0
         vm.findSeries = { runs++; SeriesFinder.find(it) }
@@ -236,5 +244,15 @@ class LibraryFlowTest {
         assertTrue(at > 0)
         assertTrue(setGames.substring(0, at).trimEnd().endsWith("withContext(Dispatchers.Default) {"))
         assertEquals("series is found in one place", 1, Regex("findSeries\\(").findAll(text).count())
+    }
+
+    @Test fun `a message from the bottom screen's dock reaches the top screen's message bar`() {
+        val vm = started(HomeViewModel(app.graph))
+        val watch = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
+        pump(300) { false }
+        app.graph.shared.say("Maps isn't installed any more.", error = true)
+        assertTrue(pump { vm.state.value.message != null })
+        assertEquals("Maps isn't installed any more.", vm.state.value.message)
+        watch.cancel()
     }
 }

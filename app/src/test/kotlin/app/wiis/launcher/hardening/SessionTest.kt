@@ -11,7 +11,9 @@ import app.wiis.launcher.SessionStore
 import app.wiis.launcher.SharedState
 import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.graph
+import androidx.lifecycle.viewModelScope
 import app.wiis.launcher.home.HomeViewModel
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -27,12 +29,18 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33])
 class SessionTest {
+
+    private val viewModels = ArrayList<HomeViewModel>()
+    /** A view model the test made; its scope is stopped when the test ends, so nothing of it runs on into the next test. */
+    private fun started(vm: HomeViewModel): HomeViewModel = vm.also { viewModels += it }
+    @org.junit.After fun stopViewModels() { viewModels.forEach { it.viewModelScope.cancel() } }
+
     private val app get() = ApplicationProvider.getApplicationContext<WiisApplication>()
     private val hour = 60 * 60_000L
 
     private fun game(n: Int) = Game("content://x/tree/r/document/nes%2F$n", "x", "nes/$n", "Game $n", "Game $n.nes", "nes", 1)
     private fun prefs(name: String = "test_session") = app.getSharedPreferences(name, Context.MODE_PRIVATE).also { it.edit().clear().commit() }
-    private fun vm() = HomeViewModel(app.graph).also { app.graph.artLibretro = false }
+    private fun vm() = started(HomeViewModel(app.graph)).also { app.graph.artLibretro = false }
     private fun launched() = LaunchResult.Launched(app.graph.registry.emulators.first(), "p")
 
     @Test fun `a started session is stored, comes back after a restart and is cleared when it ends`() {

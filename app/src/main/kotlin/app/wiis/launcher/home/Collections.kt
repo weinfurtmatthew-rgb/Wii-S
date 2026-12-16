@@ -117,11 +117,24 @@ object SeriesFinder {
         val found = ArrayList<Series>()
         val knownCovered = java.util.BitSet(count)
 
-        // Known series: their words anywhere in the title, two games or more.
-        for ((name, marks) in KNOWN) {
-            val markWords = marks.map { it.split(" ") }
-            val ids = ArrayList<Int>()
-            for (i in 0 until count) if (markWords.any { m -> contains(words[i], m) }) ids += i
+        // Known series: their words anywhere in the title, two games or more. Looked up by a mark's
+        // first word, so a title is only compared with the marks that could start at one of its words.
+        val marksByFirst = HashMap<String, ArrayList<Pair<Int, List<String>>>>()
+        KNOWN.forEachIndexed { k, (_, marks) -> marks.forEach { m -> m.split(" ").let { w -> marksByFirst.getOrPut(w[0]) { ArrayList() } += k to w } } }
+        val knownIds = Array(KNOWN.size) { ArrayList<Int>() }
+        for (i in 0 until count) {
+            val w = words[i]
+            for (p in w.indices) {
+                val candidates = marksByFirst[w[p]] ?: continue
+                for ((k, mark) in candidates) {
+                    val ids = knownIds[k]
+                    if (ids.isNotEmpty() && ids[ids.size - 1] == i) continue
+                    if (p + mark.size <= w.size && (1 until mark.size).all { w[p + it] == mark[it] }) ids += i
+                }
+            }
+        }
+        KNOWN.forEachIndexed { k, (name, _) ->
+            val ids = knownIds[k]
             if (ids.size >= 2) {
                 found += Series(key(name), name, ids.map { games[it] })
                 ids.forEach { knownCovered.set(it) }

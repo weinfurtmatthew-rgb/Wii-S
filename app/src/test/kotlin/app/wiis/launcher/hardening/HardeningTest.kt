@@ -194,4 +194,23 @@ class HardeningTest {
         File(context.filesDir, "theme.json.tmp").deleteRecursively()
         file.delete()
     }
+
+    @Test fun `a theme with absurd sounds saved before the fix starts, loads and renders without throwing`() {
+        val absurd = """{"schema":4,"name":"Loud","sounds":{"enabled":true,"events":{
+            "move":{"notes":[1e30,440],"noteMs":600000,"decayMs":99999999,"attackMs":2000000000,"sweep":1e30},
+            "select":{"notes":[],"noteMs":-5,"decayMs":-5,"sweep":-1e30,"lowpass":1e30,"volume":1e30}}}}"""
+        File(context.filesDir, "theme.json").writeText(absurd)
+        try {
+            val themes = ThemeRepository(context)
+            assertEquals("Loud", themes.theme.value.name)
+            File(context.filesDir, "sounds").deleteRecursively()
+            File(context.cacheDir, "synth").deleteRecursively()
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
+            val engine = SoundEngine(context, scope)
+            engine.apply(themes.spec.value.sounds)
+            assertTrue(waitUntil { engine.loadedEvents.containsAll(setOf("move", "select")) })
+        } finally {
+            File(context.filesDir, "theme.json").delete()
+        }
+    }
 }

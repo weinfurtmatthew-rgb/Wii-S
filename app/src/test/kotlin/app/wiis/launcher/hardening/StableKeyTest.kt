@@ -23,6 +23,7 @@ import app.wiis.launcher.home.Board
 import app.wiis.launcher.home.BoardFile
 import app.wiis.launcher.home.BoardTile
 import app.wiis.launcher.home.CollectionsFile
+import androidx.lifecycle.viewModelScope
 import app.wiis.launcher.home.HomeViewModel
 import app.wiis.launcher.home.KeptSeries
 import app.wiis.launcher.home.OwnCollection
@@ -56,6 +57,12 @@ import java.time.Duration
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33])
 class StableKeyTest {
+
+    private val viewModels = ArrayList<HomeViewModel>()
+    /** A view model the test made; its scope is stopped when the test ends, so nothing of it runs on into the next test. */
+    private fun started(vm: HomeViewModel): HomeViewModel = vm.also { viewModels += it }
+    @org.junit.After fun stopViewModels() { viewModels.forEach { it.viewModelScope.cancel() } }
+
     private val app get() = ApplicationProvider.getApplicationContext<WiisApplication>()
     private val context: Context get() = app
     private val scopes = ArrayList<CoroutineScope>()
@@ -137,7 +144,7 @@ class StableKeyTest {
         val originalC = cf.readText()
         val originalB = bf.readText()
 
-        val graph = AppGraph(app)
+        val graph = AppGraph(app).also { scopes += it.scope }
         assertTrue(pump { graph.boardLoaded.value })
         assertEquals(listOf(g.stableKey), graph.collections.value.own.single().games)
         assertEquals(listOf(g.stableKey), graph.collections.value.kept.single().added)
@@ -150,7 +157,7 @@ class StableKeyTest {
         assertEquals(originalB, File(context.filesDir, "board.json.pre-keys").readText())
 
         val afterC = cf.readText(); val afterB = bf.readText()
-        val again = AppGraph(app)
+        val again = AppGraph(app).also { scopes += it.scope }
         assertTrue(pump { again.boardLoaded.value })
         pump(300) { false }
         assertEquals(afterC, cf.readText())
@@ -237,7 +244,7 @@ class StableKeyTest {
         graph.artLibretro = false
         val first = game("t1", 1)
         val second = game("t1", 2)
-        val vm = HomeViewModel(graph)
+        val vm = started(HomeViewModel(graph))
         val watch = CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         CoroutineScope(Dispatchers.Main).launch { vm.setGames(listOf(first, second), focusFirst = false) }
         assertTrue(pump { vm.state.value.games.size == 2 })

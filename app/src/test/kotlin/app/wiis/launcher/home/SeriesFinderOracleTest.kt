@@ -84,6 +84,12 @@ class SeriesFinderOracleTest {
             listOf("Sonic the Hedgehog (USA)", "Sonic the Hedgehog 2", "Sonic Advance", "Pokemon Platinum", "Grand Theft Auto III", "Grand Theft Auto: Vice City"),
             listOf("Star Courier", "Star Courier", "Star Fox 64", "Kite Festival", "Kite Festival 2", "Tiny Kingdom", "Tiny Tactics", "Coral Drift", "Coral Drift Rally", "Coral Drift Reef"),
             listOf("The Quest", "The Quest 2", "Quest 3", "Quest Alpha", "Quest Beta", "Quest Gamma"),
+            // The library CollectionsTest uses.
+            listOf(
+                "Sonic the Hedgehog (USA)", "Sonic the Hedgehog 2", "Sonic Advance", "Pok\u00e9mon Emerald", "Pokemon Platinum", "Grand Theft Auto: Vice City",
+                "Grand Theft Auto III", "Super Mario 64", "Mario Kart DS", "New Super Mario Bros.", "Mega Man X", "Mega Man X2", "Star Courier", "Star Courier",
+                "Star Fox 64", "Star Wars Rogue Squadron", "Kite Festival", "Kite Festival 2", "Tiny Kingdom", "Tiny Tactics", "Coral Drift", "Coral Drift Rally", "Coral Drift Reef",
+            ),
             emptyList(),
         )
         for (set in titles) {
