@@ -133,6 +133,13 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private var lastScanAt = 0L
     private var lastFocused: Pair<String, String>? = null
 
+    // Declared before init: its coroutines may reach setGames as soon as the constructor lets them.
+    /** Where the series are found; tests swap it to hold one library back. */
+    internal var findSeries: (List<Game>) -> List<SeriesFinder.Series> = SeriesFinder::find
+
+    /** Counts calls of [setGames], so a library whose series were still being worked out when a newer one arrived is dropped. */
+    private var libraryGeneration = 0
+
     /** Sounds the screen should play for outcomes only the ViewModel knows (launch worked or failed). */
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
@@ -634,12 +641,6 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             }
         }
     }
-
-    /** Where the series are found; tests swap it to hold one library back. */
-    internal var findSeries: (List<Game>) -> List<SeriesFinder.Series> = SeriesFinder::find
-
-    /** Counts calls of [setGames], so a library whose series were still being worked out when a newer one arrived is dropped. */
-    private var libraryGeneration = 0
 
     /** Tells the bottom screen which game is the Jump back in game now. */
     private fun publishHero() = graph.shared.setHero(local.value.hero)
