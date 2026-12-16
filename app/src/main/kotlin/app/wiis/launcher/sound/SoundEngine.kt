@@ -209,7 +209,7 @@ class SoundEngine(
     private fun soundFile(event: String): File? =
         customFile(event) ?: tokens.events[event]?.let { spec ->
             File(renderDir, "$event-${spec.hashCode().toUInt()}.wav").also {
-                if (!it.exists()) writeAtomically(it, render(spec))
+                if (!it.exists()) writeAtomically(it, render(spec), makeDirs = false)
             }
         }
 

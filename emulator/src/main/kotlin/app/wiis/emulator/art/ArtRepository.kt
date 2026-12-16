@@ -78,9 +78,9 @@ internal suspend fun lookupArt(
 internal const val NOT_A_PICTURE = "didn't send a picture (a Wi-Fi sign-in page?)"
 internal const val ART_SAVE_FAILED = "Couldn't save art. The storage may be full."
 
-/** Writes [bytes] to a .tmp file beside [target], then renames it over, so a crash never leaves half a file. */
-fun writeAtomically(target: File, bytes: ByteArray) {
-    target.parentFile?.mkdirs()
+/** Writes [bytes] to a .tmp file beside [target], then renames it over, so a crash never leaves half a file. Its folder is made first unless [makeDirs] is false. */
+fun writeAtomically(target: File, bytes: ByteArray, makeDirs: Boolean = true) {
+    if (makeDirs) target.parentFile?.mkdirs()
     val tmp = File(target.parentFile, target.name + ".tmp")
     try {
         tmp.writeBytes(bytes)
