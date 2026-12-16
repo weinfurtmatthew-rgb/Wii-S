@@ -374,6 +374,46 @@
         "lowpass": 2000.0,
         "noise": 0.15,
         "volume": 0.5
+      },
+      "whoosh": {
+        "wave": "sine",
+        "notes": [
+          220.0
+        ],
+        "noteMs": 380,
+        "attackMs": 90,
+        "decayMs": 220,
+        "sweep": 9.0,
+        "lowpass": 2600.0,
+        "noise": 0.85,
+        "volume": 0.3
+      },
+      "seat": {
+        "wave": "square",
+        "notes": [
+          180.0,
+          140.0
+        ],
+        "noteMs": 14,
+        "attackMs": 1,
+        "decayMs": 70,
+        "sweep": -5.0,
+        "lowpass": 4200.0,
+        "noise": 0.35,
+        "volume": 0.55
+      },
+      "hum": {
+        "wave": "triangle",
+        "notes": [
+          98.0
+        ],
+        "noteMs": 450,
+        "attackMs": 120,
+        "decayMs": 260,
+        "sweep": 19.0,
+        "lowpass": 1800.0,
+        "noise": 0.06,
+        "volume": 0.4
       }
     }
   },
@@ -386,7 +426,175 @@
       "tab": "light",
       "launch": "heavy",
       "error": "heavy",
-      "bump": "light"
+      "bump": "light",
+      "whoosh": "off",
+      "seat": "medium",
+      "hum": "off"
+    }
+  },
+  "launch": {
+    "hingeGapDp": 72.0,
+    "eyeDp": 1400.0,
+    "near": 100.0,
+    "far": 4000.0,
+    "slotMouthDp": 90.0,
+    "singleSlotDp": 70.0,
+    "slotRiseDp": 24.0,
+    "on": {
+      "flyMs": 420,
+      "unboxMs": 420,
+      "slideOutMs": 300,
+      "cardFadeAtMs": 120,
+      "cardFadeMs": 300,
+      "dropMs": 400,
+      "dropInMs": 300,
+      "seatMs": 160,
+      "clickMs": 100,
+      "glowMs": 400,
+      "fadeAtMs": 1700,
+      "fadeMs": 300,
+      "dimMs": 420,
+      "slotInAtMs": 120,
+      "slotInMs": 400,
+      "cancelUntilMs": 1300
+    },
+    "short": {
+      "flyMs": 110,
+      "unboxMs": 0,
+      "slideOutMs": 0,
+      "cardFadeAtMs": 0,
+      "cardFadeMs": 110,
+      "dropMs": 480,
+      "dropInMs": 340,
+      "seatMs": 100,
+      "clickMs": 60,
+      "glowMs": 180,
+      "fadeAtMs": 780,
+      "fadeMs": 220,
+      "dimMs": 250,
+      "slotInAtMs": 0,
+      "slotInMs": 250,
+      "cancelUntilMs": 600
+    },
+    "reverseSpeed": 1.5,
+    "prerollMs": 350,
+    "soundLeadMs": 30,
+    "resultWaitMs": 1500,
+    "holdMs": 4000,
+    "releaseFadeMs": 300,
+    "lateFailFadeMs": 200,
+    "cardLiftZ": 180.0,
+    "cardScale": 1.3,
+    "cardMinDp": 240.0,
+    "cardCenterX": 416.5,
+    "cardCenterY": 190.0,
+    "cardTiltDeg": 8.0,
+    "cardDriftZ": 40.0,
+    "cartShowZ": 240.0,
+    "cartShowScale": 1.25,
+    "unboxTurnDeg": 30.0,
+    "slideOutGapDp": 14.0,
+    "dropTipDeg": 10.0,
+    "discTiltDeg": 65.0,
+    "insertDepth": 0.62,
+    "clickPushDp": 2.5,
+    "clickReboundDp": 1.5,
+    "dropSplit": 0.85,
+    "shortLiftDp": 60.0,
+    "shortStartScale": 0.9,
+    "dimLight": 0.6,
+    "dimDark": 0.7,
+    "glowMix": 0.35,
+    "glowPeak": 0.55,
+    "glowRadiusDp": 1200.0,
+    "glowSoft": 0.45,
+    "ledUpMs": 60,
+    "ledDownMs": 100,
+    "ledRest": 0.8,
+    "keyX": -0.35,
+    "keyY": -0.55,
+    "keyZ": 0.76,
+    "keyStrength": 0.9,
+    "skyAmbient": 0.55,
+    "groundAmbient": 0.3,
+    "ambientTint": "#8A89A6",
+    "specPower": 40.0,
+    "specStrength": 0.45,
+    "labelPower": 90.0,
+    "labelStrength": 0.6,
+    "rimStrength": 0.25,
+    "rimPower": 3.0,
+    "contactColor": "#D9B24A",
+    "shellLighten": 0.08,
+    "gripDarken": 0.18,
+    "bezelDarken": 0.4,
+    "shadowLight": 0.35,
+    "shadowDark": 0.5,
+    "shadowBlurDp": 8.0,
+    "shadowBlurPerZ": 0.12,
+    "shadowReach": 0.5,
+    "lipShadeDp": 14.0,
+    "lipShade": 0.55,
+    "msaa": 4,
+    "slotColor": "#2B2A36",
+    "slotLip": "#4A4960",
+    "slotInterior": "#0A0A0F",
+    "sizes": {
+      "card": [
+        106.0,
+        112.0,
+        8.0
+      ],
+      "handheld_tall": [
+        98.0,
+        110.0,
+        14.0
+      ],
+      "handheld_wide": [
+        132.0,
+        80.0,
+        14.0
+      ],
+      "cart": [
+        132.0,
+        112.0,
+        22.0
+      ],
+      "disc": [
+        150.0,
+        150.0,
+        4.0
+      ],
+      "umd": [
+        116.0,
+        118.0,
+        9.0
+      ],
+      "generic": [
+        96.0,
+        108.0,
+        12.0
+      ]
+    },
+    "systems": {
+      "nes": "cart",
+      "snes": "cart",
+      "n64": "cart",
+      "genesis": "cart",
+      "gb": "handheld_tall",
+      "gbc": "handheld_tall",
+      "gba": "handheld_wide",
+      "nds": "card",
+      "n3ds": "card",
+      "psx": "disc",
+      "ps2": "disc",
+      "gc": "disc",
+      "wii": "disc",
+      "wiiu": "disc",
+      "xbox360": "disc",
+      "psp": "umd",
+      "switch": "generic",
+      "steam": "generic"
     }
   }
 }

@@ -63,7 +63,7 @@ class TesterGapsTest {
         }
         val good = SoundTokens()
         engine.apply(good)
-        assertTrue(waitUntil { engine.loadedEvents.size == SOUND_EVENTS.size })
+        assertTrue(waitUntil(20_000) { engine.loadedEvents.size == SOUND_EVENTS.size })
         // Every sound is new (so nothing is cached) and every render fails.
         val bad = good.copy(events = good.events.mapValues { (_, s) -> s.copy(volume = poisoned) })
         engine.apply(bad)

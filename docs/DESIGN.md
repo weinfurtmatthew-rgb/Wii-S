@@ -5,7 +5,7 @@
 ## How it works
 
 - **Theme as data.** Every visual and audio detail is a token in one theme file (`theme.json`, schema 1). The launcher draws only from it; nothing visual is hard-coded in screens. The proposal lives in `core/designsystem/src/main/assets/theme/default.json`.
-- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 143 details editable, and each detail has an **Approve** button.
+- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 354 details editable, and each detail has an **Approve** button.
   - Changing an approved value un-approves it.
   - Notes to Claude can be left per group.
   - Choices save to the workbench's store, where I read them.
@@ -351,7 +351,7 @@ From the whole-app audit; you said to go ahead with all of it. Every value below
 | Nameplate | Left out where the card already names the item (Jump back in, collections, whose card now carries the Suggested badge); in a grid it adds the place ("Nintendo DS · 8 of 22"); on Apps it reads "3 of 24" | Proposed |
 | Button hints | A game: "A Play", "X Pin", "Select Menu" (Y Emulator lives in that menu); a system, collection, app: "Select Menu" last; in a system's games "B Back" after it; the dock: "A Open, L1/R1 Switch, Start Settings, Hold Start Quick"; an empty page: "B Home, Hold Start Quick" | Proposed |
 | Held buttons | L1, R1 and Select act once per press; a held key does not repeat them. D-pad hold-to-scroll is unchanged | Fix |
-| Launching | The card dims (black at 55%) and says "Launching…" (with the title on the big card) until the launch fails, the screen changes, or 4 s pass; a second A does nothing meanwhile | Proposed |
+| Launching | With the launch animation On or Short, the tile lifts into the launch sequence and the veil is not shown. With it Off, the card dims (black at 55%) and says "Launching…" (with the title on the big card) until the launch fails, the screen changes, or 4 s pass; a second A does nothing meanwhile | Proposed |
 | Space under the header | At least ring + gap + card growth + lift + 12 dp (28 dp), so the focused card's ring never touches the nameplate | Proposed |
 | Bottom: achievements list | Fades out over its last 28 dp while more is below, as Settings does | Proposed |
 | Bottom: trophy counts | A line "Unlocked of total, by rarity" (10.5 sp, muted) under the three counts | Proposed |
@@ -380,3 +380,109 @@ From the backend audit, fixes 1 to 10. You said to use the eight messages as wri
 
 Behaviour that is not a visual value: a message that already has a text in the app (a scan that failed, "Pick a short sound (under 5 MB).", "That file is too large to be a theme.") is unchanged. Poppins is built into the app (weights 400, 500, 600 and 700), so the Poppins in the first frame is the one that was always meant; the 8 badge letters set in ExtraBold draw in Bold on the device, as they did before (the screenshots used the 800 file from the build machine, so those letters look slightly heavier there).
 
+### Launch sequence (2026-12-16)
+
+A game's box art flies to the middle of the top screen, a cartridge or disc slides out of it, drops across the hinge and clicks into a slot drawn on the bottom screen. A glow then spreads over both screens and fades to black. Round 1 is the preview in the workbench (group "Launch sequence", every value editable). Nothing here is approved. All shapes are original: no text, logos or maker marks, and the label is only the game's art.
+
+World and camera
+
+| Id | Value | Proposal | Why | Status |
+|---|---|---|---|---|
+| hingeGapDp | Gap between the screens | 72 dp | A guess at the bezel; judge the feel | Proposed |
+| bottom placement | Bottom screen | centred under the top screen | Assumed from the device | Proposed |
+| eyeDp | Eye distance | 1,400 dp, at the centre of both screens | About 39 degrees, mild perspective | Proposed |
+| near, far | Clip planes | 100 and 4,000 | | Proposed |
+| slotMouthDp | Slot mouth above the bottom screen's bottom edge | 90 dp (70 dp with one screen) | Room for the slot plate | Proposed |
+| slotRiseDp | Slot plate slides up | 24 dp | The plate arrives with the dim | Proposed |
+
+Timing (ms)
+
+| Id | Value | Proposal | Status |
+|---|---|---|---|
+| On | Fly, unbox, drop, seat, glow, fade | fly 0-420, unbox 420-840, drop 840-1240, seat 1240-1400 (click 1340), glow 1400-1800, fade 1700-2000 | Proposed |
+| Short | Swap, flight, seat, glow, fade | swap 0-110, flight 110-590, seat 590-690 (click 650), glow 690-870, fade 780-1000 | Proposed |
+| Short fade | Starts at 780, lasts 220 | The brightness never steps by more than the fade allows; the first draft had 840 and 160 | Proposed |
+| reverseSpeed | Cancel plays back at | 1.5x | Proposed |
+| B cancel until | Before the click | 1,300 (On), 600 (Short); other buttons are ignored | Proposed |
+| holdMs | Black holds until Home stops, or | 4 s from A | Proposed |
+| releaseFadeMs, lateFailFadeMs | Overlay fade-out | 300 ms (200 ms after a late failure) | Proposed |
+| prerollMs, soundLeadMs, resultWaitMs | Pre-roll limit, sound lead, result wait | 350 ms, 30 ms, 1.5 s | Proposed |
+| ledUpMs, ledDownMs, ledRest | LED pulse | 60 ms up, 100 ms down to 80% | Proposed |
+
+Motion
+
+| Id | Value | Proposal | Status |
+|---|---|---|---|
+| cardLiftZ | Card lift | +180 dp | Proposed |
+| cardScale | Card size in the middle | 1.30x | Proposed |
+| cardMinDp | The card is at least this big on its shorter side | 240 dp (new: a small tile would not cover the cartridge behind it) | Proposed |
+| cardCenterX, cardCenterY | Card centre | (416.5, 190) | Proposed |
+| cardTiltDeg | Card tilt, settles to 0 | 8 degrees | Proposed |
+| cartShowZ, cartShowScale | Cartridge in the unbox | z +240 dp, 1.25x | Proposed |
+| slideOutGapDp | Slide-out gap | 14 dp | Proposed |
+| dropTipDeg | Nose-down during the drop | 10 degrees | Proposed |
+| discTiltDeg | Disc tilt at the slot | 65 degrees | Proposed |
+| insertDepth | Insert depth | 62% of the cartridge's length | Proposed |
+| clickPushDp, clickReboundDp | Click | 2.5 dp past, 1.5 dp back | Proposed |
+| dropSplit | Share of the drop that eases in | 85%, ease-in (0.4,0,1,1) then ease-out | Proposed |
+| shortLiftDp, shortStartScale | Short: start lift and scale | 60 dp, 0.9x | Proposed |
+
+Dim, glow, fade
+
+| Id | Value | Proposal | Status |
+|---|---|---|---|
+| dimLight, dimDark | Dim over the screens | black 60% in light, 70% in dark | Proposed |
+| glowMix | Glow colour | console colour mixed 35% to white | Proposed |
+| glowPeak | Glow peak | 55% opaque, additive, rising in a straight line | Proposed |
+| glowRadiusDp | Glow radius | 0 to 1,200 dp (was 1,100; 1,200 covers both screens when the fade begins) | Proposed |
+| glowSoft | Soft edge | 45% | Proposed |
+| fade | Fade to black | 300 ms (On), 220 ms (Short) | Proposed |
+
+Light and material
+
+| Id | Value | Proposal | Status |
+|---|---|---|---|
+| key | Key light | direction (-0.35, -0.55, 0.76), white at 0.90 | Proposed |
+| ambient | Sky and ground | 0.55 and 0.30, tinted #8A89A6 | Proposed |
+| plastic | Highlight | power 40, strength 0.45 | Proposed |
+| label | Lamination | power 90, strength 0.60 | Proposed |
+| rim | Rim light | strength 0.25, power 3 | Proposed |
+| contactColor | Contacts | #D9B24A | Proposed |
+| shellLighten, gripDarken, bezelDarken | Shell, grip ribs, label bezel | console colour lightened 8%; ribs 18% darker; bezel 40% darker | Proposed |
+| shadow | Soft blob on the screen plane | opacity 35% (light), 50% (dark); blur 8 + 0.12 per dp of height | Proposed |
+| shadowReach | How far the shadow falls from the height | 0.5 of the key light's slope (new) | Proposed |
+| lip | Slot-lip occlusion | 14 dp gradient to 55% dark | Proposed |
+| msaa | Anti-aliasing | 4x | Proposed |
+| slot colours | Plate, lip, interior | #2B2A36, #4A4960, #0A0A0F; the LED strip is the console colour | Proposed |
+
+Shapes (rest size w x h x thickness, dp). The system map is data and can be changed in the workbench; Switch, Steam and unknown systems use the generic shape.
+
+| Family | Systems | Size | Shape and slot | Status |
+|---|---|---|---|---|
+| card | DS, 3DS | 106 x 112 x 8 | Small card with a notched corner, ribbed back, contact strip; narrow slot | Proposed |
+| handheld tall | GB, GBC | 98 x 110 x 14 | Chamfered shoulders, label recess, ribbed top; wider slot with rails | Proposed |
+| handheld wide | GBA | 132 x 80 x 14 | As above, wide | Proposed |
+| cart | NES, SNES, N64, Genesis | 132 x 112 x 22 | Chunky slab, stepped shoulders, label recess, grip grooves; wide top-loading mouth with a back flap | Proposed |
+| disc | PS1, PS2, GC, Wii, Wii U, Xbox 360 | 150 across x 4 | Hole radius 8, hub ring to 24, label ring to 72, silver rim; slot-loading slit with a light strip | Proposed |
+| umd | PSP | 116 x 118 x 9 | One cut corner, round window showing a small disc with the label; small square door slot | Proposed |
+| generic | Switch, Steam, others | 96 x 108 x 12 | Slim card with a bottom notch; rounded slit | Proposed |
+
+Sounds (each a synth recipe the current engine renders; the workbench sliders now go to 600 ms note and 200 ms attack for them)
+
+| Event | Recipe | Haptic | Status |
+|---|---|---|---|
+| whoosh (Fly) | sine 220 Hz, 380 ms, attack 90, decay 220, sweep +9, lowpass 2600, noise 0.85, volume 0.30 | off | Proposed |
+| seat (Click) | square 180 and 140 Hz, 14 ms, attack 1, decay 70, sweep -5, lowpass 4200, noise 0.35, volume 0.55 | medium | Proposed |
+| hum (Power-on) | triangle 98 Hz, 450 ms, attack 120, decay 260, sweep +19, lowpass 1800, noise 0.06, volume 0.40 | off | Proposed |
+
+The hum is shared by On and Short. Older themes without these sounds use the defaults. Bump plays for a failure and Back for a cancel.
+
+Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in round 2, mirrored in the workbench now)
+
+| Option | Text | Status |
+|---|---|---|
+| On | Cartridge flies to the middle, drops into the slot, then a glow. About 2 seconds | Proposed |
+| Short | Straight to the slot, then the glow. About 1 second | Proposed |
+| Off | Instant, as before | Proposed |
+| Note | Separate from Motion. Short skips the unboxing. | Proposed |
+| Row value | "On", "Short", "Off", shown in the Clock row's value only when not On | Proposed |

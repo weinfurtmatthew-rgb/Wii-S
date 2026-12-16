@@ -57,7 +57,7 @@
 
 | Piece | State in 0.2.0-i2 |
 |---|---|
-| Theme as data | Every visual and audio detail is a token in `theme.json` (143 details). The launcher draws only from it |
+| Theme as data | Every visual and audio detail is a token in `theme.json` (354 details). The launcher draws only from it |
 | Design Workbench | Published privately. Live mockup of both screens, every token editable with per-detail approval. Choices save where Claude reads them |
 | Theme import on device | System → Theme → Import theme file. Google Fonts download once and are cached |
 | Sounds | 7 events synthesised from the theme, same samples as the workbench. Per-event custom files: System → Sounds |

@@ -48,6 +48,8 @@ data class ThemeSpec(
     val companion: CompanionTokens = CompanionTokens(),
     val sounds: SoundTokens = SoundTokens(),
     val haptics: HapticTokens = HapticTokens(),
+    /** The 3D game launch sequence (Proposed; see docs/DESIGN.md "Launch sequence"). Older themes get these defaults. */
+    val launch: LaunchTokens = LaunchTokens(),
 ) {
     /**
      * A system's colour. "card:<id>" is the same colour kept readable as a graphic on this theme's
@@ -508,7 +510,7 @@ data class SynthSpec(
     val volume: Float = 0.5f,
 )
 
-val SOUND_EVENTS = listOf("move", "select", "back", "tab", "launch", "error", "bump")
+val SOUND_EVENTS = listOf("move", "select", "back", "tab", "launch", "error", "bump", "whoosh", "seat", "hum")
 
 val DEFAULT_SOUNDS: Map<String, SynthSpec> = linkedMapOf(
     "move" to SynthSpec("sine", listOf(880f, 988f), 18, 2, 45, 0f, 7000f, 0f, 0.32f),
@@ -518,21 +520,30 @@ val DEFAULT_SOUNDS: Map<String, SynthSpec> = linkedMapOf(
     "launch" to SynthSpec("triangle", listOf(523f, 659f, 784f, 1047f), 70, 3, 220, 0f, 9000f, 0f, 0.55f),
     "error" to SynthSpec("square", listOf(233f, 196f), 90, 2, 120, 0f, 2200f, 0f, 0.35f),
     "bump" to SynthSpec("sine", listOf(150f), 20, 1, 50, -6f, 2000f, 0.15f, 0.5f),
+    // The launch sequence (Proposed): a whoosh while flying, a firm click on seating, a rising hum with the glow.
+    "whoosh" to SynthSpec("sine", listOf(220f), 380, 90, 220, 9f, 2600f, 0.85f, 0.30f),
+    "seat" to SynthSpec("square", listOf(180f, 140f), 14, 1, 70, -5f, 4200f, 0.35f, 0.55f),
+    "hum" to SynthSpec("triangle", listOf(98f), 450, 120, 260, 19f, 1800f, 0.06f, 0.40f),
+)
+
+val DEFAULT_HAPTICS: Map<String, String> = linkedMapOf(
+    "move" to "light",
+    "select" to "medium",
+    "back" to "light",
+    "tab" to "light",
+    "launch" to "heavy",
+    "error" to "heavy",
+    "bump" to "light",
+    "whoosh" to "off",
+    "seat" to "medium",
+    "hum" to "off",
 )
 
 @Immutable @Serializable
 data class HapticTokens(
     val enabled: Boolean = true,
     /** Per event: "off", "light", "medium" or "heavy". */
-    val events: Map<String, String> = linkedMapOf(
-        "move" to "light",
-        "select" to "medium",
-        "back" to "light",
-        "tab" to "light",
-        "launch" to "heavy",
-        "error" to "heavy",
-        "bump" to "light",
-    ),
+    val events: Map<String, String> = DEFAULT_HAPTICS,
 )
 
 /** "#RRGGBB" or "#AARRGGBB"; anything unparsable falls back. */
@@ -545,3 +556,149 @@ fun String?.toColorOr(fallback: Color): Color {
         else -> fallback
     }
 }
+
+/** Phase lengths of one launch timeline, in ms (Proposed). Absolute marks are derived in `launch.LaunchTimeline`. */
+@Immutable @Serializable
+data class LaunchTimes(
+    /** Fly (On): the tile's card rises and moves to the middle. Swap (Short): card and cartridge cross-fade in place. */
+    val flyMs: Int = 420,
+    /** Unbox (On only): the cartridge slides out of the card. 0 for Short. */
+    val unboxMs: Int = 420,
+    val slideOutMs: Int = 300,
+    /** Where in the unbox the card starts to fade, and how long it takes. */
+    val cardFadeAtMs: Int = 120,
+    val cardFadeMs: Int = 300,
+    /** Drop (On) or flight (Short): to the slot mouth. The first [dropInMs] ease in, the rest ease out. */
+    val dropMs: Int = 400,
+    val dropInMs: Int = 300,
+    /** Seat: slide in, click at [clickMs] after the drop ends, settle by [seatMs]. */
+    val seatMs: Int = 160,
+    val clickMs: Int = 100,
+    val glowMs: Int = 400,
+    /** Absolute time the fade to black begins, and its length. */
+    val fadeAtMs: Int = 1700,
+    val fadeMs: Int = 300,
+    val dimMs: Int = 420,
+    val slotInAtMs: Int = 120,
+    val slotInMs: Int = 400,
+    /** B can cancel until this time; after it the cartridge has clicked in. */
+    val cancelUntilMs: Int = 1300,
+)
+
+/**
+ * The 3D launch sequence: world, timing, motion, light, material, shapes and slots. Every value is
+ * Proposed in docs/DESIGN.md until approved in the workbench. The workbench preview and the
+ * launcher read these same fields (see `app.wiis.designsystem.launch`).
+ */
+@Immutable @Serializable
+data class LaunchTokens(
+    // World and camera (units are dp; the top screen is (0,0)-(833,468))
+    val hingeGapDp: Float = 72f,
+    val eyeDp: Float = 1400f,
+    val near: Float = 100f,
+    val far: Float = 4000f,
+    /** The slot's mouth, above the bottom screen's bottom edge (or above the top screen's, with no bottom screen). */
+    val slotMouthDp: Float = 90f,
+    val singleSlotDp: Float = 70f,
+    val slotRiseDp: Float = 24f,
+    // Timing
+    val on: LaunchTimes = LaunchTimes(),
+    val short: LaunchTimes = LaunchTimes(
+        flyMs = 110, unboxMs = 0, slideOutMs = 0, cardFadeAtMs = 0, cardFadeMs = 110, dropMs = 480, dropInMs = 340,
+        seatMs = 100, clickMs = 60, glowMs = 180, fadeAtMs = 780, fadeMs = 220, dimMs = 250, slotInAtMs = 0, slotInMs = 250,
+        cancelUntilMs = 600,
+    ),
+    val reverseSpeed: Float = 1.5f,
+    val prerollMs: Int = 350,
+    val soundLeadMs: Int = 30,
+    val resultWaitMs: Int = 1500,
+    val holdMs: Int = 4000,
+    val releaseFadeMs: Int = 300,
+    val lateFailFadeMs: Int = 200,
+    // Motion shape
+    val cardLiftZ: Float = 180f,
+    val cardScale: Float = 1.30f,
+    /** The card in the middle is at least this big on its shorter side, so a small tile still covers the cartridge behind it. */
+    val cardMinDp: Float = 240f,
+    val cardCenterX: Float = 416.5f,
+    val cardCenterY: Float = 190f,
+    val cardTiltDeg: Float = 8f,
+    val cardDriftZ: Float = 40f,
+    val cartShowZ: Float = 240f,
+    val cartShowScale: Float = 1.25f,
+    val unboxTurnDeg: Float = 30f,
+    val slideOutGapDp: Float = 14f,
+    val dropTipDeg: Float = 10f,
+    val discTiltDeg: Float = 65f,
+    val insertDepth: Float = 0.62f,
+    val clickPushDp: Float = 2.5f,
+    val clickReboundDp: Float = 1.5f,
+    /** Share of the drop's distance covered by the ease-in part. */
+    val dropSplit: Float = 0.85f,
+    val shortLiftDp: Float = 60f,
+    val shortStartScale: Float = 0.9f,
+    // Dim, glow, fade
+    val dimLight: Float = 0.60f,
+    val dimDark: Float = 0.70f,
+    val glowMix: Float = 0.35f,
+    val glowPeak: Float = 0.55f,
+    val glowRadiusDp: Float = 1200f,
+    val glowSoft: Float = 0.45f,
+    val ledUpMs: Int = 60,
+    val ledDownMs: Int = 100,
+    val ledRest: Float = 0.80f,
+    // Light and material
+    val keyX: Float = -0.35f,
+    val keyY: Float = -0.55f,
+    val keyZ: Float = 0.76f,
+    val keyStrength: Float = 0.90f,
+    val skyAmbient: Float = 0.55f,
+    val groundAmbient: Float = 0.30f,
+    val ambientTint: String = "#8A89A6",
+    val specPower: Float = 40f,
+    val specStrength: Float = 0.45f,
+    val labelPower: Float = 90f,
+    val labelStrength: Float = 0.60f,
+    val rimStrength: Float = 0.25f,
+    val rimPower: Float = 3f,
+    val contactColor: String = "#D9B24A",
+    val shellLighten: Float = 0.08f,
+    val gripDarken: Float = 0.18f,
+    val bezelDarken: Float = 0.40f,
+    val shadowLight: Float = 0.35f,
+    val shadowDark: Float = 0.50f,
+    val shadowBlurDp: Float = 8f,
+    val shadowBlurPerZ: Float = 0.12f,
+    /** How far a shadow falls from an object's height, as a share of the key light's slope. */
+    val shadowReach: Float = 0.5f,
+    val lipShadeDp: Float = 14f,
+    val lipShade: Float = 0.55f,
+    val msaa: Int = 4,
+    // Slot plates
+    val slotColor: String = "#2B2A36",
+    val slotLip: String = "#4A4960",
+    val slotInterior: String = "#0A0A0F",
+    /** Rest size per shape: width, height, thickness in dp. Shapes: card, handheld_tall, handheld_wide, cart, disc, umd, generic. */
+    val sizes: Map<String, List<Float>> = DEFAULT_LAUNCH_SIZES,
+    /** System id to shape. Unknown systems use "generic". */
+    val systems: Map<String, String> = DEFAULT_LAUNCH_SYSTEMS,
+)
+
+val DEFAULT_LAUNCH_SIZES: Map<String, List<Float>> = linkedMapOf(
+    "card" to listOf(106f, 112f, 8f),
+    "handheld_tall" to listOf(98f, 110f, 14f),
+    "handheld_wide" to listOf(132f, 80f, 14f),
+    "cart" to listOf(132f, 112f, 22f),
+    "disc" to listOf(150f, 150f, 4f),
+    "umd" to listOf(116f, 118f, 9f),
+    "generic" to listOf(96f, 108f, 12f),
+)
+
+val DEFAULT_LAUNCH_SYSTEMS: Map<String, String> = linkedMapOf(
+    "nes" to "cart", "snes" to "cart", "n64" to "cart", "genesis" to "cart",
+    "gb" to "handheld_tall", "gbc" to "handheld_tall", "gba" to "handheld_wide",
+    "nds" to "card", "n3ds" to "card",
+    "psx" to "disc", "ps2" to "disc", "gc" to "disc", "wii" to "disc", "wiiu" to "disc", "xbox360" to "disc",
+    "psp" to "umd",
+    "switch" to "generic", "steam" to "generic",
+)

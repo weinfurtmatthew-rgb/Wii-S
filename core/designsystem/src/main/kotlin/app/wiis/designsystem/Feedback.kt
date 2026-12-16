@@ -17,6 +17,10 @@ enum class UiEvent(val key: String) {
     Launch("launch"),
     Error("error"),
     Bump("bump"),
+    /** The launch sequence: the fly, the click of seating, and the power-on hum. */
+    Whoosh("whoosh"),
+    Seat("seat"),
+    Hum("hum"),
 }
 
 fun interface UiFeedback {

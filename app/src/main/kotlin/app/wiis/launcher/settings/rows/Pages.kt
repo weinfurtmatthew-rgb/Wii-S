@@ -60,6 +60,9 @@ val EVENT_LABELS = mapOf(
     "launch" to "Start game",
     "error" to "Error",
     "bump" to "End of row",
+    "whoosh" to "Fly",
+    "seat" to "Click",
+    "hum" to "Power-on",
 )
 
 /**
