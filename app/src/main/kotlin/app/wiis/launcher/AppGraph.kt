@@ -113,7 +113,7 @@ class AppGraph(val context: Application) {
     val companionPlacer by lazy { app.wiis.launcher.companion.CompanionPlacer(context, shared) { bottomMethod.value == "window" } }
 
     val themes = ThemeRepository(context)
-    val fonts = FontRepository(context, scope)
+    val fonts = FontRepository(context, scope, themes.spec.value.type)
     /** Built on first use (it reads prefs and the sounds folder), which is the theme service, off the main thread. */
     val sounds by lazy { SoundEngine(context, scope) }
     val art by lazy { ArtRepository(context, registry, scope).also { configureArt(it) } }
