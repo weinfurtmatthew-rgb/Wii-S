@@ -198,7 +198,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         else -> PageState.Listing
     }
 
-    // One focus memory per page, so a page that is flipping away keeps its own while the next one starts.
+    // One focus memory per page, so a page that is sliding away keeps its own while the next one starts.
     val focusByPage = remember { mutableMapOf<PageKey, SettingsFocus>() }
     fun focusFor(key: PageKey) = focusByPage.getOrPut(key) { SettingsFocus() }
     val reportScroll = rememberScrollState()

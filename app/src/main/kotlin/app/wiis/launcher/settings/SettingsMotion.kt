@@ -241,7 +241,7 @@ fun BalloonHost(
  * nothing is scaled. Home stays under it, dimmed up to 25% (the quick panel's dim). Normal runs it
  * on [smooth] (a critically damped spring, no overshoot, settling in [SettingsMotion.revealMs]);
  * Calm fades Settings in over Home; Off swaps them. It always turns round at once from where it
- * is: [open] flipping mid-motion retargets the one animation, nothing restarts or queues.
+ * is: [open] changing mid-motion retargets the one animation, nothing restarts or queues.
  * The page that is leaving (Home while opening, Settings while closing) takes no focus and no taps.
  */
 @Composable
