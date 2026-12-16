@@ -66,6 +66,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -416,7 +417,7 @@ internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.List
  * given what was left and its text box (which text is clipped to) ended above the tail of a "g".
  */
 private fun Modifier.overflowBelow(): Modifier = layout { measurable, constraints ->
-    val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    val p = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
     layout(p.width, minOf(p.height, constraints.maxHeight)) { p.place(0, 0) }
 }
 
@@ -627,7 +628,7 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
 
 /** A row: icon, title, its value in grey; the light highlight with focus, a dark pill while its detail has focus. */
 @Composable
-private fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val style = LocalWiis.current
     val fg = if (showing) style.tabActiveText else style.glassText
     val muted = if (showing) style.tabActiveText.copy(alpha = 0.75f) else style.glassTextMuted
@@ -657,13 +658,17 @@ private fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean, 
                 )
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
                     if (value != null) {
-                        var fits by remember(value) { mutableStateOf(true) }
+                        // Shown whole or not at all, decided in layout so a too-long value never draws a frame.
                         Text(
                             value,
                             style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = muted),
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.End,
-                            onTextLayout = { fits = !it.didOverflowWidth },
-                            modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = if (fits) 1f else 0f },
+                            modifier = Modifier
+                                .layout { measurable, constraints ->
+                                    val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                                    if (p.width > constraints.maxWidth) layout(0, 0) {} else layout(p.width, p.height) { p.place(0, 0) }
+                                }
+                                .padding(start = 8.dp),
                         )
                     }
                 }

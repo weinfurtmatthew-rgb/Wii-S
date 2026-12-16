@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
 import app.wiis.designsystem.LocalWiis
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.detectTapGestures
 import app.wiis.launcher.theme.MotionLevel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /**
@@ -319,6 +319,7 @@ fun RevealHost(
                     .graphicsLayer {
                         val v = t.value.coerceIn(0f, 1f)
                         when (drawn) {
+                            // Stays drawn until the close value reaches 0, which stops the one-frame flash when Off lands mid-close.
                             MotionLevel.Off -> alpha = if (open || t.value > 0f) 1f else 0f
                             MotionLevel.Calm -> alpha = ((v - CALM_SPLIT) / (1f - CALM_SPLIT)).coerceIn(0f, 1f)
                             MotionLevel.Normal -> {

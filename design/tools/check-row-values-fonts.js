@@ -58,10 +58,10 @@ const FONT_DIR = process.env.WIIS_FONTS || '/opt/wiis-fonts';
             const others = kids.slice(0, -1).reduce((a, k) => a + k.getBoundingClientRect().width, 0);
             const cs = getComputedStyle(flex), gap = parseFloat(cs.columnGap) || 0;
             const scale = flex.getBoundingClientRect().width / flex.offsetWidth;
-            const cap = flex.offsetWidth - 28;
-            const need = others / scale + gap * (kids.length - 1) + vw / scale;
+            const cap = flex.offsetWidth - 24;
+            const need = others / scale + gap * (kids.length - 2) + vw / scale;
             const truth = need <= cap + 0.5;
-            const fontOk = document.fonts.check('600 14px Poppins');
+            const fontOk = document.fonts.check('600 15px Poppins');
             if (shown !== truth) bad.push(`${c.id}/${row.id} "${text.slice(0, 20)}" shown=${shown} reallyFits=${truth} need=${need.toFixed(1)} cap=${cap} poppins=${fontOk}`);
           });
         }

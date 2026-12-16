@@ -3240,15 +3240,15 @@ function slideTrack(r, body) {
   clearTimeout(MOT.slideT); MOT.slideT = setTimeout(() => { if (mock.settings) stGo(); }, ms - el + 30);
   return `<div class="st-stage moving"><div class="st-layer old ${lvl} ${dir}" style="${st}">${f.old}</div><div class="st-layer new ${lvl} ${dir}" style="${st}">${body}</div></div>`;
 }
-/** A row's value shows whole or not at all (as the app does): measured with the row's real fonts (title 14/600, value 12/500) against the 296 px a 324 px row leaves (icon, 10 px gaps, 8 px value padding). */
+/** A row's value shows whole or not at all (as the app does): measured with the row's real fonts (title 15/600 with " ↗" when hands-off, value 13/500) against the 300 px a 324 px row leaves inside its 12 px side padding (icon 20, one 10 px gap, 8 px value padding, as in the app). */
 const ROW_MEASURE = document.createElement("canvas").getContext("2d");
 // Fonts that load late change the widths: measure again (and redraw) when they have.
 if (document.fonts) { document.fonts.ready.then(() => renderAll()); document.fonts.addEventListener?.("loadingdone", () => renderAll()); }
 function rowTextWidth(text, size, weight) { ROW_MEASURE.font = `${weight} ${size}px ${fontStack(theme.type.bodyFont)}`; return ROW_MEASURE.measureText(text).width; }
 function rowValueFits(row) {
   const v = String(stValue(row.id) || "");
-  const used = 20 + 10 + rowTextWidth(row.title, 14, 600) + (row.handsOff ? 10 - 4 + 13 : 0) + 10 + 8;
-  return used + rowTextWidth(v, 12, 500) <= 296 + 0.5;
+  const used = 20 + 10 + rowTextWidth(row.title + (row.handsOff ? " ↗" : ""), 15, 600) + 8;
+  return used + rowTextWidth(v, 13, 500) <= 300 + 0.5;
 }
 /** The detail pane changing rows: a quick cross-fade (not a flip). */
 function detailFade(row) {
@@ -3778,7 +3778,7 @@ function renderSettingsTop() {
       hints = [["A", "OK"], ["B", "Back"], ["L1/R1", "Card"]];
       const rows = card.rows.map((row) => {
         const active = r.pane === "detail" && row.id === r.row, fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted;
-        const inner = `${active ? `<span style="position:absolute;left:4px;top:12px;width:4px;height:20px;border-radius:2px;background:${css(stTint(card.id))};z-index:4"></span>` : ""}<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(14, 600, fg, "white-space:nowrap;flex:none")}">${esc(row.title)}</span>${row.handsOff ? `<span style="display:inline-flex;margin-left:-4px;opacity:.8">${tileIcon("external", 13, mu, 2)}</span>` : ""}<span style="margin-left:auto;padding-left:8px;${txt(12, 500, mu, "white-space:nowrap;min-width:0")}">${rowValueFits(row) ? esc(stValue(row.id)) : ""}</span></div>`;
+        const inner = `${active ? `<span style="position:absolute;left:4px;top:12px;width:4px;height:20px;border-radius:2px;background:${css(stTint(card.id))};z-index:4"></span>` : ""}<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 12px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(15, 600, fg, "white-space:nowrap;flex:none;margin-right:-10px")}">${esc(row.title + (row.handsOff ? " ↗" : ""))}</span><span style="margin-left:auto;padding-left:8px;${txt(13, 500, mu, "white-space:nowrap;min-width:0")}">${rowValueFits(row) ? esc(stValue(row.id)) : ""}</span></div>`;
         return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 324, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
       }).join("");
       const rowsCol = `<div style="width:324px;height:${H}px;flex:none;position:relative">${scrollBox(`rows:${card.id}`, rows, 4)}</div>`;
