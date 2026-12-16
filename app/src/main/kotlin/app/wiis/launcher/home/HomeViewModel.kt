@@ -271,12 +271,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         local.update { it.copy(heroFocus = next?.let { n -> HeroFocus(colKey(n.id), token()) }) }
     }
 
-    fun addToCollection(id: String, game: Game) = editCollections { CollectionsModel.add(it, id, game.uri) }
+    fun addToCollection(id: String, game: Game) = editCollections { CollectionsModel.add(it, id, game.stableKey) }
 
     /** Remove [game] from collection [id]; inside that collection, focus moves to the game that takes its place. */
     fun removeFromCollection(id: String, game: Game) {
         val before = local.value.viewGames
-        editCollections { CollectionsModel.remove(it, id, game.uri) }
+        editCollections { CollectionsModel.remove(it, id, game.stableKey) }
         val view = local.value.view
         if (view is HomeView.InCollection && view.id == id) {
             val i = before.indexOfFirst { it.uri == game.uri }
@@ -291,7 +291,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun createCollection(name: String, game: Game) {
         if (name.isBlank()) return
-        editCollections { CollectionsModel.create(it, name.trim(), game.uri).first }
+        editCollections { CollectionsModel.create(it, name.trim(), game.stableKey).first }
     }
 
     /** Inside a collection: its games follow the collection as it changes. */
@@ -310,7 +310,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
      */
     fun togglePin(game: Game, fromRow: Boolean) {
         val before = local.value.pinned
-        val pinned = graph.togglePin(game.uri)
+        val pinned = graph.togglePin(game.stableKey)
         val after = Pins.resolve(graph.pins.value, games)
         val focus = if (fromRow && !pinned) {
             val i = before.indexOfFirst { it.uri == game.uri }.coerceAtLeast(0)
@@ -344,18 +344,18 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     private fun buildHome(s: HomeUiState): HomeUiState {
-        val (hero, recent) = HomeModel.heroAndRecent(games, { graph.playtime.lastPlayed(it.uri) }, layout.recentCount, layout.showRecent)
+        val (hero, recent) = HomeModel.heroAndRecent(games, { graph.playtime.lastPlayed(it.stableKey) }, layout.recentCount, layout.showRecent)
         val systems = HomeModel.systems(games, systemNames, systemOrder, layout.systemOrder)
         val view = s.view
         val stillThere = view !is HomeView.InSystem || systems.any { it.id == view.systemId }
         return s.copy(
             collections = CollectionsModel.resolve(graph.collections.value, series, games),
             hero = hero,
-            heroPlayedMillis = hero?.let { graph.playtime.totalMillis(it.uri) } ?: 0L,
+            heroPlayedMillis = hero?.let { graph.playtime.totalMillis(it.stableKey) } ?: 0L,
             pinned = Pins.resolve(graph.pins.value, games),
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, recent, systems),
-            systemSamples = HomeModel.systemSamples(games, { graph.playtime.lastPlayed(it.uri) }, graph.art::hasArt, hero),
+            systemSamples = HomeModel.systemSamples(games, { graph.playtime.lastPlayed(it.stableKey) }, graph.art::hasArt, hero),
             view = if (stillThere) view else HomeView.Home,
             viewGames = if (stillThere && view is HomeView.InSystem) HomeModel.gamesFor(view.systemId, games) else s.viewGames,
         ).withCollectionView()
@@ -384,13 +384,13 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun HomeUiState.withBoard(file: BoardFile): HomeUiState {
         val tiles = Board.normalize(file.tiles, boardCols, boardRows)
         val wanted = tiles.filter { it.kind == Board.GAME }.map { it.ref }.toSet()
-        val byUri = if (wanted.isEmpty()) emptyMap() else games.filter { it.uri in wanted }.associateBy { it.uri }
+        val byKey = if (wanted.isEmpty()) emptyMap() else games.filter { it.stableKey in wanted }.associateBy { it.stableKey }
         val edit = board.edit?.takeIf { e -> e.carrying == null || tiles.any { it.id == e.carrying } }
         val pm = graph.context.packageManager
         val labels = tiles.filter { it.kind == Board.ANDROID }.associate { t ->
             t.ref to (runCatching { graph.widgetManager.getAppWidgetInfo(t.ref.toInt())?.loadLabel(pm) }.getOrNull() ?: "Android widget")
         }
-        return copy(board = board.copy(tiles = tiles, cols = boardCols, rows = boardRows, games = byUri, edit = edit, widgetLabels = labels))
+        return copy(board = board.copy(tiles = tiles, cols = boardCols, rows = boardRows, games = byKey, edit = edit, widgetLabels = labels))
     }
 
     /** Your HTML widgets and the installed Android widgets, read again (the folder changed, or Add opened). */
@@ -667,7 +667,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private fun buildShelves(): List<Shelf> {
         val recent = if (!layout.showRecent) emptyList() else games
-            .map { it to graph.playtime.lastPlayed(it.uri) }
+            .map { it to graph.playtime.lastPlayed(it.stableKey) }
             .filter { it.second > 0 }
             .sortedByDescending { it.second }
             .take(layout.recentCount.coerceIn(1, 50))
@@ -782,8 +782,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
      */
     internal fun closeSession(s: Session, now: Long) {
         val end = if (s.recovered) minOf(now, s.startedAtMillis + RECOVERED_SESSION_CAP_MS) else now
-        graph.playtime.record(s.game.uri, s.startedAtMillis, end)
-        runCatching { graph.sessions.add(Played(s.game.uri, s.game.systemId, s.startedAtMillis, end)) }
+        graph.playtime.record(s.game.stableKey, s.startedAtMillis, end)
+        runCatching { graph.sessions.add(Played(s.game.stableKey, s.game.systemId, s.startedAtMillis, end)) }
     }
 
     private fun showMessage(text: String, error: Boolean = false) {

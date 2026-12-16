@@ -201,16 +201,16 @@ object SeriesFinder {
 /** Your collections, then the series Wii-S offers (the largest first). */
 object CollectionsModel {
     fun resolve(file: CollectionsFile, series: List<SeriesFinder.Series>, games: List<Game>): List<CollectionEntry> {
-        val byUri = games.associateBy { it.uri }
+        val gameByKey = games.associateBy { it.stableKey }
         val byKey = series.associateBy { it.key }
         val keptKeys = file.kept.map { it.key }.toSet()
         val mine = file.kept.mapNotNull { k ->
             val found = byKey[k.key]
-            val base = found?.games.orEmpty().map { it.uri }
-            val uris = (base + k.added).distinct().filter { it !in k.removed }
-            val list = uris.mapNotNull(byUri::get)
+            val base = found?.games.orEmpty().map { it.stableKey }
+            val keys = (base + k.added).distinct().filter { it !in k.removed }
+            val list = keys.mapNotNull(gameByKey::get)
             if (list.isEmpty() && found == null) null else CollectionEntry("s:${k.key}", k.name ?: found?.name ?: k.key.substringAfter(':'), sortGames(list), suggested = false)
-        } + file.own.map { o -> CollectionEntry(o.id, o.name, sortGames(o.games.mapNotNull(byUri::get)), suggested = false) }
+        } + file.own.map { o -> CollectionEntry(o.id, o.name, sortGames(o.games.mapNotNull(gameByKey::get)), suggested = false) }
         val offered = series.filter { it.key !in keptKeys && it.key !in file.hidden }
             .map { CollectionEntry("s:${it.key}", it.name, sortGames(it.games), suggested = true) }
         return mine.sortedBy { it.name.lowercase() } + offered
@@ -229,20 +229,20 @@ object CollectionsModel {
         else -> file.copy(own = file.own.map { if (it.id == id) it.copy(name = name) else it })
     }
 
-    fun add(file: CollectionsFile, id: String, uri: String): CollectionsFile = when {
-        id.startsWith("s:") -> editSeries(keep(file, id.removePrefix("s:")), id.removePrefix("s:")) { it.copy(added = (it.added + uri).distinct(), removed = it.removed - uri) }
-        else -> file.copy(own = file.own.map { if (it.id == id) it.copy(games = (it.games + uri).distinct()) else it })
+    fun add(file: CollectionsFile, id: String, key: String): CollectionsFile = when {
+        id.startsWith("s:") -> editSeries(keep(file, id.removePrefix("s:")), id.removePrefix("s:")) { it.copy(added = (it.added + key).distinct(), removed = it.removed - key) }
+        else -> file.copy(own = file.own.map { if (it.id == id) it.copy(games = (it.games + key).distinct()) else it })
     }
 
-    fun remove(file: CollectionsFile, id: String, uri: String): CollectionsFile = when {
-        id.startsWith("s:") -> editSeries(keep(file, id.removePrefix("s:")), id.removePrefix("s:")) { it.copy(added = it.added - uri, removed = (it.removed + uri).distinct()) }
-        else -> file.copy(own = file.own.map { if (it.id == id) it.copy(games = it.games - uri) else it })
+    fun remove(file: CollectionsFile, id: String, key: String): CollectionsFile = when {
+        id.startsWith("s:") -> editSeries(keep(file, id.removePrefix("s:")), id.removePrefix("s:")) { it.copy(added = it.added - key, removed = (it.removed + key).distinct()) }
+        else -> file.copy(own = file.own.map { if (it.id == id) it.copy(games = it.games - key) else it })
     }
 
-    /** A new collection of yours, holding [uri]; returns the file and the new id. */
-    fun create(file: CollectionsFile, name: String, uri: String): Pair<CollectionsFile, String> {
+    /** A new collection of yours, holding the game with stable key [key]; returns the file and the new id. */
+    fun create(file: CollectionsFile, name: String, key: String): Pair<CollectionsFile, String> {
         val id = "c:${file.nextId}"
-        return file.copy(own = file.own + OwnCollection(id, name, listOf(uri)), nextId = file.nextId + 1) to id
+        return file.copy(own = file.own + OwnCollection(id, name, listOf(key)), nextId = file.nextId + 1) to id
     }
 
     private fun editSeries(file: CollectionsFile, key: String, change: (KeptSeries) -> KeptSeries) =

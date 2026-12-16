@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 data class BoardFile(val tiles: List<BoardTile> = emptyList(), val nextId: Int = 1, val seeded: Boolean = false)
 
 /**
- * One tile. [kind]: app (ref: app key), game (ref: game URI), collection (ref: collection id),
+ * One tile. [kind]: app (ref: app key), game (ref: the game's stable key, see Game.stableKey), collection (ref: collection id),
  * shortcut (ref: wifi, bluetooth, display, sound, settings, or emu:<package>), a built-in widget
  * (clock, lastPlayed, week, achievements, random), your own HTML widget (html, ref: its path in the
  * widgets folder), an Android widget (android, ref: its app widget id), or gap (an empty cell).

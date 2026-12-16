@@ -16,12 +16,12 @@ class PinsTest {
 
     @Test fun `pins of games that are gone are kept but not shown`() {
         val games = listOf(game("Star Courier"), game("Garden Days"))
-        val pins = listOf("sample:nds/Garden Days", "sample:nds/Missing", "sample:nds/Star Courier")
+        val pins = listOf("sample|Garden Days", "sample|Missing", "sample|Star Courier")
         assertEquals(listOf("Garden Days", "Star Courier"), Pins.resolve(pins, games).map { it.title })
     }
 
-    @Test fun `stored as one URI per line`() {
-        val pins = listOf("content://a/1", "content://b/2")
+    @Test fun `stored as one key per line`() {
+        val pins = listOf("a|1", "b|2")
         assertEquals(pins, Pins.decode(Pins.encode(pins)))
         assertEquals(emptyList<String>(), Pins.decode(null))
         assertEquals(emptyList<String>(), Pins.decode(""))

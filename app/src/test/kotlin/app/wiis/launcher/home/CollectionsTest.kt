@@ -68,10 +68,10 @@ class CollectionsTest {
         var file = CollectionsFile()
         val sonic = SeriesFinder.key("Sonic")
         file = CollectionsModel.rename(file, "s:$sonic", "Sonic collection")
-        file = CollectionsModel.remove(file, "s:$sonic", "sample:gba/Sonic Advance")
-        file = CollectionsModel.add(file, "s:$sonic", "sample:nds/Tiny Tactics")
+        file = CollectionsModel.remove(file, "s:$sonic", "sample|Sonic Advance")
+        file = CollectionsModel.add(file, "s:$sonic", "sample|Tiny Tactics")
         file = CollectionsModel.hide(file, "s:${SeriesFinder.key("Pokémon")}")
-        val (withOwn, id) = CollectionsModel.create(file, "Favourites", "sample:gba/Tiny Kingdom")
+        val (withOwn, id) = CollectionsModel.create(file, "Favourites", "sample|Tiny Kingdom")
         val list = CollectionsModel.resolve(withOwn, series, library)
         val mine = list.filter { !it.suggested }
         assertEquals(listOf("Favourites", "Sonic collection"), mine.map { it.name })

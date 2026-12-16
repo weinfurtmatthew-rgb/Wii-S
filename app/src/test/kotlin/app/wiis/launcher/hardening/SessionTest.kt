@@ -68,8 +68,8 @@ class SessionTest {
         val start = now - 30 * hour
         app.graph.shared.startSession(Session(game(1), "Emu", false, start, recovered = true))
         vm.onReturnedHome()
-        assertEquals(4 * hour, app.graph.playtime.totalMillis(game(1).uri))
-        assertEquals(start + 4 * hour, app.graph.playtime.lastPlayed(game(1).uri))
+        assertEquals(4 * hour, app.graph.playtime.totalMillis(game(1).stableKey))
+        assertEquals(start + 4 * hour, app.graph.playtime.lastPlayed(game(1).stableKey))
         val lines = app.graph.sessions.all()
         assertEquals(1, lines.size)
         assertEquals(start + 4 * hour, lines.single().end)
@@ -82,7 +82,7 @@ class SessionTest {
         val now = System.currentTimeMillis()
         app.graph.shared.startSession(Session(game(1), "Emu", false, now - hour, recovered = true))
         vm.onReturnedHome()
-        val played = app.graph.playtime.totalMillis(game(1).uri)
+        val played = app.graph.playtime.totalMillis(game(1).stableKey)
         assertTrue("$played", played in hour..hour + 5_000)
     }
 
@@ -91,7 +91,7 @@ class SessionTest {
         val now = System.currentTimeMillis()
         app.graph.shared.startSession(Session(game(1), "Emu", false, now - 30 * hour))
         vm.onReturnedHome()
-        assertTrue(app.graph.playtime.totalMillis(game(1).uri) >= 30 * hour)
+        assertTrue(app.graph.playtime.totalMillis(game(1).stableKey) >= 30 * hour)
     }
 
     @Test fun `a second launch closes the first and starts the second, a failed launch changes nothing`() {
@@ -104,8 +104,8 @@ class SessionTest {
         vm.onLaunchResult(game(2), launched())
         assertEquals(game(2), app.graph.shared.session.value!!.game)
         assertEquals(1, app.graph.sessions.all().size)
-        assertEquals(game(1).uri, app.graph.sessions.all().single().uri)
-        assertTrue(app.graph.playtime.totalMillis(game(1).uri) >= 10 * 60_000L)
+        assertEquals(game(1).stableKey, app.graph.sessions.all().single().key)
+        assertTrue(app.graph.playtime.totalMillis(game(1).stableKey) >= 10 * 60_000L)
         // The same game launched again closes itself too.
         vm.onLaunchResult(game(2), launched())
         assertEquals(2, app.graph.sessions.all().size)
@@ -113,7 +113,7 @@ class SessionTest {
         vm.onReturnedHome()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(3, app.graph.sessions.all().size)
-        assertNotNull(app.graph.playtime.lastPlayed(game(2).uri))
+        assertNotNull(app.graph.playtime.lastPlayed(game(2).stableKey))
     }
 
     @Test fun `wiis_session is left out of backups and device transfers`() {

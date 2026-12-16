@@ -761,7 +761,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
     val systems = remember(state.systems) { state.systems.associate { it.id to it.name } }
     fun entries(id: String): List<AddEntry> = when (id) {
         "apps" -> state.apps.sortedBy { it.label.lowercase() }.map { a -> AddEntry(Board.APP, a.key, a.label, icon = { AppIcon(a, 26) }) }
-        "games" -> state.games.map { g -> AddEntry(Board.GAME, g.uri, g.title, systems[g.systemId] ?: g.systemId) }
+        "games" -> state.games.map { g -> AddEntry(Board.GAME, g.stableKey, g.title, systems[g.systemId] ?: g.systemId) }
         "collections" -> state.collections.map { c -> AddEntry(Board.COLLECTION, c.id, c.name, gamesCount(c.games.size) + if (c.suggested) " · suggested" else "") }
         "widgets" -> listOf(
             AddEntry(Board.CLOCK, "", "Clock", "Time and date", icon = { TileIcon("clock", 22.dp, style.glassText) }),

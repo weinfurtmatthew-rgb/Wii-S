@@ -44,7 +44,7 @@ class SoundEngine(
     private val customDir = File(context.filesDir, "sounds").apply { mkdirs() }
     private val renderDir = File(context.cacheDir, "synth").apply { mkdirs() }
     // A pick that was cut short by the process dying leaves its copy behind.
-    init { customDir.listFiles()?.filter { it.extension == "tmp" }?.forEach { it.delete() } }
+    init { customDir.listFiles()?.filter { it.extension == "tmp" && it.path !in importing }?.forEach { it.delete() } }
     private val prefs = context.getSharedPreferences("sounds", Context.MODE_PRIVATE)
     private val lock = Mutex()
 
@@ -114,6 +114,7 @@ class SoundEngine(
         val ext = name.substringAfterLast('.', "").lowercase().takeIf { it in AUDIO_EXTENSIONS } ?: "ogg"
         val target = File(customDir, "$event.$ext")
         val tmp = File(customDir, target.name + ".tmp")
+        importing += tmp.path
         try {
             val input = context.contentResolver.openInputStream(uri) ?: error("Couldn't open that file.")
             val size = input.use { source ->
@@ -134,6 +135,7 @@ class SoundEngine(
             throw IllegalArgumentException("Pick a short sound (under 5 MB).")
         } finally {
             tmp.delete()
+            importing -= tmp.path
         }
         customDir.listFiles()?.filter { it.nameWithoutExtension == event && it.name != target.name }?.forEach { it.delete() }
         prefs.edit { putString("name_$event", name) }
@@ -217,6 +219,8 @@ class SoundEngine(
         }
 
     private companion object {
+        /** Copies being made right now (by any engine in this process), so a new engine's cleanup of leftovers leaves them alone. */
+        val importing: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         const val KEY_MUTED = "muted"
         const val KEY_FORCE_ON = "force_on"
         const val MAX_CUSTOM_BYTES = 5L * 1024 * 1024

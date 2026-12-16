@@ -4,12 +4,13 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import java.io.File
 
 @Serializable
 data class Game(
-    /** Stable key: the document URI. */
+    /** The document URI: what launches the game and keys the screen's own focus. It changes when you pick the ROM folder again; see [stableKey]. */
     val uri: String,
     val authority: String,
     val documentId: String,
@@ -17,7 +18,71 @@ data class Game(
     val fileName: String,
     val systemId: String,
     val sizeBytes: Long,
-)
+) {
+    /**
+     * What everything saved about a game (pins, collections, play time, art, RetroAchievements) is
+     * keyed by: the provider and the document id, which stay the same when the ROM folder is picked
+     * again under a new tree. Not saved with the game and not part of equality.
+     */
+    @Transient val stableKey: String = GameKey.of(authority, documentId)
+}
+
+/** Keys for saved game data (see [Game.stableKey]). A key never starts with "content://"; one that does is from before keys existed. */
+object GameKey {
+    fun of(authority: String, documentId: String): String = "$authority|$documentId"
+
+    /** True for a key saved before stable keys: a document URI. */
+    fun isLegacy(key: String): Boolean = key.startsWith("content://")
+
+    /**
+     * The key for a document URI (`content://authority/tree/<tree>/document/<id>` or
+     * `content://authority/document/<id>`), or null for anything else. Only `%XX` is decoded; a
+     * literal `+` stays a plus.
+     */
+    fun ofUri(uri: String): String? {
+        if (!isLegacy(uri)) return null
+        val rest = uri.removePrefix("content://").substringBefore('#').substringBefore('?')
+        val authority = rest.substringBefore('/', "").ifEmpty { return null }
+        val segments = rest.substringAfter('/', "").split('/')
+        val at = when {
+            segments.size == 4 && segments[0] == "tree" && segments[2] == "document" -> 3
+            segments.size == 2 && segments[0] == "document" -> 1
+            else -> return null
+        }
+        val id = percentDecode(segments[at]) ?: return null
+        return of(authority.substringAfterLast('@'), id)
+    }
+
+    /** [key] as it is saved now: a legacy URI key becomes its stable key, anything else is left alone. */
+    fun migrate(key: String): String = ofUri(key) ?: key
+
+    /** Copies [file] to `<name>.pre-keys` unless that copy exists already: the original, before a re-keyed file replaces it. */
+    fun backupOriginal(file: File) {
+        val copy = File(file.parentFile, file.name + ".pre-keys")
+        if (file.exists() && !copy.exists()) runCatching { file.copyTo(copy) }
+    }
+
+    private fun percentDecode(text: String): String? {
+        if ('%' !in text) return text
+        val out = java.io.ByteArrayOutputStream()
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (c == '%') {
+                if (i + 2 >= text.length) return null
+                val hi = Character.digit(text[i + 1], 16)
+                val lo = Character.digit(text[i + 2], 16)
+                if (hi < 0 || lo < 0) return null
+                out.write(hi * 16 + lo)
+                i += 3
+            } else {
+                out.write(c.toString().toByteArray(Charsets.UTF_8))
+                i++
+            }
+        }
+        return String(out.toByteArray(), Charsets.UTF_8)
+    }
+}
 
 @Serializable
 data class LibrarySnapshot(

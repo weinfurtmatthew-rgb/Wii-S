@@ -9,6 +9,7 @@ import android.provider.DocumentsContract
 import android.util.LruCache
 import app.wiis.emulator.EmulatorRegistry
 import app.wiis.emulator.Game
+import app.wiis.emulator.GameKey
 import app.wiis.emulator.SystemDef
 import app.wiis.emulator.SystemDetector
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
@@ -136,9 +138,9 @@ interface ArtProvider {
 
 @Serializable
 data class ArtIndex(
-    /** game uri -> provider id that supplied the cached image. */
+    /** game stable key -> provider id that supplied the cached image. */
     val found: Map<String, String> = emptyMap(),
-    /** game uri -> epoch millis of the last miss (retried after [ArtRepository.RETRY_MISS_MS]). */
+    /** game stable key -> epoch millis of the last miss (retried after [ArtRepository.RETRY_MISS_MS]). */
     val missed: Map<String, Long> = emptyMap(),
 )
 
@@ -169,13 +171,23 @@ class ArtRepository(
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
 
-    @Volatile private var index: ArtIndex = loadIndex()
+    /** What an index saved under old document URIs needs: the art files to rename, and the index itself to be saved re-keyed. */
+    private class Migration(val renames: Map<String, String>)
+
+    @Volatile private var migration: Migration? = null
+    private val migrationLock = Mutex()
+
+    @Volatile private var index: ArtIndex = loadIndex().let { loaded ->
+        val (rekeyed, renames, changed) = rekey(loaded)
+        if (changed) migration = Migration(renames)
+        rekeyed
+    }
     @Volatile var providers: List<ArtProvider> = emptyList()
 
     private val _status = MutableStateFlow(ArtStatus())
     val status: StateFlow<ArtStatus> = _status.asStateFlow()
 
-    /** Emits a game uri whenever new art lands, so visible tiles can reload. */
+    /** Emits a game's stable key whenever new art lands, so visible tiles can reload. */
     private val _updates = MutableSharedFlow<String>(extraBufferCapacity = 64)
     val updates: SharedFlow<String> = _updates.asSharedFlow()
 
@@ -190,15 +202,16 @@ class ArtRepository(
     /** What was asked for while a run was going: the games, whether to ignore remembered misses, and the sources. */
     private class Pending(val games: List<Game>, val force: Boolean)
 
-    fun hasArt(game: Game): Boolean = index.found.containsKey(game.uri)
+    fun hasArt(game: Game): Boolean = index.found.containsKey(game.stableKey)
 
     /** Decoded art at roughly [targetPx] on its longest side, or null if none is cached. */
     suspend fun load(game: Game, targetPx: Int): Bitmap? {
-        val key = "${game.uri}@$targetPx"
+        val key = "${game.stableKey}@$targetPx"
         memory.get(key)?.let { return it }
-        val file = fileFor(game)
-        if (!file.exists()) return null
         return withContext(Dispatchers.IO) {
+            migrateArtFiles()
+            val file = fileFor(game)
+            if (!file.exists()) return@withContext null
             val bitmap = decodeSampled(file, targetPx)
             if (bitmap == null) forget(game) else memory.put(key, bitmap)
             bitmap
@@ -218,6 +231,7 @@ class ArtRepository(
         }
         prefetchJob = scope.launch(Dispatchers.IO) {
             try {
+                migrateArtFiles()
                 var current = games
                 var forced = force
                 while (true) {
@@ -228,7 +242,7 @@ class ArtRepository(
                         val n = pending
                         pending = null
                         // Go again for a different list, a forced ask, or a source added while this pass ran.
-                        val worthIt = n != null && (n.force || n.games.map { it.uri }.toSet() != current.map { it.uri }.toSet() || providers !== active)
+                        val worthIt = n != null && (n.force || n.games.map { it.stableKey }.toSet() != current.map { it.stableKey }.toSet() || providers !== active)
                         if (!worthIt || runToken !== token) {
                             if (runToken === token) { runToken = null; _status.value = _status.value.copy(running = false) }
                             null
@@ -254,7 +268,7 @@ class ArtRepository(
         val gen = generation
         val now = System.currentTimeMillis()
         val todo = games.filter { g ->
-            !fileFor(g).exists() && (force || (index.missed[g.uri]?.let { now - it > RETRY_MISS_MS } ?: true))
+            !fileFor(g).exists() && (force || (index.missed[g.stableKey]?.let { now - it > RETRY_MISS_MS } ?: true))
         }
         _status.value = _status.value.copy(running = true, checked = 0, total = todo.size, lastError = null)
         val gate = Semaphore(PARALLEL)
@@ -278,7 +292,7 @@ class ArtRepository(
                             hit != null -> try {
                                 writeAtomically(fileFor(game), hit.second)
                                 landed = true
-                                index.copy(found = index.found + (game.uri to hit.first), missed = index.missed - game.uri)
+                                index.copy(found = index.found + (game.stableKey to hit.first), missed = index.missed - game.stableKey)
                             } catch (e: java.io.IOException) {
                                 saveFailed = true
                                 _status.value = _status.value.copy(lastError = ART_SAVE_FAILED)
@@ -286,7 +300,7 @@ class ArtRepository(
                             }
                             // A provider that failed (offline, 429, 5xx, too big) didn't say "none": try again next time.
                             outcome is ArtLookup.Failed -> index
-                            else -> index.copy(missed = index.missed + (game.uri to System.currentTimeMillis()))
+                            else -> index.copy(missed = index.missed + (game.stableKey to System.currentTimeMillis()))
                         }
                         val checked = _status.value.checked + 1
                         _status.value = _status.value.copy(checked = checked)
@@ -294,7 +308,7 @@ class ArtRepository(
                         if (checked % SAVE_EVERY == 0) saveIndex()
                     }
                     if (outcome is ArtLookup.Failed || saveFailed) failedInARow.incrementAndGet() else failedInARow.set(0)
-                    if (landed) _updates.tryEmit(game.uri)
+                    if (landed) _updates.tryEmit(game.stableKey)
                 }
             }
         }
@@ -307,10 +321,10 @@ class ArtRepository(
     private fun forget(game: Game) {
         synchronized(this) {
             fileFor(game).delete()
-            index = index.copy(found = index.found - game.uri)
+            index = index.copy(found = index.found - game.stableKey)
             saveIndex()
         }
-        memory.snapshot().keys.filter { it.startsWith("${game.uri}@") }.forEach { memory.remove(it) }
+        memory.snapshot().keys.filter { it.startsWith("${game.stableKey}@") }.forEach { memory.remove(it) }
     }
 
     fun refreshSummary(games: List<Game>) {
@@ -327,6 +341,7 @@ class ArtRepository(
         prefetchJob?.cancel()
         synchronized(this) {
             generation++
+            migration = null
             runToken = null
             pending = null
             dir.listFiles()?.forEach { it.deleteRecursively() }
@@ -338,18 +353,80 @@ class ArtRepository(
     }
 
     private fun summarize(games: List<Game>): ArtStatus {
-        val found = games.filter { index.found.containsKey(it.uri) && fileFor(it).exists() }
+        val found = games.filter { index.found.containsKey(it.stableKey) && fileFor(it).exists() }
         return ArtStatus(
             running = false,
             checked = games.size,
             total = games.size,
             found = found.size,
-            byProvider = found.groupingBy { index.found.getValue(it.uri) }.eachCount(),
+            byProvider = found.groupingBy { index.found.getValue(it.stableKey) }.eachCount(),
             missingBySystem = games.filterNot { it in found }.groupingBy { it.systemId }.eachCount(),
         )
     }
 
-    private fun fileFor(game: Game) = File(dir, "${game.systemId}/${sha1(game.uri)}.img")
+    private fun fileFor(game: Game) = File(dir, "${game.systemId}/${sha1(game.stableKey)}.img")
+
+    /**
+     * [loaded] with its keys made stable: found and missed entries saved under a game's document URI
+     * move to its stable key (when two meet, one found is kept and the later miss wins). Also returns
+     * the art files to rename (old key to new key) and whether anything changed.
+     */
+    private fun rekey(loaded: ArtIndex): Triple<ArtIndex, Map<String, String>, Boolean> {
+        val renames = LinkedHashMap<String, String>()
+        val found = LinkedHashMap<String, String>()
+        for ((k, v) in loaded.found) {
+            val n = GameKey.migrate(k)
+            if (n != k) renames[k] = n
+            if (n == k || n !in found) found[n] = v
+        }
+        val missed = LinkedHashMap<String, Long>()
+        var changed = renames.isNotEmpty()
+        for ((k, v) in loaded.missed) {
+            val n = GameKey.migrate(k)
+            if (n != k) changed = true
+            missed[n] = maxOf(missed[n] ?: 0L, v)
+        }
+        return Triple(ArtIndex(found, missed), renames, changed)
+    }
+
+    /**
+     * Art saved under a game's old document URI is renamed to its stable key's file, once, and the
+     * re-keyed index is saved afterwards. Safe to be killed part-way: a file is only renamed when
+     * the new name is free, and an entry whose file is under neither name is dropped. Called from IO.
+     */
+    private suspend fun migrateArtFiles() {
+        if (migration == null) return
+        migrationLock.withLock {
+            val m = migration ?: return@withLock
+            val files = HashMap<String, File>()
+            dir.listFiles { f -> f.isDirectory }?.forEach { sys -> sys.listFiles()?.forEach { files[sys.name + "/" + it.name] = it } }
+            val systems = files.keys.map { it.substringBefore('/') }.toSet()
+            val dropped = HashSet<String>()
+            for ((old, new) in m.renames) {
+                val oldName = "${sha1(old)}.img"
+                val newName = "${sha1(new)}.img"
+                var present = false
+                for (sys in systems) {
+                    val from = files["$sys/$oldName"]
+                    val to = files["$sys/$newName"]
+                    if (to != null) present = true
+                    if (from == null) continue
+                    if (to == null) {
+                        if (from.renameTo(File(from.parentFile, newName))) present = true
+                    } else {
+                        from.delete()
+                    }
+                }
+                if (!present) dropped += new
+            }
+            synchronized(this) {
+                index = index.copy(found = index.found - dropped)
+                GameKey.backupOriginal(indexFile)
+                saveIndex()
+            }
+            migration = null
+        }
+    }
 
     private fun loadIndex(): ArtIndex = runCatching {
         if (indexFile.exists()) json.decodeFromString(ArtIndex.serializer(), indexFile.readText()) else ArtIndex()

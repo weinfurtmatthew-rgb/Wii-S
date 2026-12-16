@@ -257,17 +257,20 @@ class AppGraph(val context: Application) {
 
     // ---- Pinned games (device-level: the Home screen's bottom row, X to pin or unpin) ----
 
+    // Play time and pins saved under a game's old document URI move to its stable key before anything reads them.
+    init { KeyMigration.migratePrefs(prefs) }
+
     private val _pins = MutableStateFlow(Pins.decode(prefs.getString(KEY_PINS, null)))
 
-    /** Pinned game URIs, newest first. */
+    /** Pinned games' stable keys, newest first. */
     val pins: StateFlow<List<String>> = _pins.asStateFlow()
 
-    /** Pins [uri], or unpins it if it was pinned. True if it is pinned now. */
-    fun togglePin(uri: String): Boolean {
-        val next = Pins.toggle(_pins.value, uri)
+    /** Pins the game with stable key [key], or unpins it if it was pinned. True if it is pinned now. */
+    fun togglePin(key: String): Boolean {
+        val next = Pins.toggle(_pins.value, key)
         prefs.edit { putString(KEY_PINS, Pins.encode(next)) }
         _pins.value = next
-        return uri in next
+        return key in next
     }
 
     /** Reads [file]; one that exists but won't parse is kept as `<name>.bad` (not silently lost) and null comes back. */
@@ -294,6 +297,8 @@ class AppGraph(val context: Application) {
         private val file: File,
         private val serializer: kotlinx.serialization.KSerializer<T>,
         default: T,
+        /** Brings what an older version saved up to date, right after it is read. Written back, with the original kept, only when it changed anything. */
+        private val migrate: ((T) -> T)? = null,
     ) {
         private val _state = MutableStateFlow(default)
         val state: StateFlow<T> = _state.asStateFlow()
@@ -302,8 +307,19 @@ class AppGraph(val context: Application) {
 
         init {
             scope.launch(writer) {
-                loadJsonFile(file, serializer)?.let { _state.value = it }
-                _loaded.value = true
+                try {
+                    loadJsonFile(file, serializer)?.let { read ->
+                        val current = migrate?.invoke(read) ?: read
+                        if (current != read) {
+                            KeyMigration.backupOriginal(file)
+                            // A save that fails (a full disk) is tried again at the next start; the data in memory is right.
+                            runCatching { app.wiis.emulator.art.writeAtomically(file, collectionsJson.encodeToString(serializer, current).toByteArray()) }
+                        }
+                        _state.value = current
+                    }
+                } finally {
+                    _loaded.value = true
+                }
             }
         }
 
@@ -327,7 +343,7 @@ class AppGraph(val context: Application) {
     // ---- Collections (device-level: the series you kept, renamed or hid, and your own) ----
 
     private val collectionsJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val collectionsState = JsonState(File(context.filesDir, "collections.json"), CollectionsFile.serializer(), CollectionsFile())
+    private val collectionsState = JsonState(File(context.filesDir, "collections.json"), CollectionsFile.serializer(), CollectionsFile(), KeyMigration::rekeyCollections)
 
     /** What you did with collections; the series themselves are found in the library's titles. */
     val collections: StateFlow<CollectionsFile> = collectionsState.state
@@ -336,7 +352,7 @@ class AppGraph(val context: Application) {
 
     // ---- The page below Home (device-level: your tiles and where they are) ----
 
-    private val boardState = JsonState(File(context.filesDir, "board.json"), BoardFile.serializer(), BoardFile())
+    private val boardState = JsonState(File(context.filesDir, "board.json"), BoardFile.serializer(), BoardFile(), KeyMigration::rekeyBoard)
 
     /** The tiles below Home, in their saved order (see Board). Empty and not yet seeded on a first start. */
     val board: StateFlow<BoardFile> = boardState.state
@@ -495,15 +511,16 @@ class SharedState(private val sessionStore: SessionStore? = null) {
     fun companionAttached(s: CompanionStatus?) { _companion.value = s }
 }
 
+/** Play time and last played per game, by [app.wiis.emulator.Game.stableKey]. */
 class PlaytimeStore(private val prefs: android.content.SharedPreferences) {
-    fun totalMillis(gameUri: String): Long = prefs.getLong("pt:$gameUri", 0L)
-    fun lastPlayed(gameUri: String): Long = prefs.getLong("lp:$gameUri", 0L)
+    fun totalMillis(gameKey: String): Long = prefs.getLong("pt:$gameKey", 0L)
+    fun lastPlayed(gameKey: String): Long = prefs.getLong("lp:$gameKey", 0L)
 
-    fun record(gameUri: String, startedAt: Long, endedAt: Long) {
+    fun record(gameKey: String, startedAt: Long, endedAt: Long) {
         val duration = (endedAt - startedAt).coerceAtLeast(0)
         prefs.edit {
-            putLong("pt:$gameUri", totalMillis(gameUri) + duration)
-            putLong("lp:$gameUri", endedAt)
+            putLong("pt:$gameKey", totalMillis(gameKey) + duration)
+            putLong("lp:$gameKey", endedAt)
         }
     }
 }

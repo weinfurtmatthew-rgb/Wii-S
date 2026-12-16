@@ -228,10 +228,10 @@ class LaunchSmokeTest {
         vm.togglePin(first, fromRow = false)
         vm.togglePin(second, fromRow = false)
         run(200)
-        org.junit.Assert.assertEquals(listOf(second.uri, first.uri), graph.pins.value)
+        org.junit.Assert.assertEquals(listOf(second.stableKey, first.stableKey), graph.pins.value)
         org.junit.Assert.assertEquals(listOf(second.uri, first.uri), vm.state.value.pinned.map { it.uri })
         org.junit.Assert.assertEquals(
-            listOf(second.uri, first.uri),
+            listOf(second.stableKey, first.stableKey),
             app.getSharedPreferences("wiis", Context.MODE_PRIVATE).getString("pinned_games", null)?.split("\n"),
         )
         // X on the first tile of the row: the next pin takes its place and focus.
@@ -394,23 +394,23 @@ class LaunchSmokeTest {
         val prefs = context.getSharedPreferences("wiis", Context.MODE_PRIVATE).edit()
         games.forEachIndexed { i, g ->
             if (i % 3 != 2) {
-                prefs.putLong("pt:${g.uri}", (i + 1) * 7 * 60_000L)
-                prefs.putLong("lp:${g.uri}", now - i * 3_600_000L)
+                prefs.putLong("pt:${g.stableKey}", (i + 1) * 7 * 60_000L)
+                prefs.putLong("lp:${g.stableKey}", now - i * 3_600_000L)
             }
         }
         // More pins than the row shows, so walking it scrolls.
-        prefs.putString("pinned_games", games.filterIndexed { i, _ -> i % 4 == 1 }.take(pins).joinToString("\n") { it.uri })
+        prefs.putString("pinned_games", games.filterIndexed { i, _ -> i % 4 == 1 }.take(pins).joinToString("\n") { it.stableKey })
         prefs.commit()
 
         val artDir = File(context.filesDir, "art")
         val found = HashMap<String, String>()
         games.forEachIndexed { i, g ->
             if (i % 5 == 4) return@forEachIndexed
-            val file = File(artDir, "${g.systemId}/${ArtRepository.sha1(g.uri)}.img").apply { parentFile?.mkdirs() }
+            val file = File(artDir, "${g.systemId}/${ArtRepository.sha1(g.stableKey)}.img").apply { parentFile?.mkdirs() }
             val w = if (i % 2 == 0) 300 else 400
             val bmp = Bitmap.createBitmap(w, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF000000.toInt() or (i * 2654435761L).toInt() and 0xFFFFFF) }
             file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            found[g.uri] = "libretro"
+            found[g.stableKey] = "libretro"
         }
         File(artDir, "index.json").writeText(json.encodeToString(ArtIndex.serializer(), ArtIndex(found = found)))
     }
