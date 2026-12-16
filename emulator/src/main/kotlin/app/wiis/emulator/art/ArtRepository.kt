@@ -50,8 +50,8 @@ internal suspend fun lookupArt(
     providers: List<ArtProvider>,
     game: Game,
     system: SystemDef?,
-    onError: (ArtProvider, Exception) -> Unit = { _, _ -> },
     accept: (ByteArray) -> Boolean = { true },
+    onError: (ArtProvider, Exception) -> Unit = { _, _ -> },
 ): ArtLookup {
     var failed = false
     for (provider in providers) {
@@ -97,17 +97,9 @@ const val MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024
 
 /** Reads a response body, refusing anything over [limit] (by Content-Length first, then while reading). */
 fun java.io.InputStream.readCapped(declaredLength: Long = -1, limit: Int = MAX_DOWNLOAD_BYTES): ByteArray {
-    if (declaredLength > limit) throw java.io.IOException("Too big to download")
+    if (declaredLength > limit) throw TooBigException()
     val out = ByteArrayOutputStream()
-    val buf = ByteArray(16 * 1024)
-    var total = 0
-    while (true) {
-        val n = read(buf)
-        if (n < 0) break
-        total += n
-        if (total > limit) throw java.io.IOException("Too big to download")
-        out.write(buf, 0, n)
-    }
+    copyCapped(this, out, limit.toLong())
     return out.toByteArray()
 }
 
@@ -273,9 +265,9 @@ class ArtRepository(
                 gate.withPermit {
                     if (failedInARow.get() >= GIVE_UP_AFTER) return@withPermit
                     val system = registry.system(game.systemId)
-                    val outcome = lookupArt(active, game, system, { provider, e ->
+                    val outcome = lookupArt(active, game, system, ::looksLikeImage) { provider, e ->
                         _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
-                    }, ::looksLikeImage)
+                    }
                     val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }
                     var landed = false
                     var saveFailed = false

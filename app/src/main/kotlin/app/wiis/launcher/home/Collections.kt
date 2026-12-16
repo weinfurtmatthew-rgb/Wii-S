@@ -34,7 +34,7 @@ object SeriesFinder {
     data class Series(val key: String, val name: String, val games: List<Game>)
 
     /** Well-known series: the name shown, then the words that mark a title as part of it. */
-    private val KNOWN: List<Pair<String, List<String>>> = listOf(
+    internal val KNOWN: List<Pair<String, List<String>>> = listOf(
         "Pokémon" to listOf("pokemon"),
         "Mario" to listOf("mario"),
         "Zelda" to listOf("zelda"),
@@ -97,7 +97,7 @@ object SeriesFinder {
     )
 
     /** Words too common to name a series on their own. */
-    private val GENERIC = setOf(
+    internal val GENERIC = setOf(
         "the", "a", "an", "super", "new", "my", "dr", "mr", "pro", "world", "star", "dragon", "final", "metal", "street",
         "grand", "legend", "legends", "tales", "little", "big", "dark", "power", "puzzle", "pocket", "mega", "sports",
         "ultimate", "classic", "adventure", "adventures", "battle", "war", "wars", "space", "crazy", "extreme", "real",
@@ -106,41 +106,64 @@ object SeriesFinder {
         "first", "fantasy", "tiny", "paper", "sky", "night", "moon", "sun", "kid", "kids", "game", "games",
     )
 
+    /**
+     * Series in [games]. Works on positions in the list rather than on games, so finding them in a
+     * big library takes a fraction of a second: the same result, in the same order, as before.
+     */
     fun find(games: List<Game>): List<Series> {
         if (games.isEmpty()) return emptyList()
-        val words = games.associateWith { words(it.title) }
+        val count = games.size
+        val words = games.map { words(it.title) }
         val found = ArrayList<Series>()
+        val knownCovered = java.util.BitSet(count)
 
         // Known series: their words anywhere in the title, two games or more.
         for ((name, marks) in KNOWN) {
             val markWords = marks.map { it.split(" ") }
-            val mine = games.filter { g -> markWords.any { m -> contains(words.getValue(g), m) } }
-            if (mine.size >= 2) found += Series(key(name), name, mine)
+            val ids = ArrayList<Int>()
+            for (i in 0 until count) if (markWords.any { m -> contains(words[i], m) }) ids += i
+            if (ids.size >= 2) {
+                found += Series(key(name), name, ids.map { games[it] })
+                ids.forEach { knownCovered.set(it) }
+            }
         }
 
         // Titles that start the same: two words or more shared by two games, or one distinctive
-        // word shared by three. The shortest such start names the series.
-        val starts = HashMap<List<String>, MutableList<Game>>()
-        for (g in games) {
-            val w = words.getValue(g).let { if (it.firstOrNull() == "the") it.drop(1) else it }
-            for (n in 1..minOf(3, w.size)) starts.getOrPut(w.take(n)) { ArrayList() } += g
+        // word shared by three. The shortest such start names the series. (A HashMap, as ever: which
+        // of two overlapping starts is met first decides which one names the series.)
+        val starts = HashMap<List<String>, ArrayList<Int>>()
+        for (i in 0 until count) {
+            val w = words[i].let { if (it.firstOrNull() == "the") it.drop(1) else it }
+            for (n in 1..minOf(3, w.size)) starts.getOrPut(w.take(n)) { ArrayList() } += i
         }
         // Counted by title, so one game on two consoles isn't a series.
         val qualifying = starts.filter { (start, list) ->
-            val titles = list.map { words.getValue(it) }.distinct().size
+            if (list.size < 2) return@filter false
+            val titles = list.map { words[it] }.distinct().size
             if (start.size >= 2) titles >= 2 else titles >= 3 && start[0] !in GENERIC && start[0].length >= 3 && !start[0].all(Char::isDigit)
         }
-        val covered = found.flatMap { it.games }.toSet()
-        for ((start, list) in qualifying.entries.sortedBy { it.key.size }) {
-            val mine = list.distinct()
+        val seriesGames = ArrayList<java.util.BitSet>()
+        val seriesOfGame = arrayOfNulls<ArrayList<Int>>(count)
+        for ((start, mine) in qualifying.entries.sortedBy { it.key.size }) {
             // Already a series with these games or more (a known one, or a shorter start).
-            if (covered.containsAll(mine) || found.any { s -> s.key.startsWith("t:") && s.games.containsAll(mine) }) continue
-            // Named by the longest start the same games share: "Coral Drift", not "Coral".
+            if (mine.all { knownCovered.get(it) }) continue
+            if (seriesOfGame[mine[0]]?.any { id -> val bits = seriesGames[id]; mine.all { bits.get(it) } } == true) continue
+            // Named by the longest start the same games share: "Coral Drift", not "Coral". Each game
+            // has one start of each length, so the first game's start of that length is the only one that can match.
             var longest = start
+            val first = words[mine[0]].let { if (it.firstOrNull() == "the") it.drop(1) else it }
             for (n in start.size + 1..3) {
-                longest = starts.entries.firstOrNull { (k, v) -> k.size == n && k.take(longest.size) == longest && v.distinct().toSet() == mine.toSet() }?.key ?: break
+                if (first.size < n) break
+                val candidate = first.take(n)
+                val list = starts[candidate] ?: break
+                if (candidate.take(longest.size) != longest || list.size != mine.size) break
+                val bits = java.util.BitSet(count).also { b -> mine.forEach(b::set) }
+                if (!list.all { bits.get(it) }) break
+                longest = candidate
             }
-            found += Series("t:" + longest.joinToString(" "), displayName(mine.first().title, longest.size), mine)
+            val id = seriesGames.size
+            seriesGames += java.util.BitSet(count).also { b -> mine.forEach { i -> b.set(i); (seriesOfGame[i] ?: ArrayList<Int>().also { seriesOfGame[i] = it }) += id } }
+            found += Series("t:" + longest.joinToString(" "), displayName(games[mine[0]].title, longest.size), mine.map { games[it] })
         }
         return found.sortedWith(compareByDescending<Series> { it.games.size }.thenBy { it.name.lowercase() })
     }
@@ -167,7 +190,7 @@ object SeriesFinder {
     }
 
     /** The first [count] words of [title] as written there (after a leading "The"). */
-    private fun displayName(title: String, count: Int): String {
+    internal fun displayName(title: String, count: Int): String {
         val clean = title.replace(TAGS, " ").trim()
         val parts = clean.split(SPACES).map { it.trim(':', '-', ',', '.', '!', '?') }.filter { it.isNotEmpty() }
         val start = if (parts.firstOrNull()?.equals("the", ignoreCase = true) == true) parts.drop(1) else parts

@@ -44,4 +44,32 @@ class LibraryStoreTest {
         assertEquals("two", f.readText())
         assertFalse(File(f.parentFile, "x.json.tmp").exists())
     }
+
+    private fun partial(vararg games: Game) = ScanResult(games.toList(), emptyMap(), emptyList(), truncated = true, unreadable = listOf("snes"))
+
+    @Test fun `a quiet scan that could not read a folder keeps the old library, one you asked for replaces it`() {
+        val s = store()
+        assertFalse(s.shouldReplace(snapshot(game), partial(game), asked = false))
+        assertTrue(s.shouldReplace(snapshot(game), partial(game), asked = true))
+        assertTrue("nothing to lose", s.shouldReplace(null, partial(game), asked = false))
+        assertTrue("nothing to lose", s.shouldReplace(snapshot(), partial(game), asked = false))
+    }
+
+    @Test fun `a scan cut short only by the size limit still replaces`() {
+        assertTrue(store().shouldReplace(snapshot(game), scan(game, truncated = true), asked = false))
+    }
+
+    @Test fun `a library file from before unreadable folders was kept loads`() {
+        val f = File(Files.createTempDirectory("old").toFile(), "library.json")
+        f.writeText("""{"rootUri":"content://root","scannedAtMillis":1,"games":[],"truncated":true}""")
+        val back = LibraryStore(f).load()!!
+        assertTrue(back.truncated)
+        assertEquals(emptyList<String>(), back.unreadable)
+    }
+
+    @Test fun `unreadable folders are saved`() {
+        val s = store()
+        s.save(LibrarySnapshot("content://root", 5L, listOf(game), unreadable = listOf("snes", "psx")))
+        assertEquals(listOf("snes", "psx"), s.load()!!.unreadable)
+    }
 }

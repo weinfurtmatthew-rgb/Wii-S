@@ -1,5 +1,6 @@
 package app.wiis.launcher.companion
 
+import app.wiis.launcher.failureText
 import app.wiis.launcher.settings.SettingsBottom
 import app.wiis.launcher.settings.keyboard.BottomKeyboard
 import app.wiis.launcher.settings.quick.QuickPage
@@ -202,7 +203,7 @@ internal fun CompanionScreen() {
             session = session,
             hero = hero,
             dock = dock,
-            onApp = graph.apps::launch,
+            onApp = { app -> graph.apps.launch(app).failureText(app)?.let { graph.shared.say(it, error = true) } },
             onDrawer = graph.shared::requestApps,
             systemName = { id -> graph.registry.system(id)?.name ?: id },
         )

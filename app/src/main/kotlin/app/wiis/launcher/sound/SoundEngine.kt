@@ -35,7 +35,12 @@ import java.io.File
  * Interface sounds. Each event plays either your own audio file (imported on the device) or the
  * theme's synthesised sound, rendered to a WAV once and played through SoundPool for low latency.
  */
-class SoundEngine(private val context: Context, private val scope: CoroutineScope) {
+class SoundEngine(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    /** Turns a sound spec into WAV bytes; tests swap it to make one sound fail. */
+    private val render: (app.wiis.designsystem.SynthSpec) -> ByteArray = { Synth.wav(Synth.render(it)) },
+) {
     private val customDir = File(context.filesDir, "sounds").apply { mkdirs() }
     private val renderDir = File(context.cacheDir, "synth").apply { mkdirs() }
     // A pick that was cut short by the process dying leaves its copy behind.
@@ -54,6 +59,9 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
     private val _custom = MutableStateFlow(customFiles())
     /** event -> your file's name, for events that use your own sound. */
     val custom: StateFlow<Map<String, String>> = _custom.asStateFlow()
+
+    /** The events that have a sound loaded right now (for tests). */
+    internal val loadedEvents: Set<String> get() = ids.keys
 
     fun apply(sounds: SoundTokens) {
         tokens = sounds
@@ -199,7 +207,7 @@ class SoundEngine(private val context: Context, private val scope: CoroutineScop
     private fun soundFile(event: String): File? =
         customFile(event) ?: tokens.events[event]?.let { spec ->
             File(renderDir, "$event-${spec.hashCode().toUInt()}.wav").also {
-                if (!it.exists()) writeAtomically(it, Synth.wav(Synth.render(spec)))
+                if (!it.exists()) writeAtomically(it, render(spec))
             }
         }
 

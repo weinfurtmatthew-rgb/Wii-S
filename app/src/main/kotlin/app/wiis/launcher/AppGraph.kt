@@ -31,6 +31,7 @@ import app.wiis.launcher.theme.FontRepository
 import app.wiis.launcher.theme.ThemeRepository
 import app.wiis.launcher.ui.RemoteImages
 import app.wiis.system.AppEntry
+import app.wiis.system.AppLaunch
 import app.wiis.system.AppRepository
 import app.wiis.system.DisplayProbe
 import app.wiis.system.SystemStatus
@@ -122,14 +123,10 @@ class AppGraph(val context: Application) {
         scope.launch {
             themes.spec.collect { spec ->
                 // One failure (a full disk, a bad sound) must not end the collection for good.
-                guarded { fonts.ensure(spec.type) }
-                guarded { sounds.apply(spec.sounds) }
+                BackgroundErrors.guarded { fonts.ensure(spec.type) }
+                BackgroundErrors.guarded { sounds.apply(spec.sounds) }
             }
         }
-    }
-
-    private inline fun guarded(block: () -> Unit) {
-        try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { BackgroundErrors.report(e) }
     }
 
     // ---- Play sessions, RetroAchievements, web images ----
@@ -436,6 +433,11 @@ class SharedState {
     val pinToggles: SharedFlow<Game> = _pinToggles.asSharedFlow()
     fun requestTogglePin(game: Game) { _pinToggles.tryEmit(game) }
 
+    /** A message for the top screen's message bar, from somewhere that has none of its own (the bottom screen's dock). */
+    private val _messages = MutableSharedFlow<Pair<String, Boolean>>(extraBufferCapacity = 4)
+    val messages: SharedFlow<Pair<String, Boolean>> = _messages.asSharedFlow()
+    fun say(text: String, error: Boolean = false) { _messages.tryEmit(text to error) }
+
     /** The bottom screen's app-drawer button asks the top screen to show Apps. */
     private val _openApps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val openApps: SharedFlow<Unit> = _openApps.asSharedFlow()
@@ -503,6 +505,13 @@ class PlaytimeStore(private val prefs: android.content.SharedPreferences) {
             putLong("lp:$gameUri", endedAt)
         }
     }
+}
+
+/** What to tell the user when an app didn't start (Proposed M4); null when it started. */
+fun AppLaunch.failureText(app: AppEntry): String? = when (this) {
+    AppLaunch.Started -> null
+    AppLaunch.NotFound -> "${app.label} isn't installed any more."
+    AppLaunch.Refused -> "Android wouldn't open ${app.label}."
 }
 
 fun formatPlaytime(millis: Long): String {

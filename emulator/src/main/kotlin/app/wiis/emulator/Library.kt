@@ -30,6 +30,8 @@ data class LibrarySnapshot(
     val unrecognizedExamples: List<String> = emptyList(),
     /** The last scan hit the file or depth limit, so some games may be missing. */
     val truncated: Boolean = false,
+    /** Folders the last scan couldn't read (paths, at most [RomScanner.MAX_UNREADABLE]). Old files without this load as empty. */
+    val unreadable: List<String> = emptyList(),
 )
 
 data class ScanResult(
@@ -38,6 +40,8 @@ data class ScanResult(
     val unrecognizedExamples: List<String>,
     /** True when the walk stopped at the file or folder-depth limit, so some games may be missing. */
     val truncated: Boolean = false,
+    /** Folders below the root that couldn't be read (paths, at most [RomScanner.MAX_UNREADABLE]); the scan may have missed games in them. */
+    val unreadable: List<String> = emptyList(),
 )
 
 /** Persists the last scan as JSON so the library is instant on cold start. Room comes later if queries need it. */
@@ -48,9 +52,14 @@ class LibraryStore(private val file: File) {
         if (file.exists()) json.decodeFromString(LibrarySnapshot.serializer(), file.readText()) else null
     }.getOrNull()
 
-    /** Whether [next] should replace [old]: an empty scan never wipes a library that had games, unless [asked] and the folder was readable. */
-    fun shouldReplace(old: LibrarySnapshot?, next: ScanResult, asked: Boolean): Boolean =
-        next.games.isNotEmpty() || old == null || old.games.isEmpty() || asked
+    /**
+     * Whether [next] should replace [old]: an empty scan never wipes a library that had games, unless
+     * [asked] and the folder was readable; a quiet scan that couldn't read some folder keeps the old library.
+     */
+    fun shouldReplace(old: LibrarySnapshot?, next: ScanResult, asked: Boolean): Boolean {
+        if (!asked && next.unreadable.isNotEmpty() && old != null && old.games.isNotEmpty()) return false
+        return next.games.isNotEmpty() || old == null || old.games.isEmpty() || asked
+    }
 
     fun save(snapshot: LibrarySnapshot) {
         app.wiis.emulator.art.writeAtomically(file, json.encodeToString(LibrarySnapshot.serializer(), snapshot).toByteArray())
@@ -76,16 +85,26 @@ class RomScanner(
         val exampleExts = HashSet<String>()
         var visited = 0
         var truncated = false
+        val unreadable = ArrayList<String>()
 
         fun walk(docId: String, folders: List<String>, depth: Int) {
             if (visited >= maxFiles) { truncated = true; return }
             if (depth > maxDepth) { truncated = true; return }
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
             val here = ArrayList<Game>()
-            val cursor = resolver.query(children, PROJECTION, null, null, null)
-            // A folder we can't list at the root means the scan can't be trusted; deeper, just skip it.
-            if (cursor == null && depth == 0) throw java.io.IOException("The games folder can't be read")
-            cursor?.use { c ->
+            val cursor = try {
+                resolver.query(children, PROJECTION, null, null, null)
+            } catch (e: RuntimeException) {
+                // The root failing fails the scan; a folder below it is noted, so the scan doesn't look complete.
+                if (depth == 0) throw e
+                null
+            }
+            if (cursor == null) {
+                if (depth == 0) throw java.io.IOException("The games folder can't be read")
+                if (unreadable.size < MAX_UNREADABLE) unreadable += folders.joinToString("/")
+                return
+            }
+            cursor.use { c ->
                 while (c.moveToNext()) {
                     if (visited >= maxFiles) { truncated = true; break }
                     visited++
@@ -134,12 +153,14 @@ class RomScanner(
             games = games.sortedWith(compareBy({ it.systemId }, { it.title.lowercase() })),
             unrecognized = unrecognized,
             unrecognizedExamples = examples,
-            truncated = truncated,
+            truncated = truncated || unreadable.isNotEmpty(),
+            unreadable = unreadable,
         )
     }
 
     companion object {
         private const val MAX_EXAMPLES = 15
+        const val MAX_UNREADABLE = 15
 
         /** Companion files that are never games on their own (incl. BIOS dump parts, Switch keys). */
         private val IGNORED_EXTENSIONS = setOf(
@@ -148,10 +169,14 @@ class RomScanner(
             "mec", "nvm", "rom0", "rom1", "rom2", "erom", "diff", "inf", "keys",
         )
 
+        private val NON_ALNUM = (0..127).map { it.toChar() }.filterNot { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' }.toCharArray()
+
         /** BIOS/firmware folders hold system files, not games: skip them entirely. */
         fun isSupportFolder(name: String): Boolean {
             val n = SystemDetector.normalize(name)
-            return "bios" in n || n == "firmware" || n == "keys"
+            if (n == "firmware" || n == "keys" || n.endsWith("bios")) return true
+            // "bios" as a whole word: "psx_bios", "System BIOS", but not "BioShock" or "Biosphere".
+            return name.split(*NON_ALNUM).any { it.equals("bios", ignoreCase = true) }
         }
 
         /**

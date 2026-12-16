@@ -16,8 +16,10 @@ import app.wiis.emulator.RomScanner
 import app.wiis.launcher.AppGraph
 import app.wiis.launcher.Focus
 import app.wiis.launcher.Session
+import app.wiis.launcher.failureText
 import app.wiis.launcher.stats.Played
 import app.wiis.system.AppEntry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -152,11 +154,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             graph.themes.spec.map { it.layout }.distinctUntilChanged().collect { tokens ->
                 layout = tokens
-                if (games.isNotEmpty()) local.update { buildHome(it.copy(shelves = buildShelves())) }
+                if (games.isNotEmpty()) { local.update { buildHome(it.copy(shelves = buildShelves())) }; publishHero() }
                 local.update { it.withBoard(graph.board.value) }
             }
         }
         viewModelScope.launch { graph.shared.launches.collect { launchGame(it) } }
+        viewModelScope.launch { graph.shared.messages.collect { (text, error) -> showMessage(text, error) } }
         viewModelScope.launch { graph.shared.pinToggles.collect { togglePin(it, fromRow = false) } }
         viewModelScope.launch { graph.shared.openApps.collect { selectSection(Section.Apps) } }
         viewModelScope.launch { graph.pins.collect { pins -> local.update { it.copy(pinned = Pins.resolve(pins, games)) } } }
@@ -343,10 +346,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun buildHome(s: HomeUiState): HomeUiState {
         val (hero, recent) = HomeModel.heroAndRecent(games, { graph.playtime.lastPlayed(it.uri) }, layout.recentCount, layout.showRecent)
         val systems = HomeModel.systems(games, systemNames, systemOrder, layout.systemOrder)
-        graph.shared.setHero(hero)
         val view = s.view
         val stillThere = view !is HomeView.InSystem || systems.any { it.id == view.systemId }
-        series = SeriesFinder.find(games)
         return s.copy(
             collections = CollectionsModel.resolve(graph.collections.value, series, games),
             hero = hero,
@@ -360,7 +361,9 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         ).withCollectionView()
     }
 
-    fun launchApp(app: AppEntry) = graph.apps.launch(app, graph.shared.topDisplayId)
+    fun launchApp(app: AppEntry) {
+        graph.apps.launch(app, graph.shared.topDisplayId).failureText(app)?.let { showMessage(it, error = true) }
+    }
 
     private fun restoreTarget(shelves: List<Shelf>): FocusTarget? {
         val token = SystemClock.uptimeMillis()
@@ -593,23 +596,38 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             }
             scanning = false
             lastScanAt = SystemClock.elapsedRealtime()
+            // Being cancelled (the screen went away) is not a failed scan.
+            result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             result.onSuccess { r ->
                 val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
-                // A scan that finds nothing never wipes a library that had games (a folder that
-                // is briefly unreadable looks like that), unless you asked for it just now.
+                // A scan that finds nothing never wipes a library that had games (a folder that is
+                // briefly unreadable looks like that), nor does a quiet one that couldn't read a
+                // folder, unless you asked for it just now.
                 if (!graph.libraryStore.shouldReplace(old, r, asked = !silent)) {
                     local.update { it.copy(library = LibraryStatus.Ready) }
                     return@onSuccess
                 }
-                withContext(Dispatchers.IO) {
-                    graph.libraryStore.save(
-                        LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated),
-                    )
+                val saved = withContext(Dispatchers.IO) {
+                    try {
+                        graph.libraryStore.save(
+                            LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated, r.unreadable),
+                        )
+                        true
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        false
+                    }
                 }
                 val added = r.games.size - games.size
+                // The games show for this session even when the list couldn't be saved.
                 setGames(r.games, focusFirst = !silent)
                 local.update { it.copy(library = LibraryStatus.Ready) }
-                if (silent && added > 0) showMessage("Found $added new game${if (added == 1) "" else "s"}")
+                when {
+                    !saved -> showMessage("Couldn't save the game list. The storage may be full.", error = true)
+                    !silent && r.unreadable.isNotEmpty() -> showMessage(unreadableMessage(r.unreadable))
+                    silent && added > 0 -> showMessage("Found $added new game${if (added == 1) "" else "s"}")
+                }
             }.onFailure { e ->
                 local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
                 showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
@@ -617,16 +635,31 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
-    private fun setGames(list: List<Game>, focusFirst: Boolean) {
+    /** Where the series are found; tests swap it to hold one library back. */
+    internal var findSeries: (List<Game>) -> List<SeriesFinder.Series> = SeriesFinder::find
+
+    /** Counts calls of [setGames], so a library whose series were still being worked out when a newer one arrived is dropped. */
+    private var libraryGeneration = 0
+
+    /** Tells the bottom screen which game is the Jump back in game now. */
+    private fun publishHero() = graph.shared.setHero(local.value.hero)
+
+    /** Shows [list] as the library. The series and the A to Z copy are worked out off the main thread, once per library. */
+    internal suspend fun setGames(list: List<Game>, focusFirst: Boolean) {
+        val generation = ++libraryGeneration
+        val (found, sorted) = withContext(Dispatchers.Default) { findSeries(list) to list.sortedBy { it.title.lowercase() } }
+        if (generation != libraryGeneration) return
         games = list
+        series = found
         val shelves = buildShelves()
         local.update { s ->
             val home = buildHome(s.copy(shelves = shelves, focusTarget = if (focusFirst) restoreTarget(shelves) else s.focusTarget))
-            val withLibrary = home.copy(games = list.sortedBy { it.title.lowercase() }).withBoard(graph.board.value).let { b ->
+            val withLibrary = home.copy(games = sorted).withBoard(graph.board.value).let { b ->
                 if (b.board.random?.let { r -> list.any { it.uri == r.uri } } == true) b else b.copy(board = b.board.copy(random = list.randomOrNull()))
             }
             if (focusFirst && withLibrary.section == Section.Games && withLibrary.view == HomeView.Home) withLibrary.copy(heroFocus = homeFocus(withLibrary)) else withLibrary
         }
+        publishHero()
         seedBoard()
         graph.art.refreshSummary(list)
         graph.art.prefetch(list)
@@ -735,6 +768,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 )
             }
             returnKey = null
+            publishHero()
             refreshWeek()
             refreshRecent()
         }
@@ -760,6 +794,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         const val KEY_ROOT = "rom_root"
         const val RECENT_ID = "recent"
         private const val STALE_SCAN_MS = 10 * 60_000L
+
+        /** Home's message when a scan you asked for couldn't read some folders (Proposed M1). */
+        fun unreadableMessage(folders: List<String>): String =
+            if (folders.size == 1) "Couldn't read the \"${folders[0]}\" folder, so some games may be missing."
+            else "Couldn't read ${folders.size} folders, so some games may be missing."
 
         const val KEY_HERO = "hero"
         fun sysKey(id: String) = "sys:$id"

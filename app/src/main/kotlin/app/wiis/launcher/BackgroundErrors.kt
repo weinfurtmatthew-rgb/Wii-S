@@ -26,6 +26,11 @@ object BackgroundErrors {
         runCatching { log(describe(e)) }
     }
 
+    /** Runs [block]; a failure is reported and swallowed (a cancellation still passes), so a loop that calls this keeps going. */
+    inline fun guarded(block: () -> Unit) {
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { report(e) }
+    }
+
     val handler: CoroutineExceptionHandler = CoroutineExceptionHandler { _, e -> report(e) }
 }
 
