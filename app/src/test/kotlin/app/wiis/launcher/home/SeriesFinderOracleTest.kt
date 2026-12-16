@@ -92,4 +92,25 @@ class SeriesFinderOracleTest {
         }
         assertTrue(true)
     }
+
+    @Test fun `twenty thousand games take well under 300 ms once warm`() {
+        val rnd = Random(3)
+        val words = List(900) { i -> "w" + Integer.toString(i * 7919 % 100003, 36) }
+        fun lib(n: Int): List<Game> {
+            val out = ArrayList<Game>(n)
+            while (out.size < n) {
+                val head = "${words[rnd.nextInt(words.size)]} ${words[rnd.nextInt(words.size)]}"
+                for (k in 1..(1 + rnd.nextInt(6))) {
+                    if (out.size >= n) break
+                    out += game(out.size, if (k == 1) head else "$head ${words[rnd.nextInt(words.size)]} $k", "snes")
+                }
+            }
+            return out
+        }
+        repeat(3) { SeriesFinder.find(lib(2_000)) }
+        val big = lib(20_000)
+        val took = (1..3).map { val t = System.nanoTime(); SeriesFinder.find(big); (System.nanoTime() - t) / 1_000_000 }
+        println("SERIES_FIND_20000_MS_WARM $took")
+        assertTrue("took $took ms", took.min() < 300)
+    }
 }

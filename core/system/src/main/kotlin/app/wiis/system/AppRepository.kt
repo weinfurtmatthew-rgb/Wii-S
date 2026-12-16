@@ -109,16 +109,23 @@ class AppRepository(
     }
 
     /** Starts [entry], on [displayId] when given (the caller's own screen), else wherever Android puts it. Never throws. */
-    fun launch(entry: AppEntry, displayId: Int? = null): AppLaunch = try {
+    fun launch(entry: AppEntry, displayId: Int? = null): AppLaunch = attemptLaunch(onNotFound = { refresh(null) }) {
         val options = displayId?.let { android.app.ActivityOptions.makeBasic().setLaunchDisplayId(it).toBundle() }
         launcherApps.startMainActivity(entry.component, entry.user, null, options)
-        AppLaunch.Started
-    } catch (e: ActivityNotFoundException) {
-        // Uninstalled since the list was read: read it again.
-        refresh(null)
-        AppLaunch.NotFound
-    } catch (e: RuntimeException) {
-        // A SecurityException, an IllegalArgumentException (a user that is gone), anything else Android throws.
-        AppLaunch.Refused
     }
+}
+
+/**
+ * Runs [start] and says how it went. An app that was uninstalled meanwhile is [AppLaunch.NotFound]
+ * ([onNotFound] runs, to read the list again); anything else Android throws (a SecurityException, an
+ * IllegalArgumentException for a user that is gone) is [AppLaunch.Refused]. Never throws.
+ */
+fun attemptLaunch(onNotFound: () -> Unit = {}, start: () -> Unit): AppLaunch = try {
+    start()
+    AppLaunch.Started
+} catch (e: ActivityNotFoundException) {
+    onNotFound()
+    AppLaunch.NotFound
+} catch (e: RuntimeException) {
+    AppLaunch.Refused
 }
