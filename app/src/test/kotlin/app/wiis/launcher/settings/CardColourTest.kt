@@ -19,14 +19,14 @@ class CardColourTest {
     private val darkGlass = Color(0xFF23222D)
 
     @Test fun everyCardHasItsOwnSystemColour() {
-        val ids = SettingsTree.cards.map { it.colour }
+        val ids = SettingsTree.cards.map { it.colour.removePrefix("card:") }
         assertEquals(ids.size, ids.toSet().size)
         ids.forEach { assertTrue("$it is a system colour", it in DEFAULT_SYSTEM_COLORS) }
     }
 
     @Test fun cardColoursKeepGraphicsContrast() {
         SettingsTree.cards.forEach { card ->
-            val c = DEFAULT_SYSTEM_COLORS.getValue(card.colour).toColorOr(Color.Magenta)
+            val c = DEFAULT_SYSTEM_COLORS.getValue(card.colour.removePrefix("card:")).toColorOr(Color.Magenta)
             assertTrue("${card.id} on light glass", contrast(c, lightGlass) >= 3f)
             assertTrue("${card.id} on dark glass", contrast(c, darkGlass) >= 3f)
         }

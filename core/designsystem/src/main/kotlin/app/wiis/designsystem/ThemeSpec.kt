@@ -2,6 +2,9 @@ package app.wiis.designsystem
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -14,6 +17,9 @@ import kotlinx.serialization.json.Json
  *
  * Nothing here is final until approved in the workbench: see docs/DESIGN.md.
  */
+/** The prefix that asks for a system colour kept readable on the glass (see [ThemeSpec.systemColor]). */
+const val CARD_COLOUR_PREFIX = "card:"
+
 @Immutable
 @Serializable
 data class ThemeSpec(
@@ -43,8 +49,36 @@ data class ThemeSpec(
     val sounds: SoundTokens = SoundTokens(),
     val haptics: HapticTokens = HapticTokens(),
 ) {
-    fun systemColor(systemId: String): Color =
-        systemColors[systemId].toColorOr(colors.accent.toColorOr(Color(0xFFFF6B4A)))
+    /**
+     * A system's colour. "card:<id>" is the same colour kept readable as a graphic on this theme's
+     * glass (at least 3:1, see [readableOnGlass]): what Settings paints a card's edge, drawing and
+     * switches with, whatever the theme.
+     */
+    fun systemColor(systemId: String): Color {
+        if (systemId.startsWith(CARD_COLOUR_PREFIX)) return readableOnGlass(systemColor(systemId.removePrefix(CARD_COLOUR_PREFIX)))
+        return systemColors[systemId].toColorOr(colors.accent.toColorOr(Color(0xFFFF6B4A)))
+    }
+
+    /**
+     * [c] darkened or lightened (the same hue, nearer black or white) until it has 3:1 against this
+     * theme's glass over its background; unchanged when it already does.
+     */
+    fun readableOnGlass(c: Color): Color {
+        val bg = colors.background.toColorOr(Color.Black)
+        val glassColour = glass.fill.toColorOr(Color.White).copy(alpha = glass.opacity.coerceIn(0f, 1f)).compositeOver(bg)
+        fun ratio(x: Color): Float {
+            val a = x.luminance(); val b = glassColour.luminance()
+            return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+        }
+        if (ratio(c) >= 3f) return c
+        // Towards whichever end gives more room: black on light glass, white on dark.
+        val end = if (ratio(Color.Black) >= ratio(Color.White)) Color.Black else Color.White
+        for (i in 1..20) {
+            val t = lerp(c, end, i / 20f).copy(alpha = 1f)
+            if (ratio(t) >= 3f) return t
+        }
+        return end
+    }
 
     /**
      * Themes from before schema 4 have one palette: it becomes the dark palette too, so they look

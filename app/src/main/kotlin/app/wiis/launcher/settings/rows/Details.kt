@@ -121,6 +121,8 @@ private fun leadFor(rowId: String): (@Composable ColumnScope.() -> Unit)? = when
     "battery" -> ({ BatteryLead() })
     "time" -> ({ TimeLead() })
     "ra" -> ({ AchievementsLead() })
+    "storage" -> ({ StorageLead() })
+    "about" -> ({ AboutLead() })
     else -> null
 }
 
@@ -347,6 +349,23 @@ fun healthLabel(h: BatteryHealth): String = when (h) {
     BatteryHealth.OverVoltage -> "Over voltage"
     BatteryHealth.Failure -> "Problem"
     BatteryHealth.Unknown -> "Unknown"
+}
+
+@Composable
+private fun StorageLead() {
+    val host = LocalSettingsHost.current
+    val storage by host.controls.storage.collectAsStateWithLifecycle()
+    val v = storage.volumes.firstOrNull { !it.removable } ?: storage.volumes.firstOrNull()
+    if (v == null) BigValue(if (storage.measuring) "Measuring…" else "No storage")
+    else BigValue("${formatBytes(v.freeBytes)} free", "of ${formatBytes(v.totalBytes)}")
+}
+
+@Composable
+private fun AboutLead() {
+    val host = LocalSettingsHost.current
+    val d = host.controls.device
+    val name = listOf(d.manufacturer, d.model).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "This Thor" }
+    BigValue(name, "Wii-S " + BuildConfigInfo.versionName(LocalContext.current))
 }
 
 @Composable

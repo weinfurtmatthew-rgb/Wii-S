@@ -79,6 +79,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -365,9 +367,16 @@ fun HeroHomeScreen(
     val pill = remember { PillAnchor() }
     var quickFrom by remember { mutableStateOf<Rect?>(null) }
     var quickSnap by remember { mutableStateOf(false) }
+    // Settings' own focus holder: it takes focus the moment Settings opens (Home has just let go of it), so keys
+    // pressed before a card or row has focus (B in the first frames) still reach Settings and close it.
+    val settingsFocus = remember { FocusRequester() }
+    // True from Start (opening Settings) until the next frame draws it: a plain flag, read by the key handler.
+    val openingSettings = remember { BooleanArray(1) }
+    SideEffect { openingSettings[0] = false }
     // The route Settings had when it closed, drawn while it shrinks back into the pill.
     val lastRoute = remember { arrayOfNulls<SettingsRoute>(1) }
     state.settings?.let { lastRoute[0] = it }
+    LaunchedEffect(state.settings != null) { if (state.settings != null) runCatching { settingsFocus.requestFocus() } }
     val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || state.settings != null
     val content = remember { FocusRequester() }
     // Focus goes back where it was when the last popup closes (Compose puts it on the first item
@@ -453,12 +462,19 @@ fun HeroHomeScreen(
                     if (pending != null && pending.isActive && !startHeld) {
                         pending.cancel()
                         feedback.emit(UiEvent.Tab)
+                        // Settings is about to open but has not been drawn yet: a B before the next frame still closes it.
+                        openingSettings[0] = state.settings == null && !popup
                         openPopup { actions.onStart() }
                     }
                     startHeld = false
                     return@onPreviewKeyEvent true
                 }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (openingSettings[0] && state.settings == null && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) {
+                    openingSettings[0] = false
+                    feedback.emit(UiEvent.Back); actions.closeSettings()
+                    return@onPreviewKeyEvent true
+                }
                 if (quick) {
                     // Quick settings keep the buttons; Start closes them (B and Back close them inside).
                     if (e.key == Key.ButtonStart && e.nativeKeyEvent.repeatCount == 0) { feedback.emit(UiEvent.Back); quick = false; startHeld = true }
@@ -493,7 +509,7 @@ fun HeroHomeScreen(
                                 startHeld = true
                                 feedback.emit(UiEvent.Tab)
                                 quickFrom = null
-                                openPopup { quick = true }
+                                quickSnap = false; openPopup { quick = true }
                             }
                         }
                         true
@@ -639,7 +655,21 @@ fun HeroHomeScreen(
                 // Settings grows out of the status pill over Home; it stays drawn (inert) while it shrinks back into the pill.
                 (state.settings ?: lastRoute[0])?.let { route ->
                     CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds) {
-                        settingsContent(route) { feedback.emit(UiEvent.Back); actions.closeSettings() }
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .focusRequester(settingsFocus)
+                                .onKeyEvent { e ->
+                                    val isBack = e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape
+                                    if (isBack && state.settings != null) {
+                                        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) { feedback.emit(UiEvent.Back); state.settings?.back()?.let { actions.openSettingsAt(it) } ?: actions.closeSettings() }
+                                        true
+                                    } else false
+                                }
+                                .focusable(),
+                        ) {
+                            settingsContent(route) { feedback.emit(UiEvent.Back); actions.closeSettings() }
+                        }
                     }
                 }
             },

@@ -2394,7 +2394,7 @@ function popupRowHtml(idx, data, label, button, w, selected, detail, icon) {
 }
 function popupHtml() {
   // Settings is closed here: its animation memory starts over.
-  MOT.page = null; MOT.flip = null; MOT.detail = null; if (MOT.fold.popup) { MOT.fold.popup.open = false; MOT.fold.popup.last = ""; }
+  MOT.page = null; MOT.slide = null; MOT.detail = null; if (MOT.fold.popup) { MOT.fold.popup.open = false; MOT.fold.popup.last = ""; }
   if (mock.quick || (MOT.fold.quick && MOT.fold.quick.last)) { const q = quickPanelHtml(); if (q || mock.quick) return q; }
   const t = theme, scrim = `background:rgba(0,0,0,${t.colors.background && isDark() ? 0.55 : 0.4})`;
   const titleHtml = (title, sub) => `<div style="padding:0 6px 10px"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${t.type.tileTitleSize + 2}px;color:${css(t.glass.text)}">${esc(title)}</div>${sub ? `<div style="${labelStyle()};color:${css(t.glass.textMuted)}">${esc(sub)}</div>` : ""}</div>`;
@@ -2696,6 +2696,8 @@ function paint(el, p, press, bob) {
     if (el.dataset.elevated === "true" && sh.shadow === "soft") { const e = 3 + 9 * pc; surf.style.boxShadow = `0 ${e * 0.5}px ${e * 1.6}px rgba(${rgb(sh.shadowColor)},0.5)`; }
   }
   const scrim = el.querySelector("[data-scrim='focused']"); if (scrim) scrim.style.opacity = pc;
+  // A card's colour edge gives way to the one focus ring while the card is focused.
+  const edgeEl = el.querySelector(".st-edge"); if (edgeEl) edgeEl.style.opacity = 1 - pc;
 }
 
 /** Up/Down inside a grid: the next row, in the same column or at the row's last tile (as on the Thor). */
@@ -3037,7 +3039,22 @@ const SOUND_NAMES = { move: "Move", select: "Select", back: "Back", tab: "Switch
 const stCard = (id) => ST_CARDS.find((c) => c.id === id);
 const stRowOf = (id) => { for (const c of ST_CARDS) { const r = c.rows.find((x) => x.id === id); if (r) return [c, r]; } return [null, null]; };
 /** Each card owns one of the theme's system colours (proposal: docs/DESIGN.md, Settings feel): the backdrop glow, the drawing, the open-row marker and the on side of switches and sliders. */
-const stTint = (cardId) => sysColor((stCard(cardId) || ST_CARDS[0]).colour);
+const stTint = (cardId) => stReadable(sysColor((stCard(cardId) || ST_CARDS[0]).colour));
+/** A colour darkened or lightened (same hue) until it has 3:1 against the glass over the background, as the app's cardColour does for any theme. */
+function stReadable(hex) {
+  const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const L = (h) => { const [r, g, b] = rgb(h); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b); };
+  const op = Math.max(0, Math.min(1, theme.glass.opacity)), gf = rgb(theme.glass.fill), bg = rgb(theme.colors.background);
+  const gl = "#" + [0, 1, 2].map((i) => Math.round(gf[i] * op + bg[i] * (1 - op)).toString(16).padStart(2, "0")).join("");
+  const ratio = (h) => { const a = L(h), b = L(gl); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+  if (ratio(hex) >= 3) return hex;
+  const end = ratio("#000000") >= ratio("#ffffff") ? [0, 0, 0] : [255, 255, 255], from = rgb(hex);
+  for (let i = 1; i <= 20; i++) {
+    const t = "#" + [0, 1, 2].map((k) => Math.round(from[k] + (end[k] - from[k]) * i / 20).toString(16).padStart(2, "0")).join("");
+    if (ratio(t) >= 3) return t;
+  }
+  return "#" + end.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
 /** The card Settings is in (or the focused one on the landing page), as a colour; null outside Settings. */
 function stCurTint() { const r = mock.settings; if (!r || typeof r !== "object") return null; const card = stCard(r.card || r.row); return card ? stTint(card.id) : null; }
 mock.stMem = {}; mock.stScroll = {};
@@ -3090,7 +3107,7 @@ function motionLevel() {
 }
 function motionTitle() { return { off: "Off", calm: "Calm", normal: "Normal" }[motionLevel()]; }
 const motionMs = (kind) => MOTION_MS[motionLevel()][kind];
-const MOT = { fold: {}, page: null, flip: null, detail: null };
+const MOT = { fold: {}, page: null, slide: null, detail: null };
 /**
  * The reveal. x is how far Settings has grown out of the pill (0 = Home alone, 1 = Settings alone);
  * target is where it is heading. Normal moves x on a critically damped spring (smooth(380)), Calm
@@ -3109,7 +3126,10 @@ function rvApply() {
   const root = document.querySelector("#topScreen .rv"); if (!root) return;
   const set = root.querySelector(".rv-set"), dim = root.querySelector(".rv-dim"), x = Math.max(0, Math.min(1, RV.x)), lvl = motionLevel();
   dim.style.opacity = String(0.25 * x);
-  if (lvl === "calm") { set.style.opacity = String(SettingsEase(x)); set.style.clipPath = ""; return; }
+  // Calm: Home fades out first and Settings fades in after, so the two never show as text on text.
+  const home = root.querySelector(".rv-home");
+  if (lvl === "calm") { set.style.opacity = String(Math.max(0, Math.min(1, (x - 0.45) / 0.55))); set.style.clipPath = ""; if (home) home.style.opacity = String(1 - Math.min(1, x / 0.45)); return; }
+  if (home) home.style.opacity = "";
   const p = RV.pill || { l: 833 - 140, t: 16, r: 833 - 28, b: 48 }, u = 1 - x;
   set.style.opacity = "";
   set.style.clipPath = `inset(${(p.t * u).toFixed(2)}px ${((833 - p.r) * u).toFixed(2)}px ${((468 - p.b) * u).toFixed(2)}px ${(p.l * u).toFixed(2)}px round ${(((p.b - p.t) / 2) * u).toFixed(2)}px)`;
@@ -3194,15 +3214,15 @@ function stForward(a, b) {
   return true;
 }
 /** The settings page area: when the page changes the old one slides off while the new one slides in. Only this area moves. */
-function flipTrack(r, body) {
+function slideTrack(r, body) {
   const key = { card: r.card || null, page: r.page || null }, now = performance.now(), ms = motionMs("slide"), lvl = motionLevel();
   const prev = MOT.page;
-  if (prev && (prev.key.card !== key.card || prev.key.page !== key.page)) MOT.flip = ms > 0 ? { at: now, fwd: stForward(prev.key, key), old: prev.body } : null;
+  if (prev && (prev.key.card !== key.card || prev.key.page !== key.page)) MOT.slide = ms > 0 ? { at: now, fwd: stForward(prev.key, key), old: prev.body } : null;
   MOT.page = { key, body };
-  const f = MOT.flip;
-  if (!f || ms <= 0 || now - f.at >= ms) { MOT.flip = null; return `<div class="st-stage"><div class="st-layer">${body}</div></div>`; }
+  const f = MOT.slide;
+  if (!f || ms <= 0 || now - f.at >= ms) { MOT.slide = null; return `<div class="st-stage"><div class="st-layer">${body}</div></div>`; }
   const el = now - f.at, dir = f.fwd ? "fwd" : "back", st = `--fx-ms:${ms}ms;--fx-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}`;
-  clearTimeout(MOT.flipT); MOT.flipT = setTimeout(() => { if (mock.settings) stGo(); }, ms - el + 30);
+  clearTimeout(MOT.slideT); MOT.slideT = setTimeout(() => { if (mock.settings) stGo(); }, ms - el + 30);
   return `<div class="st-stage moving"><div class="st-layer old ${lvl} ${dir}" style="${st}">${f.old}</div><div class="st-layer new ${lvl} ${dir}" style="${st}">${body}</div></div>`;
 }
 /** The detail pane changing rows: a quick cross-fade (not a flip). */
@@ -3283,7 +3303,7 @@ function stDetail(id) {
         controls: [Btn("saver", "Battery saver…", () => stAndroid("saver"), { ext: true }), Btn("perf", "Performance & fan…", () => stAndroid("perf"), { ext: true })] };
     }
     case "storage":
-      return { title: "Storage",
+      return { title: "Storage", lead: { value: `${d.storage[0].free} GB free`, caption: `of ${d.storage[0].total} GB` },
         extra: `<div style="display:flex;flex-direction:column;gap:10px">${d.storage.map((v) => bigBar((v.total - v.free) / v.total, v.name, `${fmtGB(v.total - v.free)} used · ${fmtGB(v.free)} free`, c)).join("")}</div>`,
         facts: [["Box art", PREF.artCache], ["Image cache", "86 MB"]],
         controls: [Btn("clear", "Clear box art", () => stConfirm("storage.clear", "Clear box art?", "It's fetched again as you need it.", "Clear", () => { PREF.artCache = "0 MB"; })), Btn("manage", "Manage storage…", () => stAndroid("storage"), { ext: true })] };
@@ -3337,7 +3357,7 @@ function stDetail(id) {
         extra: `<div style="${txt(13, 500, c.muted, "line-height:1.5")}">It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys.</div>`,
         controls: [Btn("create", "Create the report", () => stOpenPage("report"))] };
     case "about":
-      return { title: "About", facts: [["Device", "AYN Thor"], ["Android", "13"], ["Security patch", "5 September 2025"], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"], ["Wii-S", "0.7.0"], ["Theme", theme.name]],
+      return { title: "About", lead: { value: "AYN Thor", caption: "Wii-S 0.7.0" }, facts: [["Device", "AYN Thor"], ["Android", "13"], ["Security patch", "5 September 2025"], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"], ["Wii-S", "0.7.0"], ["Theme", theme.name]],
         controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
     case "android":
       return { title: "Android settings", text: "Language, accounts, apps, security and the rest.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
@@ -3721,7 +3741,7 @@ function renderSettingsTop() {
       const lines = []; for (let i = 0; i < card.rows.length; i += per) lines.push(card.rows.slice(i, i + per));
       const strip = `<div style="height:48px;display:flex;flex-direction:column;gap:8px">${lines.map((l) => `<div style="display:flex;gap:8px">${l.map((row) => tileIcon(row.icon, 20, tint)).join("")}</div>`).join("")}</div>`;
       const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:20px;z-index:3"><div style="flex:1;display:flex;align-items:center;justify-content:center">${illustration(card.id, 160, 120, tint, c.text)}</div>
-        <div style="padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-family:${c.body};font-weight:600;font-size:18px;color:${c.text}">${esc(card.title)}</span>${strip}</div></div><div style="position:absolute;inset:0;border:${edge}px solid ${tint};border-radius:${rad}px;pointer-events:none;z-index:2;box-sizing:border-box"></div>`;
+        <div style="padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-family:${c.body};font-weight:600;font-size:18px;color:${c.text}">${esc(card.title)}</span>${strip}</div></div><div class="st-edge" style="position:absolute;inset:0;border:${edge}px solid ${tint};border-radius:${rad}px;pointer-events:none;z-index:2;box-sizing:border-box"></div>`;
       return focusableHtml({ w: cw, h: ch, rad, idx: idx(), data: `data-sk="card:${card.id}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
     }).join("")}</div>`;
   } else {
@@ -3732,9 +3752,9 @@ function renderSettingsTop() {
       const rows = card.rows.map((row) => {
         const active = r.pane === "detail" && row.id === r.row, fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted;
         const inner = `${active ? `<span style="position:absolute;left:4px;top:12px;width:4px;height:20px;border-radius:2px;background:${css(stTint(card.id))};z-index:4"></span>` : ""}<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(14, 600, fg, "white-space:nowrap;flex:none")}">${esc(row.title)}</span>${row.handsOff ? `<span style="display:inline-flex;margin-left:-4px;opacity:.8">${tileIcon("external", 13, mu, 2)}</span>` : ""}<span style="margin-left:auto;padding-left:8px;${txt(12, 500, mu, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0")}">${esc(stValue(row.id))}</span></div>`;
-        return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 300, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
+        return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 324, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
       }).join("");
-      const rowsCol = `<div style="width:300px;height:${H}px;flex:none;position:relative">${scrollBox(`rows:${card.id}`, rows, 4)}</div>`;
+      const rowsCol = `<div style="width:324px;height:${H}px;flex:none;position:relative">${scrollBox(`rows:${card.id}`, rows, 4)}</div>`;
       const [, row] = stRowOf(r.row);
       body = `<div style="display:flex;gap:16px;height:100%">${rowsCol}${detailTopHtml(stDetail(r.row), row.art, stTint(card.id), `detail:${r.row}`, "ctl:", W - 316, H, c, idx)}</div>`;
     } else {
@@ -3762,7 +3782,7 @@ function renderSettingsTop() {
   const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
   const bgSub = { kind: "system", id: stCard(r.card || r.row || "thor").colour };
   const bgLayer = ["art", "artLight", "dots"].includes(t.colors.backgroundStyle) ? `<div class="bg-layer">${artBgHtml(bgSub, 833, 468)}</div>` : `<div class="bg-layer" style="${backgroundCss(false)}"></div>`;
-  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${flipTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
+  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${slideTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
   detailFade(r.card && !r.page ? r.row : null);
 }
 function pageItemTopHtml(it, w, c, idx, r) {
@@ -3955,9 +3975,9 @@ function renderSettingsBottom() {
   const done = atLanding ? "" : twBtn("done", "Done", c, { primary: true, h: 56 }).replace("width:100%", "width:100%;flex:.6");
   const back = twBtn("back", atLanding ? "Close Settings" : "‹ Back", c, { h: 56 }).replace("width:100%", "width:100%;flex:1");
   const rad = Math.max(10, t.shape.cardRadius - 4);
-  $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:16px 20px;gap:14px">
-    <div style="${glassCss(`border-radius:${rad}px;`)}flex:1;min-height:0;box-sizing:border-box;padding:16px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative">
-      ${illustration(card.id, 160, 120, tint, c.text)}
+  $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:16px 20px;gap:14px;justify-content:flex-end">
+    <div style="${glassCss(`border-radius:${rad}px;`)}flex:none;box-sizing:border-box;padding:16px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative">
+      ${illustration(card.id, 160, 140, tint, c.text)}
       <span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:34px;color:${c.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(card.title)}</span>
       ${under ? `<span style="${txt(15, 500, c.muted, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%")}">${esc(under)}</span>` : ""}
       <div style="display:flex;gap:18px;align-items:center;padding-top:6px">${hintsHtml(hints)}</div>

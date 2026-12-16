@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -330,7 +331,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 ) {
                     val pageKey = PageKey(route.card, route.page)
                     // Which way the page slides: deeper or to the next card is forward, back is back.
-                    val flip = remember { FlipDirection() }
+                    val flip = remember { SlideDirection() }
                     val forward = flip.forward(pageKey)
                     // Each page keeps drawing the route it was opened with while it slides away.
                     val routes = remember { mutableMapOf<PageKey, SettingsRoute>() }
@@ -347,7 +348,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                         }
                     }
                 }
-                HintBar(hintsFor(route, networksState, devicesState), Modifier.height(32.dp).padding(top = 6.dp))
+                HintBar(hintsFor(route, networksState, devicesState), Modifier.heightIn(min = 32.dp).padding(top = 6.dp))
             }
             // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
             if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen) { quick?.open(pill.bounds) }
@@ -363,7 +364,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
 }
 
 /** Remembers which way the last page change went, so the page that leaves and the one that arrives agree. */
-private class FlipDirection {
+private class SlideDirection {
     private var last: PageKey? = null
     private var forward = true
     fun forward(now: PageKey): Boolean {
@@ -412,7 +413,7 @@ internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.List
 private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean, pill: PillAnchor) {
     val style = LocalWiis.current
     val (crumb, title) = breadcrumb(route)
-    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().then(if (LocalDensity.current.fontScale > 1.3f) Modifier.heightIn(min = 44.dp) else Modifier.height(44.dp)), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
                 crumb,
@@ -514,8 +515,8 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
         val textCentre = height.value / 2f - 20f - LANDING_TEXT_HEIGHT / 2f
         val hold = (motion.focusLift - textCentre * grow) * p
         Column(
-            // The card's colour edge, at the focus ring's width.
-            Modifier.fillMaxSize().border(style.spec.shape.focusRingWidth.dp, colour, shape).padding(20.dp),
+            // The card's colour edge, at the focus ring's width; the focused card shows only the one ring.
+            Modifier.fillMaxSize().border(style.spec.shape.focusRingWidth.dp, if (focused) Color.Transparent else colour, shape).padding(20.dp),
             horizontalAlignment = Alignment.Start,
         ) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -523,7 +524,7 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
             }
             Spacer(Modifier.height(14.dp))
             Column(Modifier.graphicsLayer { translationY = hold.dp.toPx() }) {
-                Text(card.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = style.glassText), maxLines = 1)
+                Text(card.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = style.glassText), maxLines = 2)
                 Spacer(Modifier.height(8.dp))
                 RowIcons(card, colour, Modifier.height(ICON_STRIP_HEIGHT))
             }
@@ -572,7 +573,7 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
         // The rows, in a glass column; only whole rows show, and the list scrolls a row at a time.
         BoxWithConstraints(
             Modifier
-                .width(300.dp)
+                .width(324.dp)
                 .fillMaxHeight()
                 .glassBox(LocalWiis.current, RoundedCornerShape(24.dp))
                 .padding(8.dp),

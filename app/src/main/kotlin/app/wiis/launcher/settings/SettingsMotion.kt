@@ -273,7 +273,9 @@ fun RevealHost(
             Modifier
                 .fillMaxSize()
                 // Home is the leaving page while Settings opens: no focus.
-                .then(if (open) Modifier.focusProperties { canFocus = false } else Modifier),
+                .then(if (open) Modifier.focusProperties { canFocus = false } else Modifier)
+                // Calm: Home fades out first and Settings fades in after, so the two never show as text on text.
+                .then(if (level == MotionLevel.Calm) Modifier.graphicsLayer { alpha = 1f - (t.value / CALM_SPLIT).coerceIn(0f, 1f) } else Modifier),
         ) { front() }
         if (open || backAlive) {
             // What is under the reveal: dimmed, and it takes no taps (the reveal is only part of the screen at first).
@@ -290,7 +292,7 @@ fun RevealHost(
                         val v = t.value.coerceIn(0f, 1f)
                         when (level) {
                             MotionLevel.Off -> Unit
-                            MotionLevel.Calm -> alpha = v
+                            MotionLevel.Calm -> alpha = ((v - CALM_SPLIT) / (1f - CALM_SPLIT)).coerceIn(0f, 1f)
                             MotionLevel.Normal -> {
                                 clip = true
                                 shape = RevealShape(held[0]?.translate(-host) ?: fallbackPill(density, size.width), v)
@@ -307,6 +309,9 @@ fun RevealHost(
         }
     }
 }
+
+/** Calm: the share of the fade Home takes to go; Settings comes in over the rest. */
+private const val CALM_SPLIT = 0.45f
 
 /** Where the pill is when it has not reported yet: the top right corner, where Home puts it. */
 private fun fallbackPill(density: Float, width: Float): Rect =

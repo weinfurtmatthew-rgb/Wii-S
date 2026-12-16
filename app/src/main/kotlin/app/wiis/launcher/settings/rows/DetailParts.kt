@@ -97,13 +97,19 @@ fun DetailPane(
 /** The one big value a status pane leads with ("76%", a network's name), its small caption beside it and an optional [leading] mark (signal bars). */
 @Composable
 fun BigValue(value: String, caption: String? = null, leading: (@Composable () -> Unit)? = null) {
-    Row(verticalAlignment = Alignment.Bottom) {
-        if (leading != null) { Box(Modifier.padding(bottom = 4.dp)) { leading() }; Spacer(Modifier.width(12.dp)) }
-        Text(value, style = strong(if (LocalTouchScreen.current) 26 else 32, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (caption != null) {
-            Spacer(Modifier.width(10.dp))
-            Text(caption, style = muted(14), maxLines = 1, modifier = Modifier.padding(bottom = 5.dp))
+    // A name is never cut with "…": a long one gets a smaller size, may wrap to two lines, and the caption drops under it.
+    val long = value.length > 14
+    val size = if (long) 22 else if (LocalTouchScreen.current) 26 else 32
+    Column {
+        Row(verticalAlignment = Alignment.Bottom) {
+            if (leading != null) { Box(Modifier.padding(bottom = 4.dp)) { leading() }; Spacer(Modifier.width(12.dp)) }
+            Text(value, style = strong(size, FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f, fill = false))
+            if (caption != null && !long) {
+                Spacer(Modifier.width(10.dp))
+                Text(caption, style = muted(14), modifier = Modifier.padding(bottom = 5.dp))
+            }
         }
+        if (caption != null && long) Text(caption, style = muted(14), modifier = Modifier.padding(top = 2.dp))
     }
 }
 

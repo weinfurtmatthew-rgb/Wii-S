@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -54,12 +56,12 @@ fun SettingsBottom(route: SettingsRoute) {
     }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        // The card hugs its content and sits right above the buttons; the space left over is above it.
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
     ) {
         // The card: its drawing and title in its colour, and what the buttons do now.
         Column(
             Modifier
-                .weight(1f)
                 .fillMaxWidth()
                 .glassBox(style, shape)
                 .border(style.spec.shape.focusRingWidth.dp, colour, shape)
@@ -67,13 +69,19 @@ fun SettingsBottom(route: SettingsRoute) {
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Illustration(card.art, Modifier.fillMaxWidth().height(CARD_ART_HEIGHT), colour, style.glassText)
+            // The drawing gives way when the font is large, so the title and hints keep their room.
+            val largeFont = LocalDensity.current.fontScale > 1.3f
+            if (largeFont) Illustration(card.art, Modifier.fillMaxWidth().height(CARD_ART_HEIGHT_LARGE_FONT), colour, style.glassText)
+            else Illustration(card.art, Modifier.fillMaxWidth().height(CARD_ART_HEIGHT), colour, style.glassText)
+            // The title is large type already: past 1.3x it stops growing, so it stays whole beside the hints.
+            val fontScale = LocalDensity.current.fontScale
+            val titleScale = if (fontScale > 1.3f) 1.3f / fontScale else 1f
             Text(
                 card.title,
-                style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, color = style.glassText),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = (28 * titleScale).sp, lineHeight = (34 * titleScale).sp, color = style.glassText),
+                maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
-            if (under != null) Text(under, style = strong(15, FontWeight.Medium).copy(color = style.glassTextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (under != null && !largeFont) Text(under, style = strong(15, FontWeight.Medium).copy(color = style.glassTextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 hintsFor(route).forEach { (button, label) -> Hint(button, label) }
             }
@@ -104,7 +112,8 @@ fun SettingsBottom(route: SettingsRoute) {
 }
 
 /** The card's drawing on the bottom screen. */
-private val CARD_ART_HEIGHT = 120.dp
+private val CARD_ART_HEIGHT = 140.dp
+private val CARD_ART_HEIGHT_LARGE_FONT = 48.dp
 
 /** Large touch buttons: 56 dp tall, over the 44 dp minimum. */
 private val BUTTON_HEIGHT = 56.dp

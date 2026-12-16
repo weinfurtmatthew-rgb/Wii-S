@@ -310,7 +310,14 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Appearance previews | A 76 × 50 dp mini Home in the theme's light colours, in its dark colours, or both split in half (As the theme says, Follow Android) | Proposed |
 | Motion previews | 76 × 50 dp still frames: Off the end state only; Calm one panel at three fade strengths; Normal a pill growing into a panel from the top right corner | Proposed |
 | Motion subtitle | Normal: "Grows out of the status pill, pages slide" (was "Panels fold out and pages flip") | Proposed |
-| Bottom card | The card's drawing 120 dp tall in its colour, its title 28 sp bold, the page or row under it 15 sp muted, the button hints, a 3 dp colour edge, radius `shape.cardRadius` less 4 dp (the scale's bottom-screen cards); the label and the sentence are gone. Back and Done unchanged (56 dp) | Proposed |
+| Bottom card | The card hugs its content and sits right above Back and Done (the room left over is above it, not inside it); the card's drawing 140 dp tall (64 dp at the largest font) in its colour, its title 28 sp bold, the page or row under it 15 sp muted, the button hints, a 3 dp colour edge, radius `shape.cardRadius` less 4 dp (the scale's bottom-screen cards); the label and the sentence are gone. Back and Done unchanged (56 dp) | Proposed |
+| Card colour guard | A card's colour keeps 3:1 against the theme's glass over its background in light and dark, for every theme: when it would not, the same hue is darkened or lightened until it does (the default theme's three colours are unchanged) | Proposed |
+| Focused landing card | The colour edge is hidden while a card is focused, so only the one mint ring shows (as Home's tiles hide the console colour) | Proposed |
+| Long names | A big value never ends in "…": over 14 characters it drops to 22 sp, may wrap to two lines, and its caption goes under it | Proposed |
+| Storage and About leads | Storage: the free space ("301 GB free", "of 512 GB"); About: the device name with "Wii-S 0.8.1" beside it | Proposed |
+| Rows column width | 324 dp (was 300), so "Signed out" fits beside "RetroAchievements" | Proposed |
+| Calm hand-over | Home fades out over the first 45% of the 220 ms, then Settings fades in over the rest, so their text never mixes | Proposed |
+| Large font | The landing card title may take two lines; the header and hint bar grow instead of clipping | Proposed |
 | Landing header | The title "Settings" keeps the tail of its "g" (the line's full height is kept) | Proposed |
 
 ### Design audit fixes (2026-12-15)

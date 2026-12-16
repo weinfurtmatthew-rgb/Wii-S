@@ -92,7 +92,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 - Left/Right moves between cards and A opens one.
 
 **A card's page**
-- Rows column, 300 dp wide:
+- Rows column, 324 dp wide:
   - Rows 44 dp, radius 14, 4 dp apart. Icon 20 dp, title 15 sp, value 13 sp muted at the right. A value shows whole or not at all: it is never cut off with "…" ("Signed out", not "Not sign…"); the title always comes first. The row whose controls are open also wears its card's colour as a 4 × 20 dp bar at its left edge.
   - The focused row has the dock's light highlight.
   - The row whose detail is showing keeps a darker pill (`tabActiveFill`) while focus is in the detail pane.
