@@ -2,6 +2,7 @@ package app.wiis.launcher.settings.rows
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +28,7 @@ import app.wiis.launcher.settings.SettingsCommand
 import app.wiis.launcher.settings.SettingsPopup
 import app.wiis.launcher.settings.SettingsTree
 import app.wiis.launcher.settings.controls.LocalTouchScreen
+import app.wiis.launcher.settings.controllersValue
 import app.wiis.launcher.settings.controls.SettingButton
 import app.wiis.launcher.settings.controls.SettingFact
 import app.wiis.launcher.settings.controls.SettingSlider
@@ -52,9 +54,9 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun RowDetail(rowId: String, modifier: Modifier = Modifier) {
-    val row = SettingsTree.rowById(rowId)?.second ?: return
+    if (SettingsTree.rowById(rowId) == null) return
     val (explanation, art) = DETAIL_TEXT[rowId] ?: (null to null)
-    DetailPane(row.title, explanation, art ?: rowId, modifier) {
+    DetailPane(explanation, art ?: rowId, modifier, lead = leadFor(rowId)) {
         when (rowId) {
             "wifi" -> WifiDetail()
             "bluetooth" -> BluetoothDetail()
@@ -81,45 +83,76 @@ fun RowDetail(rowId: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Each row's explanation and drawing id. */
-private val DETAIL_TEXT: Map<String, Pair<String, String>> = mapOf(
-    "wifi" to ("Choose a network and type its password here; Android confirms it." to "wifi"),
-    "bluetooth" to ("Controllers, headphones and speakers paired with the Thor." to "bluetooth"),
+/**
+ * Each row's drawing id and, only when it says something the row's name and the controls do not (a
+ * caveat, a permission, where something is), a line of explanation. A line that only restates the
+ * title is cut.
+ */
+private val DETAIL_TEXT: Map<String, Pair<String?, String>> = mapOf(
+    "wifi" to (null to "wifi"),
+    "bluetooth" to (null to "bluetooth"),
     "controllers" to ("A on a controller makes it rumble, to tell which one it is." to "controllers"),
-    "screen" to ("The top screen's brightness and when it turns off." to "screen"),
-    "sound" to ("How loud games, videos and music play." to "sound"),
-    "battery" to ("How much is left and how it's charging." to "battery"),
-    "storage" to ("Space on the Thor and on its SD card." to "storage"),
+    "screen" to (null to "screen"),
+    "sound" to (null to "sound"),
+    "battery" to (null to "battery"),
+    "storage" to (null to "storage"),
     "time" to ("Android sets the time from the network. Wii-S chooses how its clock looks." to "time"),
     "theme" to ("Colours, fonts and sounds come from the theme. Make one in the Design Workbench." to "theme"),
     "clock" to ("These win over the theme on this Thor; the theme itself stays as it is." to "theme"),
-    "sounds" to ("The little sounds as you move, choose and go back." to "sound"),
-    "art" to ("Covers for your games, from your own folder and the web." to "art"),
-    "widgets" to ("Your own HTML widgets for the page below Home." to "widgets"),
-    "games" to ("The folder Wii-S looks in for your games." to "games"),
-    "bottom" to ("Game details, stats and achievements on the bottom screen." to "bottom"),
+    "sounds" to (null to "sound"),
+    "art" to (null to "art"),
+    "widgets" to (null to "widgets"),
+    "games" to (null to "games"),
+    "bottom" to (null to "bottom"),
     "homeapp" to ("Wii-S opens when you press Home once it is Android's home app." to "about"),
     "ra" to ("Achievements for the highlighted game on the bottom screen." to "ra"),
-    "report" to ("A text report to send when something doesn't work." to "report"),
-    "about" to ("This Thor and this version of Wii-S." to "about"),
-    "android" to ("Everything else is in Android's settings." to "about"),
+    "report" to (null to "report"),
+    "about" to (null to "about"),
+    "android" to (null to "about"),
 )
 
+/** The big value a status pane leads with (null for panes whose first thing is a control or a list). */
+private fun leadFor(rowId: String): (@Composable ColumnScope.() -> Unit)? = when (rowId) {
+    "wifi" -> ({ WifiLead() })
+    "bluetooth" -> ({ BluetoothLead() })
+    "controllers" -> ({ ControllersLead() })
+    "screen" -> ({ ScreenLead() })
+    "sound" -> ({ SoundLead() })
+    "battery" -> ({ BatteryLead() })
+    "time" -> ({ TimeLead() })
+    "ra" -> ({ AchievementsLead() })
+    else -> null
+}
+
 // ---- My Thor ----------------------------------------------------------------------------------
+
+@Composable
+private fun WifiLead() {
+    val host = LocalSettingsHost.current
+    val style = LocalWiis.current
+    val wifi by host.controls.wifi.collectAsStateWithLifecycle()
+    val c = wifi.connection
+    when {
+        wifi.enabled == null -> BigValue("No Wi-Fi")
+        wifi.airplane -> BigValue("Airplane mode")
+        wifi.enabled == false -> BigValue("Wi-Fi is off")
+        c == null -> BigValue("Not connected")
+        else -> BigValue(c.ssid ?: "Name hidden", signalLabel(c.bars), leading = { SignalBars(c.bars, style.glassText, size = 32.dp) })
+    }
+}
 
 @Composable
 private fun WifiDetail() {
     val host = LocalSettingsHost.current
     val wifi by host.controls.wifi.collectAsStateWithLifecycle()
     val c = wifi.connection
+    // The network and its signal are the lead; what is left is the detail.
     when {
-        wifi.enabled == null -> Note("This device has no Wi-Fi.")
-        wifi.airplane -> Note("Airplane mode is on.")
-        wifi.enabled == false -> Note("Wi-Fi is off. Android turns it on: Wi-Fi on/off… opens its panel over Wii-S.")
-        c == null -> Note("Not connected to a network.")
+        wifi.enabled == null || wifi.airplane -> Unit
+        wifi.enabled == false -> Note("Android turns it on: Wi-Fi on/off… opens its panel over Wii-S.")
+        c == null -> Unit
         else -> {
-            SettingFact("Network", c.ssid ?: "Name hidden (Android shows it once Wii-S may see Nearby devices and Location)")
-            SettingFact("Signal", signalLabel(c.bars))
+            if (c.ssid == null) Note("Android shows the name once Wii-S may see Nearby devices and Location.")
             c.linkMbps?.let { SettingFact("Speed", "$it Mbps" + (c.band?.let { b -> " · ${b.label}" } ?: "")) }
             c.ip?.let { SettingFact("IP address", it) }
             SettingFact("Internet", if (c.internet) "Works" else "Not checked yet")
@@ -139,19 +172,41 @@ fun signalLabel(bars: Int): String = when (bars.coerceIn(0, 4)) {
     else -> "Very weak"
 }
 
+/** True when the paired list can't be read yet: nothing paired shows and Android has not allowed "Nearby devices". */
+@Composable
+private fun bluetoothNeedsNearby(): Boolean {
+    val host = LocalSettingsHost.current
+    val bt by host.controls.bluetooth.collectAsStateWithLifecycle()
+    val access by host.controls.access.collectAsStateWithLifecycle()
+    return bt.available && bt.on && bt.paired.isEmpty() && !access.nearby && !hasPermission(LocalContext.current, "android.permission.BLUETOOTH_CONNECT")
+}
+
+@Composable
+private fun BluetoothLead() {
+    val bt by LocalSettingsHost.current.controls.bluetooth.collectAsStateWithLifecycle()
+    val needsAllow = bluetoothNeedsNearby()
+    val connected = bt.paired.count { it.connected }
+    when {
+        !bt.available -> BigValue("No Bluetooth")
+        !bt.on -> BigValue("Off")
+        needsAllow -> BigValue("Can't list devices")
+        bt.paired.isEmpty() -> BigValue("Nothing paired")
+        else -> BigValue(if (connected == 0) "None connected" else "$connected connected", "of ${bt.paired.size} paired")
+    }
+}
+
 @Composable
 private fun BluetoothDetail() {
     val host = LocalSettingsHost.current
     val bt by host.controls.bluetooth.collectAsStateWithLifecycle()
-    val access by host.controls.access.collectAsStateWithLifecycle()
+    val needsAllow = bluetoothNeedsNearby()
     when {
-        !bt.available -> Note("This device has no Bluetooth.")
-        !bt.on -> Note("Bluetooth is off.")
-        bt.paired.isEmpty() && !access.nearby && !hasPermission(LocalContext.current, "android.permission.BLUETOOTH_CONNECT") -> {
+        !bt.available || !bt.on -> Unit
+        needsAllow -> {
             Note("Wii-S needs \"Nearby devices\" to list your Bluetooth devices.")
             SettingButton("Allow", onClick = { host.command(SettingsCommand.AskNearby) }, primary = true)
         }
-        bt.paired.isEmpty() -> Note("Nothing paired yet.")
+        bt.paired.isEmpty() -> Unit
         else -> {
             SubHeading("Paired")
             bt.paired.forEach { d ->
@@ -179,11 +234,16 @@ fun DeviceLine(icon: String, name: String, state: String) {
 }
 
 @Composable
+private fun ControllersLead() {
+    val controllers by LocalSettingsHost.current.controls.controllers.collectAsStateWithLifecycle()
+    BigValue(controllersValue(controllers), if (controllers.isEmpty()) null else "controllers")
+}
+
+@Composable
 private fun ControllersDetail() {
     val host = LocalSettingsHost.current
     val controllers by host.controls.controllers.collectAsStateWithLifecycle()
     val rumbled by host.session.rumbled.collectAsStateWithLifecycle()
-    if (controllers.isEmpty()) Note("No controllers connected.")
     controllers.forEach { c ->
         val kind = if (c.builtIn) "Built in" else "Bluetooth"
         val state = listOfNotNull(kind, c.battery?.let { "$it%" }, "This one".takeIf { rumbled == c.id }).joinToString(" · ")
@@ -198,6 +258,12 @@ private fun ControllersDetail() {
     SettingButton("Test buttons and sticks", onClick = { host.openPage("test") }, primary = true)
     val ayn = androidx.compose.runtime.remember(host.controls) { host.controls.androidScreen(AndroidScreen.Handheld) != null }
     if (ayn) SettingButton("AYN controller settings…", onClick = { host.android(AndroidScreen.Handheld) }, handsOff = true)
+}
+
+@Composable
+private fun ScreenLead() {
+    val screen by LocalSettingsHost.current.controls.screen.collectAsStateWithLifecycle()
+    BigValue(if (screen.auto) "Auto" else percent(screen.brightness), "brightness")
 }
 
 @Composable
@@ -222,6 +288,12 @@ private fun ScreenDetail() {
 }
 
 @Composable
+private fun SoundLead() {
+    val sound by LocalSettingsHost.current.controls.sound.collectAsStateWithLifecycle()
+    BigValue(percent(sound.volume.toFloat() / sound.max.coerceAtLeast(1)), "media volume")
+}
+
+@Composable
 private fun SoundDetail() {
     val host = LocalSettingsHost.current
     val sound by host.controls.sound.collectAsStateWithLifecycle()
@@ -238,14 +310,15 @@ private fun SoundDetail() {
 }
 
 @Composable
+private fun BatteryLead() {
+    val power by LocalSettingsHost.current.controls.power.collectAsStateWithLifecycle()
+    BigValue(power.percent?.let { "$it%" } ?: "—", chargingLabel(power.charging, power.plug))
+}
+
+@Composable
 private fun BatteryDetail() {
     val host = LocalSettingsHost.current
     val power by host.controls.power.collectAsStateWithLifecycle()
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text(power.percent?.let { "$it%" } ?: "—", style = strong(if (LocalTouchScreen.current) 26 else 32, FontWeight.Bold))
-        Spacer(Modifier.width(10.dp))
-        Text(chargingLabel(power.charging, power.plug), style = muted(14), modifier = Modifier.padding(bottom = 5.dp))
-    }
     LevelBar((power.percent ?: 0) / 100f, height = 12.dp)
     power.fullInMinutes?.takeIf { power.charging }?.let { SettingFact("Full in", "about ${durationLabel(it)}") }
     power.temperatureC?.let { SettingFact("Temperature", "${it.roundToInt()} °C") }
@@ -308,17 +381,18 @@ private fun StorageDetail() {
 private fun dirSize(dir: File): Long = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
 @Composable
+private fun TimeLead() {
+    val spec by LocalSettingsHost.current.graph.themes.spec.collectAsStateWithLifecycle()
+    BigValue(
+        rememberTimeText(spec.header.clock24h),
+        if (spec.header.clock24h) null else if (java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == 0) "AM" else "PM",
+    )
+}
+
+@Composable
 private fun TimeDetail() {
     val host = LocalSettingsHost.current
     val spec by host.graph.themes.spec.collectAsStateWithLifecycle()
-    val time = rememberTimeText(spec.header.clock24h)
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text(time, style = strong(if (LocalTouchScreen.current) 30 else 36, FontWeight.Bold))
-        if (!spec.header.clock24h) {
-            Spacer(Modifier.width(6.dp))
-            Text(if (java.util.Calendar.getInstance().get(java.util.Calendar.AM_PM) == 0) "AM" else "PM", style = muted(15), modifier = Modifier.padding(bottom = 6.dp))
-        }
-    }
     Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), style = strong(14, FontWeight.Medium))
     SettingFact("Time zone", TimeZone.getDefault().getDisplayName(false, TimeZone.LONG))
     ChoiceControl("time.clock", "Wii-S clock")
@@ -445,13 +519,20 @@ private fun HomeAppDetail() {
 // ---- Accounts & help --------------------------------------------------------------------------
 
 @Composable
+private fun AchievementsLead() {
+    val host = LocalSettingsHost.current
+    val messages by host.session.messages.collectAsStateWithLifecycle()
+    val creds = androidx.compose.runtime.remember(messages) { host.graph.raCredentials }
+    if (creds != null) BigValue(creds.user, "signed in") else BigValue("Signed out")
+}
+
+@Composable
 private fun AchievementsDetail() {
     val host = LocalSettingsHost.current
     val graph = host.graph
     val messages by host.session.messages.collectAsStateWithLifecycle()
     val creds = androidx.compose.runtime.remember(messages) { graph.raCredentials }
     if (creds != null) {
-        SettingFact("Signed in as", creds.user)
         SettingButton("Sign out", onClick = { host.popup(SettingsPopup.Confirm("ra.signOut")) })
     } else {
         Note("Sign in with your username and Web API key (retroachievements.org › Settings › Keys). The key stays on this Thor and only goes to retroachievements.org.")

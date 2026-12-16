@@ -637,19 +637,21 @@ private fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean, 
                 TileIcon(row.icon, 20.dp, fg)
                 Spacer(Modifier.width(10.dp))
                 // The title comes first and keeps what it needs; the value is right-aligned in what is
-                // left, cut with "…", and left out when under 40 dp would remain.
+                // left, and shows whole or not at all (never cut off with "…" mid-word).
                 Text(
                     row.title + if (row.handsOff) " ↗" else "",
                     style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = fg),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                    if (value != null && maxWidth >= 48.dp) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+                    if (value != null) {
+                        var fits by remember(value) { mutableStateOf(true) }
                         Text(
                             value,
                             style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = muted),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
-                            modifier = Modifier.padding(start = 8.dp),
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.End,
+                            onTextLayout = { fits = !it.didOverflowWidth },
+                            modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = if (fits) 1f else 0f },
                         )
                     }
                 }

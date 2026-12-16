@@ -125,7 +125,8 @@ private fun NetworksPage() {
             }
         }
         else -> {
-            PageHeading("Networks", if (scan.scanning) "Looking…" else if (blocked == ScanBlock.TooSoon) "Android limits how often; showing the last list" else null)
+            // The page's title already says "Networks": only what is happening shows.
+            (if (scan.scanning) "Looking…" else if (blocked == ScanBlock.TooSoon) "Android limits how often; showing the last list" else null)?.let { Text(it, style = muted(12), modifier = Modifier.padding(start = 4.dp, top = 6.dp)) }
             JoiningLine()
             val networks = orderNetworks(scan.networks)
             if (networks.isEmpty()) Text(if (scan.scanning) "Looking for networks…" else "No networks found.", style = muted(13), modifier = Modifier.padding(4.dp))
@@ -139,7 +140,7 @@ private fun NetworksPage() {
                     badge = { if (n.security != WifiSecurity.Open) RowIcon("lock") else Spacer(Modifier.size(20.dp)) },
                 )
             }
-            Text("Saved networks, forgetting one and hidden networks: Wi-Fi on/off… opens Android's panel.", style = muted(12), modifier = Modifier.padding(4.dp))
+            Text("Saved and hidden networks are in Android's Wi-Fi panel.", style = muted(12), modifier = Modifier.padding(4.dp))
         }
     }
 }

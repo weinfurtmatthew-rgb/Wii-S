@@ -103,7 +103,7 @@ class SettingsValuesTest {
         assertEquals("No folder", rowValue("widgets", base))
         assertEquals("Roms", rowValue("games", base.copy(romFolder = "Roms")))
         assertEquals("Off", rowValue("bottom", base.copy(bottomShown = false)))
-        assertEquals("Not signed in", rowValue("ra", base))
+        assertEquals("Signed out", rowValue("ra", base))
         assertEquals("Wii-S 0.7.0", rowValue("about", base.copy(version = "0.7.0")))
         assertNull(rowValue("report", base))
         assertNull(rowValue("android", base))

@@ -44,19 +44,26 @@ import app.wiis.launcher.settings.controls.SettingChips
 import app.wiis.launcher.settings.controls.SettingChoiceRow
 import app.wiis.launcher.settings.controls.rowValue
 
-/** Text sizes and gaps for a detail pane: the controller's on top, a little smaller for fingers below. */
+/** Gaps for a detail pane: the controller's on top, a little smaller for fingers below. */
 internal object DetailSizes {
-    @Composable fun title() = if (LocalTouchScreen.current) 16.sp else 18.sp
     @Composable fun gap(): Dp = if (LocalTouchScreen.current) 8.dp else 10.dp
 }
 
 /**
- * A row's detail: its drawing at the top right (when there is one), the title, one or two lines of
- * explanation, then [content] (facts and controls, full width). Scrolls when it is taller than
+ * A row's detail: [lead] (the one big value that says how things are: "76%", the network's name)
+ * and, only when it says something the row's name does not, one or two lines of [explanation], with
+ * the row's drawing at the top right (in the card's colour); then [content] (facts and controls,
+ * full width). No heading: the row on the left already names it. Scrolls when it is taller than
  * the pane; focus moving down brings each control into view.
  */
 @Composable
-fun DetailPane(title: String, explanation: String?, art: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun DetailPane(
+    explanation: String?,
+    art: String?,
+    modifier: Modifier = Modifier,
+    lead: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val style = LocalWiis.current
     val touch = LocalTouchScreen.current
     val pad = if (touch) 14.dp else 20.dp
@@ -67,22 +74,35 @@ fun DetailPane(title: String, explanation: String?, art: String?, modifier: Modi
             Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).padding(pad),
             verticalArrangement = Arrangement.spacedBy(DetailSizes.gap()),
         ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        title,
-                        style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = DetailSizes.title(), color = style.glassText),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    if (!explanation.isNullOrEmpty()) Text(explanation, style = muted(13), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-                // The drawing only shows once it has been drawn (missing ones would all look alike).
-                if (art != null && art in ILLUSTRATIONS && !touch) {
-                    Spacer(Modifier.width(12.dp))
-                    Illustration(art, Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
+            // The drawing only shows once it has been drawn (missing ones would all look alike).
+            val showArt = art != null && art in ILLUSTRATIONS && !touch
+            val hasText = lead != null || !explanation.isNullOrEmpty()
+            if (hasText || showArt) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        lead?.invoke(this)
+                        if (!explanation.isNullOrEmpty()) Text(explanation, style = muted(13), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (showArt && art != null) {
+                        Spacer(Modifier.width(12.dp))
+                        Illustration(art, Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
+                    }
                 }
             }
             content()
+        }
+    }
+}
+
+/** The one big value a status pane leads with ("76%", a network's name), its small caption beside it and an optional [leading] mark (signal bars). */
+@Composable
+fun BigValue(value: String, caption: String? = null, leading: (@Composable () -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        if (leading != null) { Box(Modifier.padding(bottom = 4.dp)) { leading() }; Spacer(Modifier.width(12.dp)) }
+        Text(value, style = strong(if (LocalTouchScreen.current) 26 else 32, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (caption != null) {
+            Spacer(Modifier.width(10.dp))
+            Text(caption, style = muted(14), maxLines = 1, modifier = Modifier.padding(bottom = 5.dp))
         }
     }
 }

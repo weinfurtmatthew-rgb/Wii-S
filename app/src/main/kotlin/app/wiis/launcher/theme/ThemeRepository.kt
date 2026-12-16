@@ -14,7 +14,7 @@ import java.io.File
  * This device's own choices that win over the theme (Settings › Wii-S › Clock, hints & motion and
  * Date & time): stored in prefs, the theme file stays as it is. Null: as the theme says.
  */
-/** How much Settings animates (Wii-S › Clock, hints & motion): Off is instant, Calm fades, Normal folds and flips. */
+/** How much Settings animates (Wii-S › Clock, hints & motion): Off is instant, Calm fades, Normal grows popups and Settings out of the status pill and slides pages. */
 enum class MotionLevel(val id: String, val title: String) {
     Off("off", "Off"), Calm("calm", "Calm"), Normal("normal", "Normal");
 
