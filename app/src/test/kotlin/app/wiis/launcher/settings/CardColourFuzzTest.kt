@@ -48,4 +48,15 @@ class CardColourFuzzTest {
         val colours = SettingsTree.cards.map { spec.systemColor(it.colour) }.toSet()
         assertTrue("three cards, ${colours.size} colour(s)", colours.size == 3)
     }
+
+    /** A theme colour with its own alpha ("#00E4483C", 8 digits are accepted) must not make a card's edge, drawing or switch vanish. */
+    @Test fun translucentSystemColourStaysVisible() {
+        val spec = ThemeSpec(systemColors = mapOf("recent" to "#00008CB4", "snes" to "#408C6CF0"))
+        val glass = spec.glass.fill.toColorOr(Color.White).copy(alpha = spec.glass.opacity).compositeOver(spec.colors.background.toColorOr(Color.Black))
+        for (id in listOf("card:recent", "card:snes")) {
+            val c = spec.systemColor(id)
+            val shown = c.compositeOver(glass)
+            assertTrue("$id has alpha ${c.alpha}: on the glass it is %.2f:1".format(ratio(shown, glass)), ratio(shown, glass) >= 3f)
+        }
+    }
 }

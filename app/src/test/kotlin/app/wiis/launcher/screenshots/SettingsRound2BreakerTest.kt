@@ -19,6 +19,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -204,4 +205,64 @@ class SettingsRound2BreakerTest {
         }
         check(worst < 0.05f) { "the window behind showed through ${(worst * 100).toInt()}% of the screen mid-reveal in Calm (ms:percent ${shares.joinToString(" ")})" }
     }
+
+    private fun frames(dir: java.io.File, steps: Int, afterEach: (Int) -> Unit = {}): List<android.graphics.Bitmap> {
+        val out = mutableListOf<android.graphics.Bitmap>()
+        repeat(steps) { i ->
+            advance(10)
+            afterEach(i)
+            val f = java.io.File(dir, "f$i.png")
+            compose.onRoot().captureRoboImage(f.path)
+            out += android.graphics.BitmapFactory.decodeFile(f.path)
+        }
+        return out
+    }
+
+    /** Mean absolute colour change between two frames, sampled on a grid (0..255). */
+    private fun step(a: android.graphics.Bitmap, b: android.graphics.Bitmap): Float {
+        var sum = 0L; var n = 0
+        for (y in 0 until a.height step 8) for (x in 0 until a.width step 8) {
+            val p = a.getPixel(x, y); val q = b.getPixel(x, y)
+            sum += kotlin.math.abs(((p shr 16) and 255) - ((q shr 16) and 255)) + kotlin.math.abs(((p shr 8) and 255) - ((q shr 8) and 255)) + kotlin.math.abs((p and 255) - (q and 255)); n += 3
+        }
+        return sum / n.toFloat()
+    }
+
+    /** Normal switched to Calm in the middle of the reveal: the biggest frame-to-frame change must stay near a plain Calm reveal's. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun normalSwitchedToCalmMidRevealDoesNotJump() {
+        home(MotionLevel.Normal)
+        pressRoot(Key.ButtonStart)
+        val dir = java.io.File(System.getProperty("java.io.tmpdir"), "calm-switch").apply { mkdirs() }
+        val frames = frames(dir, 40) { i -> if (i == 10) level = MotionLevel.Calm }
+        val steps = frames.zipWithNext { a, b -> step(a, b) }
+        val worst = steps.max()
+        println("SWITCHSTEPS " + steps.joinToString(" ") { "%.1f".format(it) })
+        check(worst < 12f) { "a frame changed by $worst on average when Normal became Calm mid-reveal (steps ${steps.joinToString(" ") { "%.1f".format(it) }})" }
+    }
+
+    /** Control: the largest step of a whole plain Calm reveal. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun plainCalmRevealStepsForComparison() {
+        home(MotionLevel.Calm)
+        pressRoot(Key.ButtonStart)
+        val dir = java.io.File(System.getProperty("java.io.tmpdir"), "calm-plain").apply { mkdirs() }
+        val steps = frames(dir, 30).zipWithNext { a, b -> step(a, b) }
+        println("PLAINSTEPS " + steps.joinToString(" ") { "%.1f".format(it) })
+    }
+
+    /** A many-line name at 2x font: the caption sits under it (no overlap), the drawing stays clear of it, and the pane's buttons are still reachable. */
+    private fun manyLinePane(scale: Float) {
+        home(MotionLevel.Off, open = SettingsRoute("thor", "wifi"), controls = longWifi(ssid32), fontScale = scale)
+        val density = 2f // xhdpi
+        val big = compose.onAllNodesWithText(ssid32, useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
+        val cap = compose.onAllNodesWithText("Excellent", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: error("no caption")
+        check(cap.top >= big.bottom - 1f) { "caption (${cap.top}) overlaps the name (bottom ${big.bottom}) at ${scale}x" }
+        val button = compose.onAllNodesWithText("Choose a network").fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: error("the pane's button is not reachable at ${scale}x")
+        val artLeft = button.right - 96f * density
+        check(big.right + 8f * density <= artLeft) { "the name (right ${big.right}) runs under the drawing (left $artLeft) at ${scale}x" }
+    }
+    @Test fun manyLineNamePaneAt1x() = manyLinePane(1f)
+    @Test fun manyLineNamePaneAt1_6x() = manyLinePane(1.6f)
+    @Test fun manyLineNamePaneAt2x() = manyLinePane(2f)
 }
