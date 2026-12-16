@@ -6,10 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
@@ -34,26 +33,48 @@ class RowValueFirstFrameTest {
         compose.mainClock.autoAdvance = false
         content()
         compose.mainClock.advanceTimeByFrame()
-        assertNotDrawn(long)
+        assertNotDrawn()
     }
 
     @Test fun valueChangingToLongNeverDrawsOnFirstFrame() {
         value = "Off"
         content()
-        compose.onNodeWithText("Off").assertIsDisplayed()
+        check(rowSemantics() == "Wi-Fi#Off")
         compose.mainClock.autoAdvance = false
         value = long
         // Step frame by frame to the first one that no longer shows the old value: that is the new value's first frame.
         var frames = 0
-        while (compose.onAllNodesWithText("Off", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+        while (rowSemantics() != "Wi-Fi#$long") {
             check(++frames < 20) { "value never changed" }
             compose.mainClock.advanceTimeByFrame()
         }
-        assertNotDrawn(long)
+        assertNotDrawn()
     }
 
-    private fun assertNotDrawn(text: String) {
-        val nodes = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes()
+    private fun rowSemantics(): String {
+        val n = compose.onAllNodes(androidx.compose.ui.test.hasText("Wi-Fi")).fetchSemanticsNodes().single()
+        val c = n.config
+        val text = c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().joinToString("|")
+        return text + "#" + c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.StateDescription)
+    }
+
+    @Test fun shownValueIsReadOnce() {
+        value = "Off"
+        content()
+        val r = rowSemantics()
+        check(r == "Wi-Fi#Off") { r }
+        check(compose.onAllNodesWithTag("rowValue", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "a fitting value is drawn" }
+    }
+
+    @Test fun hiddenValueIsStillInTheRowSemantics() {
+        value = long
+        content()
+        val r = rowSemantics()
+        check(r == "Wi-Fi#$long") { r }
+    }
+
+    private fun assertNotDrawn() {
+        val nodes = compose.onAllNodesWithTag("rowValue", useUnmergedTree = true).fetchSemanticsNodes()
         nodes.forEach {
             check(!it.layoutInfo.isPlaced) { "value was placed (drawn) at ${it.size}" }
         }

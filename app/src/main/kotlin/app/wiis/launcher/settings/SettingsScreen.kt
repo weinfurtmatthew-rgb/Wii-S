@@ -66,6 +66,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.TextStyle
@@ -641,7 +645,8 @@ internal fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean,
         elevated = false,
         grow = false,
         clickSound = null,
-        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT),
+        // The value is read from the row itself (title, then value), so it is announced once, shown or hidden.
+        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT).semantics(mergeDescendants = true) { if (value != null) stateDescription = value },
     ) {
         Box(Modifier.fillMaxSize()) {
             // The row whose controls are open wears its card's colour as a small bar at the left edge.
@@ -668,7 +673,8 @@ internal fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean,
                                     val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
                                     if (p.width > constraints.maxWidth) layout(0, 0) {} else layout(p.width, p.height) { p.place(0, 0) }
                                 }
-                                .padding(start = 8.dp),
+                                .padding(start = 8.dp)
+                                .clearAndSetSemantics { testTag = "rowValue" },
                         )
                     }
                 }
