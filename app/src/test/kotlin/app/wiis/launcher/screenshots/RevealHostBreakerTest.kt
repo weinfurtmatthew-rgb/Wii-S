@@ -1,4 +1,4 @@
-package app.wiis.launcher.settings
+package app.wiis.launcher.screenshots
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.wiis.launcher.settings.RevealHost
 import app.wiis.launcher.theme.MotionLevel
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
