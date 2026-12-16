@@ -359,3 +359,24 @@ From the whole-app audit; you said to go ahead with all of it. Every value below
 | Bottom: Set up | "Opens on the top screen" under the button | Proposed |
 | Bottom: System details | The cover's colour wash is clipped to the card's rounded corners | Fix |
 | Not changed | Tile title clipping and the "DS" corner tab clipping appear only on the test fixtures' placeholder art, so nothing was changed | Note |
+
+### Backend audit fixes (2026-12-16)
+
+From the backend audit, fixes 1 to 10. You said to use the eight messages as written and the 4 hour cap. No colour, size, shape or motion changes. Every text and limit below is a proposal until you approve it.
+
+| Id | Where | Text or value | Status |
+|---|---|---|---|
+| M1 | Home message bar, after "Look for new games" when some folders couldn't be read | One folder: `Couldn't read the "snes" folder, so some games may be missing.` Several: `Couldn't read 3 folders, so some games may be missing.` | Proposed |
+| M2 | Settings › Games folder note (before the "very big" note, which then waits) | `Couldn't read "snes", "psx" and 2 more, so some games may be missing. Try Look for new games again.` Up to three folders are named in full; with more, two are named and the rest counted | Proposed |
+| M3 | Home message bar, the game list couldn't be saved | `Couldn't save the game list. The storage may be full.` | Proposed |
+| M4 | Home message bar, an app didn't start (from Home, or from the bottom screen's dock) | `{app} isn't installed any more.` or `Android wouldn't open {app}.` | Proposed |
+| M5 | Settings › Theme, importing a theme couldn't be saved | `Couldn't save the theme. The storage may be full.` | Proposed |
+| M6 | Settings › Sounds, picking a sound couldn't be saved | `Couldn't save that sound. The storage may be full.` | Proposed |
+| M7 | Settings › Box art, "Last problem" | `Couldn't save art. The storage may be full.` | Proposed |
+| M8 | Settings › Box art, "Last problem" | `{source label}: didn't send a picture (a Wi-Fi sign-in page?)` | Proposed |
+| L1 | Sound limits (a theme's sounds are clamped to these, so a bad theme.json heals) | 32 notes; each note 1 to 20,000 Hz; note length 1 to 2,000 ms; attack 0 to 2,000 ms; decay 0 to 3,000 ms; pitch glide within 48 semitones; the whole sound within 5 seconds. The seven default sounds are unchanged | Proposed |
+| L2 | Box art circuit breaker | 8 failed lookups in a row end a run; the next run tries again | Proposed |
+| L3 | Play time after the launcher was killed mid-game | A session recovered from storage counts at most 4 hours | Proposed |
+
+Behaviour that is not a visual value: a message that already has a text in the app (a scan that failed, "Pick a short sound (under 5 MB).", "That file is too large to be a theme.") is unchanged. Poppins is built into the app (weights 400, 500, 600 and 700), so the Poppins in the first frame is the one that was always meant; the 8 badge letters set in ExtraBold draw in Bold on the device, as they did before (the screenshots used the 800 file from the build machine, so those letters look slightly heavier there).
+

@@ -64,7 +64,7 @@ The owner's answers (2026-12-14):
 | Menu sounds | On/Off | A switch (it overrides a theme that has sounds off). **Choose sounds** (page) | `events`: the seven events. A plays one. **Use my file…** and **Use the theme's sound** |
 | Box art | "On · 3 sources" | Switch (off now also hides art already fetched). **Fetch missing art now**. Status line. **Sources** (page) | `sources`: 1 art folder (choose or remove), 2 libretro (switch), 3 SteamGridDB (key: Text popup masked "Save and test"; Get a key; Remove key with confirm) |
 | Widgets | folder name or "No folder" | Folder, what's in it. **Choose a folder…**, **Remove folder** (confirm). How HTML and Android widgets work, in two short lines | — |
-| Games folder | folder name | The ROM folder, games and systems found. **Change folder…**, **Look for new games** (rescan) | — |
+| Games folder | folder name | The ROM folder, games and systems found. A note when the last scan couldn't read some folders (it names them; a quiet scan like that keeps the old list, one you ask for replaces it), else the "very big" note. **Change folder…**, **Look for new games** (rescan) | — |
 | Bottom screen | "On" / "Off" | Switch: Show the bottom screen (also undoes the crash screen's "Top screen only"). Method: Window or App (choice). **Re-place it** (App method only) | — |
 | Home app | "Wii-S" or "Another app" | Whether Wii-S is Android's home app. **Make Wii-S the home app** (Android's role dialog) | — |
 | RetroAchievements | username or "Not signed in" | Signed in: user and points, **Sign out** (confirm). Not signed in: **Sign in** → Text popups Username, then Web API key (masked), "Save and test". **Get your key** (browser) | — |

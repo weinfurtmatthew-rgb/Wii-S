@@ -109,7 +109,7 @@ The Thor's report: `PatternSyntaxException` in the font loader. Its pattern for 
 
 | Piece | State in 0.4.2-i4 |
 |---|---|
-| Fonts | The stylesheet is read with plain text matching, no pattern (`FontCssTest` covers subsets, quotes and weight ranges). Theme fonts download on the first start with internet; until then the device font shows |
+| Fonts | The stylesheet is read with plain text matching, no pattern (`FontCssTest` covers subsets, quotes and weight ranges). Poppins (400, 500, 600, 700; SIL Open Font License, `assets/licenses/Poppins-OFL.txt`) is built into the app, so it shows from the first frame, offline too. Any other theme font downloads on the first start with internet and is cached; until then the device font shows |
 | Pattern check | `RegexPortabilityTest` reads every `Regex(...)` in the app's source and rejects braces ICU would refuse |
 | Crash report | A report from an older version is dropped after an update, so a fix doesn't open on the old crash. Top screen only also ends with the update |
 
@@ -360,7 +360,8 @@ flowchart TB
 1. **Pick a game:** controller input on top screen → `HomeViewModel` → `SessionStateHolder.focusedGame` → bottom screen shows details/artwork/playtime right away (shared in-process state, no IPC).
 2. **Launch:** `EmulatorLauncher` resolves *system → emulator profile → Intent*, grants URI read permission, starts the emulator on display 0 via `ActivityOptions.setLaunchDisplayId(0)`, and records a session start.
 3. **During play:** the bottom screen stays on our `CompanionActivity`, which becomes a "Now Playing" panel with quick controls (save/load state, pause, screenshot, exit) where the emulator supports it.
-4. **Return:** the user presses Home or quits the emulator → `HomeActivity.onResume` → session closed, playtime reconciled against `UsageStatsManager`, "recently played" updated.
+4. **Return:** the user presses Home or quits the emulator → `HomeActivity.onResume` → session closed, playtime reconciled against `UsageStatsManager`, "recently played" updated. The running session is kept in its own prefs (`wiis_session`, never backed up), so a launcher killed mid-game still records it at the next Home resume (at most 4 hours, since the real end is unknown). Launching a game while another is open closes the first.
+5. **Saved data and game identity:** everything saved about a game (pins, collections, board tiles, play time, sessions, box art, RetroAchievements matches) is keyed by `Game.stableKey` (`authority|documentId`), not by the document URI, which changes when the ROM folder is picked again. Data saved under URIs is re-keyed once at the first start (originals kept as `*.pre-keys`). The URI stays for launching and for the screen's own focus keys.
 
 ---
 
