@@ -709,10 +709,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
-    private fun onLaunchResult(game: Game, r: LaunchResult) {
+    internal fun onLaunchResult(game: Game, r: LaunchResult) {
         when (r) {
             is LaunchResult.Launched -> {
                 _events.tryEmit(UiEvent.Launch)
+                // A game still open (even this one) ends here; the new one starts.
+                graph.shared.endSession()?.let { closeSession(it, System.currentTimeMillis()) }
                 graph.shared.startSession(Session(game, r.emulator.name, r.emulator.usesBothScreens, System.currentTimeMillis()))
             }
             is LaunchResult.NotInstalled -> showMessage("${r.emulator.name} isn't installed. Press Y to pick another emulator.", error = true)
@@ -744,9 +746,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         local.update { it.copy(launching = null) }
         val ended = graph.shared.endSession()
         if (ended != null) {
-            val now = System.currentTimeMillis()
-            graph.playtime.record(ended.game.uri, ended.startedAtMillis, now)
-            runCatching { graph.sessions.add(Played(ended.game.uri, ended.game.systemId, ended.startedAtMillis, now)) }
+            closeSession(ended, System.currentTimeMillis())
             val shelves = buildShelves()
             val shelfId = if (shelves.any { it.id == RECENT_ID }) RECENT_ID else ended.game.systemId
             lastFocused = shelfId to ended.game.uri
@@ -775,6 +775,17 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         if (lastScanAt != 0L && SystemClock.elapsedRealtime() - lastScanAt > STALE_SCAN_MS) rescan(silent = true)
     }
 
+    /**
+     * Records [s] as played: play time, last played and one line in the session log. A session found
+     * in storage after the launcher was killed ([Session.recovered]) can't know when the game really
+     * ended, so it counts at most [RECOVERED_SESSION_CAP_MS] (Proposed L3); a session never lost is never capped.
+     */
+    internal fun closeSession(s: Session, now: Long) {
+        val end = if (s.recovered) minOf(now, s.startedAtMillis + RECOVERED_SESSION_CAP_MS) else now
+        graph.playtime.record(s.game.uri, s.startedAtMillis, end)
+        runCatching { graph.sessions.add(Played(s.game.uri, s.game.systemId, s.startedAtMillis, end)) }
+    }
+
     private fun showMessage(text: String, error: Boolean = false) {
         if (error) _events.tryEmit(UiEvent.Error)
         local.update { it.copy(message = text) }
@@ -791,6 +802,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     companion object {
         /** How long a launched game's card stays dimmed if the emulator never takes the screen. */
         const val LAUNCH_FEEDBACK_MS = 4_000L
+        const val RECOVERED_SESSION_CAP_MS = 4 * 60 * 60_000L
         const val KEY_ROOT = "rom_root"
         const val RECENT_ID = "recent"
         private const val STALE_SCAN_MS = 10 * 60_000L

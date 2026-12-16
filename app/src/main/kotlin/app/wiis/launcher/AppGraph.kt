@@ -107,7 +107,7 @@ class AppGraph(val context: Application) {
     val systemControls: SystemControls by lazy { AndroidSystemControls(context, scope) }
     val prefs by lazy { context.getSharedPreferences("wiis", Context.MODE_PRIVATE) }
 
-    val shared = SharedState()
+    val shared = SharedState(SessionStore(context.getSharedPreferences("wiis_session", Context.MODE_PRIVATE)))
     val playtime by lazy { PlaytimeStore(prefs) }
     val perf = PerfMonitor()
     val companionPlacer by lazy { app.wiis.launcher.companion.CompanionPlacer(context, shared) { bottomMethod.value == "window" } }
@@ -391,18 +391,19 @@ sealed interface Focus {
     data class OnCollection(val id: String, val name: String, val games: List<Game>) : Focus
 }
 
-data class Session(val game: Game, val emulatorName: String, val usesBothScreens: Boolean, val startedAtMillis: Long)
+/** A game being played. [recovered]: found in storage after the launcher was killed, so its end time isn't known. */
+data class Session(val game: Game, val emulatorName: String, val usesBothScreens: Boolean, val startedAtMillis: Long, val recovered: Boolean = false)
 
 data class CompanionStatus(val displayId: Int, val mode: String, val sinceMillis: Long)
 
-class SharedState {
+class SharedState(private val sessionStore: SessionStore? = null) {
     /** The display Home (the top screen) is on: games and apps launch there, whichever screen asked. */
     @Volatile var topDisplayId: Int = android.view.Display.DEFAULT_DISPLAY
 
     private val _focus = MutableStateFlow<Focus>(Focus.None)
     val focus: StateFlow<Focus> = _focus.asStateFlow()
 
-    private val _session = MutableStateFlow<Session?>(null)
+    private val _session = MutableStateFlow<Session?>(sessionStore?.load())
     val session: StateFlow<Session?> = _session.asStateFlow()
 
     private val _companion = MutableStateFlow<CompanionStatus?>(null)
@@ -489,8 +490,8 @@ class SharedState {
     }
 
     fun setFocus(f: Focus) { _focus.value = f }
-    fun startSession(s: Session) { _session.value = s }
-    fun endSession(): Session? = _session.value.also { _session.value = null }
+    fun startSession(s: Session) { sessionStore?.save(s); _session.value = s }
+    fun endSession(): Session? = _session.value.also { _session.value = null; sessionStore?.clear() }
     fun companionAttached(s: CompanionStatus?) { _companion.value = s }
 }
 
