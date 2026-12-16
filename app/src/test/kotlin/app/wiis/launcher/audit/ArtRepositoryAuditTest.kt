@@ -116,4 +116,15 @@ class ArtRepositoryAuditTest {
         assertTrue("the new source was never asked about any of ${games.size} games (calls=${calls.get()})", calls.get() > 0)
         assertEquals("every game should have art now", games.size, games.count { repo.hasArt(it) })
     }
+
+    @Test fun `a rate limit or dead network stops the run instead of asking about every game`() {
+        val repo = ArtRepository(context, registry, scope)
+        val calls = AtomicInteger()
+        repo.providers = listOf(provider("steamgriddb") { calls.incrementAndGet(); throw java.io.IOException("SteamGridDB is busy (too many requests); try again later") })
+        val games = List(200) { game(it) }
+        repo.prefetch(games)
+        waitUntil { !repo.status.value.running && repo.status.value.checked > 0 }
+        Thread.sleep(300)
+        assertTrue("every one of ${games.size} games was still asked after the provider answered 429 (calls=${calls.get()}); on a 5000-game library that is 5000+ requests", calls.get() <= 20)
+    }
 }
