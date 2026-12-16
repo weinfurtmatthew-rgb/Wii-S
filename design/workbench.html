@@ -216,7 +216,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .dock-hints .m-hints { padding-top: 0; gap: 14px; justify-content: flex-start !important; }
 @keyframes quickIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* Settings motion (proposal: docs/DESIGN.md, Settings motion): the small panels balloon out of the status pill, Home flips over to Settings like a card, pages slide. Strength: Off / Calm / Normal. */
+/* Settings motion (proposal: docs/DESIGN.md, Settings motion): the small panels balloon out of the status pill, Settings grows out of the same pill over Home, pages slide. Strength: Off / Calm / Normal. */
 .fx { display: contents; }
 .fx.in .m-scrim { animation: fxFadeIn var(--fx-ms) linear var(--fx-delay) both; }
 .fx.out .m-scrim { animation: fxFadeOut var(--fx-ms) linear var(--fx-delay) both; pointer-events: none; }
@@ -237,24 +237,13 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 /* The status pill is a button: its hit area is at least 44px tall (the pill itself is about 32), and the controller never focuses it. */
 .status-pill[data-pill] { cursor: pointer; position: relative; }
 .status-pill[data-pill]::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
-/* Home flips to Settings: the whole top screen turns about its vertical axis like a card, Home on the front, Settings on the back (not mirrored). */
-.cf { position: absolute; inset: 0; pointer-events: none; }
-/* Behind the turning card: the theme's own background, dimmed, instead of a black hole. */
-.cf::before { content: ""; position: absolute; inset: 0; background: rgba(10, 12, 20, .45); }
-.cf-s { position: absolute; inset: 0; perspective: 1800px; }
-.cf-card { position: absolute; inset: 0; transform-style: preserve-3d; }
-.cf-face { position: absolute; inset: 0; backface-visibility: hidden; }
-.cf-back { transform: rotateY(180deg); }
-.cf.normal .cf-s { animation: fxCardShrink var(--cf-ms) linear var(--cf-delay) both; }
-.cf.normal.opening .cf-card { animation: fxCardOpen var(--cf-ms) var(--fx-ease) var(--cf-delay) both; }
-.cf.normal.closing .cf-card { animation: fxCardClose var(--cf-ms) var(--fx-ease) var(--cf-delay) both; }
-@keyframes fxCardOpen { from { transform: rotateY(0deg); } to { transform: rotateY(180deg); } }
-@keyframes fxCardClose { from { transform: rotateY(180deg); } to { transform: rotateY(0deg); } }
-@keyframes fxCardShrink { 0% { transform: scale(1); animation-timing-function: ease-out; } 50% { transform: scale(.78); animation-timing-function: ease-in; } 100% { transform: scale(1); } }
-.cf.calm .cf-card { transform: none; }
-.cf.calm .cf-back { transform: none; backface-visibility: visible; }
-.cf.calm.opening .cf-back { animation: fxFadeIn var(--cf-ms) var(--fx-ease) var(--cf-delay) both; }
-.cf.calm.closing .cf-back { animation: fxFadeOut var(--cf-ms) var(--fx-ease) var(--cf-delay) both; }
+/* Settings grows out of the status pill: Settings is laid out at full size and clipped to a rounded rectangle that grows from the pill to the whole screen, over Home (dimmed to 25%, the quick panel's dim). Normal runs on a critically damped spring, Calm fades Settings in, Off swaps. */
+.rv { position: absolute; inset: 0; pointer-events: none; }
+.rv-layer { position: absolute; inset: 0; }
+.rv-set { will-change: clip-path, opacity; }
+.rv-dim { position: absolute; inset: 0; background: #000; opacity: 0; }
+/* The page that arrives takes taps (the pill); the one that leaves, and everything outside the growing shape, does not. */
+.rv-live { pointer-events: auto; }
 /* The page area: the old page slides off sideways while the new one slides in; only this area moves. */
 .st-stage { position: relative; height: 100%; }
 .st-stage.moving { overflow: clip; overflow-clip-margin: 16px; }
@@ -3040,15 +3029,17 @@ const DEV = {
 };
 const PREF = { appearance: "theme", hints: true, motion: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {} };
 const ST_CARDS = [
-  { id: "thor", title: "My Thor", grey: "Wi-Fi; Bluetooth; Controllers…", tint: 0, rows: [["wifi", "Wi-Fi", "wifi", "wifi"], ["bluetooth", "Bluetooth", "bluetooth", "bluetooth"], ["controllers", "Controllers", "gamepad", "controllers"], ["screen", "Screen", "display", "screen"], ["sound", "Sound", "sound", "sound"], ["battery", "Battery", "battery", "battery"], ["storage", "Storage", "storage", "storage"], ["time", "Date & time", "clock", "time", true]] },
-  { id: "wiis", title: "Wii-S", grey: "Theme; Clock & hints; Menu sounds…", tint: 1, rows: [["theme", "Theme", "palette", "theme"], ["clock", "Clock, hints & motion", "clock", "hints"], ["sounds", "Menu sounds", "music", "sounds"], ["art", "Box art", "image", "art"], ["widgets", "Widgets", "widget", "widgets"], ["games", "Games folder", "folder", "games"], ["bottom", "Bottom screen", "screens", "bottom"], ["homeapp", "Home app", "home", "home"]] },
-  { id: "help", title: "Accounts & help", grey: "RetroAchievements; Report a problem…", tint: 3, rows: [["ra", "RetroAchievements", "trophy", "ra"], ["report", "Report a problem", "report", "report"], ["about", "About", "info", "about"], ["android", "Android settings", "settings", "android", true]] },
+  { id: "thor", title: "My Thor", colour: "recent", rows: [["wifi", "Wi-Fi", "wifi", "wifi"], ["bluetooth", "Bluetooth", "bluetooth", "bluetooth"], ["controllers", "Controllers", "gamepad", "controllers"], ["screen", "Screen", "display", "screen"], ["sound", "Sound", "sound", "sound"], ["battery", "Battery", "battery", "battery"], ["storage", "Storage", "storage", "storage"], ["time", "Date & time", "clock", "time", true]] },
+  { id: "wiis", title: "Wii-S", colour: "snes", rows: [["theme", "Theme", "palette", "theme"], ["clock", "Clock, hints & motion", "clock", "hints"], ["sounds", "Menu sounds", "music", "sounds"], ["art", "Box art", "image", "art"], ["widgets", "Widgets", "widget", "widgets"], ["games", "Games folder", "folder", "games"], ["bottom", "Bottom screen", "screens", "bottom"], ["homeapp", "Home app", "home", "home"]] },
+  { id: "help", title: "Accounts & help", colour: "nes", rows: [["ra", "RetroAchievements", "trophy", "ra"], ["report", "Report a problem", "report", "report"], ["about", "About", "info", "about"], ["android", "Android settings", "settings", "android", true]] },
 ].map((c) => ({ ...c, rows: c.rows.map(([id, title, icon, art, handsOff]) => ({ id, title, icon, art, handsOff: !!handsOff })) }));
 const SOUND_NAMES = { move: "Move", select: "Select", back: "Back", tab: "Switch tab", launch: "Start a game", error: "Error", bump: "Edge bump" };
 const stCard = (id) => ST_CARDS.find((c) => c.id === id);
 const stRowOf = (id) => { for (const c of ST_CARDS) { const r = c.rows.find((x) => x.id === id); if (r) return [c, r]; } return [null, null]; };
-/** The drawings' colour touch: each card has one of the theme's stat colours (proposal). */
-const stTint = (cardId) => statColor((stCard(cardId) || ST_CARDS[0]).tint);
+/** Each card owns one of the theme's system colours (proposal: docs/DESIGN.md, Settings feel): the backdrop glow, the drawing, the open-row marker and the on side of switches and sliders. */
+const stTint = (cardId) => sysColor((stCard(cardId) || ST_CARDS[0]).colour);
+/** The card Settings is in (or the focused one on the landing page), as a colour; null outside Settings. */
+function stCurTint() { const r = mock.settings; if (!r || typeof r !== "object") return null; const card = stCard(r.card || r.row); return card ? stTint(card.id) : null; }
 mock.stMem = {}; mock.stScroll = {};
 
 // ---- small pieces ----
@@ -3072,11 +3063,11 @@ function barsSvg(n, size, color) {
 }
 const barsText = (n) => ["No signal", "Weak", "Fair", "Good", "Excellent"][n] || "";
 function switchPill(on, c = stc()) {
-  const track = on ? css(c.pill) : `rgba(${rgb(theme.glass.text)},0.2)`, knob = on ? c.pillText : css(theme.glass.fill);
+  const track = on ? css(stCurTint() || c.pill) : `rgba(${rgb(theme.glass.text)},0.2)`, knob = on ? c.pillText : css(theme.glass.fill);
   return `<span style="width:44px;height:26px;border-radius:13px;background:${track};position:relative;flex:none;display:inline-block;transition:background .15s"><span style="position:absolute;top:3px;left:${on ? 21 : 3}px;width:20px;height:20px;border-radius:10px;background:${knob};box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s"></span></span>`;
 }
 function trackHtml(v, c = stc(), h = 6, knob = 16) {
-  return `<span style="position:relative;flex:1;min-width:40px;height:${knob}px;display:flex;align-items:center"><span style="position:absolute;left:0;right:0;height:${h}px;border-radius:${h}px;background:rgba(${rgb(theme.glass.text)},0.16)"></span><span style="position:absolute;left:0;width:${v}%;height:${h}px;border-radius:${h}px;background:${css(c.pill)}"></span><span style="position:absolute;left:calc(${v}% - ${knob / 2}px);width:${knob}px;height:${knob}px;border-radius:99px;background:${css(theme.glass.fill)};border:2px solid ${css(c.pill)};box-sizing:border-box"></span></span>`;
+  return `<span style="position:relative;flex:1;min-width:40px;height:${knob}px;display:flex;align-items:center"><span style="position:absolute;left:0;right:0;height:${h}px;border-radius:${h}px;background:rgba(${rgb(theme.glass.text)},0.16)"></span><span style="position:absolute;left:0;width:${v}%;height:${h}px;border-radius:${h}px;background:${css(stCurTint() || c.pill)}"></span><span style="position:absolute;left:calc(${v}% - ${knob / 2}px);width:${knob}px;height:${knob}px;border-radius:99px;background:${css(theme.glass.fill)};border:2px solid ${css(stCurTint() || c.pill)};box-sizing:border-box"></span></span>`;
 }
 const extIcon = (c, s = 14) => `<span style="display:inline-flex;margin-left:6px;opacity:.8" title="Opens Android">${tileIcon("external", s, c.muted, 2)}</span>`;
 const fmtGB = (g) => (g >= 1000 ? `${(g / 1024).toFixed(g % 1024 ? 1 : 0)} TB` : `${g} GB`);
@@ -3089,7 +3080,7 @@ function setAppearance(v) { PREF.appearance = v; const el = $("#previewDark"); i
 
 // ---- every row's value and detail ----
 // ---- Settings motion (the same three strengths as the app: Off, Calm, Normal) ----
-const MOTION_MS = { off: { card: 0, slide: 0, balloon: 0, deflate: 0, fade: 0 }, calm: { card: 250, slide: 220, balloon: 220, deflate: 160, fade: 120 }, normal: { card: 640, slide: 360, balloon: 480, deflate: 220, fade: 160 } };
+const MOTION_MS = { off: { reveal: 0, slide: 0, balloon: 0, deflate: 0, fade: 0 }, calm: { reveal: 220, slide: 220, balloon: 220, deflate: 160, fade: 120 }, normal: { reveal: 380, slide: 360, balloon: 480, deflate: 220, fade: 160 } };
 const MOTION_EASE = "cubic-bezier(.4, 0, .2, 1)";
 function motionLevel() {
   if (!document.getElementById("previewMotion")?.checked) return "off";
@@ -3100,24 +3091,72 @@ function motionLevel() {
 function motionTitle() { return { off: "Off", calm: "Calm", normal: "Normal" }[motionLevel()]; }
 const motionMs = (kind) => MOTION_MS[motionLevel()][kind];
 const MOT = { fold: {}, page: null, flip: null, detail: null };
-const CARD = { open: false, face: null, from: null, at: 0, t: 0 };
-/** The top screen. Opening or closing Settings flips the whole screen over like a card: Home on the front, Settings on the back. */
+/**
+ * The reveal. x is how far Settings has grown out of the pill (0 = Home alone, 1 = Settings alone);
+ * target is where it is heading. Normal moves x on a critically damped spring (smooth(380)), Calm
+ * moves it linearly over 220 ms and fades, Off jumps. Start or B mid-motion only changes the target:
+ * the same x and speed carry on, nothing restarts or queues.
+ */
+const RV = { x: 0, v: 0, target: 0, open: null, home: null, set: null, pill: null, homePill: null, raf: 0, last: 0 };
+/** Critically damped spring step (no overshoot): the same curve as the app's smooth(ms). */
+function rvStep(dt, ms) {
+  const w = 5.8 / (ms / 1000), e0 = RV.x - RV.target, v0 = RV.v, k = Math.exp(-w * dt);
+  RV.x = RV.target + (e0 + (v0 + w * e0) * dt) * k;
+  RV.v = (v0 - w * (v0 + w * e0) * dt) * k;
+}
+/** The clip and the dim for the current x, written straight to the layers (no re-render per frame). */
+function rvApply() {
+  const root = document.querySelector("#topScreen .rv"); if (!root) return;
+  const set = root.querySelector(".rv-set"), dim = root.querySelector(".rv-dim"), x = Math.max(0, Math.min(1, RV.x)), lvl = motionLevel();
+  dim.style.opacity = String(0.25 * x);
+  if (lvl === "calm") { set.style.opacity = String(SettingsEase(x)); set.style.clipPath = ""; return; }
+  const p = RV.pill || { l: 833 - 140, t: 16, r: 833 - 28, b: 48 }, u = 1 - x;
+  set.style.opacity = "";
+  set.style.clipPath = `inset(${(p.t * u).toFixed(2)}px ${((833 - p.r) * u).toFixed(2)}px ${((468 - p.b) * u).toFixed(2)}px ${(p.l * u).toFixed(2)}px round ${(((p.b - p.t) / 2) * u).toFixed(2)}px)`;
+}
+const SettingsEase = (t) => { const a = Math.max(0, Math.min(1, t)); return a * a * (3 - 2 * a); };
+function rvLoop(now) {
+  const ms = motionMs("reveal"), dt = Math.min(0.05, Math.max(0, (now - (RV.last || now)) / 1000));
+  RV.last = now;
+  if (motionLevel() === "calm") { const d = dt * 1000 / ms; RV.x = RV.target > RV.x ? Math.min(RV.target, RV.x + d) : Math.max(RV.target, RV.x - d); RV.v = 0; }
+  else rvStep(dt, Math.max(1, ms));
+  const done = motionLevel() === "calm" ? RV.x === RV.target : Math.abs(RV.x - RV.target) < 0.0015 && Math.abs(RV.v) < 0.02;
+  if (done) { RV.x = RV.target; RV.v = 0; RV.raf = 0; RV.last = 0; renderAll(); return; }
+  rvApply(); RV.raf = requestAnimationFrame(rvLoop);
+}
+/** The top screen. Opening Settings grows it out of the status pill over Home; closing shrinks it back into the pill. */
 function renderTop() {
-  const host = $("#topScreen"), open = !!mock.settings, now = performance.now(), ms = motionMs("card"), lvl = motionLevel();
-  // What is on screen right now, with its painted background (the art background is filled in after a render, so the stored face lacks it).
-  const shown = host.querySelector(".cf") ? null : host.innerHTML;
+  const host = $("#topScreen"), open = !!mock.settings, ms = motionMs("reveal"), lvl = motionLevel();
+  // What is on screen right now, with its painted background (an art background is filled in after a render, so a stored face lacks it).
+  const shown = host.querySelector(".rv") ? null : host.innerHTML;
   renderTopInner();
+  // Where the pill is, in the screen's own pixels. Settings' header pill is lined up with Home's (the reveal grows out of one and ends on the other), as the app does.
+  const sc = (host.getBoundingClientRect().width || 833) / 833;
+  const measure = () => { const el = host.querySelector(".status-pill[data-pill]"); if (!el) return null; const hr = host.getBoundingClientRect(), pr = el.getBoundingClientRect(); return { l: (pr.left - hr.left) / sc, t: (pr.top - hr.top) / sc, r: (pr.right - hr.left) / sc, b: (pr.bottom - hr.top) / sc }; };
+  let pill = measure();
+  if (!mock.settings && pill) RV.homePill = pill;
+  else if (mock.settings && pill && RV.homePill && Math.abs(RV.homePill.t - pill.t) > 0.25) {
+    const content = host.querySelector(".st-root .content");
+    if (content) { content.style.paddingTop = `${16 + RV.homePill.t - pill.t}px`; pill = measure() || pill; }
+  }
+  if (pill) RV.pill = pill;
   const face = host.innerHTML;
-  if (CARD.face === null) CARD.open = open;
-  else if (CARD.open !== open) { CARD.open = open; CARD.from = ms > 0 ? (shown || CARD.face) : null; CARD.at = now; }
-  CARD.face = face;
-  const el = now - CARD.at;
-  if (!CARD.from || ms <= 0 || el >= ms) { CARD.from = null; return; }
-  // The face that is leaving is a picture of what was there: no ids, no focus, nothing to press.
-  // Its ids are renamed so they don't clash with the live face, and its SVG gradients follow the new names.
-  const snap = CARD.from.replace(/\bid="([^"]+)"/g, 'id="cf-$1"').replace(/url\(#([^)]+)\)/g, "url(#cf-$1)").replace(/href="#([^"]+)"/g, 'href="#cf-$1"');
-  host.innerHTML = `<div class="cf ${lvl} ${open ? "opening" : "closing"}" style="--cf-ms:${ms}ms;--cf-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE};${backgroundCss(false)}"><div class="cf-s"><div class="cf-card"><div class="cf-face cf-front"${open ? " data-snap" : ""}>${open ? snap : face}</div><div class="cf-face cf-back"${open ? "" : " data-snap"}>${open ? face : snap}</div></div></div></div>`;
-  clearTimeout(CARD.t); CARD.t = setTimeout(() => renderAll(), ms - el + 30);
+  if (RV.open === null) { RV.open = open; RV.x = RV.target = open ? 1 : 0; }
+  else if (RV.open !== open) {
+    RV.open = open; RV.target = open ? 1 : 0;
+    // The page that was on screen is the one that leaves (or stays under): kept as a picture.
+    if (shown) RV[open ? "home" : "set"] = shown;
+    if (ms <= 0) { RV.x = RV.target; RV.v = 0; cancelAnimationFrame(RV.raf); RV.raf = 0; }
+    else if (!RV.raf) { RV.last = 0; RV.raf = requestAnimationFrame(rvLoop); }
+  }
+  RV[open ? "set" : "home"] = face;
+  if (ms <= 0 || RV.x === RV.target && !RV.raf) return;
+  // The page that is not live is a picture of what was there: no ids, no focus, nothing to press.
+  // Its ids are renamed so they don't clash with the live page, and its SVG gradients follow the new names.
+  const snap = (h) => h.replace(/\bid="([^"]+)"/g, 'id="rv-$1"').replace(/url\(#([^)]+)\)/g, "url(#rv-$1)").replace(/href="#([^"]+)"/g, 'href="#rv-$1"');
+  const homeHtml = open ? snap(RV.home || face) : face, setHtml = open ? face : snap(RV.set || face);
+  host.innerHTML = `<div class="rv ${lvl}"><div class="rv-layer rv-home${open ? "" : " rv-live"}"${open ? " data-snap" : ""}>${homeHtml}</div><div class="rv-dim"></div><div class="rv-layer rv-set${open ? " rv-live" : ""}"${open ? "" : " data-snap"}>${setHtml}</div></div>`;
+  rvApply();
 }
 /** Where each balloon grows from: the status pill's centre, in the popup's own pixels (its top right corner if there is no pill). */
 function placeBalloons() {
@@ -3191,7 +3230,7 @@ function stValue(id) {
     case "games": return "ROMs";
     case "bottom": return PREF.bottom ? "On" : "Off";
     case "homeapp": return PREF.homeApp ? "Wii-S" : "Another app";
-    case "ra": return PREF.ra ? PREF.ra.user : "Not signed in";
+    case "ra": return PREF.ra ? PREF.ra.user : "Signed out";
     case "about": return "Wii-S 0.7.0";
     default: return "";
   }
@@ -3210,96 +3249,98 @@ function stDetail(id) {
   switch (id) {
     case "wifi": {
       const w = d.wifi, ok = w.on && !w.airplane && w.ssid;
-      return { title: "Wi-Fi", text: ok ? "Choose another network and type its password here; Android saves it." : w.airplane ? "Airplane mode is on. Android's panel turns it off." : !w.on ? "Wi-Fi is off. Android's panel turns it on." : "Not connected. Choose a network.",
-        facts: ok ? [["Network", w.ssid], ["Signal", barsText(w.bars)], ["Speed", `${w.mbps} Mbps · ${w.band}`], ["IP address", w.ip], ["Internet", w.internet ? "Working" : "No internet"]] : [],
+      const lead = w.airplane ? { value: "Airplane mode" } : !w.on ? { value: "Wi-Fi is off" } : !w.ssid ? { value: "Not connected" } : { value: w.ssid, caption: barsText(w.bars), mark: barsSvg(w.bars, 32, c.text) };
+      return { title: "Wi-Fi", lead, text: !w.on && !w.airplane ? "Android turns it on: Wi-Fi on/off… opens its panel over Wii-S." : "",
+        facts: ok ? [["Speed", `${w.mbps} Mbps · ${w.band}`], ["IP address", w.ip], ["Internet", w.internet ? "Working" : "No internet"]] : [],
         controls: [Btn("choose", "Choose a network", () => stOpenPage("networks")), Btn("panel", "Wi-Fi on/off…", () => stAndroid("internet"), { ext: true }), Btn("airplane", "Airplane mode…", () => stAndroid("internet"), { ext: true })] };
     }
     case "bluetooth": {
       const b = d.bt;
       const list = b.on ? `<div style="display:flex;flex-direction:column;gap:6px">${b.paired.map((p) => `<div style="display:flex;align-items:center;gap:10px">${tileIcon(p.kind === "controller" ? "gamepad" : "sound", 18, c.muted)}<span style="${txt(14, 500, c.text)}">${esc(p.name)}</span><span style="margin-left:auto;${txt(12, 500, c.muted)}">${p.connected ? "Connected" : "Not connected"}${p.battery ? ` · ${p.battery}%` : ""}</span></div>`).join("")}</div>` : "";
-      return { title: "Bluetooth", text: b.on ? "Paired devices. Pair a new one here; Android asks you to confirm." : "Bluetooth is off.", extra: list,
+      const conn = b.paired.filter((p) => p.connected).length;
+      return { title: "Bluetooth", lead: !b.on ? { value: "Off" } : !b.paired.length ? { value: "Nothing paired" } : { value: conn ? `${conn} connected` : "None connected", caption: `of ${b.paired.length} paired` }, extra: list,
         controls: [Btn("pair", "Pair a device", () => stOpenPage("devices")), b.on ? Btn("off", "Turn off…", () => stAndroid("btScreen"), { ext: true }) : Btn("on", "Turn on", () => stAndroid("btOn"), { ext: true })] };
     }
     case "controllers":
-      return { title: "Controllers", text: "Connected controllers. Press A on one to make it rumble.",
+      return { title: "Controllers", lead: { value: `Thor + ${d.controllers.length - 1}`, caption: "controllers" }, text: "A on a controller makes it rumble, to tell which one it is.",
         controls: [...d.controllers.map((k) => Item(`pad:${k.id}`, k.name, mock.stFlash === `pad:${k.id}` ? "This one" : k.kind, () => { mock.stFlash = `pad:${k.id}`; playSound("select"); stGo(); setTimeout(() => { mock.stFlash = null; stGo(); }, 1100); }, { icon: "gamepad" })),
           Btn("test", "Test buttons and sticks", () => stOpenPage("test")), Btn("ayn", "AYN controller settings…", () => stAndroid("aynPad"), { ext: true })] };
     case "screen":
       if (!d.access.write) return { title: "Screen", text: "To change brightness and when the screen turns off, Android needs to let Wii-S “Modify system settings”.",
         controls: [Btn("allow", "Allow", () => stAndroid("write"), { ext: true }), Note("The bottom screen's own brightness is in AYN's menu (the AYN button).")] };
-      return { title: "Screen", text: "The top screen. Left and Right change the brightness.",
+      return { title: "Screen", lead: { value: d.screen.auto ? "Auto" : `${d.screen.brightness}%`, caption: "brightness" },
         controls: [Sl("bright", "Brightness", d.screen.brightness, (v) => (d.screen.brightness = v)), Sw("auto", "Auto-brightness", d.screen.auto, (v) => (d.screen.auto = v)),
           Ch("timeout", "Screen off after", timeoutLabel(d.screen.timeout), pickFrom("timeout", "Screen off after", [30, 60, 120, 300, 600, 1800].map((s) => ({ id: s, title: timeoutLabel(s) })), d.screen.timeout, (v) => (d.screen.timeout = v))),
           Note("The bottom screen's own brightness is in AYN's menu (the AYN button).")] };
     case "sound":
-      return { title: "Sound", text: "Media volume: games, music and videos.",
+      return { title: "Sound", lead: { value: `${d.volume}%`, caption: "media volume" },
         controls: [Sl("vol", "Media volume", d.volume, (v) => (d.volume = v)), Btn("more", "More volume…", () => stAndroid("volume"), { ext: true }), Note("Menu sounds are in Wii-S › Menu sounds.")] };
     case "battery": {
       const p = d.power;
-      return { title: "Battery", text: p.charging ? `Charging. Full in ${p.full}.` : "On battery.",
-        extra: `<div style="display:flex;align-items:center;gap:14px"><span style="font-family:${c.display};font-weight:700;font-size:34px;color:${c.text};line-height:1">${p.percent}%</span><div style="flex:1;height:22px;border-radius:7px;border:2px solid ${c.text};padding:2px;box-sizing:border-box"><div style="height:100%;width:${p.percent}%;border-radius:4px;background:${css(stTint("thor"))}"></div></div></div>`,
+      return { title: "Battery", lead: { value: `${p.percent}%`, caption: p.charging ? "Charging" : "On battery" },
+        extra: `<div style="height:12px;border-radius:6px;background:rgba(${rgb(theme.glass.text)},0.12);overflow:hidden"><div style="height:100%;width:${p.percent}%;border-radius:6px;background:${c.text}"></div></div>`,
         facts: [["Charging", p.charging ? p.source : "No"], ["Temperature", `${p.temp} °C`], ["Health", p.health]],
         controls: [Btn("saver", "Battery saver…", () => stAndroid("saver"), { ext: true }), Btn("perf", "Performance & fan…", () => stAndroid("perf"), { ext: true })] };
     }
     case "storage":
-      return { title: "Storage", text: "What's used on each volume, and Wii-S's own files.",
+      return { title: "Storage",
         extra: `<div style="display:flex;flex-direction:column;gap:10px">${d.storage.map((v) => bigBar((v.total - v.free) / v.total, v.name, `${fmtGB(v.total - v.free)} used · ${fmtGB(v.free)} free`, c)).join("")}</div>`,
         facts: [["Box art", PREF.artCache], ["Image cache", "86 MB"]],
         controls: [Btn("clear", "Clear box art", () => stConfirm("storage.clear", "Clear box art?", "It's fetched again as you need it.", "Clear", () => { PREF.artCache = "0 MB"; })), Btn("manage", "Manage storage…", () => stAndroid("storage"), { ext: true })] };
     case "time": {
       const dt = new Date();
-      return { title: "Date & time", text: "Android sets the clock from the network.",
-        extra: `<div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:${c.display};font-weight:700;font-size:34px;color:${c.text};line-height:1">${esc(stTime())}</span><span style="${txt(14, 500, c.muted)}">${esc(dt.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }))}</span></div>`,
+      return { title: "Date & time", lead: { value: stTime(), caption: clock12() ? (dt.getHours() < 12 ? "AM" : "PM") : "" }, text: "Android sets the time from the network. Wii-S chooses how its clock looks.",
+        extra: `<div style="${txt(14, 500, c.text)}">${esc(dt.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</div>`,
         facts: [["Time zone", "Greenwich Mean Time"]],
         controls: [Ch("clock", "Wii-S clock", { android: "Follow Android", 12: "12-hour", 24: "24-hour" }[PREF.clock], pickFrom("time.clock", "Wii-S clock", [{ id: "android", title: "Follow Android", sub: "24-hour now", icon: "settings" }, { id: "12", title: "12-hour", sub: "9:41 PM", icon: "clock" }, { id: "24", title: "24-hour", sub: "21:41", icon: "clock" }], PREF.clock, (v) => (PREF.clock = v))),
           Btn("android", "Date, time & time zone…", () => stAndroid("time"), { ext: true })] };
     }
     case "theme":
-      return { title: "Theme", text: "The look of Wii-S. Make one in the Design Workbench and import it here.",
+      return { title: "Theme", text: "Colours, fonts and sounds come from the theme. Make one in the Design Workbench.",
         facts: [["Active theme", `${theme.name} (built in)`], ["Fonts", `${theme.type.displayFont} · ${theme.type.bodyFont}`]],
-        controls: [Ch("appearance", "Appearance", appearanceLabel(), pickFrom("theme.appearance", "Appearance", [{ id: "theme", title: "As the theme says", sub: `${theme.name}: Follow Android`, icon: "palette" }, { id: "android", title: "Follow Android", sub: "Dark when Android is", icon: "settings" }, { id: "light", title: "Light", sub: "Always light", icon: "display" }, { id: "dark", title: "Dark", sub: "Always dark", icon: "moon" }], PREF.appearance, setAppearance)),
+        controls: [Ch("appearance", "Appearance", appearanceLabel(), pickFrom("theme.appearance", "Appearance", [{ id: "theme", title: "As the theme says", sub: `${theme.name}: Follow Android`, icon: "palette", preview: "both" }, { id: "android", title: "Follow Android", sub: "Now " + (isDark() ? "Dark" : "Light"), icon: "settings", preview: "both" }, { id: "light", title: "Light", sub: "Always light", icon: "display", preview: "light" }, { id: "dark", title: "Dark", sub: "Always dark", icon: "moon", preview: "dark" }], PREF.appearance, setAppearance)),
           Btn("import", "Import a theme file…", () => stAndroid("themeFile")), Btn("builtin", "Use the built-in theme", () => stConfirm("theme.builtin", "Use the built-in theme?", "Your imported theme is removed from this Thor.", "Use built-in", () => {}))] };
     case "clock":
-      return { title: "Clock, hints & motion", text: "These override the theme on this Thor; the theme file stays as it is.",
-        controls: [Sw("hints", "Button hints", PREF.hints, (v) => (PREF.hints = v)), Ch("motion", "Motion", motionTitle(), pickFrom("motion.level", "Motion", [{ id: "off", title: "Off", sub: "No animation, everything is instant", icon: "moon" }, { id: "calm", title: "Calm", sub: "A short, soft fade", icon: "clock" }, { id: "normal", title: "Normal", sub: "Panels fold out and pages flip", icon: "play" }], motionLevel(), (v) => { PREF.motion = v; })), Sw("date", "Show the date", PREF.showDate, (v) => (PREF.showDate = v))] };
+      return { title: "Clock, hints & motion", text: "These win over the theme on this Thor; the theme itself stays as it is.",
+        controls: [Sw("hints", "Button hints", PREF.hints, (v) => (PREF.hints = v)), Ch("motion", "Motion", motionTitle(), pickFrom("motion.level", "Motion", [{ id: "off", title: "Off", sub: "No animation, everything is instant", icon: "moon", preview: "motionOff" }, { id: "calm", title: "Calm", sub: "A short, soft fade", icon: "clock", preview: "motionCalm" }, { id: "normal", title: "Normal", sub: "Grows out of the status pill, pages slide", icon: "play", preview: "motionNormal" }], motionLevel(), (v) => { PREF.motion = v; })), Sw("date", "Show the date", PREF.showDate, (v) => (PREF.showDate = v))] };
     case "sounds":
-      return { title: "Menu sounds", text: "The little sounds as you move around. On here wins over a theme that has them off.",
+      return { title: "Menu sounds",
         controls: [Sw("on", "Menu sounds", soundsOn(), setSoundsOn), Btn("choose", "Choose sounds", () => stOpenPage("events"))] };
     case "art":
-      return { title: "Box art", text: PREF.art ? "Covers for your games, from your sources in order." : "Off: covers already fetched are hidden too.",
+      return { title: "Box art", text: PREF.art ? "" : "Off: covers already fetched are hidden too.",
         facts: [["Status", mock.stFetch || "20 of 22 games have art"]],
         controls: [Sw("on", "Box art", PREF.art, (v) => (PREF.art = v)), Btn("fetch", "Fetch missing art now", () => { mock.stFetch = "Fetching… 1 of 2"; stGo(); setTimeout(() => { mock.stFetch = "22 of 22 games have art"; stGo(); }, 1400); }), Btn("sources", "Sources", () => stOpenPage("sources"))] };
     case "widgets":
-      return { title: "Widgets", text: PREF.widgets ? "Your HTML widgets come from this folder." : "Choose a folder with your HTML widgets.",
+      return { title: "Widgets",
         facts: PREF.widgets ? [["Folder", PREF.widgets], ["Widgets", "Night Sky, Pomodoro"]] : [],
         controls: [Btn("choose", "Choose a folder…", () => stAndroid("folder:widgets")), ...(PREF.widgets ? [Btn("remove", "Remove folder", () => stConfirm("widgets.remove", "Remove the widgets folder?", "Its widgets leave the page below Home. The files stay.", "Remove", () => (PREF.widgets = null)))] : []),
           Note("HTML widgets: each .html file, or folder with an index.html, is one widget."), Note("Android widgets: below Home, Select › Add a tile here… › Android widgets.")] };
     case "games":
-      return { title: "Games folder", text: "Where Wii-S finds your games.",
+      return { title: "Games folder",
         facts: [["Folder", PREF.roms], ["Found", mock.stScan || "22 games · 6 systems"]],
         controls: [Btn("change", "Change folder…", () => stAndroid("folder:roms")), Btn("rescan", "Look for new games", () => { mock.stScan = "Looking…"; stGo(); setTimeout(() => { mock.stScan = "22 games · 6 systems · nothing new"; stGo(); }, 1200); })] };
     case "bottom":
-      return { title: "Bottom screen", text: "Wii-S on the touch screen. Turning it on also undoes the crash screen's “Top screen only”.",
+      return { title: "Bottom screen", text: "Turning it on also undoes the crash screen's “Top screen only”.",
         controls: [Sw("show", "Show the bottom screen", PREF.bottom, (v) => (PREF.bottom = v)), Ch("method", "Method", PREF.method === "app" ? "App" : "Window", pickFrom("bottom.method", "Method", [{ id: "window", title: "Window", sub: "Wii-S draws it (recommended)", icon: "screens" }, { id: "app", title: "App", sub: "A separate app on the bottom", icon: "external" }], PREF.method, (v) => (PREF.method = v))),
           ...(PREF.method === "app" ? [Btn("replace", "Re-place it", () => { playSound("select"); })] : [])] };
     case "homeapp":
-      return { title: "Home app", text: PREF.homeApp ? "Wii-S is Android's home app: the Home button comes back here." : "Another app is Android's home app.",
+      return { title: "Home app", text: "Wii-S opens when you press Home once it is Android's home app.",
         facts: [["Home app", PREF.homeApp ? "Wii-S" : "Another app"]],
         controls: PREF.homeApp ? [Note("To use another home app, choose it in Android's settings.")] : [Btn("make", "Make Wii-S the home app", () => stAndroid("home"), { ext: true })] };
     case "ra":
-      return PREF.ra ? { title: "RetroAchievements", text: "Signed in. Achievements unlock as you play.", facts: [["User", PREF.ra.user], ["Points", "1,240"]],
+      return PREF.ra ? { title: "RetroAchievements", lead: { value: PREF.ra.user, caption: "signed in" }, text: "Achievements for the highlighted game on the bottom screen.", facts: [["Points", "1,240"]],
         controls: [Btn("signout", "Sign out", () => stConfirm("ra.signout", "Sign out?", "Your username and key are removed from this Thor.", "Sign out", () => (PREF.ra = null)))] }
-        : { title: "RetroAchievements", text: "Sign in with your username and Web API key. They stay on this Thor.",
+        : { title: "RetroAchievements", lead: { value: "Signed out" }, text: "Achievements for the highlighted game on the bottom screen. Sign in with your username and Web API key (retroachievements.org › Settings › Keys). The key stays on this Thor and only goes to retroachievements.org.",
           controls: [Btn("signin", "Sign in", () => stText("ra.user", "Username", false, "Next", (u) => stText("ra.key", "Web API key", true, "Save and test", () => { PREF.ra = { user: u || "player1" }; stNote("Signed in"); }))), Btn("key", "Get your key", () => stAndroid("browser:ra"), { ext: true })] };
     case "report":
-      return { title: "Report a problem", text: "A text file about this Thor and Wii-S, to share when something's wrong.",
+      return { title: "Report a problem",
         extra: `<div style="${txt(13, 500, c.muted, "line-height:1.5")}">It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys.</div>`,
         controls: [Btn("create", "Create the report", () => stOpenPage("report"))] };
     case "about":
-      return { title: "About", text: "This Thor and Wii-S.", facts: [["Device", "AYN Thor"], ["Android", "13"], ["Security patch", "5 September 2025"], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"], ["Wii-S", "0.7.0"], ["Theme", theme.name]],
+      return { title: "About", facts: [["Device", "AYN Thor"], ["Android", "13"], ["Security patch", "5 September 2025"], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"], ["Wii-S", "0.7.0"], ["Theme", theme.name]],
         controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
     case "android":
-      return { title: "Android settings", text: "Everything else is in Android's settings.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
+      return { title: "Android settings", text: "Language, accounts, apps, security and the rest.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
   }
   return { title: id, text: "", controls: [] };
 }
@@ -3649,12 +3690,20 @@ function factsHtml(facts, c, cols = 2) {
   if (!facts || !facts.length) return "";
   return `<div style="display:grid;grid-template-columns:repeat(${cols}, minmax(0,1fr));gap:8px 16px">${facts.map(([k, v]) => `<div style="min-width:0"><div style="${txt(11, 500, c.muted)}">${esc(k)}</div><div style="${txt(14, 600, c.text, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(v)}</div></div>`).join("")}</div>`;
 }
-/** A detail pane (top): drawing at the top right, title, explanation, facts, extras, controls. */
+/** The one big value a status pane leads with ("76%", a network's name), its small caption and an optional mark before it (signal bars). */
+function bigValueHtml(l, c) {
+  return `<div style="display:flex;align-items:flex-end;gap:12px;min-width:0">${l.mark ? `<span style="flex:none;padding-bottom:4px;display:inline-flex">${l.mark}</span>` : ""}<span style="font-family:${c.body};font-weight:700;font-size:32px;line-height:1.15;color:${c.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${esc(l.value)}</span>${l.caption ? `<span style="${txt(14, 500, c.muted, "padding-bottom:5px;white-space:nowrap")}">${esc(l.caption)}</span>` : ""}</div>`;
+}
+/** A detail pane (top): the lead, a line of explanation only when it adds something, facts, extras, controls; the drawing at the top right. */
 function detailTopHtml(det, art, tint, scrollId, keyPrefix, w, h, c, idx) {
   const ctlW = w - 40;
   let firstBtn = true;
   const ctls = (det.controls || []).map((ctl) => { const f = ctl.kind === "button" && firstBtn; if (ctl.kind === "button") firstBtn = false; return ctlTopHtml(ctl, `${keyPrefix}${ctl.k}`, ctlW, c, f, idx()); });
-  const head = `<div style="display:flex;gap:14px;align-items:flex-start"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:4px"><div style="font-family:${c.display};font-weight:600;font-size:20px;color:${c.text};line-height:1.2">${esc(det.title)}</div><div style="${txt(13, 500, c.muted, "line-height:1.45")}">${esc(det.text || "")}</div></div>${art ? `<div style="flex:none;margin:-4px -4px 0 0">${illustration(art, 128, 96, c.text, css(tint))}</div>` : ""}</div>`;
+  // No heading on a row's pane (the row on the left names it): the lead (one big value), then a line only when it says something the row's name does not; the drawing at the top right, in the card's colour.
+  // A side pane of a page (art is null) keeps its title: it names the item.
+  const lead = det.lead ? bigValueHtml(det.lead, c) : "", title = art ? "" : `<div style="font-family:${c.display};font-weight:600;font-size:20px;color:${c.text};line-height:1.2">${esc(det.title)}</div>`;
+  const textHtml = det.text ? `<div style="${txt(13, 500, c.muted, "line-height:1.45")}">${esc(det.text)}</div>` : "";
+  const head = lead || textHtml || title || art ? `<div style="display:flex;gap:14px;align-items:flex-start"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:4px">${title}${lead}${textHtml}</div>${art ? `<div style="flex:none;margin:-4px -4px 0 0">${illustration(art, 96, 72, css(tint), c.text)}</div>` : ""}</div>` : "";
   const parts = [head, det.facts && det.facts.length ? factsHtml(det.facts, c) : "", det.extra || "", ...ctls].filter(Boolean).map((x) => `<div class="st-part">${x}</div>`).join("");
   return `<div style="${glassCss("border-radius:24px;")}width:${w}px;height:${h}px;padding:20px;box-sizing:border-box;flex:none;position:relative">${scrollBox(scrollId, parts, 12)}</div>`;
 }
@@ -3663,14 +3712,17 @@ const scrollBox = (id, inner, gap) => `<div class="st-scroll" data-scroll="${id}
 function renderSettingsTop() {
   const t = theme, r = mock.settings, c = stc(), pad = t.spacing.screenPadding, W = 833 - 2 * pad, H = 356;
   let n = 0; const idx = () => n++;
-  let crumb = "Wii-S", title = "Settings", body = "", hints = [["A", "OK"], ["B", "Close"]];
+  let crumb = "", title = "Settings", body = "", hints = [["A", "OK"], ["B", "Close"]];
   if (!r.card) {
-    const cw = 240, ch = 296;
+    const cw = 240, ch = 296, rad = t.glass.radius, edge = t.shape.focusRingWidth;
     body = `<div style="display:flex;gap:16px;justify-content:center;align-items:center;height:100%">${ST_CARDS.map((card) => {
-      const tint = stTint(card.id);
-      const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:12px;z-index:3"><div style="height:152px;border-radius:16px;background:rgba(${rgb(tint)},${isDark() ? 0.16 : 0.1});display:flex;align-items:center;justify-content:center;flex:none">${illustration(card.id, 160, 120, c.text, css(tint))}</div>
-        <div style="padding:14px 8px 0;display:flex;flex-direction:column;gap:6px"><span style="font-family:${c.display};font-weight:600;font-size:18px;color:${c.text}">${esc(card.title)}</span><span style="${txt(13, 500, c.muted, "line-height:1.45")}">${card.grey.split("; ").map((x) => esc(x).replace(/ /g, "&nbsp;")).join("; ")}</span></div></div>${edgeOverlay(24)}`;
-      return focusableHtml({ w: cw, h: ch, rad: 24, idx: idx(), data: `data-sk="card:${card.id}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
+      const tint = css(stTint(card.id)), per = card.rows.length > 6 ? Math.ceil(card.rows.length / 2) : card.rows.length;
+      // The card's real row icons, 20 px and 8 px apart: one line, or two even lines when there are many.
+      const lines = []; for (let i = 0; i < card.rows.length; i += per) lines.push(card.rows.slice(i, i + per));
+      const strip = `<div style="height:48px;display:flex;flex-direction:column;gap:8px">${lines.map((l) => `<div style="display:flex;gap:8px">${l.map((row) => tileIcon(row.icon, 20, tint)).join("")}</div>`).join("")}</div>`;
+      const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;padding:20px;z-index:3"><div style="flex:1;display:flex;align-items:center;justify-content:center">${illustration(card.id, 160, 120, tint, c.text)}</div>
+        <div style="padding-top:14px;display:flex;flex-direction:column;gap:8px"><span style="font-family:${c.body};font-weight:600;font-size:18px;color:${c.text}">${esc(card.title)}</span>${strip}</div></div><div style="position:absolute;inset:0;border:${edge}px solid ${tint};border-radius:${rad}px;pointer-events:none;z-index:2;box-sizing:border-box"></div>`;
+      return focusableHtml({ w: cw, h: ch, rad, idx: idx(), data: `data-sk="card:${card.id}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
     }).join("")}</div>`;
   } else {
     const card = stCard(r.card);
@@ -3679,7 +3731,7 @@ function renderSettingsTop() {
       hints = [["A", "OK"], ["B", "Back"], ["L1/R1", "Card"]];
       const rows = card.rows.map((row) => {
         const active = r.pane === "detail" && row.id === r.row, fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted;
-        const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(14, 600, fg, "white-space:nowrap;flex:none")}">${esc(row.title)}</span>${row.handsOff ? `<span style="display:inline-flex;margin-left:-4px;opacity:.8">${tileIcon("external", 13, mu, 2)}</span>` : ""}<span style="margin-left:auto;padding-left:8px;${txt(12, 500, mu, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0")}">${esc(stValue(row.id))}</span></div>`;
+        const inner = `${active ? `<span style="position:absolute;left:4px;top:12px;width:4px;height:20px;border-radius:2px;background:${css(stTint(card.id))};z-index:4"></span>` : ""}<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(14, 600, fg, "white-space:nowrap;flex:none")}">${esc(row.title)}</span>${row.handsOff ? `<span style="display:inline-flex;margin-left:-4px;opacity:.8">${tileIcon("external", 13, mu, 2)}</span>` : ""}<span style="margin-left:auto;padding-left:8px;${txt(12, 500, mu, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0")}">${esc(stValue(row.id))}</span></div>`;
         return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 300, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
       }).join("");
       const rowsCol = `<div style="width:300px;height:${H}px;flex:none;position:relative">${scrollBox(`rows:${card.id}`, rows, 4)}</div>`;
@@ -3708,7 +3760,9 @@ function renderSettingsTop() {
   const header = `<div style="display:flex;align-items:center;height:44px;flex:none;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(12, 500, css(t.colors.textMuted), "white-space:nowrap")}">${crumb}</span><span style="font-family:${c.display};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap">${esc(title)}</span></div><span style="margin-left:auto">${statusPillHtml()}</span></div>`;
   const footer = `<div class="st-foot" style="height:32px;flex:none;display:flex;align-items:center;justify-content:flex-end">${hintsHtml(hints)}</div>`;
   const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
-  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(false)}"></div><div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${flipTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
+  const bgSub = { kind: "system", id: stCard(r.card || r.row || "thor").colour };
+  const bgLayer = ["art", "artLight", "dots"].includes(t.colors.backgroundStyle) ? `<div class="bg-layer">${artBgHtml(bgSub, 833, 468)}</div>` : `<div class="bg-layer" style="${backgroundCss(false)}"></div>`;
+  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${flipTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
   detailFade(r.card && !r.page ? r.row : null);
 }
 function pageItemTopHtml(it, w, c, idx, r) {
@@ -3733,6 +3787,25 @@ function pageItemTopHtml(it, w, c, idx, r) {
   const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${it.icon ? tileIcon(it.icon, 20, fg) : ""}<span style="${txt(15, 600, fg, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>${active ? "" : edgeOverlay(16)}`;
   return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: active ? c.pill : glassHex(), fillFocused: active ? c.pill : glassHex() });
 }
+let PV_N = 0;
+/** What an option looks like, small (the app draws the same): the app in light, in dark, or split in half; and what Motion does as still frames. */
+function choicePreviewHtml(kind, c) {
+  const W = 76, H = 50, base = storedTheme || theme, ink = css(c.text), n = ++PV_N;
+  const pal = (dk) => (dk && base.dark && base.dark.colors) || base.colors;
+  const mini = (cl, x0, x1) => `<clipPath id="pv${n}-${x0}"><rect x="${x0}" y="0" width="${x1 - x0}" height="${H}"/></clipPath><g clip-path="url(#pv${n}-${x0})"><rect width="${W}" height="${H}" fill="${css(cl.background)}"/><rect x="7" y="7" width="18" height="4" rx="2" fill="${css(cl.text)}"/><rect x="${W - 27}" y="5" width="20" height="8" rx="4" fill="${css(cl.surface)}"/><rect x="7" y="20" width="27" height="23" rx="4" fill="${css(cl.tile)}"/><rect x="40" y="20" width="29" height="23" rx="4" fill="${css(cl.tile)}"/></g>`;
+  let g = "";
+  if (kind === "light" || kind === "dark" || kind === "both") {
+    g = `<clipPath id="pv${n}-r"><rect width="${W}" height="${H}" rx="8"/></clipPath><g clip-path="url(#pv${n}-r)">${kind === "light" ? mini(pal(false), 0, W) : kind === "dark" ? mini(pal(true), 0, W) : mini(pal(false), 0, W / 2) + mini(pal(true), W / 2, W)}</g><rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="8" fill="none" stroke="${ink}" stroke-opacity=".25"/>`;
+  } else if (kind === "motionOff") {
+    g = `<rect x="8" y="6" width="${W - 16}" height="${H - 12}" rx="8" fill="none" stroke="${ink}" stroke-width="2"/>`;
+  } else if (kind === "motionCalm") {
+    const pw = (W - 8 - 12) / 3;
+    g = [0, 1, 2].map((i) => `<rect x="${4 + i * (pw + 6)}" y="6" width="${pw}" height="${H - 12}" rx="5" fill="${ink}" fill-opacity="${0.18 + 0.41 * i}"/>`).join("");
+  } else if (kind === "motionNormal") {
+    g = [[0.3, 0.18], [0.62, 0.4], [1, 1]].map(([k, a], i) => { const rw = 18 + (W - 8 - 18) * k, rh = 8 + (H - 16) * k; return `<rect x="${W - 4 - rw}" y="4" width="${rw}" height="${rh}" rx="${i === 2 ? 8 : rh / 2}" fill="none" stroke="${ink}" stroke-opacity="${a}" stroke-width="${i === 2 ? 2 : 1.5}"/>`; }).join("");
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" style="display:block">${g}</svg>`;
+}
 function stPopupTopHtml(c) {
   const r = mock.settings, p = r && r.popup; if (!p) return "";
   const t = theme, scrim = `background:rgba(0,0,0,${isDark() ? 0.55 : 0.4})`;
@@ -3740,11 +3813,13 @@ function stPopupTopHtml(c) {
   const box = (w, inner) => `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:${w}px;padding:22px">${inner}</div></div>`;
   let n = 2000; const idx = () => n++;
   if (p.kind === "choice" && p.options.length <= 4) {
-    const cw = p.options.length === 2 ? 200 : p.options.length === 3 ? 160 : 150, gap = 12;
+    const cw = p.options.length === 2 ? 200 : p.options.length === 3 ? 176 : 172, gap = 12;
     const cards = p.options.map((o) => {
       const sel = String(o.id) === String(p.selected), foc = String(o.id) === String(p.focus);
-      const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;gap:6px;padding:16px;z-index:3;opacity:${foc ? 1 : 0.55};transition:opacity .15s"><div style="display:flex;align-items:center">${tileIcon(o.icon || "settings", 28, c.text)}${sel ? `<span style="margin-left:auto;width:24px;height:24px;border-radius:12px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center">${tileIcon("check", 16, c.pillText, 2.6)}</span>` : ""}</div><div style="margin-top:auto;${txt(15, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div><div style="${txt(12, 500, c.muted, "line-height:1.35")}">${esc(o.sub || "")}</div></div>${edgeOverlay(20)}`;
-      return focusableHtml({ w: cw, h: 150, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
+      // The middle of a card: a picture of what the option does (Appearance, Motion), else its icon, large and centred.
+      const mid = o.preview ? choicePreviewHtml(o.preview, c) : tileIcon(o.icon || "settings", 40, c.text);
+      const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;z-index:3;text-align:center;opacity:${foc ? 1 : 0.75};transition:opacity .15s"><div style="flex:1;display:flex;align-items:center;justify-content:center">${mid}</div><div style="${txt(15, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div>${o.sub ? `<div style="${txt(12, 500, c.muted, "line-height:1.35;min-height:32px")}">${esc(o.sub)}</div>` : ""}${sel ? `<span style="position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:11px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center">${tileIcon("check", 14, c.pillText, 2.6)}</span>` : ""}</div>${edgeOverlay(20)}`;
+      return focusableHtml({ w: cw, h: 156, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
     }).join("");
     return box(p.options.length * cw + (p.options.length - 1) * gap + 44 + 16, `${head(p.title, "The current one is marked.")}<div style="display:flex;gap:${gap}px;padding:8px">${cards}</div>`);
   }
@@ -3868,33 +3943,25 @@ function twSlider(tw, value, c, h = 30) {
 }
 /** A detail's controls drawn for fingers: tap the switches, drag the sliders, chips for short choices. */
 /** What the controller does where Settings is now: the one line the bottom screen shows (as controllerLine in the app). */
-function stControllerLine(r) {
-  const p = r.popup;
-  if (p && p.kind === "text") return "Type on this screen's keyboard, or with Android's. A saves it, B cancels.";
-  if (p && p.kind === "choice") return "Move to an option and press A. B closes this without changing anything.";
-  if (p) return "Cancel is highlighted first. A confirms, B cancels.";
-  if (r.page === "test") return "Press any button or move a stick to see it light up. Hold B to leave.";
-  if (r.page === "report") return "Up and Down scroll the report. B goes back.";
-  if (r.page) return "Up and Down move through the list. A chooses, B goes back.";
-  if (r.card) return "Up and Down pick a row, Right opens its controls. L1 and R1 change card.";
-  return "Left and Right pick a card, A opens it. B or Start closes Settings.";
-}
-/** The bottom screen while Settings is open on top: hints only. Where it is, what the controller does, a large Back (and Done). */
+/** The bottom screen while Settings is open on top: the card Settings is in, large and in its colour (drawing, title, the page or row under it), the buttons the controller has now, and a large Back (and Done). */
 function renderSettingsBottom() {
   const t = theme, r = mock.settings, c = stc();
-  let crumb = "Settings", title = "Settings", hints = [["A", "Open"], ["B", "Close"]];
-  if (r.card) {
-    const card = stCard(r.card), [, row] = stRowOf(r.row);
-    title = card.title; hints = [["A", "OK"], ["B", "Back"], ["L1/R1", "Card"]];
-    if (r.page) { const p = stPage(r.page); crumb = `Settings › ${card.title} › ${row.title}`; title = p.title; hints = p.hints; }
-  }
+  const card = stCard(r.card || r.row || "thor"), tint = css(stTint(card.id)), [, row] = stRowOf(r.row);
+  let hints = [["A", "Open"], ["B", "Close"]], under = "";
+  if (r.card) { hints = [["A", "OK"], ["B", "Back"], ["L1/R1", "Card"]]; under = row ? row.title : ""; }
+  if (r.page) { const p = stPage(r.page); hints = p.hints; under = p.title; }
   if (r.popup) hints = [["A", "OK"], ["B", r.popup.kind === "choice" ? "Back" : "Cancel"]];
   const atLanding = !r.card && !r.popup;
   const done = atLanding ? "" : twBtn("done", "Done", c, { primary: true, h: 56 }).replace("width:100%", "width:100%;flex:.6");
   const back = twBtn("back", atLanding ? "Close Settings" : "‹ Back", c, { h: 56 }).replace("width:100%", "width:100%;flex:1");
+  const rad = Math.max(10, t.shape.cardRadius - 4);
   $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:16px 20px;gap:14px">
-    <div style="display:flex;flex-direction:column;flex:none"><span style="${txt(13, 500, css(t.colors.textMuted), "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(crumb)}</span><span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:1.2;color:${css(t.colors.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</span></div>
-    <div style="${glassCss("border-radius:24px;")}flex:1;min-height:0;box-sizing:border-box;padding:16px 20px;display:flex;flex-direction:column;justify-content:center;gap:16px"><span style="${txt(13, 500, c.muted)}">On the top screen</span><span style="${txt(17, 600, c.text, "line-height:1.35")}">${esc(stControllerLine(r))}</span><div style="display:flex;gap:18px;align-items:center">${hintsHtml(hints)}</div></div>
+    <div style="${glassCss(`border-radius:${rad}px;`)}flex:1;min-height:0;box-sizing:border-box;padding:16px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative">
+      ${illustration(card.id, 160, 120, tint, c.text)}
+      <span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:34px;color:${c.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(card.title)}</span>
+      ${under ? `<span style="${txt(15, 500, c.muted, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%")}">${esc(under)}</span>` : ""}
+      <div style="display:flex;gap:18px;align-items:center;padding-top:6px">${hintsHtml(hints)}</div>
+      <div style="position:absolute;inset:0;border:${t.shape.focusRingWidth}px solid ${tint};border-radius:${rad}px;pointer-events:none;box-sizing:border-box"></div></div>
     <div style="display:flex;gap:12px;flex:none;height:56px">${back}${done}</div></div></div>`;
 }
 const KB_LETTERS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
