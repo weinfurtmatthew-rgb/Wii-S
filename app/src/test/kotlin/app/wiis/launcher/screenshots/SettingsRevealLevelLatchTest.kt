@@ -198,4 +198,51 @@ class SettingsRevealLevelLatchTest {
         advance(1000)
         check(isRed(px(shot(), 0))) { "left half open: ${px(shot(), 0)}" }
     }
+
+    /** Round 5: Calm chosen mid-open, then the reveal reverses: the reversal keeps the level being drawn (Normal), so no frame differs from the Normal control. */
+    @Test fun normalToCalmMidOpenThenReverseKeepsNormal() {
+        setup(MotionLevel.Normal)
+        open = true
+        advance(16 * 5)
+        levelA = MotionLevel.Calm
+        advance(16)
+        open = false
+        repeat(40) { i ->
+            advance(16)
+            val w = worstDiff(shot())
+            check(w <= 0.01f) { "frame $i after the reversal: A and the Normal control differ by $w" }
+        }
+        check(isRed(px(shot(), 0))) { "A did not settle closed: ${px(shot(), 0)}" }
+        open = true
+        advance(16 * 4)
+        advance(1000)
+        check(isBlue(px(shot(), 0))) { "A did not open after settling" }
+    }
+
+    /** Round 5: Off chosen mid-Normal-open snaps the reveal to open within a frame while the Normal control is still moving. */
+    @Test fun offMidNormalOpenSnapsOpenAtOnce() {
+        setup(MotionLevel.Normal)
+        open = true
+        advance(16 * 4)
+        check(!isBlue(px(shot(), 0))) { "should be mid-motion before Off is chosen" }
+        levelA = MotionLevel.Off
+        advance(32)
+        check(isBlue(px(shot(), 0))) { "Off did not finish the open at once: ${px(shot(), 0)}" }
+        check(!isBlue(px(shot(), 1))) { "the Normal control should still be moving" }
+    }
+
+    /** Round 5: Off chosen mid-Normal-close snaps closed within a frame; a later open snaps open. */
+    @Test fun offMidNormalCloseSnapsClosedAtOnce() {
+        setup(MotionLevel.Normal)
+        open = true; advance(800)
+        open = false
+        advance(16 * 3)
+        check(!isRed(px(shot(), 0))) { "should be mid-motion before Off is chosen" }
+        levelA = MotionLevel.Off
+        advance(32)
+        check(isRed(px(shot(), 0))) { "Off did not finish the close at once: ${px(shot(), 0)}" }
+        open = true
+        advance(48)
+        check(isBlue(px(shot(), 0))) { "Off did not snap the next open: ${px(shot(), 0)}" }
+    }
 }
