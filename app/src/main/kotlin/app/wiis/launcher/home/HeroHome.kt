@@ -52,7 +52,9 @@ import kotlinx.coroutines.delay
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.settings.BalloonHost
-import app.wiis.launcher.settings.CardFlip
+import app.wiis.launcher.settings.LocalHomePill
+import app.wiis.launcher.settings.RevealHost
+import app.wiis.launcher.settings.smooth
 import app.wiis.launcher.settings.LocalQuickLink
 import app.wiis.launcher.settings.PillAnchor
 import app.wiis.launcher.settings.PillTouchTarget
@@ -362,7 +364,8 @@ fun HeroHomeScreen(
     // The status pill on Home (the quick panel balloons out of it) and where the panel opened from.
     val pill = remember { PillAnchor() }
     var quickFrom by remember { mutableStateOf<Rect?>(null) }
-    // The route Settings had when it closed, drawn while Home flips back over it.
+    var quickSnap by remember { mutableStateOf(false) }
+    // The route Settings had when it closed, drawn while it shrinks back into the pill.
     val lastRoute = remember { arrayOfNulls<SettingsRoute>(1) }
     state.settings?.let { lastRoute[0] = it }
     val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || state.settings != null
@@ -386,7 +389,7 @@ fun HeroHomeScreen(
     // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.
     val quickAvailable = !quick && menu == null && picking == null && naming == null && adding == null && htmlOpen == null && state.settings == null
     val quickLink = QuickLink(
-        open = { from -> if (!quick) { feedback.emit(UiEvent.Tab); quickFrom = from; openPopup { quick = true } } },
+        open = { from -> if (!quick) { feedback.emit(UiEvent.Tab); quickFrom = from; quickSnap = false; openPopup { quick = true } } },
         isOpen = quick,
     )
 
@@ -518,8 +521,9 @@ fun HeroHomeScreen(
                 }
             },
     ) {
-        CardFlip(
+        RevealHost(
             open = state.settings != null,
+            origin = { pill.bounds },
             modifier = Modifier.fillMaxSize(),
             front = {
         Box(Modifier.fillMaxSize()) {
@@ -632,9 +636,9 @@ fun HeroHomeScreen(
         }
             },
             back = {
-                // Settings is the back of the card; it stays drawn (inert) while Home flips back over it.
+                // Settings grows out of the status pill over Home; it stays drawn (inert) while it shrinks back into the pill.
                 (state.settings ?: lastRoute[0])?.let { route ->
-                    CompositionLocalProvider(LocalQuickLink provides quickLink) {
+                    CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds) {
                         settingsContent(route) { feedback.emit(UiEvent.Back); actions.closeSettings() }
                     }
                 }
@@ -643,10 +647,11 @@ fun HeroHomeScreen(
         // Tapping the status pill opens the quick panel, like holding Start.
         PillTouchTarget(pill, enabled = quickAvailable) { quickLink.open(pill.bounds) }
         // The quick panel balloons out of the status pill and deflates back into it; once closing it is inert.
-        BalloonHost(visible = quick, origin = { quickFrom ?: pill.bounds }) { balloon, closing ->
+        BalloonHost(visible = quick, origin = { quickFrom ?: pill.bounds }, snap = quickSnap) { balloon, closing ->
             QuickPanel(
                 onClose = { feedback.emit(UiEvent.Back); quick = false },
-                onOpenSettings = { route -> quick = false; actions.openSettingsAt(route) },
+                // The panel snaps shut (no deflate) so it never fights the reveal growing out of the same pill.
+                onOpenSettings = { route -> quickSnap = true; quick = false; actions.openSettingsAt(route) },
                 progress = balloon.progress,
                 origin = balloon.origin,
                 closing = closing,
@@ -2235,12 +2240,6 @@ private class Glider(private val scope: CoroutineScope) {
             style = Stroke(width),
         )
     }
-}
-
-/** Smooth, no bounce: a critically damped spring that settles in about [ms]. */
-internal fun smooth(ms: Int): AnimationSpec<Float> {
-    val w = 5.8f / (ms.coerceAtLeast(1) / 1000f)
-    return spring(dampingRatio = 1f, stiffness = w * w)
 }
 
 @Composable

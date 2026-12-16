@@ -6,6 +6,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
@@ -32,7 +33,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -53,16 +63,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.detectTapGestures
 import app.wiis.launcher.theme.MotionLevel
 import kotlinx.coroutines.delay
-import kotlin.math.PI
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * Settings' animations in one place. The small panels (the quick panel, popups) balloon out of the
- * status pill at the top right; Home flips over to Settings like a card; pages inside Settings
- * slide. Everything takes its durations and its look from the chosen [MotionLevel]: Off is
- * instant, Calm a short fade with a small scale or slide (no 3D, no overshoot), Normal the
- * balloon, the card flip and the slide.
+ * status pill at the top right; Settings grows out of the same pill over Home; pages inside
+ * Settings slide. Everything takes its durations and its look from the chosen [MotionLevel]: Off is
+ * instant, Calm a short fade with a small scale or slide (no overshoot), Normal the balloon, the
+ * reveal and the slide.
  *
  * Tests provide [LocalSettingsMotion] (Off for the usual screenshots), so nothing moves under them.
  */
@@ -80,8 +88,8 @@ fun rememberMotionLevel(): MotionLevel {
 
 /** Every value Settings' motion uses. All of them are proposals (docs/DESIGN.md › Settings motion). */
 object SettingsMotion {
-    /** Home turning over to Settings (and back): the whole top screen, Home on the front, Settings on the back. */
-    fun cardMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 250; MotionLevel.Normal -> 640 }
+    /** Settings growing out of the status pill (and back): Normal runs on `smooth()`. */
+    fun revealMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 220; MotionLevel.Normal -> 380 }
 
     /** A page sliding in (and the old one out) inside Settings. */
     fun slideMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 220; MotionLevel.Normal -> 360 }
@@ -105,16 +113,16 @@ object SettingsMotion {
     /** Calm slides a page this far, in dp, while it fades. */
     const val CALM_SLIDE_DP = 24f
 
-    /** The card flip's camera distance, in units of screen density (the same unit the old page flip used: smaller is stronger perspective). */
-    const val CARD_CAMERA_DP = 28f
-
-    /** At edge-on the turning screen is this much smaller, so its near edge never leaves the glass. */
-    const val CARD_SHRINK = 0.22f
-
     /** The old page leaves this fraction of the way the new one arrives; the slide also fades a little. */
     const val SLIDE_FADE = 0.6f
 
     fun <T> spec(ms: Int) = if (ms <= 0) snap<T>() else tween<T>(ms, easing = ease)
+}
+
+/** Smooth, no bounce: a critically damped spring that settles in about [ms]. */
+fun smooth(ms: Int): AnimationSpec<Float> {
+    val w = 5.8f / (ms.coerceAtLeast(1) / 1000f)
+    return spring(dampingRatio = 1f, stiffness = w * w)
 }
 
 /** Where a balloon grows from: the status pill's bounds in the root, and how far it has inflated. */
@@ -124,6 +132,12 @@ class Balloon(val progress: () -> Float, val origin: Rect?)
 class PillAnchor {
     var bounds: Rect? by mutableStateOf(null)
 }
+
+/**
+ * Where Home's status pill is, provided to Settings so its header pill lands on exactly the same
+ * place (the reveal grows out of one and ends on the other).
+ */
+val LocalHomePill = compositionLocalOf<Rect?> { null }
 
 /** Opens the quick panel from the status pill; [isOpen] is whether it shows now. Provided by Home. */
 class QuickLink(val open: (Rect?) -> Unit, val isOpen: Boolean)
@@ -194,19 +208,21 @@ fun Modifier.balloonLayer(progress: () -> Float, origin: Rect?, level: MotionLev
  * it has inflated, and the pill it grows from) and whether it is on its way out (inert then: it
  * takes no focus and no keys). Never blocks: [visible] going true again turns it round at once.
  * [origin] is read while visible, so the balloon keeps the pill it opened from while it deflates.
+ * [snap] closes it at once instead of deflating (when something else grows out of the same pill).
  */
 @Composable
 fun BalloonHost(
     visible: Boolean,
     origin: () -> Rect?,
     level: MotionLevel = rememberMotionLevel(),
+    snap: Boolean = false,
     content: @Composable (balloon: Balloon, closing: Boolean) -> Unit,
 ) {
     val p = remember { Animatable(if (visible) 1f else 0f) }
-    LaunchedEffect(visible, level) {
+    LaunchedEffect(visible, level, snap) {
         val to = if (visible) 1f else 0f
         when {
-            level == MotionLevel.Off -> p.snapTo(to)
+            level == MotionLevel.Off || (snap && !visible) -> p.snapTo(to)
             !visible -> p.animateTo(0f, tween(SettingsMotion.deflateMs(level), easing = FastOutLinearInEasing))
             level == MotionLevel.Calm -> p.animateTo(1f, tween(SettingsMotion.deflateMs(level) + 60, easing = SettingsMotion.ease))
             else -> p.animateTo(1f, spring(SettingsMotion.BALLOON_DAMPING, SettingsMotion.BALLOON_STIFFNESS))
@@ -215,18 +231,23 @@ fun BalloonHost(
     val held = remember { arrayOfNulls<Rect>(1) }
     if (visible) held[0] = origin()
     val alive by remember { derivedStateOf { p.value > 0f } }
-    if (visible || alive) content(Balloon({ p.value }, held[0]), !visible)
+    if (visible || (alive && !snap)) content(Balloon({ p.value }, held[0]), !visible)
 }
 
 /**
- * Home turning over to Settings like a card: [front] is Home, [back] is Settings. [open] flips it
- * (and false flips it back, the other way). Normal turns the whole screen about its vertical axis
- * in perspective, swapping the faces at 90 degrees, so the back is never mirrored; Calm fades
- * Settings in over Home; Off swaps them. The back stays composed while it turns away, but inert.
+ * Settings growing out of the status pill over Home: [front] is Home, [back] is Settings. [open]
+ * grows it (false shrinks it back into the pill). Settings is laid out at full size and only
+ * revealed: a rounded rectangle grows from the pill's bounds (and radius) to the whole screen, so
+ * nothing is scaled. Home stays under it, dimmed up to 25% (the quick panel's dim). Normal runs it
+ * on [smooth] (a critically damped spring, no overshoot, settling in [SettingsMotion.revealMs]);
+ * Calm fades Settings in over Home; Off swaps them. It always turns round at once from where it
+ * is: [open] flipping mid-motion retargets the one animation, nothing restarts or queues.
+ * The page that is leaving (Home while opening, Settings while closing) takes no focus and no taps.
  */
 @Composable
-fun CardFlip(
+fun RevealHost(
     open: Boolean,
+    origin: () -> Rect?,
     modifier: Modifier = Modifier,
     level: MotionLevel = rememberMotionLevel(),
     front: @Composable () -> Unit,
@@ -235,32 +256,71 @@ fun CardFlip(
     val t = remember { Animatable(if (open) 1f else 0f) }
     LaunchedEffect(open, level) {
         val to = if (open) 1f else 0f
-        val ms = SettingsMotion.cardMs(level)
-        if (ms <= 0) t.snapTo(to) else t.animateTo(to, SettingsMotion.spec(ms))
+        val ms = SettingsMotion.revealMs(level)
+        when {
+            ms <= 0 -> t.snapTo(to)
+            level == MotionLevel.Calm -> t.animateTo(to, SettingsMotion.spec(ms))
+            else -> t.animateTo(to, smooth(ms))
+        }
     }
+    // The pill it grows from is the one it opened from, kept while it shrinks back.
+    val held = remember { arrayOfNulls<Rect>(1) }
+    if (open || held[0] == null) origin()?.let { held[0] = it }
+    var host by remember { mutableStateOf(Offset.Zero) }
     val backAlive by remember { derivedStateOf { t.value > 0f } }
-    Box(
-        modifier.graphicsLayer {
-            if (level != MotionLevel.Normal) return@graphicsLayer
-            val v = t.value.coerceIn(0f, 1f)
-            // 0 to 90 degrees on the front, then -90 to 0 on the back: one continuous turn, no mirrored face.
-            rotationY = if (v < 0.5f) v * 180f else (v - 1f) * 180f
-            val s = 1f - SettingsMotion.CARD_SHRINK * sin(PI.toFloat() * v)
-            scaleX = s; scaleY = s
-            cameraDistance = SettingsMotion.CARD_CAMERA_DP * density
-        },
-    ) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (level == MotionLevel.Calm || t.value < 0.5f) 1f else 0f }) { front() }
+    Box(modifier.fillMaxSize().onGloballyPositioned { host = it.positionInRoot() }) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                // Home is the leaving page while Settings opens: no focus.
+                .then(if (open) Modifier.focusProperties { canFocus = false } else Modifier),
+        ) { front() }
         if (open || backAlive) {
+            // What is under the reveal: dimmed, and it takes no taps (the reveal is only part of the screen at first).
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = if (level == MotionLevel.Calm) t.value.coerceIn(0f, 1f) else if (t.value >= 0.5f) 1f else 0f }
-                    // The face that blocks what is under it, and goes inert while it turns away.
-                    .pointerInput(Unit) { detectTapGestures { } }
+                    .drawBehind { if (t.value < 1f) drawRect(Color.Black.copy(alpha = 0.25f * t.value.coerceIn(0f, 1f))) }
+                    .pointerInput(Unit) { detectTapGestures { } },
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val v = t.value.coerceIn(0f, 1f)
+                        when (level) {
+                            MotionLevel.Off -> Unit
+                            MotionLevel.Calm -> alpha = v
+                            MotionLevel.Normal -> {
+                                clip = true
+                                shape = RevealShape(held[0]?.translate(-host) ?: fallbackPill(density, size.width), v)
+                            }
+                        }
+                    }
+                    // Settings going away (or not shown yet) takes no focus.
                     .then(if (open) Modifier else Modifier.focusProperties { canFocus = false }),
-            ) { back() }
+            ) {
+                back()
+                // While it shrinks, a layer over it that takes every tap, so nothing in it reacts.
+                if (!open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
+            }
         }
+    }
+}
+
+/** Where the pill is when it has not reported yet: the top right corner, where Home puts it. */
+private fun fallbackPill(density: Float, width: Float): Rect =
+    Rect(width - 104f * density, 14f * density, width - 8f * density, 50f * density)
+
+/** The rounded rectangle that grows from [pill] (at 0) to the whole screen (at 1); its corner eases from the pill's to none. */
+private class RevealShape(private val pill: Rect, private val t: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val rect = Rect(
+            pill.left * (1f - t), pill.top * (1f - t),
+            pill.right + (size.width - pill.right) * t, pill.bottom + (size.height - pill.bottom) * t,
+        )
+        val r = minOf(pill.width, pill.height) / 2f * (1f - t)
+        return Outline.Rounded(RoundRect(rect, CornerRadius(r)))
     }
 }
 

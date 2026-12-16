@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,6 +102,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /**
  * Settings on the top screen, full screen over Home, drawn from [route] (shared with the bottom
@@ -303,10 +306,14 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
             }
             val pad = style.spec.spacing.screenPadding
+            // The header's pill sits where Home's pill is (the header is 44 dp tall, 14 dp down, so its pill's centre is 36 dp down).
+            val homePill = LocalHomePill.current
+            val safeTop = WindowInsets.safeDrawing.getTop(density)
+            val lineUp = homePill?.let { ((it.center.y - safeTop) / density.density - 36f).dp } ?: 0.dp
             Column(
                 Modifier
                     .fillMaxSize()
-                    .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = 14.dp, bottom = 6.dp)),
+                    .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = 6.dp)),
             ) {
                 SettingsHeader(route, showStatus = !embedded, pill = pill)
                 Spacer(Modifier.height(12.dp))
@@ -425,7 +432,7 @@ private fun SettingsStatus(modifier: Modifier = Modifier) {
     val controls = rememberSystemControls()
     val wifi by controls.wifi.collectAsStateWithLifecycle()
     val power by controls.power.collectAsStateWithLifecycle()
-    val text = style.clock.copy(fontSize = (style.spec.type.clockSize * 0.8f).sp, color = style.glassText)
+    val text = style.clock.copy(fontSize = (style.spec.type.clockSize * 0.8f).roundToInt().sp, color = style.glassText)
     Row(
         modifier.glassBox(style, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

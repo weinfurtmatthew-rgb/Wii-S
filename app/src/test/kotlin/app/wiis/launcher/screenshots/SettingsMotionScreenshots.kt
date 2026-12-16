@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -48,7 +49,7 @@ import java.io.File
 
 /**
  * Settings' animations at fixed moments: the test clock is paused and moved by hand, so a frame
- * in the middle of a balloon, the Home flip or a page slide is the same every run. Images:
+ * in the middle of a balloon, the Settings reveal or a page slide is the same every run. Images:
  * settings-motion-*.png.
  */
 @RunWith(AndroidJUnit4::class)
@@ -83,9 +84,9 @@ class SettingsMotionScreenshots {
 
     private var homeState by mutableStateOf(HomeUiState(section = Section.Games, library = LibraryStatus.Ready))
 
-    /** Home with Settings on its back: Start flips to Settings (and back), the status pill opens the quick panel. */
-    private fun home(level: MotionLevel, open: SettingsRoute? = null) {
-        graph.setAppearance("light")
+    /** Home with Settings under it: Start grows Settings out of the status pill (and back), the pill opens the quick panel. */
+    private fun home(level: MotionLevel, open: SettingsRoute? = null, dark: Boolean = false) {
+        graph.setAppearance(if (dark) "dark" else "light")
         graph.shared.closeSettings()
         open?.let { graph.shared.openSettings(it) }
         val actions = object : HeroActions by NoActions {
@@ -99,7 +100,7 @@ class SettingsMotionScreenshots {
             LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
             if (ready) {
                 val spec by graph.themes.spec.collectAsState()
-                WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                WiisTheme(spec = spec.resolve(dark), fonts = settingsFonts(), feedback = UiFeedback.None) {
                     CompositionLocalProvider(LocalSystemControls provides PreviewSystemControls(), LocalSettingsMotion provides level) {
                         val r by graph.shared.settings.collectAsState()
                         HeroHomeScreen(homeState.copy(settings = r), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { route, close ->
@@ -232,43 +233,88 @@ class SettingsMotionScreenshots {
 
     // ---- Home and its Settings ---------------------------------------------------------------------
 
-    /** Start flips the whole top screen over like a card: Home is the front, Settings the back. */
-    @Test fun homeFlipsToSettings() {
+    /** Start grows Settings out of the status pill: frames at about 25%, 50% and 75% of the way, then at rest. */
+    private fun reveal(level: MotionLevel, dark: Boolean, names: List<String>, times: List<Int>) {
+        home(level, dark = dark)
+        pressStart()
+        names.zip(times).forEachIndexed { i, (name, at) -> advance(at - (if (i == 0) 0 else times[i - 1])); shot(name) }
+        advance(500)
+        check(route() != null && route()?.card == null) { "Start: ${route()}" }
+    }
+
+    @Test fun homeRevealsSettings() {
         home(MotionLevel.Normal)
         shot("settings-motion-20-home")
         pressStart()
-        advance(100); shot("settings-motion-21-home-flip-early")
-        advance(120); shot("settings-motion-22-home-flip-mid")
-        advance(100); shot("settings-motion-23-home-flip-edge")
-        advance(100); shot("settings-motion-24-home-flip-back-face")
+        advance(60); shot("settings-motion-21-reveal-early")
+        advance(50); shot("settings-motion-22-reveal-mid")
+        advance(60); shot("settings-motion-23-reveal-late")
         advance(400)
         shot("settings-motion-25-settings")
         check(route() != null && route()?.card == null) { "Start: ${route()}" }
     }
 
-    /** B on the landing page flips back to Home, the other way. */
-    @Test fun settingsFlipsBackToHome() {
+    @Test fun homeRevealsSettingsDark() =
+        reveal(MotionLevel.Normal, true, listOf("settings-motion-21-reveal-early-dark", "settings-motion-22-reveal-mid-dark", "settings-motion-23-reveal-late-dark"), listOf(60, 110, 170))
+
+    /** The pill never jumps: Settings' header pill is exactly where Home's pill was. */
+    @Test fun settingsPillIsHomesPill() {
+        home(MotionLevel.Off)
+        val before = compose.onNodeWithContentDescription("Quick settings").getBoundsInRoot()
+        pressStart()
+        advance(100)
+        val after = compose.onNodeWithContentDescription("Quick settings").getBoundsInRoot()
+        fun near(a: androidx.compose.ui.unit.Dp, b: androidx.compose.ui.unit.Dp) = kotlin.math.abs(a.value - b.value) <= 0.5f
+        check(near(before.left, after.left) && near(before.right, after.right) && near((before.top + before.bottom) / 2, (after.top + after.bottom) / 2)) { "Home $before, Settings $after" }
+    }
+
+    /** B on the landing page shrinks Settings back into the pill; Home un-dims. */
+    @Test fun settingsShrinksBackToHome() {
         home(MotionLevel.Normal, open = SettingsRoute())
         press(Key.ButtonB)
-        advance(100); shot("settings-motion-26-flip-home-early")
-        advance(220); shot("settings-motion-27-flip-home-mid")
+        advance(60); shot("settings-motion-26-reveal-close-early")
+        advance(100); shot("settings-motion-27-reveal-close-mid")
         advance(400)
         check(route() == null) { "B: ${route()}" }
         shot("settings-motion-28-home-again")
     }
 
+    /** Start in the middle of the opening turns it round from where it is: it never restarts. */
+    @Test fun startDuringOpenReverses() {
+        home(MotionLevel.Normal)
+        pressStart()
+        advance(110); shot("settings-motion-36-reveal-reverse-start")
+        pressStart()
+        advance(60); shot("settings-motion-37-reveal-reverse-mid")
+        advance(500)
+        check(route() == null) { "Start twice: ${route()}" }
+        shot("settings-motion-38-reveal-reverse-done")
+    }
+
     @Test fun calmHomeFade() {
         home(MotionLevel.Calm)
         pressStart()
-        advance(100); shot("settings-motion-29-calm-home-fade")
+        advance(55); shot("settings-motion-29-calm-home-fade-early")
+        advance(55); shot("settings-motion-29-calm-home-fade")
+        advance(55); shot("settings-motion-29-calm-home-fade-late")
         advance(400)
         check(route() != null) { "Start: ${route()}" }
     }
+
+    @Test fun calmHomeFadeDark() =
+        reveal(MotionLevel.Calm, true, listOf("settings-motion-29-calm-home-fade-early-dark", "settings-motion-29-calm-home-fade-dark", "settings-motion-29-calm-home-fade-late-dark"), listOf(55, 110, 165))
 
     @Test fun offHomeIsInstant() {
         home(MotionLevel.Off)
         pressStart()
         advance(50); shot("settings-motion-30-off-home")
+        check(route() != null) { "Start: ${route()}" }
+    }
+
+    @Test fun offHomeIsInstantDark() {
+        home(MotionLevel.Off, dark = true)
+        pressStart()
+        advance(50); shot("settings-motion-30-off-home-dark")
         check(route() != null) { "Start: ${route()}" }
     }
 

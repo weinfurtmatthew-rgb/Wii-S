@@ -35,14 +35,15 @@ class SettingsMotionPureTest {
     }
 
     @Test fun offIsInstantAndTheOthersAreOrdered() {
-        assertEquals(0, SettingsMotion.cardMs(MotionLevel.Off))
+        assertEquals(0, SettingsMotion.revealMs(MotionLevel.Off))
+        assertEquals(220, SettingsMotion.revealMs(MotionLevel.Calm))
+        assertEquals(380, SettingsMotion.revealMs(MotionLevel.Normal))
         assertEquals(0, SettingsMotion.slideMs(MotionLevel.Off))
         assertEquals(0, SettingsMotion.deflateMs(MotionLevel.Off))
         assertEquals(0, SettingsMotion.fadeMs(MotionLevel.Off))
-        assertTrue(SettingsMotion.cardMs(MotionLevel.Calm) < SettingsMotion.cardMs(MotionLevel.Normal))
+        assertTrue(SettingsMotion.revealMs(MotionLevel.Calm) < SettingsMotion.revealMs(MotionLevel.Normal))
         assertTrue(SettingsMotion.slideMs(MotionLevel.Calm) < SettingsMotion.slideMs(MotionLevel.Normal))
-        assertTrue(SettingsMotion.cardMs(MotionLevel.Normal) in 500..700)
-        // Deflating is quicker than the card turning.
+        // Deflating is quicker than the reveal.
         assertTrue(SettingsMotion.deflateMs(MotionLevel.Normal) < SettingsMotion.slideMs(MotionLevel.Normal))
     }
 
