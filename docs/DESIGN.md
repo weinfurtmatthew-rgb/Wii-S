@@ -245,14 +245,14 @@ Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts
 | Detail | Value | Status |
 |---|---|---|
 | Start | A tap opens Settings; holding Start for half a second opens the quick panel | **Your answer** (quick panel on hold); the half second is proposed |
-| Landing cards | Three cards with line-art drawings; gap between cards 24 dp; each card's grey list cuts on whole items and ends ", …"; titles stay level when a card lifts | Proposed |
-| Rows column | Title first and never cut short; the value is right-aligned and hidden when under 48 dp of room remains | Proposed |
+| Landing cards | Three cards with line-art drawings; gap between cards 24 dp; each card's grey list cuts on whole items and ends ", …"; titles stay level when a card lifts | **Superseded** by Settings feel (2026-12-16): the icon strip replaces the grey list |
+| Rows column | Title first and never cut short; the value is right-aligned and hidden when under 48 dp of room remains | **Superseded** by Settings feel (2026-12-16): a value shows whole or not at all |
 | Lists (level 3) | Fixed right-hand button slots: 330 dp (sound events), 240 dp (box art sources); 8 dp top margin | Proposed |
 | Scrolling | Detail panes and lists scroll to the focused item and fade at the bottom (28 dp) when more is below | Proposed |
 | Choice popup | Option cards 176 dp wide (was 150); the unfocused cards at 75 percent (was 55) | Proposed |
 | Quick panel | Rows 7 dp apart (was 4) so the focus ring never touches the next row; a row without permission says "Allow" | Proposed |
 | Quick tiles | A tile that needs a permission looks off, with a 15 dp lock and its subtitle | Proposed |
-| Bottom screen in Settings | Replaces the touch twin (2026-12-15, your answer): the breadcrumb and page title, a card with one line on what the controller does and its button hints, a 56 dp Back ("Close Settings" on the landing page) and a Done 0.6 times its width; no copy of the lists or switches; the keyboard fills it while a text popup is open | Proposed |
+| Bottom screen in Settings | Replaces the touch twin (2026-12-15, your answer): the breadcrumb and page title, a card with one line on what the controller does and its button hints, a 56 dp Back ("Close Settings" on the landing page) and a Done 0.6 times its width; no copy of the lists or switches; the keyboard fills it while a text popup is open | **Superseded** by Settings feel (2026-12-16): the card, large |
 | Bottom tabs | With more than three pages only the open tab shows its label; the strip is 44 dp tall | Proposed |
 | Quick button (art dock) | A round 40 dp glass button at the top right under the clock opens the Quick page | Proposed |
 | Bottom Details | Play (filled) and Pin / Unpin side by side, half the width each, 8 dp apart, under the facts | Proposed |
@@ -269,22 +269,49 @@ Your answers (first round): the flip style was "slide and flip" and the panels f
 |---|---|---|
 | Motion setting | Wii-S › Clock, hints & motion › Motion: Off, Calm, Normal (replaces the Reduce motion switch). The old switch's stored value still works: on becomes Calm, off becomes Normal. Not chosen yet: Off when Android's "remove animations" is on, else Calm when the theme says reduce motion, else Normal | Proposed |
 | Off | Nothing animates in Settings, the quick panel or popups; every change is instant. The rest of Wii-S treats Off and Calm as "reduce motion" | Proposed |
-| Calm | No 3D, no overshoot. Balloon: fades in over 220 ms while scaling from 85% (from the pill), out in 160 ms. Home to Settings: a 250 ms fade. Pages: 24 dp slide with a fade, 220 ms. Row detail fade 120 ms | Proposed (new) |
-| Normal | Balloon in about 0.55 s (spring), out 220 ms; Home flip 640 ms; page slide 360 ms; row detail cross-fade 160 ms | Proposed (new) |
-| Easing | The Android standard ease (fast out, slow in) for the flip, the slide and the fades; the balloon's own curves are below | Proposed (reuses the ease the app already has) |
+| Calm | No 3D, no overshoot. Balloon: fades in over 220 ms while scaling from 85% (from the pill), out in 160 ms. Settings over Home: a 220 ms fade (revised 2026-12-16). Pages: 24 dp slide with a fade, 220 ms. Row detail fade 120 ms | Proposed (new) |
+| Normal | Balloon in about 0.55 s (spring), out 220 ms; Settings reveal 380 ms (revised 2026-12-16); page slide 360 ms; row detail cross-fade 160 ms | Proposed (new) |
+| Easing | The Android standard ease (fast out, slow in) for the slide and the fades; the balloon's own curves are below | Proposed (reuses the ease the app already has) |
 | Balloon origin | The centre of the status pill (Home's header, or Settings' header for things opened in Settings), as a transform origin relative to the panel's own bounds; with no pill, the screen's top right corner | Proposed (new) |
 | Balloon in | Scale 0 to 1 on a spring (damping 0.6, stiffness 200: overshoots about 9.5% to 1.095, settles in about 0.55 s); fades in over the first quarter; the dim fades in with it | Proposed (new) |
 | Balloon out | Scale back to 0 in 220 ms (fast-out-linear-in, no overshoot); stays opaque until the last quarter; the dim fades out with it | Proposed (new) |
-| Home flip | The whole top screen turns about its vertical axis: 0 to 90 degrees on Home, then -90 to 0 on Settings (never mirrored), 640 ms, standard ease; closing runs it backwards. It shrinks by up to 22% at edge-on so the near edge stays on the glass. Camera distance 28 times the screen density (about as strong as the old page flip) | Proposed (new) |
+| Home flip | The whole top screen turns about its vertical axis: 0 to 90 degrees on Home, then -90 to 0 on Settings (never mirrored), 640 ms, standard ease; closing runs it backwards. It shrinks by up to 22% at edge-on so the near edge stays on the glass. Camera distance 28 times the screen density (about as strong as the old page flip) | **Superseded** by Settings reveal (2026-12-16) |
 | Page slide | The new page slides in a full width of the page area from the right (forward) or the left (back) while the old one leaves the other way; both fade to 40% on the way; 360 ms. The page area is clipped (16 dp of slack at the sides, 6 dp above and below) only while it moves. Back mirrors it | Proposed (new) |
 | Row detail | Moving between rows is a quick cross-fade, never a slide | Proposed |
 | Status pill button | The pill on Home and in Settings' header opens the quick panel on tap; at least 44 dp tall touch area, label "Quick settings", not reachable with the controller | Proposed (new) |
-| Closing never blocks | A deflating popup or panel, and Settings while it flips back, takes no focus, keys or taps; B pressed again steps back at once | Proposed |
+| Closing never blocks | A deflating popup or panel, and Settings while it shrinks back into the pill, takes no focus, keys or taps; B pressed again steps back at once | Proposed |
 | Tests | Screenshot tests run with Off, except settings-motion-* which pause the clock and step it by hand | Proposed |
 | Page flip (first round) | Slid in 30% and turned in from 62 degrees about the near edge; old slid out 55% and turned 22 degrees; flip 480 ms | **Superseded** by Page slide |
 | Popup fold (first round) | Hinged on its top edge, from 38 degrees and 62% height, fold 400 ms | **Superseded** by Balloon in / out |
 | Quick panel fold (first round) | Hinged on its right edge, from 68 degrees and 55% width | **Superseded** by Balloon in / out |
 | Old Calm and Normal timings (first round) | Calm page and fold 250 ms; Normal page flip 480 ms, fold 400 ms | **Superseded** by the Calm and Normal rows above |
+
+### Settings feel (2026-12-16)
+
+You asked: "Let's look at settings again, it feels too ai generated. Instead of flipping, find a better animation that's still within the motion and design docs." Your answers: the transition grows out of the status pill (option 3); everything in the pass (tier 3); a colour per card; colour the drawings in the card's colour; shorten the bottom card and show the card's drawing, colour and title large. **Every value below is Proposed until you answer.**
+
+| Detail | Value | Status |
+|---|---|---|
+| Settings reveal | Settings is laid out at full size and revealed through a rounded rectangle that grows from the status pill's bounds to the whole screen; its corner eases from the pill's (half its height) to none. Normal: 380 ms on `smooth()` (the critically damped spring Home's dock already uses, no overshoot). Calm: a 220 ms fade of Settings over Home. Off: instant. Closing shrinks it back into the pill. Retargets at once from where it is | Proposed |
+| Reveal dim | Home stays under it, dimmed up to 25% (the quick panel's existing dim) | Proposed (reuses the existing 25%) |
+| Reveal and the quick panel | Opening Settings from the quick panel snaps the panel shut instead of deflating it, so the two never fight or double-dim | Proposed |
+| Header pill | Settings' header pill is placed exactly on Home's status pill (same bounds), so the reveal ends on it without a jump | Proposed |
+| Card colour: My Thor | `systemColors.recent`, #008CB4 (teal). The device itself; cool and calm. Contrast: 3.9:1 on light glass, 4.0:1 on dark glass | Proposed |
+| Card colour: Wii-S | `systemColors.snes`, #8C6CF0 (violet). The launcher's own look; the most distinct from the other two. Contrast: 3.8:1 on light glass, 4.1:1 on dark glass | Proposed |
+| Card colour: Accounts & help | `systemColors.nes`, #E4483C (coral red). Warm, for the one card about you and about asking for help. Contrast: 4.0:1 on light glass, 3.9:1 on dark glass | Proposed |
+| Where the colour shows | The backdrop glow (the focused card's colour on the landing page, the card's own inside it), the drawings (lines in the colour, the second stroke in the text colour), the landing card's edge and icon strip, a 4 × 20 dp bar at the left of the open row, and the "on" side of switches and sliders. The mint focus ring, hint badges, focused text and the primary buttons keep their colours (white on these colours is only 3.8 to 4.0:1, under the 4.5:1 text rule) | Proposed |
+| Landing card edge | 3 dp (the focus ring's width, `shape.focusRingWidth`) in the card's colour, instead of the 1 dp glass border | Proposed |
+| Landing card radius | The glass radius, 18 dp (the radius scale's "cards and glass tiles"), instead of 24 | Proposed |
+| Landing icon strip | The card's real row icons, 20 dp, 8 dp apart, in the card's colour; two even lines when a card has more than six rows; 48 dp tall for every card, 8 dp under the title. Replaces the grey list ending ", …" | Proposed |
+| Detail panes | No heading; sentences that only restate the title are cut; a line stays only when it says something the row's name and the controls do not. The drawing is 96 × 72 dp in the card's colour | Proposed |
+| Big value | Status panes lead with one value, 32 sp bold (26 on the bottom screen), a 14 sp muted caption beside it; Wi-Fi shows the network's name with 32 dp signal bars | Proposed |
+| Row values | Shown whole or not at all, never cut with "…"; "Not signed in" becomes "Signed out" | Proposed |
+| Choice cards | The picture or icon centred in the middle, title and a two-line grey caption under it, the current option's check at the top right; plain icons 40 dp (were 30 dp in the corner) | Proposed |
+| Appearance previews | A 76 × 50 dp mini Home in the theme's light colours, in its dark colours, or both split in half (As the theme says, Follow Android) | Proposed |
+| Motion previews | 76 × 50 dp still frames: Off the end state only; Calm one panel at three fade strengths; Normal a pill growing into a panel from the top right corner | Proposed |
+| Motion subtitle | Normal: "Grows out of the status pill, pages slide" (was "Panels fold out and pages flip") | Proposed |
+| Bottom card | The card's drawing 120 dp tall in its colour, its title 28 sp bold, the page or row under it 15 sp muted, the button hints, a 3 dp colour edge, radius `shape.cardRadius` less 4 dp (the scale's bottom-screen cards); the label and the sentence are gone. Back and Done unchanged (56 dp) | Proposed |
+| Landing header | The title "Settings" keeps the tail of its "g" (the line's full height is kept) | Proposed |
 
 ### Design audit fixes (2026-12-15)
 

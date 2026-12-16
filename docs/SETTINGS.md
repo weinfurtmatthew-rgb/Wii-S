@@ -7,9 +7,10 @@ The owner's answers (2026-12-14):
 - **Top screen:** full-screen Settings like their Switch-style concept, plus a quick panel opened by holding Start.
 - **Wi-Fi and Bluetooth:** handled in Wii-S, with Android's help where Android requires it. Wii-S lists the networks and Bluetooth devices. You pick a network and type its password in Wii-S, then Android's "Save this network?" sheet confirms. For Wi-Fi on/off, Bluetooth off and airplane mode, Wii-S opens Android's own panel.
 - **Bottom screen:** two things, both wanted.
-  - While Settings is open on top, the bottom screen shows hints only (changed 2026-12-15, your answer: no copy of the top screen): where you are, what the controller does, a large Back, and the keyboard when a text popup is open.
+  - While Settings is open on top, the bottom screen shows hints only (changed 2026-12-15, your answer: no copy of the top screen): the card Settings is in (revised 2026-12-16, your answer: its drawing, colour and title, large), the buttons the controller has, a large Back, and the keyboard when a text popup is open.
   - At any time, a Quick settings page on the bottom screen, swiped to like Stats and Achievements.
-- **Animations (2026-12-15, revised):** the small panels balloon out of the status pill, Home flips to Settings like a card, pages slide. See "Animations" below.
+- **Animations (2026-12-16, revised):** the small panels balloon out of the status pill, Settings grows out of the same pill over Home (it no longer flips), pages slide. See "Animations" below.
+- **Settings feel (2026-12-16, your answers: option 3 for the transition, everything for the pass, a colour per card):** each card has its own colour, the landing cards show their row icons, the detail panes say only what the row name does not and lead with one big value, the choices have previews, the bottom screen shows the card. See "Card colours" and "Detail pane" below; values are Proposed in DESIGN.md › Settings feel (2026-12-16).
 - The owner's references are three images of a Switch-style concept:
   - Big rounded cards with line drawings, each card showing a grey list of what it holds.
   - Inside a card: a breadcrumb, a list of rows with chevrons, and a detail pane on the right with an explanation, a drawing and one full-width button.
@@ -25,7 +26,7 @@ The owner's answers (2026-12-14):
 | Top screen | `SettingsScreen(route, onClose, onPickRomFolder)` (settings/SettingsScreen.kt), drawn by HeroHome over everything when `state.settings != null` |
 | Quick panel (top) | `QuickPanel(onClose, onOpenSettings)` (settings/quick/QuickPanel.kt). HeroHome already opens it when Start is held for `motion.holdMs`; a short press opens Settings when Start is let go |
 | Bottom hints | `SettingsBottom(route)` (settings/SettingsBottom.kt). CompanionScreen shows it instead of everything else while `shared.settings != null` (the keyboard instead while a text popup is open) |
-| Motion | `SettingsMotion.kt`: `MotionLevel` (Off, Calm, Normal), `LocalSettingsMotion` (tests override it), `CardFlip`, `SlideHost`, `FadeHost`, `BalloonHost`, `balloonLayer`, `PillTouchTarget` (the status pill's button), `LocalQuickLink` |
+| Motion | `SettingsMotion.kt`: `MotionLevel` (Off, Calm, Normal), `LocalSettingsMotion` (tests override it), `RevealHost` (Settings growing out of the pill), `smooth()`, `LocalHomePill`, `SlideHost`, `FadeHost`, `BalloonHost`, `balloonLayer`, `PillTouchTarget` (the status pill's button), `LocalQuickLink` |
 | Bottom keyboard | `BottomKeyboard(entry)` (settings/keyboard/BottomKeyboard.kt). CompanionScreen shows it while `shared.text != null` |
 | Bottom Quick page | `QuickPage()` (settings/quick/QuickPage.kt), the last page of the bottom pager (`CompanionPage.Quick`) |
 | Drawings | `ILLUSTRATIONS` and `Illustration(...)` (core/designsystem Illustrations.kt), 160 × 120 grid. Row icons are `TILE_ICON_PATHS` (Icons.kt). Both are mirrored in design/workbench.html |
@@ -84,22 +85,23 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 - Footer, 32 dp: hints at the bottom right (`HintBar`): A OK, B Back, plus page buttons (Y Scan, L R Card).
 
 **Landing page**
-- Three glass cards (`glassBox`, radius 24, 1 dp border), about 250 × 300 dp with 16 dp gaps, centred.
-- Each card has its drawing (about 120 dp tall) in the top half, the title (18 sp SemiBold), and the grey list (13 sp muted, two lines, ending in "…").
+- Three glass cards (the glass radius, 18 dp, as the radius scale says; the colour edge below instead of the 1 dp border), about 250 × 300 dp with 24 dp gaps, centred.
+- Each card has its drawing (about 120 dp tall, in the card's colour) in the top half, the title (18 sp SemiBold), and a strip of the card's real row icons (`TILE_ICON_PATHS`, 20 dp, 8 dp apart, in the card's colour; two even lines when a card has more than six rows). Nothing is cut off, and there is no grey list.
+- Each card has a colour edge as wide as the focus ring (3 dp). The focus ring is still the one mint ring around it.
 - Focus: the usual `WiisTile` ring, grow and lift.
 - Left/Right moves between cards and A opens one.
 
 **A card's page**
 - Rows column, 300 dp wide:
-  - Rows 44 dp, radius 14, 4 dp apart. Icon 20 dp, title 15 sp, value 13 sp muted at the right.
+  - Rows 44 dp, radius 14, 4 dp apart. Icon 20 dp, title 15 sp, value 13 sp muted at the right. A value shows whole or not at all: it is never cut off with "…" ("Signed out", not "Not sign…"); the title always comes first. The row whose controls are open also wears its card's colour as a 4 × 20 dp bar at its left edge.
   - The focused row has the dock's light highlight.
   - The row whose detail is showing keeps a darker pill (`tabActiveFill`) while focus is in the detail pane.
   - The list scrolls with whole rows.
 - Detail pane: the rest of the width, a glass card, radius 24, padding 20. It contains, in order:
-  1. the row's drawing (about 96 dp, right-aligned at the top, optional);
-  2. the title;
-  3. one or two lines of explanation (muted);
-  4. status facts;
+  1. the row's drawing (about 96 × 72 dp, right-aligned at the top, in the card's colour, optional);
+  2. no heading (the row on the left already names the pane); status panes (Wi-Fi, Bluetooth, Controllers, Screen, Sound, Battery, Time, RetroAchievements) lead with one big value (32 sp bold, 26 on the bottom screen) and a small caption: Wi-Fi the network's name with signal bars, Battery "76%", and so on; Storage leads with its bars;
+  3. a line of explanation (muted) only when it says something the row's name and the controls do not: a permission, a caveat, where something is. A sentence that only restates the title is cut;
+  4. status facts, demoted below the lead;
   5. controls stacked full width: switches, sliders and choice rows 48 dp tall, and buttons 48 dp, full width, radius 24, the first one emphasised.
 
 **Pages (level 3)**
@@ -109,7 +111,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 
 **Popups**
 - Glass over the dimmed screen (`PopupLayer` look).
-- Choice with 2–4 options: big option cards side by side (icon, title, one grey line). The current option is marked, and the unfocused ones are at 55% opacity like the concept.
+- Choice with 2–4 options: big option cards side by side (the picture or icon centred in the middle, title and one grey line under it). Appearance shows a small light swatch and dark swatch (the theme and Android options show both, split in half); Motion shows still frames of Off, Calm and Normal; other choices show their icon, 40 dp. The current option is marked, and the unfocused ones are at 75% opacity.
 - Choice with more options: a list with a check mark.
 - Confirm: title, one line, **Cancel** (focused first) and the action.
 - Text: the label, the field (masked with a Show switch), the action button, and the line "Type on the bottom screen or with Android's keyboard".
@@ -169,10 +171,10 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 
 All of this is touch only: the window never takes focus.
 
-**While Settings is open on top (`SettingsBottom`): hints only**
+**While Settings is open on top (`SettingsBottom`): the card, large (2026-12-16)**
 - No copy of the lists, rows or switches: the top screen is the one place Settings is drawn, and `SharedState.settings` stays the shared route.
-- The breadcrumb (11–13 sp muted) and the page title.
-- A glass card with "On the top screen", one line on what the controller does right now (`controllerLine(route)`), and the same button hints as the top screen's footer.
+- One glass card (radius `shape.cardRadius` less 4 dp) with the card's colour edge (3 dp): the card's drawing (120 dp tall, in its colour), its title (28 sp bold) and, under it, the page or the row (15 sp muted). On the landing page it shows the focused card. No label and no sentence: the label "On the top screen" and the controller line are gone.
+- The same button hints as the top screen's footer, in a row under the title.
 - **‹ Back**, 56 dp tall: moves the shared route back one step, like B (a text popup also clears its field). On the landing page it says "Close Settings" and closes.
 - **Done**, 56 dp tall, 0.6 times the width of Back: closes Settings. Shown wherever Back would not already close it.
 - The keyboard (`BottomKeyboard`) fills the screen instead, only while a text popup is open.
@@ -231,8 +233,9 @@ The UI never pretends to do these. Instead it offers the hand-off described:
 - a choice popup;
 - a confirm popup;
 - the quick panel;
-- the bottom hints screen (landing, a card, a page, a choice popup, the keyboard; light and dark), with every touch target at least 44 dp;
-- settings-motion-*: a page slide (forward, back, between cards), the balloon in and out (and B during it), Home flipping to Settings and back, the quick panel from the pill, Calm, and Off, with the animation clock paused and stepped by hand; plus a test that tapping the status pill opens the quick panel;
+- the bottom screen (landing, a card, a page, a choice popup, the keyboard; light and dark), with every touch target at least 44 dp;
+- the choices (Appearance with its swatches, Motion with its frames, a plain icon choice; light and dark);
+- settings-motion-*: a page slide (forward, back, between cards), the balloon in and out (and B during it), Settings growing out of the pill and back (frames at about 25%, 50% and 75% for Normal, Calm and Off, light and dark; Start during the opening turning it round), the quick panel from the pill, with the animation clock paused and stepped by hand; plus a test that tapping the status pill opens the quick panel;
 - the bottom Quick page;
 - light and dark for the landing page and a card.
 
@@ -253,11 +256,11 @@ The UI never pretends to do these. Instead it offers the hand-off described:
 
 ## Animations
 
-Revised 2026-12-15 (the owner's words: "balloon out instead of folding out", "Home flips to Settings, pages slide"). All values are proposals in DESIGN.md › Settings motion.
+Revised 2026-12-16 (the owner's words: "Instead of flipping, find a better animation that's still within the motion and design docs"; the answer: grow out of the status pill). All values are proposals in DESIGN.md › Settings motion and › Settings feel (2026-12-16).
 
 **Where**
 - **Balloon:** the quick panel, choice popups, confirm popups and the password (text) popup inflate from the status pill (Wi-Fi, battery, clock) at the top right. They start as a speck at the pill (scale 0, transform origin at the pill's centre relative to the panel's own bounds), grow with a springy overshoot like a balloon inflating, and settle. Closing deflates back into the pill, quicker and without overshoot. The dim fades with them. Popups opened inside Settings inflate from the pill in Settings' header (each pill reports its bounds; with no pill, the top right corner).
-- **Home flips to Settings:** opening Settings (Start tapped, the Select menu entry, a row of the quick panel) turns the whole top screen over about its vertical axis like a card, Home on the front and Settings on the back (`rotationY` with a camera distance; the faces swap at 90 degrees, so the back is never mirrored). Closing Settings turns it back to Home, the other way.
+- **Settings grows out of the status pill (`RevealHost`):** opening Settings (Start tapped, the Select menu entry, the quick panel's rows and "All settings", the bottom Quick page's "All settings") reveals it through a rounded rectangle that grows from the status pill's bounds (and its corner radius) to the whole screen, 380 ms on `smooth()` (a critically damped spring, no overshoot). Settings is laid out at full size and only revealed, not scaled; Home stays under it, dimmed up to 25% (the quick panel's dim). The pills line up: Settings' header pill sits exactly where Home's does (`LocalHomePill`), so nothing jumps at the end. Closing (B on the landing page, Start, the bottom screen's Back or Done) shrinks the shape back into the pill and Home un-dims; closing from a deeper page first steps back page by page. Start or B mid-motion turns it round at once from where it is (one animation, retargeted: it never restarts or queues). The page that is leaving takes no focus, keys or taps; a tap on the pill works only on the page that is arriving. Opening Settings from the quick panel snaps the panel shut (no deflate), so the panel and the reveal never fight and there is no double dim. After closing, focus goes back to the Home element that opened it, as soon as the close starts (Home is already visible under the shrinking shape, and keys must work to turn it round).
 - **Slide:** inside Settings, going from the landing page into a card, moving between the three cards with L1/R1 and going to a deeper page and back slide horizontally (forward, deeper or next card, comes from the right; back from the left). No rotation. Only the page area moves: the header and the hint bar stay.
 - **Cross-fade, not a slide:** the detail pane changing as focus moves between rows.
 - **The status pill is a button:** tapping it on Home or in Settings' header opens the quick panel (same as holding Start). Its touch area is at least 44 dp tall, it has the label "Quick settings", and it is never reachable with the controller (the controller holds Start).
@@ -267,13 +270,17 @@ Revised 2026-12-15 (the owner's words: "balloon out instead of folding out", "Ho
 | Choice | What happens |
 |---|---|
 | Off | No animation; everything is instant |
-| Calm | A quick fade with a small scale from the pill (no overshoot); Home to Settings is a fade; pages a short slide and fade. About 160 to 250 ms; no 3D |
-| Normal | Balloon with overshoot, the Home flip and the page slide, about 220 to 640 ms |
+| Calm | A quick fade with a small scale from the pill (no overshoot); Settings fades in over Home (220 ms); pages a short slide and fade. About 160 to 250 ms |
+| Normal | Balloon with overshoot, Settings growing out of the pill (380 ms) and the page slide, about 220 to 480 ms. The Motion row says: "Grows out of the status pill, pages slide" |
 
 - Stored with the device's other choices. The old Reduce motion switch's value keeps working: on is Calm, off is Normal.
 - Until you choose, Android's "remove animations" counts as Off, else the theme's own `reduceMotion` counts as Calm, else Normal.
 
 **Never in the way**
-- A popup or panel that is deflating takes no focus, keys or taps; B pressed again goes back one more step at once. The same for Settings while it flips away to Home.
+- A popup or panel that is deflating takes no focus, keys or taps; B pressed again goes back one more step at once. The same for Settings while it shrinks back into the pill.
 - A page that is sliding away takes no focus. Each page remembers its own focus.
 - Tests provide `LocalSettingsMotion` (Off for the usual screenshots); `settings-motion-*` pause the test clock and step it by hand.
+
+## Card colours (2026-12-16)
+
+My Thor, Wii-S and Accounts & help each own one of the theme's system colours (`SettingsCard.colour`; Proposed in DESIGN.md › Settings feel (2026-12-16)). The colour is used for the backdrop glow (`BgSubject.OfColour`; the focused card's colour on the landing page, the card's own inside it), the card's drawing, the landing card's edge and icon strip, the open-row marker, and the on side of switches and sliders (`LocalCardColour`, `cardAccent()`). The focus ring stays the one mint ring; hint badges and focused text keep their colours; text contrast stays at least 4.5:1 and controls and focus at least 3:1 (`CardColourTest` checks the colours against both themes' glass).
