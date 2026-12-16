@@ -1,6 +1,7 @@
 package app.wiis.launcher.stats
 
 import app.wiis.emulator.Game
+import app.wiis.emulator.GameKey
 import app.wiis.emulator.art.writeAtomically
 import app.wiis.launcher.KeyMigration
 import java.io.File
@@ -25,8 +26,9 @@ class SessionLog(private val file: File) {
 
     @Synchronized
     fun add(p: Played) {
-        file.appendText("${p.key}\t${p.systemId}\t${p.start}\t${p.end}\n")
-        cache = all() + p
+        val before = all()
+        file.appendText("${GameKey.escape(p.key)}\t${p.systemId}\t${p.start}\t${p.end}\n")
+        cache = before + p
     }
 
     @Synchronized
@@ -44,7 +46,7 @@ class SessionLog(private val file: File) {
         return fresh.mapNotNull { line ->
             val p = line.split('\t')
             if (p.size != 4) return@mapNotNull null
-            Played(p[0], p[1], p[2].toLongOrNull() ?: return@mapNotNull null, p[3].toLongOrNull() ?: return@mapNotNull null)
+            Played(GameKey.unescape(p[0]), p[1], p[2].toLongOrNull() ?: return@mapNotNull null, p[3].toLongOrNull() ?: return@mapNotNull null)
         }
     }
 }

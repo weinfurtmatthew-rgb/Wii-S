@@ -392,6 +392,7 @@ class LaunchSmokeTest {
 
         val now = System.currentTimeMillis()
         val prefs = context.getSharedPreferences("wiis", Context.MODE_PRIVATE).edit()
+        prefs.putBoolean("art_libretro", false) // no test asks thumbnails.libretro.com
         games.forEachIndexed { i, g ->
             if (i % 3 != 2) {
                 prefs.putLong("pt:${g.stableKey}", (i + 1) * 7 * 60_000L)

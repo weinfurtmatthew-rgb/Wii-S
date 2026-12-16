@@ -1,6 +1,7 @@
 package app.wiis.launcher.home
 
 import app.wiis.emulator.Game
+import app.wiis.emulator.GameKey
 
 /**
  * Games pinned to the Home screen's bottom row with X. Kept as their stable keys (see Game.stableKey), newest first, so a new
@@ -18,7 +19,7 @@ object Pins {
         return pins.mapNotNull(byKey::get)
     }
 
-    fun encode(pins: List<String>): String = pins.joinToString("\n")
+    fun encode(pins: List<String>): String = pins.joinToString("\n") { GameKey.escape(it) }
 
-    fun decode(text: String?): List<String> = text?.split("\n")?.filter { it.isNotBlank() }?.distinct().orEmpty()
+    fun decode(text: String?): List<String> = text?.split("\n")?.filter { it.isNotBlank() }?.map { GameKey.unescape(it) }?.distinct().orEmpty()
 }

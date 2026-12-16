@@ -36,7 +36,9 @@ object KeyMigration {
     fun rekeyTsvLine(line: String): String {
         val tab = line.indexOf('\t')
         if (tab <= 0) return line
-        return key(line.substring(0, tab)) + line.substring(tab)
+        val first = line.substring(0, tab)
+        if (!GameKey.isLegacy(first)) return line
+        return GameKey.escape(key(first)) + line.substring(tab)
     }
 
     /** Copies [file] to `<name>.pre-keys` unless that copy exists already, before the file is rewritten. */
@@ -45,10 +47,9 @@ object KeyMigration {
     /**
      * Play time (`pt:`, `lp:`) and pins in [prefs]: the new keys are written and the old ones removed
      * in one edit. When both exist, play time adds up, the last played is the later one and pins keep
-     * their order without duplicates. Runs once (the flag), before anything reads these.
+     * their order without duplicates. Runs at every start and does nothing when no old-format key is left (so a backup restored later is migrated too); the flag only records that it has run.
      */
     fun migratePrefs(prefs: SharedPreferences) {
-        if (prefs.getBoolean(FLAG, false)) return
         val all = prefs.all
         val totals = HashMap<String, Long>()
         val lasts = HashMap<String, Long>()
@@ -68,6 +69,10 @@ object KeyMigration {
         }
         val pins = prefs.getString("pinned_games", null)?.let { Pins.decode(it) }
         val newPins = pins?.let(::rekeyPins)?.takeIf { it != pins }
+        if (remove.isEmpty() && newPins == null) {
+            if (!prefs.getBoolean(FLAG, false)) prefs.edit { putBoolean(FLAG, true) }
+            return
+        }
         prefs.edit {
             totals.forEach { (k, v) -> putLong(k, v) }
             lasts.forEach { (k, v) -> putLong(k, v) }

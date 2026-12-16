@@ -279,7 +279,9 @@ class ArtRepository(
                 gate.withPermit {
                     if (failedInARow.get() >= GIVE_UP_AFTER) return@withPermit
                     val system = registry.system(game.systemId)
+                    val errors = AtomicInteger()
                     val outcome = lookupArt(active, game, system, ::looksLikeImage) { provider, e ->
+                        errors.incrementAndGet()
                         _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
                     }
                     val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }
@@ -307,7 +309,8 @@ class ArtRepository(
                         // Often enough that being killed mid-run loses little: the files are on disk, the index says so.
                         if (checked % SAVE_EVERY == 0) saveIndex()
                     }
-                    if (outcome is ArtLookup.Failed || saveFailed) failedInARow.incrementAndGet() else failedInARow.set(0)
+                    // Only a lookup in which every source failed counts: a working source answering "no art" keeps the pass going.
+                    if ((outcome is ArtLookup.Failed && errors.get() >= active.size) || saveFailed) failedInARow.incrementAndGet() else failedInARow.set(0)
                     if (landed) _updates.tryEmit(game.stableKey)
                 }
             }
@@ -401,24 +404,24 @@ class ArtRepository(
             val files = HashMap<String, File>()
             dir.listFiles { f -> f.isDirectory }?.forEach { sys -> sys.listFiles()?.forEach { files[sys.name + "/" + it.name] = it } }
             val systems = files.keys.map { it.substringBefore('/') }.toSet()
-            val dropped = HashSet<String>()
+            val present = HashSet<String>()
             for ((old, new) in m.renames) {
                 val oldName = "${sha1(old)}.img"
                 val newName = "${sha1(new)}.img"
-                var present = false
                 for (sys in systems) {
                     val from = files["$sys/$oldName"]
                     val to = files["$sys/$newName"]
-                    if (to != null) present = true
+                    if (to != null) present += new
                     if (from == null) continue
                     if (to == null) {
-                        if (from.renameTo(File(from.parentFile, newName))) present = true
+                        if (from.renameTo(File(from.parentFile, newName))) present += new
                     } else {
                         from.delete()
                     }
                 }
-                if (!present) dropped += new
             }
+            // Decided after every rename: two old keys can lead to one new key, and either one's file keeps the entry.
+            val dropped = m.renames.values.filter { it !in present }.toSet()
             synchronized(this) {
                 index = index.copy(found = index.found - dropped)
                 GameKey.backupOriginal(indexFile)

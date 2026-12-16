@@ -56,6 +56,23 @@ object GameKey {
     /** [key] as it is saved now: a legacy URI key becomes its stable key, anything else is left alone. */
     fun migrate(key: String): String = ofUri(key) ?: key
 
+    /**
+     * [key] as it is written in a line or tab separated file: `%`, tab, CR and LF become `%25`, `%09`,
+     * `%0D`, `%0A`, so a game id holding one can't split a line. A legacy URI key is left as it is
+     * (it is already percent-encoded and is re-keyed when read).
+     */
+    fun escape(key: String): String =
+        if (isLegacy(key) || key.none { it == '%' || it == '\t' || it == '\r' || it == '\n' }) key
+        else buildString { for (c in key) when (c) { '%' -> append("%25"); '\t' -> append("%09"); '\r' -> append("%0D"); '\n' -> append("%0A"); else -> append(c) } }
+
+    /** The key [escape] made [text] from. Only those four sequences are decoded, and a legacy URI key is left alone; saved keys without them are unchanged. */
+    fun unescape(text: String): String {
+        if (isLegacy(text) || '%' !in text) return text
+        return text.replace(ESCAPED) { when (it.value.uppercase()) { "%25" -> "%"; "%09" -> "\t"; "%0D" -> "\r"; else -> "\n" } }
+    }
+
+    private val ESCAPED = Regex("%(25|09|0[dD]|0[aA])")
+
     /** Copies [file] to `<name>.pre-keys` unless that copy exists already: the original, before a re-keyed file replaces it. */
     fun backupOriginal(file: File) {
         val copy = File(file.parentFile, file.name + ".pre-keys")
@@ -169,6 +186,7 @@ class RomScanner(
                 if (unreadable.size < MAX_UNREADABLE) unreadable += folders.joinToString("/")
                 return
             }
+            try {
             cursor.use { c ->
                 while (c.moveToNext()) {
                     if (visited >= maxFiles) { truncated = true; break }
@@ -208,6 +226,11 @@ class RomScanner(
                         sizeBytes = c.getLong(3),
                     )
                 }
+            }
+            } catch (e: RuntimeException) {
+                // A cursor that fails while it is read: at the root the scan fails; below it the folder is noted and what was read stays.
+                if (depth == 0) throw e
+                if (unreadable.size < MAX_UNREADABLE) unreadable += folders.joinToString("/")
             }
             games += collapseTrackFiles(here)
             onProgress(games.size)

@@ -172,8 +172,8 @@ class RaRepository(
         file.forEachLine { line ->
             val p = line.split('\t')
             if (p.size != 3) return@forEachLine
-            val key = GameKey.migrate(p[0])
-            if (key != p[0]) changed = true
+            val key = if (GameKey.isLegacy(p[0])) GameKey.migrate(p[0]) else GameKey.unescape(p[0])
+            if (GameKey.isLegacy(p[0]) && key != p[0]) changed = true
             val entry = (p[1].toIntOrNull() ?: 0) to (p[2].toLongOrNull() ?: 0L)
             val old = matches[key]
             if (old == null || entry.second >= old.second) matches[key] = entry
@@ -185,7 +185,7 @@ class RaRepository(
     }
 
     private fun saveMatches() {
-        runCatching { writeAtomically(File(dir, "matches.tsv"), matches.entries.joinToString("\n") { (key, v) -> "$key\t${v.first}\t${v.second}" }.toByteArray()) }
+        runCatching { writeAtomically(File(dir, "matches.tsv"), matches.entries.joinToString("\n") { (key, v) -> "${GameKey.escape(key)}\t${v.first}\t${v.second}" }.toByteArray()) }
     }
 
     // ---- progress ----

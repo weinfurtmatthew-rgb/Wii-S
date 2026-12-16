@@ -22,6 +22,7 @@ import app.wiis.launcher.graph
 import app.wiis.launcher.home.Board
 import app.wiis.launcher.home.BoardFile
 import app.wiis.launcher.home.BoardTile
+import app.wiis.launcher.home.Pins
 import app.wiis.launcher.home.CollectionsFile
 import androidx.lifecycle.viewModelScope
 import app.wiis.launcher.home.HomeViewModel
@@ -127,6 +128,18 @@ class StableKeyTest {
         val before = prefs.all.toMap()
         KeyMigration.migratePrefs(prefs)
         assertEquals(before, prefs.all.toMap())
+    }
+
+    @Test fun `a backup restored after the flag was set is migrated at the next start`() {
+        val prefs = context.getSharedPreferences("km_restore", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        KeyMigration.migratePrefs(prefs)
+        assertTrue(prefs.getBoolean(KeyMigration.FLAG, false))
+        val g = game("t1", 1)
+        prefs.edit { putLong("pt:${g.uri}", 1_000L); putString("pinned_games", g.uri) }
+        KeyMigration.migratePrefs(prefs)
+        assertEquals(1_000L, prefs.getLong("pt:${g.stableKey}", 0))
+        assertEquals(listOf(g.stableKey), Pins.decode(prefs.getString("pinned_games", null)))
+        assertTrue(prefs.all.keys.none { it.startsWith("pt:content://") })
     }
 
     // ---- files ----

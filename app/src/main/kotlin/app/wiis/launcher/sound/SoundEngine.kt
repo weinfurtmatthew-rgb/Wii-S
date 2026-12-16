@@ -185,6 +185,7 @@ class SoundEngine(
             .build()
         try {
             val newIds = HashMap<String, Int>()
+            var failed = false
             for (event in SOUND_EVENTS) {
                 try {
                     val file = soundFile(event) ?: continue
@@ -192,8 +193,14 @@ class SoundEngine(
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Throwable) {
+                    failed = true
                     BackgroundErrors.report(e)
                 }
+            }
+            if (failed && newIds.isEmpty() && pool != null) {
+                // Nothing rendered this time: the sounds that were playing keep playing.
+                newPool.release()
+                return
             }
             val old = pool
             pool = newPool

@@ -39,6 +39,9 @@ class FontRepository(context: Context, private val scope: CoroutineScope, initia
     private var job: Job? = null
     private var requested: Pair<String, String>? = null
 
+    /** Counts the asks; a download whose number is no longer the latest must not publish (its job may not look at cancellation while it reads). */
+    private var generation = 0
+
     /** What can be said about a theme's fonts without the network: [status] is "" while some family is still to be downloaded. */
     private class Built(val fonts: WiisFonts, val status: String)
 
@@ -69,18 +72,22 @@ class FontRepository(context: Context, private val scope: CoroutineScope, initia
         val bodyWeights = setOf(type.tileTitleWeight, type.labelWeight, type.clockWeight, 400, 500)
         if (key == requested && job?.isActive == true) return
         requested = key
+        val mine = synchronized(this) { ++generation }
         job?.cancel()
         // Nothing to fetch (built in, the device font): settled now, with no file or network access.
         if (listOf(type.displayFont, type.bodyFont).all { it.isBlank() || it.equals("System", ignoreCase = true) || isBuiltIn(it) }) {
-            offline(type).let { _fonts.value = it.fonts; _status.value = it.status }
+            offline(type).let { built -> synchronized(this) { _fonts.value = built.fonts; _status.value = built.status } }
             return
         }
         job = scope.launch(Dispatchers.IO) {
             val sameFamily = type.displayFont.equals(type.bodyFont, ignoreCase = true)
             val display = family(type.displayFont, if (sameFamily) displayWeights + bodyWeights else displayWeights)
             val body = if (sameFamily) display else family(type.bodyFont, bodyWeights)
-            _fonts.value = WiisFonts(display.first ?: FontFamily.Default, body.first ?: FontFamily.Default)
-            _status.value = describe(type, display.second, body.second)
+            synchronized(this@FontRepository) {
+                if (mine != generation) return@synchronized
+                _fonts.value = WiisFonts(display.first ?: FontFamily.Default, body.first ?: FontFamily.Default)
+                _status.value = describe(type, display.second, body.second)
+            }
         }
     }
 
