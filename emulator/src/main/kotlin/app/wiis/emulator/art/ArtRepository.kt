@@ -274,16 +274,29 @@ class ArtRepository(
         val gate = Semaphore(PARALLEL)
         // Lookups that failed one after another; a dead network or a rate limit stops the pass (L2).
         val failedInARow = AtomicInteger()
+        // Each source's own failures one after another: a source that keeps erroring is given up on even while another answers "none".
+        val sourceFailedInARow = active.associate { it.id to AtomicInteger() }
         val jobs = todo.map { game ->
             launch {
                 gate.withPermit {
                     if (failedInARow.get() >= GIVE_UP_AFTER) return@withPermit
+                    // Sources that failed this many lookups running are not asked again in this pass; the others carry on.
+                    val asking = active.filter { sourceFailedInARow.getValue(it.id).get() < GIVE_UP_AFTER }
+                    if (asking.isEmpty()) return@withPermit
+                    val skipped = asking.size < active.size
                     val system = registry.system(game.systemId)
                     val errors = AtomicInteger()
-                    val outcome = lookupArt(active, game, system, ::looksLikeImage) { provider, e ->
+                    val erroredHere = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+                    val rawOutcome = lookupArt(asking, game, system, ::looksLikeImage) { provider, e ->
                         errors.incrementAndGet()
+                        erroredHere += provider.id
+                        sourceFailedInARow.getValue(provider.id).incrementAndGet()
                         _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
                     }
+                    // A source that answered without error starts its count again.
+                    asking.filter { it.id !in erroredHere }.forEach { sourceFailedInARow.getValue(it.id).set(0) }
+                    // "None" from only some of the sources, because a failing one was left out, is not a miss.
+                    val outcome = if (skipped && rawOutcome is ArtLookup.None) ArtLookup.Failed else rawOutcome
                     val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }
                     var landed = false
                     var saveFailed = false
@@ -310,7 +323,7 @@ class ArtRepository(
                         if (checked % SAVE_EVERY == 0) saveIndex()
                     }
                     // Only a lookup in which every source failed counts: a working source answering "no art" keeps the pass going.
-                    if ((outcome is ArtLookup.Failed && errors.get() >= active.size) || saveFailed) failedInARow.incrementAndGet() else failedInARow.set(0)
+                    if ((outcome is ArtLookup.Failed && errors.get() >= asking.size && erroredHere.size >= asking.size) || saveFailed) failedInARow.incrementAndGet() else failedInARow.set(0)
                     if (landed) _updates.tryEmit(game.stableKey)
                 }
             }

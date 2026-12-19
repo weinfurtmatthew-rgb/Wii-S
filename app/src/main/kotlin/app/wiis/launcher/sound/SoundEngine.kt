@@ -52,6 +52,8 @@ class SoundEngine(
     @Volatile private var ids: Map<String, Int> = emptyMap()
     @Volatile private var tokens = SoundTokens()
     @Volatile private var suppressMoveUntil = 0L
+    // Events whose own sound was cleared since the pool was last built: they stop playing even if the rebuild keeps the old pool.
+    private val cleared: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     private val _muted = MutableStateFlow(prefs.getBoolean(KEY_MUTED, false))
     val muted: StateFlow<Boolean> = _muted.asStateFlow()
@@ -147,6 +149,8 @@ class SoundEngine(
     fun clearCustom(event: String) {
         customDir.listFiles()?.filter { it.nameWithoutExtension == event }?.forEach { it.delete() }
         prefs.edit { remove("name_$event") }
+        cleared += event
+        ids = ids - event
         _custom.value = customFiles()
         reload()
     }
@@ -198,13 +202,15 @@ class SoundEngine(
                 }
             }
             if (failed && newIds.isEmpty() && pool != null) {
-                // Nothing rendered this time: the sounds that were playing keep playing.
+                // Nothing rendered this time: the sounds that were playing keep playing, except one whose own sound was just cleared.
                 newPool.release()
+                ids = ids - cleared
                 return
             }
             val old = pool
             pool = newPool
             ids = newIds
+            cleared.clear()
             old?.release()
         } catch (e: Throwable) {
             // The old pool stays; this half-built one goes.

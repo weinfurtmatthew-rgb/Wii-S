@@ -186,6 +186,7 @@ class RomScanner(
                 if (unreadable.size < MAX_UNREADABLE) unreadable += folders.joinToString("/")
                 return
             }
+            var partial = false
             try {
             cursor.use { c ->
                 while (c.moveToNext()) {
@@ -231,8 +232,10 @@ class RomScanner(
                 // A cursor that fails while it is read: at the root the scan fails; below it the folder is noted and what was read stays.
                 if (depth == 0) throw e
                 if (unreadable.size < MAX_UNREADABLE) unreadable += folders.joinToString("/")
+                partial = true
             }
-            games += collapseTrackFiles(here)
+            // A folder read only in part may not have reached its .cue/.gdi/.m3u yet: its track files are not games of their own.
+            games += collapseTrackFiles(here).let { kept -> if (partial) kept.filter { SystemDetector.extensionOf(it.fileName) !in TRACK_EXTENSIONS } else kept }
             onProgress(games.size)
         }
 
