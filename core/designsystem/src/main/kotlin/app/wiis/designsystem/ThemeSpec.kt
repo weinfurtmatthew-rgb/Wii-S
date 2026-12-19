@@ -790,7 +790,7 @@ data class LaunchTokens(
             prerollMs = i(prerollMs, 0, 2000), soundLeadMs = i(soundLeadMs, 0, 1000), resultWaitMs = i(resultWaitMs, 0, 10_000),
             holdMs = i(holdMs, 0, 60_000), releaseFadeMs = i(releaseFadeMs, MIN_FLASH_RAMP_MS, 5000), lateFailFadeMs = i(lateFailFadeMs, 0, 5000),
             cardLiftZ = z(cardLiftZ, d.cardLiftZ), cardScale = f(cardScale, d.cardScale, 0.2f, 4f), cardMinDp = f(cardMinDp, d.cardMinDp, 0f, 1000f),
-            cardMarginDp = f(cardMarginDp, d.cardMarginDp, 0f, 100f), cardCenterX = f(cardCenterX, d.cardCenterX, 0f, 833f), cardCenterY = f(cardCenterY, d.cardCenterY, 0f, 468f),
+            cardMarginDp = f(cardMarginDp, d.cardMarginDp, 0f, 100f), cardCenterX = f(cardCenterX, d.cardCenterX, 1f, 832f), cardCenterY = f(cardCenterY, d.cardCenterY, 0f, 468f),
             cardTiltDeg = f(cardTiltDeg, d.cardTiltDeg, -45f, 45f), cardDriftZ = z(cardDriftZ, d.cardDriftZ),
             cartShowZ = z(cartShowZ, d.cartShowZ), cartShowScale = f(cartShowScale, d.cartShowScale, 0.2f, 4f),
             unboxTurnDeg = f(unboxTurnDeg, d.unboxTurnDeg, -80f, 80f), viewPitchDeg = f(viewPitchDeg, d.viewPitchDeg, -60f, 60f),

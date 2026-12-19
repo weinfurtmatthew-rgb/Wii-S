@@ -147,6 +147,14 @@ const ok = (cond, msg) => { if (cond) console.log("ok   " + msg); else { failure
   });
   ok(hinge.length >= 3, `check 4: the cartridge is on both screens at once from t = ${hinge[0]} to ${hinge[hinge.length - 1]} ms`);
 
+  // A card centre of 0 never gives a non-finite number, from a tile or from Play.
+  ok(await page.evaluate(() => {
+    for (const cx of [0, 0.0001]) for (const tile of [null, { x: 0, y: 0, w: 0, h: 100 }]) {
+      const p = LaunchJS.params({ ...PROPOSAL.launch, cardCenterX: cx }, "on", "cart", false, false, tile), o = LaunchJS.newState();
+      for (let t = 0; t <= 2000; t += 10) { LaunchJS.evaluate(t, p, o); for (const f of LaunchJS.FIELDS) if (!Number.isFinite(o[f])) return false; }
+    }
+    return true;
+  }), "a card centre of 0 gives finite numbers from a tile and from Play");
   // ---- frames
   const shot = async (name) => { await page.waitForTimeout(60); await (await page.$("#device")).screenshot({ path: path.join(outDir, `launch-${name}.png`) }); };
   const setDark = (d) => page.evaluate((d) => { const el = document.getElementById("previewDark"); el.checked = d; el.dispatchEvent(new Event("change", { bubbles: true })); }, d);

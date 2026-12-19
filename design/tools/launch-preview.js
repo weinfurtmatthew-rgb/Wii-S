@@ -59,7 +59,7 @@ const LaunchJS = (() => {
   }
   // [min, max] per float token and per whole-number token; the z tokens are held to a share of the eye distance below.
   const FLOAT_RANGES = { hingeGapDp: [0, 400], slotMouthDp: [0, 400], singleSlotDp: [0, 400], slotRiseDp: [0, 200], cardScale: [0.2, 4], cardMinDp: [0, 1000], cardMarginDp: [0, 100],
-    cardCenterX: [0, 833], cardCenterY: [0, 468], cardTiltDeg: [-45, 45], cartShowScale: [0.2, 4], unboxTurnDeg: [-80, 80], viewPitchDeg: [-60, 60], dropMinDp: [0, 400],
+    cardCenterX: [1, 832], cardCenterY: [0, 468], cardTiltDeg: [-45, 45], cartShowScale: [0.2, 4], unboxTurnDeg: [-80, 80], viewPitchDeg: [-60, 60], dropMinDp: [0, 400],
     slideOutGapDp: [0, 200], dropTipDeg: [-45, 45], discTiltDeg: [0, 85], insertDepth: [0, 1], clickPushDp: [0, 20], clickReboundDp: [0, 20], dropSplit: [0.05, 0.95],
     shortStartScale: [0.2, 2], dimLight: [0, MAX_DIM], dimDark: [0, MAX_DIM], glowMix: [0, 1], glowRadiusDp: [50, 5000], glowSoft: [0, 1], glowFalloff: [0.1, 8], glowFront: [0, 1],
     glowFrontW: [0.01, 1], ledRest: [0, 1], keyX: [-1, 1], keyY: [-1, 1], keyZ: [0.2, 1], keyStrength: [0, 2], skyAmbient: [0, 1.5], groundAmbient: [0, 1.5], specPower: [1, 500],
@@ -196,7 +196,7 @@ const LaunchJS = (() => {
     const fly = m.flyEnd <= 0 ? 1 : std(t / m.flyEnd);
     const tileCx = p.tileCx, tileCy = p.tileCy, unboxing = ts.unboxMs > 0;
     if (unboxing) {
-      const dir = Math.max(-1, Math.min(1, (tileCx - p.cardCx) / p.cardCx));
+      const dir = Math.max(-1, Math.min(1, (tileCx - p.cardCx) / Math.max(p.cardCx, 1)));
       const fadeP = t < m.flyEnd + ts.cardFadeAtMs ? 0 : std((t - m.flyEnd - ts.cardFadeAtMs) / Math.max(1, ts.cardFadeMs));
       const s = lerp(p.fromPlay ? 0.8 : 1, p.cardEndScale, fly);
       o.cardX = lerp(tileCx, p.cardCx, fly); o.cardY = lerp(tileCy, p.cardCy, fly);
@@ -618,7 +618,7 @@ const LaunchPreview = (() => {
     const sc = document.getElementById("launchScrub"); if (sc && document.activeElement !== sc) { sc.max = P.marks.total; sc.value = t; }
   }
   function phaseName(t) {
-    const m = P.marks, ts = P.times;
+    const m = P.marks;
     if (S.mode === "on") return t < m.flyEnd ? "Fly" : t < m.unboxEnd ? "Unbox" : t < m.dropEnd ? "Drop" : t < m.seatEnd ? "Seat" : t < m.fadeStart ? "Glow" : "Fade";
     return t < m.flyEnd ? "Swap" : t < m.dropEnd ? "Flight" : t < m.seatEnd ? "Seat" : t < m.fadeStart ? "Glow" : "Fade";
   }
@@ -641,7 +641,7 @@ const LaunchPreview = (() => {
   function tick() {
     S.raf = 0;
     if (!S.active || S.pending) return;
-    const now = nowMs(), t = currentT();
+    const t = currentT();
     if (S.running) {
       const rev = S.clock.reversing;
       fireCues(t, !rev);
@@ -802,7 +802,6 @@ const LaunchPreview = (() => {
   }
   function stopNow() { cancelAnimationFrame(S.raf); S.onDone = null; release(); }
   function run() { prepare(); show(); startClock(); draw(); S.raf = requestAnimationFrame(tick); }
-  function run() { prepare(); show(); startClock(); draw(); S.raf = requestAnimationFrame(tick); }
   function startClock() { S.clock = LaunchJS.clock(nowMs(), P.marks.total); S.running = true; S.cuesDone = 0; S.clicked = false; S.scrubT = 0; }
 
   return {
@@ -902,7 +901,7 @@ const LaunchPreview = (() => {
       </div>
       <div class="group-tools">
         <button type="button" class="btn primary" data-lt="play">Play</button>
-        <button type="button" class="btn" data-lt="pause" aria-pressed="false">Pause</button>
+        <button type="button" class="btn" data-lt="pause">Pause</button>
         <button type="button" class="btn" data-lt="fail">Make it fail</button>
         <button type="button" class="btn" data-lt="close">Close preview</button>
       </div>

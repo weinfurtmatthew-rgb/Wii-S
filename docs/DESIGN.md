@@ -418,6 +418,18 @@ Timing (ms)
 | releaseFadeMs, lateFailFadeMs | Overlay fade-out | 300 ms (200 ms after a late failure); the release fade is at least 300 ms | Proposed |
 | prerollMs, soundLeadMs, resultWaitMs | Pre-roll limit, sound lead, result wait | 350 ms, 30 ms, 1.5 s. A pressed before the tile's picture is ready waits for it up to the pre-roll (the tile stays as it is, the keys are locked), then the drawn stand-in is used. The result wait is for the launcher (round 2) and is not editable in the workbench, which has no launch result | Proposed |
 | ledUpMs, ledDownMs, ledRest | LED pulse | 60 ms up, 100 ms down to 80% | Proposed |
+| cardDriftZ | The fading card sinks away from you | 40 dp | Proposed |
+| slideOutMs | The cartridge slides out of the card over | 300 ms | Proposed |
+| cardFadeAtMs, cardFadeMs | The card starts to fade this long into the unbox, and fades over | 120 ms and 300 ms (Short: 0 and 110 ms) | Proposed |
+| dropInMs | The ease-in part of the drop | 300 ms (Short 340 ms) | Proposed |
+| slotInAtMs, slotInMs | The slot plate slides up from this time, over | 120 ms and 400 ms (Short 0 and 250 ms) | Proposed |
+| On dimMs | The dim rises over | 420 ms (Short 350 ms, above) | Proposed |
+| Play-start card scale | A launch from the bottom Play button starts the card at | 0.8 of its size, clear, growing to the middle | Proposed |
+| Glass, dark and rim colours | Fixed, not tokens (the same in every theme) | glass #BDDBF2, dark plastic #131219, rim #CCCFDB | Proposed |
+| Metal and rim shine | Fixed | power 24, strength 0.9 | Proposed |
+| Glass shine | Fixed | power 120, strength 1.0 | Proposed |
+| LED shading | The LED's brightness (fixed) | 0.25 + 1.1 x its pulse | Proposed |
+| Shadow height ramp | A shadow fades in as the object lifts (fixed) | smooth(z / 12 dp) | Proposed |
 
 Motion
 

@@ -171,7 +171,7 @@ object LaunchScene {
         val tileCx = p.tileCx; val tileCy = p.tileCy
         val unboxing = ts.unboxMs > 0
         if (unboxing) {
-            val dir = max(-1.0, min(1.0, (tileCx - p.cardCx) / (p.cardCx)))
+            val dir = max(-1.0, min(1.0, (tileCx - p.cardCx) / max(p.cardCx, 1.0)))
             val fadeP = if (t < m.flyEnd + ts.cardFadeAtMs) 0.0 else std((t - m.flyEnd - ts.cardFadeAtMs) / max(1, ts.cardFadeMs))
             val s = lerp(if (p.fromPlay) 0.8 else 1.0, p.cardEndScale, fly)
             out.cardX = lerp(tileCx, p.cardCx, fly)

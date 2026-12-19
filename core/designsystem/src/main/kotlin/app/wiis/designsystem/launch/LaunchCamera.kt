@@ -45,19 +45,6 @@ class LaunchLayout(val tokens: LaunchTokens, val singleScreen: Boolean) {
         out[1] = eyeY + (y - eyeY) * s - r.y0
     }
 
-    /** The off-axis frustum of [window] as left, right, bottom, top, near, far at the near plane. */
-    fun frustum(window: LaunchWindow, out: DoubleArray) {
-        val r = rect(window)
-        val n = tokens.near.toDouble()
-        val k = n / eyeZ
-        out[0] = (r.x0 - eyeX) * k
-        out[1] = (r.x1 - eyeX) * k
-        out[2] = -(r.y1 - eyeY) * k
-        out[3] = -(r.y0 - eyeY) * k
-        out[4] = n
-        out[5] = tokens.far.toDouble()
-    }
-
     /** View-projection for [window], column-major for OpenGL: world (y down) to clip space. Writes into [out]; allocates nothing. */
     fun viewProjection(window: LaunchWindow, out: FloatArray) {
         val r = rect(window)

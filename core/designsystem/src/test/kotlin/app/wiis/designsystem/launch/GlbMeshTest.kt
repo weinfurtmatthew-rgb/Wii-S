@@ -105,6 +105,7 @@ class GlbMeshTest {
 
     /** The generator is deterministic and the committed files are what it makes. */
     @Test fun `the committed meshes equal the generator's output`() {
+        org.junit.Assume.assumeTrue("node needed", runCatching { ProcessBuilder("node", "--version").start().waitFor() == 0 }.getOrDefault(false))
         val node = ProcessBuilder("node", "../../design/tools/launch-meshes.mjs", "--check", dir.path).redirectErrorStream(true).start()
         val out = node.inputStream.bufferedReader().readText()
         val code = node.waitFor()

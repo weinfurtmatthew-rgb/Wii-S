@@ -19,6 +19,16 @@ class LaunchSafetyTest {
     private fun at(t: Double, p: SceneParams) = SceneState().also { LaunchScene.evaluate(t, p, it) }
     private fun theme(launch: String) = ThemeSpec.parse("""{"launch":$launch}""").launch
 
+    /** A card centre at 0 (or a tile at 0 width) must not divide by zero, from a tile or from the Play button. */
+    @Test fun `a card centre of zero gives finite numbers from a tile and from Play`() {
+        for (cx in listOf("0", "0.0001")) for (tile in listOf(null, TileRect(0.0, 0.0, 0.0, 100.0), TileRect(100.0, 130.0, 196.0, 196.0))) {
+            val p = SceneParams(theme("""{"cardCenterX":$cx}"""), LaunchMode.On, LaunchFamily.Cart, false, false, tile)
+            val s = SceneState(); val a = DoubleArray(SceneState.FIELDS.size)
+            var t = 0.0
+            while (t <= p.marks.total) { LaunchScene.evaluate(t, p, s); s.toArray(a); assertTrue("cx=$cx tile=$tile t=$t", a.all { it.isFinite() }); t += 10.0 }
+        }
+    }
+
     @Test fun `ramps never go under their floors and the fade never starts before the click`() {
         val t = theme("""{"on":{"dimMs":10,"glowMs":10,"fadeMs":10,"fadeAtMs":0},"short":{"dimMs":10,"glowMs":10,"fadeMs":10,"fadeAtMs":0}}""")
         for (mode in LaunchMode.entries) {

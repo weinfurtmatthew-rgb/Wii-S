@@ -304,7 +304,7 @@ All paths are in the in-flight branch's checkout. "Reuse" notes name existing he
   - Picking writes `graph.setLaunchAnimation`.
 - **`app/.../settings/rows/Details.kt`**
   - `ClockDetail` (:~437) gets `ChoiceControl("launch.anim", "Launch animation")` directly under Motion.
-  - A one-line note: "Separate from Motion. Short skips the unboxing."
+  - A one-line note directly under the Launch animation control (not under "Show the date"): "Separate from Motion. Short skips the unboxing."
 - **`app/.../settings/SettingsValues.kt:78`**: the Clock row value gets " · Launch Short" or " · Launch Off" when not On.
 - **`app/.../AppGraph.kt`**
   - A `launchAnimation` state (prefs key `launch_anim`; "on", "short", "off"; null means not chosen), modelled on `bottomMethod` (:158).
@@ -492,7 +492,7 @@ The 2026-12-15 "Launching" row (DESIGN.md:354) says the card dims and shows "Lau
 1. Every value in section 5 that is New appears in DESIGN.md's Proposed table with the value and a reason. None is marked approved. The 2026-12-15 "Launching" row is amended.
 2. The workbench preview runs On and Short for all six families (seven meshes) with a sample art and without art, in light and dark, on both mock screens at 833×468 and 538×468.
 3. In the preview, at t = 0 the card sits exactly over the clicked tile, with no jump when the DOM tile hides.
-4. The hinge: a frame near t = 1070 (On) shows the cartridge partly on the top screen and partly on the bottom, in one continuous perspective.
+4. The hinge: a frame near t = 970 (On; as built, on both screens from 940 to 1000 ms, see section 10) shows the cartridge partly on the top screen and partly on the bottom, in one continuous perspective.
 5. The label shows the art cropped to each family's label shape. The disc's label is a ring with the hole. The UMD's art shows through its round window.
 6. Cartridges and discs carry no text, logos or maker marks.
 7. The slot is drawn per family, and the cartridge disappears behind its front lip as it seats.
@@ -622,3 +622,16 @@ Relevant paths (all absolute):
 3. Games only. Switch, Steam and unknown systems use the generic cartridge.
 4. B cancels before the click; every other button ignored.
 5. The setting is a choice under Motion in Wii-S > Clock, hints & motion (Wii-S card keeps 8 rows).
+
+## 10. As built in round 1
+Where the workbench preview differs from the plan above. Each value is a Proposed row in docs/DESIGN.md (Launch sequence, 2026-12-16).
+
+- Short timing: glow 690-950 (260 ms) and fade 800-1100 at 300 ms, retimed for the ramp floors ("Short fade, glow, dim", "Ramp floors").
+- Glow radius 1300 dp, a falloff and a bright front ("glowRadiusDp", "glowFalloff", "glowFront").
+- Cartridge show scale 1.45, a three-quarter turn of 34 degrees and a 12 degree pitch ("cartShowScale", "unboxTurnDeg", "viewPitchDeg"); the drop is at least 40 dp ("dropMinDp").
+- Drop-in, slide-out, card fade, slot-in, dim and drift timings ("dropInMs", "slideOutMs", "cardFadeAtMs", "slotInAtMs", "cardDriftZ").
+- Card: 1.30 times the tile as it looks on screen, perspective included, held on the top screen with a 16 dp margin ("cardScale", "cardMarginDp", "cardMinDp").
+- Hinge (check 4): the cartridge is on both screens from 940 to 1000 ms, frame at 970 (plan: about 1070).
+- Dim floor 350 ms, dim levels at most 70 percent, ramp floors, and one number rule with ranges for every launch number ("Ramp floors", "Number rule", "Number ranges", "Camera limits").
+- Workbench-only preview rules: the card picture, keys locked at keydown, a lost view in a reverse ("Card picture", "Keys during a launch", "Reverse and lost view"); `holdMs` and `releaseFadeMs` are wired, `resultWaitMs` and `msaa` are round 2 only.
+- Fixed look values (glass, dark and rim colours, shines, LED shading, shadow ramp) are listed as fixed Proposed rows rather than tokens.
