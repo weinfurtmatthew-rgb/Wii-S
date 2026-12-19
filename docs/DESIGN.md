@@ -5,7 +5,7 @@
 ## How it works
 
 - **Theme as data.** Every visual and audio detail is a token in one theme file (`theme.json`, schema 1). The launcher draws only from it; nothing visual is hard-coded in screens. The proposal lives in `core/designsystem/src/main/assets/theme/default.json`.
-- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 359 details editable, and each detail has an **Approve** button.
+- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 358 details editable, and each detail has an **Approve** button.
   - Changing an approved value un-approves it.
   - Notes to Claude can be left per group.
   - Choices save to the workbench's store, where I read them.
@@ -401,17 +401,22 @@ Timing (ms)
 |---|---|---|---|
 | On | Fly, unbox, drop, seat, glow, fade | fly 0-420, unbox 420-840, drop 840-1240, seat 1240-1400 (click 1340), glow 1400-1800, fade 1700-2000 | Proposed |
 | Short | Swap, flight, seat, glow, fade | swap 0-110, flight 110-590, seat 590-690 (click 650), glow 690-950, fade 800-1100 (about 1 s) | Proposed |
-| Short fade, glow, dim | Fade starts at 800 and lasts 300; the glow grows over 260; the dim rises over 300 | Retimed for the ramp floors below (the first draft had a 160 ms fade and a 180 ms glow); still about 1 s | Proposed |
-| Ramp floors | The dim and the fade last at least 300 ms, the glow at least 250 ms | Over a near-white screen a 250 ms dim or fade steps brightness by more than 15% in 50 ms (a flash). A theme or slider below the floor is raised to it | Proposed |
+| Short fade, glow, dim | Fade starts at 800 and lasts 300; the glow grows over 260; the dim rises over 350 | Retimed for the ramp floors below (the first draft had a 160 ms fade and a 180 ms glow); still about 1 s | Proposed |
+| Ramp floors | The dim lasts at least 350 ms, the fade at least 300 ms, the glow at least 250 ms | Over a near-white screen a shorter ramp steps brightness by more than 15% in 50 ms (a flash); the dim (up to 70% of the screen, and its curve is 1.5 times steeper than its average) needs 350. Short's dim moved from 300 to 350 ms for this. A theme or slider below a floor is raised to it. The dim levels dimLight and dimDark are held to 70% at most | Proposed |
 | Fade after the click | The fade starts at the click or later | A theme can never end the sequence before the game's click; an earlier time is raised to the click | Proposed |
 | B cancel limit | B works only before the cancel time and before the click | The cancel time can never go past the click; after the click B does nothing | Proposed |
-| Camera limits | Eye, near and far must be positive and near below far; reverse speed above 0 | A theme that gives other values gets 1,400, 100, 4,000 and 1.5x | Proposed |
+| Camera limits | Eye between 300 and 20,000 and positive, near positive and at most half the eye distance, far beyond near; reverse speed above 0 and at most 10 | A theme that gives other values gets 1,400, 100, 40 times near and 1.5x (a too-small or too-large number is brought to the nearest limit) | Proposed |
+| Number rule | One rule for every number in a theme's launch group, the same in the app and in the workbench | A value that is not a plain number (null, quoted text such as "12", true, a list) counts as missing and takes its default (Short's own in the Short group, so a partial Short group keeps Short's other values); milliseconds and counts are rounded to whole numbers; a decimal too small for a Float (under about 1e-38) is 0, one too big (over about 3e38) counts as missing; then each number is held to its range | Proposed |
+| Number ranges | Every launch number is held to a range, so no theme can make the scene non-finite, put anything within 40% of the eye distance of the eye (z at most 60% of it), or make a shape larger than 1,000 dp | Sizes 1 to 1,000 dp; cardScale and cartShowScale 0.2 to 4; keyZ 0.2 to 1; keyX and keyY -1 to 1; glowRadiusDp 50 to 5,000; dropSplit 0.05 to 0.95; discTiltDeg 0 to 85; fractions (dims, glows, shadows, ambient) 0 to 1 or 1.5; the card centre on the top screen. A value outside is brought to the nearest limit | Proposed |
+| Card picture | The card is a picture of the real tile, taken when the tile is focused | Only the focused tile's picture is kept, and none are taken when Launch animation is Off. The picture's cache key is a content hash of the tile's markup and of the theme (except the launch group and sounds), so any change to the tile's look takes a new one. The picture and the textures are freed within 1 s of the overlay leaving. Web fonts come only from Google's stylesheet and fonts.gstatic.com, 1.5 s for all of a face; a face that fails is asked for again a second later and the card uses the system font until then | Proposed |
+| Keys during a launch | The keys are locked when they go down, not when they come up | A key pressed during the sequence does nothing when it is let go, even after the overlay is gone. B before the click turns the sequence back | Proposed |
+| Reverse and lost view | If the 3D view is lost while the sequence turns back (B or a failed launch) | It ends as that cancel or failure, never as a launch | Proposed |
 | Glow cap | The glow's peak is at most 55% whatever a theme says | | Proposed |
 | reverseSpeed | Cancel plays back at | 1.5x | Proposed |
 | B cancel until | Before the click | 1,300 (On), 600 (Short); other buttons are ignored | Proposed |
-| holdMs | Black holds until Home stops, or | 4 s from A | Proposed |
-| releaseFadeMs, lateFailFadeMs | Overlay fade-out | 300 ms (200 ms after a late failure) | Proposed |
-| prerollMs, soundLeadMs, resultWaitMs | Pre-roll limit, sound lead, result wait | 350 ms, 30 ms, 1.5 s | Proposed |
+| holdMs | Black holds until Home stops, or | 4 s from A (the workbench has no Home, so its overlay lifts 4 s after A) | Proposed |
+| releaseFadeMs, lateFailFadeMs | Overlay fade-out | 300 ms (200 ms after a late failure); the release fade is at least 300 ms | Proposed |
+| prerollMs, soundLeadMs, resultWaitMs | Pre-roll limit, sound lead, result wait | 350 ms, 30 ms, 1.5 s. A pressed before the tile's picture is ready waits for it up to the pre-roll (the tile stays as it is, the keys are locked), then the drawn stand-in is used. The result wait is for the launcher (round 2) and is not editable in the workbench, which has no launch result | Proposed |
 | ledUpMs, ledDownMs, ledRest | LED pulse | 60 ms up, 100 ms down to 80% | Proposed |
 
 Motion
@@ -419,8 +424,9 @@ Motion
 | Id | Value | Proposal | Status |
 |---|---|---|---|
 | cardLiftZ | Card lift | +180 dp | Proposed |
-| cardScale | Card size in the middle | 1.30x | Proposed |
-| cardMinDp | The card is at least this big on its shorter side | 240 dp (new: a small tile would not cover the cartridge behind it) | Proposed |
+| cardScale | Card size in the middle | 1.30x of the tile as it looks on screen, perspective included (the lift toward you already adds about 15%, so the card itself is 1.13x) | Proposed |
+| cardMarginDp | The flying card keeps this much of the top screen clear on every side | 16 dp (new). The card's size is capped so all of it stays on the glass, also for the hero tile; a tile that would not fit is held to the room there is | Proposed |
+| cardMinDp | The card is at least this big on its shorter side | 240 dp as it looks on screen (new: a small tile would not cover the cartridge behind it) | Proposed |
 | cardCenterX, cardCenterY | Card centre | (416.5, 190) | Proposed |
 | cardTiltDeg | Card tilt, settles to 0 | 8 degrees | Proposed |
 | cartShowZ, cartShowScale | Cartridge in the unbox | z +240 dp, 1.45x (was 1.25x, so it reads bigger in the middle of the top screen) | Proposed |
@@ -462,11 +468,11 @@ Light and material
 | shadow | Soft blob on the screen plane | opacity 35% (light), 50% (dark); blur 8 + 0.12 per dp of height | Proposed |
 | shadowReach | How far the shadow falls from the height | 0.25 of the key light's slope (new; was 0.5, which left it detached) | Proposed |
 | shadow follows | The shadow sits under the object as drawn | Centred on its projection and sized as drawn, so it stays under the cartridge across the hinge | Proposed |
-| hinge frame | The frame that shows the cartridge on both screens | On, t = 950 ms; it is on both from 920 to 990 ms. The first plan said about 1,070, from a smaller cartridge that dropped later | Proposed |
+| hinge frame | The frame that shows the cartridge on both screens | On, t = 970 ms; it is on both from 940 to 1,000 ms. The first plan said about 1,070, from a smaller cartridge that dropped later | Proposed |
 | Card picture | The flying card at t = 0 is a snapshot of the clicked tile | Its plate, corner tab, badge, title and focus ring, so nothing changes when the tile hides; the plane grows by the ring's width | Proposed |
 | Disc, no art | The placeholder title | Laid along the label ring, over the top, not across the hub | Proposed |
 | lip | Slot-lip occlusion | 14 dp gradient to 55% dark | Proposed |
-| msaa | Anti-aliasing | 4x | Proposed |
+| msaa | Anti-aliasing | 4x (for the launcher, round 2; not editable in the workbench, whose preview asks the browser for it) | Proposed |
 | slot colours | Plate, lip, interior | #2B2A36, #4A4960, #0A0A0F; the LED strip is the console colour | Proposed |
 
 Shapes (rest size w x h x thickness, dp). The system map is data and can be changed in the workbench; Switch, Steam and unknown systems use the generic shape.

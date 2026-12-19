@@ -91,7 +91,11 @@ class GlbMesh(val primitives: List<GlbPrimitive>, val labelAspect: Double, val e
                 val start = offset + 8
                 require(start + length <= bytes.size) { "Bad chunk" }
                 when (type) {
-                    0x4E4F534A -> json = Json.parseToJsonElement(String(bytes, start.toInt(), length.toInt(), Charsets.UTF_8)).jsonObject
+                    0x4E4F534A -> {
+                        val text = String(bytes, start.toInt(), length.toInt(), Charsets.UTF_8)
+                        requireShallow(text)
+                        json = Json.parseToJsonElement(text).jsonObject
+                    }
                     0x004E4942 -> bin = ByteBuffer.wrap(bytes, start.toInt(), length.toInt()).slice().order(ByteOrder.LITTLE_ENDIAN)
                 }
                 offset = start + length
@@ -134,7 +138,7 @@ class GlbMesh(val primitives: List<GlbPrimitive>, val labelAspect: Double, val e
                 require(long(a, "componentType", null) == 5126L) { "Floats only" }
                 val (base, count) = place(accessor, components * 4, if (components == 3) "VEC3" else "VEC2")
                 val out = FloatArray(count * components)
-                for (n in out.indices) out[n] = data.getFloat((base + n * 4L).toInt())
+                for (n in out.indices) out[n] = data.getFloat((base + n * 4L).toInt()).also { require(it.isFinite()) { "Vertex data is not a number" } }
                 return out
             }
             fun ints(accessor: Int, vertexCount: Int): IntArray {
@@ -164,7 +168,23 @@ class GlbMesh(val primitives: List<GlbPrimitive>, val labelAspect: Double, val e
             require(prims.isNotEmpty()) { "No primitives" }
             val extras = mesh["extras"] as? JsonObject
             val aspect = extras?.get("labelAspect")?.jsonPrimitive?.doubleOrNull ?: 1.0
+            require(aspect.isFinite() && aspect in 1e-3..1e3) { "labelAspect out of range" }
             return GlbMesh(prims, aspect, extras)
+        }
+
+        /** A glTF header nests a handful of levels; a file deeper than this would overflow the parser's stack. */
+        private const val MAX_JSON_DEPTH = 64
+
+        private fun requireShallow(text: String) {
+            var depth = 0; var inString = false; var escaped = false
+            for (c in text) {
+                if (inString) { if (escaped) escaped = false else if (c == '\\') escaped = true else if (c == '"') inString = false; continue }
+                when (c) {
+                    '"' -> inString = true
+                    '[', '{' -> require(++depth <= MAX_JSON_DEPTH) { "JSON nested too deep" }
+                    ']', '}' -> depth--
+                }
+            }
         }
 
         private fun JsonPrimitive.int(): Int = intOrNull ?: error("Expected an integer")

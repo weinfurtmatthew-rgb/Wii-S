@@ -63,8 +63,14 @@ class SceneParams(
 
     val cardCx = tokens.cardCenterX.toDouble()
     val cardCy = tokens.cardCenterY.toDouble()
-    /** How much the card grows by the middle: the theme's scale, or more for a small tile. */
-    val cardEndScale: Double = max(tokens.cardScale.toDouble(), tokens.cardMinDp / min(tileW, tileH))
+    /**
+     * How much the card grows by the middle in the world: its apparent size is the theme's scale (or more for a small tile, so it
+     * still covers the cartridge), perspective included, but never more than fits the top screen with [LaunchTokens.cardMarginDp]
+     * to spare. The lift brings it nearer the eye, so the world scale is the apparent one divided by that perspective.
+     */
+    val cardEndScale: Double
+    /** How much nearer the lifted card looks: eye / (eye - lift). */
+    val cardLiftPersp: Double = layout.eyeZ / (layout.eyeZ - tokens.cardLiftZ)
     /** Where the cartridge waits behind the card: far enough back that its turned corner stays behind it. */
     val cartBackZ: Double = tokens.cardLiftZ - (cartW / 2 * sin(tokens.unboxTurnDeg * DEG) + cartT / 2) * tokens.cartShowScale - 4.0
 
@@ -76,6 +82,13 @@ class SceneParams(
     val dropFromScale: Double
 
     init {
+        val appCx = layout.eyeX + (cardCx - layout.eyeX) * cardLiftPersp
+        val appCy = layout.eyeY + (cardCy - layout.eyeY) * cardLiftPersp
+        val margin = tokens.cardMarginDp.toDouble()
+        val roomW = 2 * (min(appCx, LaunchLayout.TOP_W - appCx) - margin).coerceAtLeast(MIN_ROOM / 2)
+        val roomH = 2 * (min(appCy, LaunchLayout.TOP_H - appCy) - margin).coerceAtLeast(MIN_ROOM / 2)
+        val apparent = min(max(tokens.cardScale.toDouble(), tokens.cardMinDp / min(tileW, tileH)), min(roomW / tileW, roomH / tileH))
+        cardEndScale = apparent / cardLiftPersp
         val cardHEnd = tileH * cardEndScale
         val showScale = tokens.cartShowScale.toDouble()
         // The cartridge always falls into the slot: where it starts is at least dropMinDp above where it arrives.
@@ -95,6 +108,8 @@ class SceneParams(
 
     companion object {
         const val DEG = PI / 180
+        /** The smallest space the card is ever held to, so a theme's margin cannot squeeze it away. */
+        private const val MIN_ROOM = 40.0
     }
 }
 

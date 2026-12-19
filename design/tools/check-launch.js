@@ -126,8 +126,9 @@ const ok = (cond, msg) => { if (cond) console.log("ok   " + msg); else { failure
   ok(await page.evaluate(() => !LaunchPreview.state().reversing), "check 13: B after the click does nothing");
   await setTime(1000 + 2000 + 100);
   await setTime(1000 + 2000 + 1000);
-  await page.waitForTimeout(1300);
-  ok(await page.evaluate(() => !LaunchPreview.active()), "the overlay lifts after the black hold");
+  // The black holds until launch.holdMs after A (4 s), so about 2 s more after the 2 s sequence, then the overlay fades out.
+  const lifted = await page.waitForFunction(() => !LaunchPreview.active(), null, { timeout: 4500 }).then(() => true, () => false);
+  ok(lifted, "the overlay lifts after the black hold (holdMs from A)");
   // Off takes the old path.
   await page.evaluate(() => { LaunchPreview.stop(); mock.nowPlaying = null; PREF.launch = "off"; press("A"); });
   ok(await page.evaluate(() => !LaunchPreview.active() && !!mock.nowPlaying), "check 10: Off launches at once, as before");

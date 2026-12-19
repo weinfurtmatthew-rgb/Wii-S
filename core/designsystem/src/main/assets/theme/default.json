@@ -471,7 +471,7 @@
       "glowMs": 260,
       "fadeAtMs": 800,
       "fadeMs": 300,
-      "dimMs": 300,
+      "dimMs": 350,
       "slotInAtMs": 0,
       "slotInMs": 250,
       "cancelUntilMs": 600
@@ -600,6 +600,7 @@
     "glowFront": 0.35,
     "glowFrontW": 0.1,
     "viewPitchDeg": 12.0,
-    "dropMinDp": 40.0
+    "dropMinDp": 40.0,
+    "cardMarginDp": 16
   }
 }

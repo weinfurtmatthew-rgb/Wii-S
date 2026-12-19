@@ -109,7 +109,7 @@ class LaunchSafetyTest {
             p.layout.project(s.cartX, s.cartY + half, s.cartZ, LaunchWindow.Top, out); val bottom = out[1]
             if (top < 468.0 && bottom > 540.0) both += t
         }
-        assertTrue("window $both", both.isNotEmpty() && abs(both.first() - 920) <= 10 && abs(both.last() - 990) <= 10 && both.any { abs(it - 950) <= 10 })
+        assertTrue("window $both", both.isNotEmpty() && abs(both.first() - 940) <= 10 && abs(both.last() - 1000) <= 10 && both.any { abs(it - 970) <= 10 })
     }
 
     @Test fun `the glow is brightest at the slot and the cartridge's light never exceeds the limit with a bright theme`() {

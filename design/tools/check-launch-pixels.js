@@ -111,8 +111,8 @@ const ok = (c, m) => { if (c) console.log("ok   " + m); else { failures++; conso
     return both;
   });
   // The plan's 1070 came from a smaller cartridge that dropped later; with the shown size and timing the straddle is this window,
-  // documented in docs/DESIGN.md ("Launch sequence", hinge frame): On, from 920 to 990 ms, frame at 950 ms.
-  const DOC = { at: 950, from: 920, to: 990 };
+  // documented in docs/DESIGN.md ("Launch sequence", hinge frame): On, from 940 to 1000 ms, frame at 970 ms.
+  const DOC = { at: 970, from: 940, to: 1000 };
   ok(hinge.length > 0 && Math.abs(hinge[0] - DOC.from) <= 10 && Math.abs(hinge[hinge.length - 1] - DOC.to) <= 10 && hinge.some((t) => Math.abs(t - DOC.at) <= 10), `check 4 (documented time): the cartridge is on both screens from t = ${hinge[0]} to ${hinge[hinge.length - 1]} ms; documented ${DOC.from} to ${DOC.to}, frame at ${DOC.at}`);
 
   // ---- check 6: no text, logo or maker mark is in any mesh file (no image, no texture, no name that is a word)

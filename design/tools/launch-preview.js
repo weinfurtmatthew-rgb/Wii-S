@@ -43,20 +43,52 @@ const LaunchJS = (() => {
 
   // ---- limits (LaunchTokens.sanitized and LaunchTimes.sanitized): a theme can never end the sequence before the click,
   // make a ramp fast enough to flash, or brighten the glow past 55 percent.
-  const MAX_GLOW = 0.55, MIN_RAMP = 250, MIN_FLASH_RAMP = 300;
-  const num = (v, d) => (typeof v === "number" && Number.isFinite(v) ? v : d);
-  const ms = (v) => Math.min(60000, Math.max(0, Math.round(num(v, 0))));
-  function sanitizeTimes(t) {
-    const seat = ms(t.seatMs), click = Math.min(ms(t.clickMs), seat), clickAt = ms(t.flyMs) + ms(t.unboxMs) + ms(t.dropMs) + click;
-    return { ...t, flyMs: ms(t.flyMs), unboxMs: ms(t.unboxMs), slideOutMs: ms(t.slideOutMs), cardFadeAtMs: ms(t.cardFadeAtMs), cardFadeMs: ms(t.cardFadeMs),
-      dropMs: ms(t.dropMs), dropInMs: ms(t.dropInMs), seatMs: seat, clickMs: click, glowMs: Math.max(MIN_RAMP, ms(t.glowMs)), fadeMs: Math.max(MIN_FLASH_RAMP, ms(t.fadeMs)),
-      dimMs: Math.max(MIN_FLASH_RAMP, ms(t.dimMs)), fadeAtMs: Math.max(clickAt, ms(t.fadeAtMs)), slotInAtMs: ms(t.slotInAtMs), slotInMs: ms(t.slotInMs),
-      cancelUntilMs: Math.min(clickAt, ms(t.cancelUntilMs)) };
+  // One rule for every number (ThemeSpec.parse applies the same): a value that is not a plain number (null, quoted text, true,
+  // a list) is as good as missing and takes its default (Short's own for the Short timeline); a decimal too small for a Float
+  // is zero and one too big counts as missing; milliseconds are rounded; then each number is held to its range.
+  const MAX_GLOW = 0.55, MIN_RAMP = 250, MIN_FLASH_RAMP = 300, MIN_DIM_RAMP = 350, MAX_DIM = 0.7, MIN_EYE = 300, MAX_EYE = 20000, Z_SHARE = 0.6, MIN_SIZE = 1, MAX_SIZE = 1000, MIN_ROOM = 40;
+  const flt = (v, def, lo, hi) => { const x = typeof v === "number" ? Math.fround(v) : NaN; return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : def; };
+  const whole = (v, def, lo, hi) => { const x = typeof v === "number" && Number.isFinite(v) ? Math.floor(v + 0.5) : NaN; return Number.isNaN(x) ? def : Math.min(hi, Math.max(lo, x)); };
+  const TIME_KEYS = ["flyMs", "unboxMs", "slideOutMs", "cardFadeAtMs", "cardFadeMs", "dropMs", "dropInMs", "seatMs", "clickMs", "glowMs", "fadeAtMs", "fadeMs", "dimMs", "slotInAtMs", "slotInMs", "cancelUntilMs"];
+  function sanitizeTimes(t, mode) {
+    const D = PROPOSAL.launch[mode === "short" ? "short" : "on"], src = t || {}, o = { ...src };
+    for (const key of TIME_KEYS) o[key] = whole(src[key], D[key], 0, 60000);
+    const seat = o.seatMs, click = Math.min(o.clickMs, seat), clickAt = o.flyMs + o.unboxMs + o.dropMs + click;
+    return { ...o, seatMs: seat, clickMs: click, glowMs: Math.max(MIN_RAMP, o.glowMs), fadeMs: Math.max(MIN_FLASH_RAMP, o.fadeMs),
+      dimMs: Math.max(MIN_DIM_RAMP, o.dimMs), fadeAtMs: Math.max(clickAt, o.fadeAtMs), cancelUntilMs: Math.min(clickAt, o.cancelUntilMs) };
   }
+  // [min, max] per float token and per whole-number token; the z tokens are held to a share of the eye distance below.
+  const FLOAT_RANGES = { hingeGapDp: [0, 400], slotMouthDp: [0, 400], singleSlotDp: [0, 400], slotRiseDp: [0, 200], cardScale: [0.2, 4], cardMinDp: [0, 1000], cardMarginDp: [0, 100],
+    cardCenterX: [0, 833], cardCenterY: [0, 468], cardTiltDeg: [-45, 45], cartShowScale: [0.2, 4], unboxTurnDeg: [-80, 80], viewPitchDeg: [-60, 60], dropMinDp: [0, 400],
+    slideOutGapDp: [0, 200], dropTipDeg: [-45, 45], discTiltDeg: [0, 85], insertDepth: [0, 1], clickPushDp: [0, 20], clickReboundDp: [0, 20], dropSplit: [0.05, 0.95],
+    shortStartScale: [0.2, 2], dimLight: [0, MAX_DIM], dimDark: [0, MAX_DIM], glowMix: [0, 1], glowRadiusDp: [50, 5000], glowSoft: [0, 1], glowFalloff: [0.1, 8], glowFront: [0, 1],
+    glowFrontW: [0.01, 1], ledRest: [0, 1], keyX: [-1, 1], keyY: [-1, 1], keyZ: [0.2, 1], keyStrength: [0, 2], skyAmbient: [0, 1.5], groundAmbient: [0, 1.5], specPower: [1, 500],
+    specStrength: [0, 2], labelPower: [1, 500], labelStrength: [0, 2], rimStrength: [0, 2], rimPower: [0.1, 20], shellLighten: [0, 1], gripDarken: [0, 1], bezelDarken: [0, 1],
+    shadowLight: [0, 1], shadowDark: [0, 1], shadowBlurDp: [0, 100], shadowBlurPerZ: [0, 2], shadowReach: [0, 2], lipShadeDp: [0, 100], lipShade: [0, 1] };
+  const Z_KEYS = ["cardLiftZ", "cardDriftZ", "cartShowZ", "shortLiftDp"];
+  const WHOLE_RANGES = { prerollMs: [0, 2000], soundLeadMs: [0, 1000], resultWaitMs: [0, 10000], holdMs: [0, 60000], releaseFadeMs: [MIN_FLASH_RAMP, 5000], lateFailFadeMs: [0, 5000],
+    ledUpMs: [0, 2000], ledDownMs: [0, 2000], msaa: [0, 8] };
   function sanitize(k) {
-    const eye = num(k.eyeDp, 0) > 0 ? k.eyeDp : 1400, near = num(k.near, 0) > 0 ? k.near : 100, far = num(k.far, 0) > near ? k.far : near * 40;
-    return { ...k, eyeDp: eye, near, far, reverseSpeed: num(k.reverseSpeed, 0) > 0 ? k.reverseSpeed : 1.5,
-      glowPeak: Math.min(MAX_GLOW, Math.max(0, num(k.glowPeak, MAX_GLOW))), on: sanitizeTimes(k.on), short: sanitizeTimes(k.short) };
+    const D = PROPOSAL.launch, o = { ...k };
+    const eyeIn = typeof k.eyeDp === "number" ? Math.fround(k.eyeDp) : NaN;
+    const eye = Number.isFinite(eyeIn) && eyeIn > 0 ? Math.min(MAX_EYE, Math.max(MIN_EYE, eyeIn)) : D.eyeDp;
+    const nIn = typeof k.near === "number" ? Math.fround(k.near) : NaN;
+    const near = Math.min(Number.isFinite(nIn) && nIn > 0 ? nIn : D.near, eye / 2);
+    const fIn = typeof k.far === "number" ? Math.fround(k.far) : NaN;
+    o.eyeDp = eye; o.near = near; o.far = Number.isFinite(fIn) && fIn > near ? fIn : near * 40;
+    const rs = typeof k.reverseSpeed === "number" ? Math.fround(k.reverseSpeed) : NaN;
+    o.reverseSpeed = Number.isFinite(rs) && rs > 0 ? Math.min(10, rs) : D.reverseSpeed;
+    for (const key of Object.keys(FLOAT_RANGES)) o[key] = flt(k[key], D[key], FLOAT_RANGES[key][0], FLOAT_RANGES[key][1]);
+    for (const key of Object.keys(WHOLE_RANGES)) o[key] = whole(k[key], D[key], WHOLE_RANGES[key][0], WHOLE_RANGES[key][1]);
+    const zMax = eye * Z_SHARE;
+    for (const key of Z_KEYS) o[key] = flt(k[key], D[key], -zMax, zMax);
+    o.glowPeak = flt(k.glowPeak, MAX_GLOW, 0, MAX_GLOW);
+    o.on = sanitizeTimes(k.on, "on"); o.short = sanitizeTimes(k.short, "short");
+    if (k.sizes && typeof k.sizes === "object") {
+      o.sizes = {};
+      for (const key of Object.keys(k.sizes)) { const v = k.sizes[key]; if (Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every((x) => typeof x === "number" && Number.isFinite(Math.fround(x)) && Math.fround(x) > 0)) o.sizes[key] = v.slice(0, 3).map((x) => Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.fround(x)))); }
+    }
+    return o;
   }
 
   function layout(k, single) {
@@ -100,16 +132,16 @@ const LaunchJS = (() => {
     return { m, nm };
   }
 
-  function marks(raw) {
-    const ts = sanitizeTimes(raw);
+  function marks(raw, mode) {
+    const ts = sanitizeTimes(raw, mode);
     const flyEnd = ts.flyMs, unboxEnd = flyEnd + ts.unboxMs, dropEnd = unboxEnd + ts.dropMs, seatEnd = dropEnd + ts.seatMs;
     return { times: ts, flyEnd, unboxEnd, dropEnd, seatEnd, click: dropEnd + ts.clickMs, glowEnd: seatEnd + ts.glowMs, fadeStart: ts.fadeAtMs, total: ts.fadeAtMs + ts.fadeMs };
   }
   const timesOf = (k, mode) => (mode === "on" ? k.on : k.short);
   /** B cancels while the time is before the cancel limit and before the click (LaunchTimeline.canCancel). */
-  function canCancel(k, mode, t) { const m = marks(timesOf(k, mode)); return t < Math.min(m.times.cancelUntilMs, m.click); }
+  function canCancel(k, mode, t) { const m = marks(timesOf(k, mode), mode); return t < Math.min(m.times.cancelUntilMs, m.click); }
   function cues(k, mode) {
-    const m = marks(timesOf(k, mode)), out = [];
+    const m = marks(timesOf(k, mode), mode), out = [];
     if (m.times.unboxMs > 0) out.push({ event: "whoosh", atMs: 0 });
     out.push({ event: "whoosh", atMs: m.unboxEnd }, { event: "seat", atMs: m.click }, { event: "hum", atMs: m.seatEnd });
     return out;
@@ -118,7 +150,7 @@ const LaunchJS = (() => {
   /** What the scene needs, worked out once. tile is {x, y, w, h} in world dp, or null for a launch from the bottom screen's Play button. */
   function params(rawK, mode, shape, dark, single, tile, defaultW = 196, defaultH = 196) {
     const k = sanitize(rawK);
-    const l = layout(k, single), mk = marks(timesOf(k, mode)), ts = mk.times;
+    const l = layout(k, single), mk = marks(timesOf(k, mode), mode), ts = mk.times;
     const size = shapeSize(k, shape), isDisc = shape === "disc";
     const p = { k, mode, shape, dark, single, tile, l, marks: mk, times: ts, isDisc, fromPlay: !tile };
     p.tileW = tile ? tile.w : defaultW; p.tileH = tile ? tile.h : defaultH;
@@ -130,7 +162,13 @@ const LaunchJS = (() => {
     p.arriveY = p.mouthY - p.extentY / 2;
     p.seatDepth = k.insertDepth * p.extentY;
     p.cardCx = k.cardCenterX; p.cardCy = k.cardCenterY;
-    p.cardEndScale = Math.max(k.cardScale, k.cardMinDp / Math.min(p.tileW, p.tileH));
+    p.cardLiftPersp = l.eyeZ / (l.eyeZ - k.cardLiftZ);
+    {
+      const appCx = l.eyeX + (p.cardCx - l.eyeX) * p.cardLiftPersp, appCy = l.eyeY + (p.cardCy - l.eyeY) * p.cardLiftPersp;
+      const roomW = 2 * Math.max(MIN_ROOM / 2, Math.min(appCx, TOP_W - appCx) - k.cardMarginDp), roomH = 2 * Math.max(MIN_ROOM / 2, Math.min(appCy, TOP_H - appCy) - k.cardMarginDp);
+      const apparent = Math.min(Math.max(k.cardScale, k.cardMinDp / Math.min(p.tileW, p.tileH)), Math.min(roomW / p.tileW, roomH / p.tileH));
+      p.cardEndScale = apparent / p.cardLiftPersp;
+    }
     p.cartBackZ = k.cardLiftZ - (p.cartW / 2 * Math.sin(k.unboxTurnDeg * DEG) + p.cartT / 2) * k.cartShowScale - 4;
     const cardHEnd = p.tileH * p.cardEndScale, showScale = k.cartShowScale;
     // The cartridge always falls into the slot: it starts at least dropMinDp above where it arrives.
@@ -471,12 +509,12 @@ function launchCover(title, sysId, ratio, withArt, w, h, ring) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const x = c.getContext("2d"), color = theme.systemColors[sysId] || theme.colors.accent;
   const rgbs = (hex, t, to) => { const a = rgb(hex), b = rgb(to); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`; };
-  const seed = hash(title);
+  const seed = hash(title) >>> 0;
   if (withArt) {
     const g = x.createLinearGradient(0, 0, w * 0.45, h);
     g.addColorStop(0, rgbs(color, 0.25, "#ffffff")); g.addColorStop(1, rgbs(color, 0.35, "#000000"));
     x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const cx = (0.2 + ((seed % 60) / 100)) * w, cy = (0.2 + (((seed >> 8) % 50) / 100)) * h, r = (0.25 + (((seed >> 16) % 30) / 100)) * Math.min(w, h) * 0.6;
+    const cx = (0.2 + ((seed % 60) / 100)) * w, cy = (0.2 + (((seed >>> 8) % 50) / 100)) * h, r = (0.25 + (((seed >>> 16) % 30) / 100)) * Math.min(w, h) * 0.6;
     x.fillStyle = rgbs(color, 0.5, "#FFD24A"); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
     x.fillStyle = "rgba(255,255,255,.18)"; x.beginPath(); x.moveTo(0, h * 0.62); x.lineTo(w, h * 0.38); x.lineTo(w, h * 0.5); x.lineTo(0, h * 0.74); x.fill();
     x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(0, h * 0.8, w, h * 0.2);
@@ -505,8 +543,8 @@ function launchCover(title, sysId, ratio, withArt, w, h, ring) {
 const LaunchPreview = (() => {
   const S = { mode: "on", shape: "cart", art: true, single: false, fromPlay: false, tile: null, key: null, game: null, systemId: "nds", title: "Star Courier", artRatio: 1,
     running: false, clock: null, scrubT: 0, active: false, live: false, cuesDone: 0, reverseKind: null, onClick: null, onDone: null, clicked: false, ended: null, raf: 0, el: null,
-    timers: [], snap: null, cardRadius: 18 };
-  let top = null, bottom = null, sheet = null, failure = null, size = { w: 0, h: 0 }, testNow = null;
+    timers: [], snap: null, cardRadius: 18, pending: false, gen: 0, startedAt: 0, lateKind: null };
+  let top = null, bottom = null, sheet = null, failure = null, size = { w: 0, h: 0 }, testNow = null, ro = null;
   // Every timer the preview starts is kept here, so stop() and begin() can clear them all.
   const later = (fn, ms) => { const id = setTimeout(() => { S.timers = S.timers.filter((x) => x !== id); fn(); }, ms); S.timers.push(id); return id; };
   const clearTimers = () => { S.timers.forEach(clearTimeout); S.timers = []; };
@@ -515,12 +553,14 @@ const LaunchPreview = (() => {
 
   /** The WebGL context was lost: a sequence in flight ends and the launch goes the old, instant way; the tile is shown again. */
   function contextLost() {
-    if (S.active && S.live) release("lost"); else if (S.active) stopNow();
+    // A reverse in progress (B, or a failed launch) ends as that, never as a launch; only a plain run ends as "lost".
+    if (S.active && S.live) release(S.reverseKind || S.lateKind || "lost"); else if (S.active) stopNow();
   }
   /** After a restore the canvases are rebuilt on the next use. */
   function teardown() {
     if (S.active) return;
     for (const g of [top, bottom]) if (g && g.canvas.parentNode) g.canvas.parentNode.removeChild(g.canvas);
+    if (ro) { ro.disconnect(); ro = null; }
     top = bottom = sheet = null;
   }
   function ensure() {
@@ -532,7 +572,8 @@ const LaunchPreview = (() => {
         document.getElementById(wrapId).appendChild(c); const g = new LaunchGL(c); g.onLost = contextLost; g.onRestored = teardown; return g;
       };
       top = mk("launchTop", "topWrap"); bottom = mk("launchBottom", "bottomWrap");
-      new ResizeObserver(fit).observe(document.getElementById("topWrap")); fit();
+      if (ro) ro.disconnect();
+      ro = new ResizeObserver(fit); ro.observe(document.getElementById("topWrap")); fit();
     } catch (e) { failure = String(e && e.message || e); console.warn("Launch preview unavailable: " + failure); return false; }
     return true;
   }
@@ -567,7 +608,7 @@ const LaunchPreview = (() => {
     S.artAspect = label.width / label.height;
   }
   function draw() {
-    if (!top || !P) return;
+    if (!top || !P || S.pending) return;
     const t = currentT();
     LaunchJS.evaluate(t, P, ST);
     const ctx = { systemColor: theme.systemColors[S.systemId] || theme.colors.accent, cardRadius: S.cardRadiusDp == null ? S.cardRadius : S.cardRadiusDp, cardPad: S.cardPad || 0, artAspect: S.artAspect || 1 };
@@ -599,7 +640,7 @@ const LaunchPreview = (() => {
   }
   function tick() {
     S.raf = 0;
-    if (!S.active) return;
+    if (!S.active || S.pending) return;
     const now = nowMs(), t = currentT();
     if (S.running) {
       const rev = S.clock.reversing;
@@ -614,18 +655,24 @@ const LaunchPreview = (() => {
     S.running = false;
     if (reversed) { release(S.reverseKind); return; }
     // Black hold, then the overlay lifts. A redraw in the hold paints the last frame (black), never frame 0.
+    // A launch from A holds black until holdMs after A (the real Home stopping ends it sooner); the controls' own run holds a moment.
     S.ended = nowMs(); S.scrubT = P.marks.total; S.clock = null;
-    later(() => { if (S.active && !S.running) fadeOut(); }, 700);
+    const hold = S.live ? Math.max(0, theme.launch.holdMs - (S.ended - S.startedAt)) : 700;
+    later(() => { if (S.active && !S.running) fadeOut(); }, hold);
   }
   function fadeOut() {
     const c1 = top.canvas, c2 = bottom.canvas;
-    for (const c of [c1, c2]) { c.style.transition = "opacity .3s"; c.style.opacity = "0"; }
-    const kind = S.lateKind; S.lateKind = null; later(() => release(kind), 320);
+    const ms = theme.launch.releaseFadeMs;
+    for (const c of [c1, c2]) { c.style.transition = `opacity ${ms}ms`; c.style.opacity = "0"; }
+    const kind = S.lateKind; S.lateKind = null; later(() => release(kind), ms + 20);
   }
   function release(kind) {
     clearTimers();
     const done = S.onDone; S.onDone = null; S.onClick = null; S.reverseKind = null;
-    S.active = false; S.live = false; S.running = false; S.clock = null; S.snap = null; showTile();
+    S.active = false; S.live = false; S.running = false; S.clock = null; S.snap = null; S.pending = false; S.lateKind = null; S.gen++; showTile();
+    // Nothing is held after the overlay (plan check 45: freed within 1 s): the textures at once, the tile's picture after 0.8 s (a second A on the same tile right away still has it).
+    inflight.clear(); clearTimeout(freeT); freeT = setTimeout(() => snaps.clear(), 800);
+    for (const g of [top, bottom]) if (g && !g.lost) { g.setTexture("card", null); g.setTexture("label", null); }
     for (const g of [top, bottom]) if (g) { g.canvas.style.display = "none"; g.canvas.style.opacity = ""; g.canvas.style.transition = ""; g.canvas.classList.remove("on"); }
     if (done) done(kind || null);
   }
@@ -645,28 +692,43 @@ const LaunchPreview = (() => {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "on";
   }
   // ---- the card is a picture of the real tile (the mock's own drawing), so nothing changes when the tile hides
-  const snaps = new Map();
-  let primeT = 0;
-  const sigOf = (el) => el.innerHTML.length + ":" + el.offsetWidth + "x" + el.offsetHeight + ":" + (dark() ? "d" : "l") + ":" + JSON.stringify([theme.colors, theme.shape, theme.tile, theme.glass, theme.type, theme.hero]);
+  // Only the focused tile's picture is kept (one at a time), and it is freed when the overlay leaves.
+  const snaps = new Map(), inflight = new Map();
+  let primeT = 0, freeT = 0;
+  const fnv = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  // A content hash of the tile as drawn (its markup, size, appearance) and of every theme value that can change its look. The launch group itself and the sounds do not.
+  const sigOf = (el) => el.offsetWidth + "x" + el.offsetHeight + ":" + (dark() ? "d" : "l") + ":" + fnv(el.innerHTML) + ":" +
+    fnv(JSON.stringify(theme, (k, v) => (k === "launch" || k === "sounds" || k === "haptics" ? undefined : v)));
   const snapKey = (el) => el.dataset.game || el.dataset.hero || "";
   // A picture drawn from SVG cannot use the page's web fonts, so the faces the tile uses are fetched (the same stylesheets the page loads)
-  // and written into the picture as data. Cached per face; if a face cannot be fetched the picture falls back to the system font.
-  const faceCache = new Map();
+  // and written into the picture as data. Only Google's stylesheet and fonts.gstatic.com are asked; each face has 1.5 s in all. A face that
+  // is pending is shared, one that fails is asked for again a second later, one that worked is kept; until then the system font is used.
+  const faceCache = new Map(), faceJobs = new Map(), faceFailed = new Map();
+  const FONT_HOST = "fonts.gstatic.com", FONT_WAIT = 1500, FONT_RETRY = 1000;
   async function faceCss(family, weight) {
-    const key = family + ":" + weight; if (faceCache.has(key)) return faceCache.get(key);
+    const key = family + ":" + weight;
+    if (faceCache.has(key)) return faceCache.get(key);
+    if (faceJobs.has(key)) return faceJobs.get(key);
+    if (faceFailed.has(key) && nowReal() - faceFailed.get(key) < FONT_RETRY) return "";
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), FONT_WAIT);
     const job = (async () => {
       try {
-        const sheet = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, "+")}:wght@${weight}&display=swap`)).text();
+        const sheet = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, "+")}:wght@${weight}&display=swap`, { signal: ctl.signal })).text();
         const blocks = [...sheet.matchAll(/(?:\/\*\s*([\w-]+)\s*\*\/\s*)?(@font-face\s*\{[^}]*\})/g)];
-        const pick = blocks.find((b) => b[1] === "latin") || blocks[0]; if (!pick) return "";
-        const url = /url\((['"]?)([^)'"]+)\1\)/.exec(pick[2]); if (!url) return "";
-        const bytes = new Uint8Array(await (await fetch(url[2])).arrayBuffer()); let bin = "";
+        const pick = blocks.find((b) => b[1] === "latin") || blocks[0]; if (!pick) throw new Error("no face");
+        const url = /url\((['"]?)([^)'"]+)\1\)/.exec(pick[2]); if (!url) throw new Error("no url");
+        const u = new URL(url[2]); if (u.protocol !== "https:" || u.hostname !== FONT_HOST) throw new Error("not a font host");
+        const res = await fetch(u.href, { signal: ctl.signal }); if (!res.ok) throw new Error("font " + res.status);
+        const bytes = new Uint8Array(await res.arrayBuffer()); let bin = "";
         for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-        return pick[2].replace(url[0], `url(data:font/woff2;base64,${btoa(bin)})`);
-      } catch (e) { return ""; }
+        const css = pick[2].replace(url[0], `url(data:font/woff2;base64,${btoa(bin)})`);
+        faceCache.set(key, css); faceFailed.delete(key); return css;
+      } catch (e) { faceFailed.set(key, nowReal()); return ""; }
+      finally { clearTimeout(timer); faceJobs.delete(key); }
     })();
-    faceCache.set(key, job); return job;
+    faceJobs.set(key, job); return job;
   }
+  const nowReal = () => performance.now();
   async function snapshotEl(el) {
     const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return null;
     const ring = el.querySelector(".tile-ring"), pad = ring ? Math.round(theme.shape.focusRingGap + theme.shape.focusRingWidth) : 0;
@@ -684,7 +746,8 @@ const LaunchPreview = (() => {
     const W = w + 2 * pad, H = h + 2 * pad;
     // As many pixels as the tile has on the screen (at least 1 per layout px), so the card at t = 0 is sampled one to one; later, as it grows, it is a little soft.
     const shown = el.getBoundingClientRect().width / Math.max(1, w), scale = Math.min(3, Math.max(2, shown * (window.devicePixelRatio || 1)));
-    const fonts = (await Promise.all([...faces.values()].map(([f, wt]) => faceCss(f, wt)))).join("\n");
+    const css = await Promise.all([...faces.values()].map(([f, wt]) => faceCss(f, wt)));
+    const fonts = css.join("\n"), complete = css.every((c) => c);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><style>${fonts}</style><foreignObject x="${pad}" y="${pad}" width="${w}" height="${h}" style="overflow:visible">${new XMLSerializer().serializeToString(root)}</foreignObject></svg>`;
     const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     await img.decode();
@@ -693,19 +756,39 @@ const LaunchPreview = (() => {
     // A browser that taints the canvas (foreignObject) cannot upload it: report none and the stand-in is used.
     try { c.getContext("2d").getImageData(0, 0, 1, 1); } catch (e) { return null; }
     const surf = el.querySelector(".tile-surface");
-    return { canvas: c, pad, surfW: (surf && surf.offsetWidth) || w };
+    return { canvas: c, pad, surfW: (surf && surf.offsetWidth) || w, complete };
   }
-  /** Take the picture ahead of A (called when a tile is focused), so A starts the sequence at once. */
+  /** Takes the picture of a tile (one run per tile and look at a time) and keeps it as the focused tile's; null when it cannot be had. */
+  function take(el) {
+    const key = snapKey(el), sig = sigOf(el), run = inflight.get(key);
+    if (run && run.sig === sig) return run.promise;
+    const gen = S.gen;
+    const promise = (async () => {
+      try {
+        const snap = await snapshotEl(el);
+        if (!snap) return null;
+        // Dropped if the overlay was released meanwhile (nothing is kept after a launch) or another tile took the focus.
+        if (gen !== S.gen) return snap;
+        for (const k of [...snaps.keys()]) if (k !== key) snaps.delete(k);
+        const entry = { sig, ...snap }; snaps.set(key, entry); return entry;
+      } catch (e) { return null; } finally { if (inflight.get(key) && inflight.get(key).promise === promise) inflight.delete(key); }
+    })();
+    inflight.set(key, { sig, promise });
+    return promise;
+  }
+  /** Take the picture ahead of A (called when a tile is focused), so A starts the sequence at once. Nothing is taken when the animation is Off. */
   function prime(el) {
     clearTimeout(primeT);
+    if (mode() === "off") { snaps.clear(); return; }
     if (!el || !(el.dataset.game || el.dataset.hero) || S.active) return;
-    primeT = setTimeout(async () => {
+    const key = snapKey(el);
+    for (const k of [...snaps.keys()]) if (k !== key) snaps.delete(k);
+    primeT = setTimeout(() => {
       try {
-        if (!el.isConnected || S.active) return;
-        const sig = sigOf(el), key = snapKey(el), have = snaps.get(key);
-        if (have && have.sig === sig) return;
-        const snap = await snapshotEl(el);
-        if (snap) { snaps.set(key, { sig, ...snap }); if (snaps.size > 12) snaps.delete(snaps.keys().next().value); }
+        if (!el.isConnected || S.active || mode() === "off") return;
+        const have = snaps.get(key);
+        if (have && have.sig === sigOf(el) && have.complete) return;
+        take(el);
       } catch (e) { /* no picture: the stand-in is drawn */ }
     }, 100);
   }
@@ -718,6 +801,8 @@ const LaunchPreview = (() => {
     return Number.isFinite(r) ? r : theme.shape.tileRadius;
   }
   function stopNow() { cancelAnimationFrame(S.raf); S.onDone = null; release(); }
+  function run() { prepare(); show(); startClock(); draw(); S.raf = requestAnimationFrame(tick); }
+  function run() { prepare(); show(); startClock(); draw(); S.raf = requestAnimationFrame(tick); }
   function startClock() { S.clock = LaunchJS.clock(nowMs(), P.marks.total); S.running = true; S.cuesDone = 0; S.clicked = false; S.scrubT = 0; }
 
   return {
@@ -732,16 +817,31 @@ const LaunchPreview = (() => {
     begin({ el, game, key, onClick, onDone }) {
       const m = mode();
       if (m === "off" || S.active || !ensure()) return false;
-      clearTimers();
-      const sys = game.sys || game.systemId || "nds";
-      Object.assign(S, { mode: m, shape: LaunchJS.shapeForSystem(theme.launch, sys), art: game.ratio != null, single: false, fromPlay: !el, systemId: sys, title: game.title,
-        artRatio: game.ratio || 1, key: key || game.key, onClick, onDone, tile: el ? tileRect(el) : null, live: true, snap: snapFor(el), cardRadius: radiusOf(el) });
-      prepare(); S.active = true; show(); startClock(); draw();
-      S.raf = requestAnimationFrame(tick);
-      return true;
+      try {
+        clearTimers(); clearTimeout(primeT);
+        const sys = game.sys || game.systemId || "nds";
+        Object.assign(S, { mode: m, shape: LaunchJS.shapeForSystem(theme.launch, sys), art: game.ratio != null, single: false, fromPlay: !el, systemId: sys, title: game.title,
+          artRatio: game.ratio || 1, key: key || game.key, onClick, onDone, tile: el ? tileRect(el) : null, live: true, snap: null, pending: false, lateKind: null,
+          cardRadius: radiusOf(el), startedAt: nowMs() });
+        const have = el ? snapFor(el) : null;
+        if (have || !el) { S.snap = have; S.active = true; run(); return true; }
+        // The picture is not ready (A came before it was taken): the tile stays as it is while it is taken, for up to the pre-roll;
+        // only then is a drawn stand-in used. The keys are already locked.
+        S.active = true; S.pending = true;
+        const gen = ++S.gen, go = (snap) => {
+          if (!S.pending || S.gen !== gen) return;
+          S.pending = false; S.snap = snap || null;
+          if (el.isConnected) S.tile = tileRect(el);
+          try { run(); } catch (e) { release("lost"); }
+        };
+        take(el).then(go, () => go(null));
+        later(() => go(null), theme.launch.prerollMs);
+        return true;
+      } catch (e) { console.warn("Launch preview failed: " + (e && e.message)); stopNow(); return false; }
     },
     /** B before the click: the clock turns round. */
     cancel(kind = "back") {
+      if (S.active && S.pending) { release(kind); return true; }
       if (!S.active || !S.running || S.clock.reversing) return false;
       if (!LaunchJS.canCancel(theme.launch, S.mode, currentT())) return false;
       S.clock = S.clock.reversed(nowMs(), theme.launch.reverseSpeed); S.cuesDone = 99; S.reverseKind = kind;
@@ -749,6 +849,7 @@ const LaunchPreview = (() => {
     },
     /** A launch that fails (any time before black): the same reverse, with the bump. */
     fail() {
+      if (S.active && S.pending) { release("fail"); return true; }
       if (!S.active || !S.running || S.clock.reversing) return false;
       sound("bump");
       // Before the glow: the cartridge pops out and flies back. Later (black is coming): no reverse, the overlay fades out.
@@ -776,7 +877,7 @@ const LaunchPreview = (() => {
     reverseNow() { if (!S.active) return; const t = currentT(); S.clock = LaunchJS.clock(nowMs() - t, P.marks.total).reversed(nowMs(), theme.launch.reverseSpeed); S.running = true; S.cuesDone = 99; S.reverseKind = S.reverseKind || "preview"; cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(tick); },
     stop() { stopNow(); },
     refresh() { if (S.active) { prepare(); draw(); } },
-    state() { return { active: S.active, running: S.running, t: S.active ? currentT() : 0, reversing: !!(S.clock && S.clock.reversing), mode: S.mode, shape: S.shape }; },
+    state() { return { active: S.active, pending: S.pending, running: S.running, t: S.active ? currentT() : 0, reversing: !!(S.clock && S.clock.reversing), mode: S.mode, shape: S.shape }; },
     snapshotState() { return { ...ST }; },
     /** Tests: drive time by hand (fn returns ms), and draw one frame now. */
     testClock(fn) { testNow = fn; },

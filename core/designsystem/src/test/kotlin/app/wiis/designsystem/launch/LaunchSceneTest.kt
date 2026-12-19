@@ -47,7 +47,7 @@ class LaunchSceneTest {
         assertEquals(196.0 * 0.8, start.cardW, 1e-4)
         val end = at(420.0, p)
         assertEquals(1.0, end.cardA, 1e-9)
-        assertEquals(196.0 * 1.3, end.cardW, 1e-4)
+        assertEquals(196.0 * 1.3, end.cardW * p.cardLiftPersp, 1e-4) // as it looks, perspective included
     }
 
     @Test fun `the card reaches the middle at 1_3x and 180 dp`() {
@@ -55,7 +55,7 @@ class LaunchSceneTest {
         assertEquals(416.5, s.cardX, 1e-9)
         assertEquals(190.0, s.cardY, 1e-9)
         assertEquals(180.0, s.cardZ, 1e-9)
-        assertEquals(196.0 * 1.3, s.cardW, 1e-4)
+        assertEquals(196.0 * 1.3, s.cardW * (1400.0 / (1400.0 - 180.0)), 1e-4) // 1.30 as it looks, perspective included
         assertEquals(0.0, s.cardRotY, 1e-9)
     }
 
@@ -68,7 +68,7 @@ class LaunchSceneTest {
         val hold = at(780.0, p)
         assertTrue("lifting toward you", hold.cartZ > mid.cartZ)
         assertEquals(240.0, at(840.0, p).cartZ, 1e-6)
-        assertTrue("clear of the card by the gap", hold.cartY - 112.0 * 1.25 / 2 >= 190.0 + 196.0 * 1.3 / 2 + 14.0 - 1e-3)
+        assertTrue("clear of the card by the gap", hold.cartY - 112.0 * 1.25 / 2 >= 190.0 + 196.0 * p.cardEndScale / 2 + 14.0 - 1e-3)
         assertTrue(hold.cardA < 1.0)
         assertEquals(0.0, at(840.0, p).cardA, 1e-9)
     }
@@ -86,11 +86,13 @@ class LaunchSceneTest {
     @Test fun `a small tile grows until it covers the cartridge`() {
         val p = params(LaunchMode.On, t = TileRect(50.0, 50.0, 96.0, 96.0))
         val s = at(420.0, p)
-        assertEquals(240.0, s.cardW, 1e-4)
-        assertEquals(240.0, s.cardH, 1e-4)
-        assertEquals(1.3, params(LaunchMode.On).cardEndScale, 1e-6)
+        assertEquals(240.0, s.cardW * p.cardLiftPersp, 1e-4)
+        assertEquals(240.0, s.cardH * p.cardLiftPersp, 1e-4)
+        val standard = params(LaunchMode.On)
+        assertEquals(1.3, standard.cardEndScale * standard.cardLiftPersp, 1e-6)
         // The hero card (wide) still grows by the theme's scale.
-        assertEquals(1.3, params(LaunchMode.On, t = TileRect(40.0, 90.0, 360.0, 190.0)).cardEndScale, 1e-6)
+        val hero = params(LaunchMode.On, t = TileRect(40.0, 90.0, 360.0, 190.0))
+        assertEquals(1.3, hero.cardEndScale * hero.cardLiftPersp, 1e-6)
     }
 
     @Test fun `the cartridge stays behind the card while it waits and slides out`() {

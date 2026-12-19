@@ -42,6 +42,7 @@ class HardeningTest {
 
     @After fun tearDown() {
         scopes.forEach { it.cancel() }
+        tempRoots.forEach { it.deleteRecursively() }
         BackgroundErrors.log = previousLog
         File(context.cacheDir, "synth").deleteRecursively()
     }
@@ -106,17 +107,27 @@ class HardeningTest {
         }
     }
 
+
+    /** Its own files and cache, so the application's own sound engine (and other tests) cannot clear or fill the same folders. */
+    private fun isolatedSounds(): Context {
+        val root = java.nio.file.Files.createTempDirectory("sounds-test").toFile().also { tempRoots += it }
+        return object : android.content.ContextWrapper(context) {
+            override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
+            override fun getCacheDir(): File = File(root, "cache").apply { mkdirs() }
+            override fun getApplicationContext(): Context = this
+        }
+    }
+    private val tempRoots = ArrayList<File>()
+
     @Test fun `one failing sound leaves the others loaded`() {
-        File(context.filesDir, "sounds").deleteRecursively()
-        File(context.cacheDir, "synth").deleteRecursively()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
         val bad = SOUND_EVENTS.first()
         // A spec of its own, so no earlier render of the same sound is already cached.
         val badSpec = SoundTokens().events.getValue(bad).copy(volume = 0.4321f)
         val tokens = SoundTokens().let { it.copy(events = it.events + (bad to badSpec)) }
-        val engine = SoundEngine(context, scope) { spec -> if (spec == badSpec) throw IOException("disk full") else app.wiis.designsystem.Synth.wav(app.wiis.designsystem.Synth.render(spec)) }
+        val engine = SoundEngine(isolatedSounds(), scope) { spec -> if (spec == badSpec) throw IOException("disk full") else app.wiis.designsystem.Synth.wav(app.wiis.designsystem.Synth.render(spec)) }
         engine.apply(tokens)
-        assertTrue(waitUntil { engine.loadedEvents.size >= SOUND_EVENTS.size - 1 })
+        assertTrue(waitUntil(30_000) { engine.loadedEvents.size >= SOUND_EVENTS.size - 1 })
         Thread.sleep(150)
         assertEquals(SOUND_EVENTS.toSet() - bad, engine.loadedEvents)
     }
