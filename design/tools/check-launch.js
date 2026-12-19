@@ -87,10 +87,10 @@ const ok = (cond, msg) => { if (cond) console.log("ok   " + msg); else { failure
   const mirror = await page.evaluate(() => {
     const before = stValue("clock"); PREF.launch = "short"; const short = stValue("clock"); PREF.launch = "off"; const off = stValue("clock"); PREF.launch = null;
     const d = stDetail("clock");
-    return { before, short, off, ctl: JSON.stringify(d.controls.map((c) => c.label || c.id || "")), note: d.note };
+    return { before, short, off, ctl: JSON.stringify(d.controls.map((c) => c.label || c.id || "")), note: (d.controls.find((c) => c.k === "launch") || {}).note, detailNote: d.note };
   });
   ok(!/Launch/.test(mirror.before) && /Launch Short/.test(mirror.short) && /Launch Off/.test(mirror.off), `Clock row value: "${mirror.before}" / "${mirror.short}" / "${mirror.off}"`);
-  ok(/Launch animation/.test(mirror.ctl) && /Separate from Motion/.test(mirror.note || ""), "Settings mirror has the Launch animation choice with its note: " + mirror.ctl);
+  ok(/Launch animation/.test(mirror.ctl) && /Separate from Motion/.test(mirror.note || "") && !mirror.detailNote, "Settings mirror (the note directly under the Launch animation control) has the Launch animation choice with its note: " + mirror.ctl);
 
   // ---- A, B and the keys during the sequence (a clock driven by hand)
   const drive = (fn) => page.evaluate(fn);
