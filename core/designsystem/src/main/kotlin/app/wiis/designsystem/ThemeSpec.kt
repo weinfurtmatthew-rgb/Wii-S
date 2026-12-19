@@ -116,7 +116,7 @@ data class ThemeSpec(
 
     companion object {
         val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true; prettyPrint = true }
-        fun parse(text: String): ThemeSpec = json.decodeFromString(serializer(), text).upgraded()
+        fun parse(text: String): ThemeSpec = json.decodeFromString(serializer(), text).upgraded().let { it.copy(launch = it.launch.sanitized()) }
         fun encode(spec: ThemeSpec): String = json.encodeToString(serializer(), spec)
     }
 }
@@ -583,7 +583,25 @@ data class LaunchTimes(
     val slotInMs: Int = 400,
     /** B can cancel until this time; after it the cartridge has clicked in. */
     val cancelUntilMs: Int = 1300,
-)
+) {
+    /** These times made safe: no negatives, ramps of at least 250 ms, the click inside the seat, the fade after the click, B closing by the click. */
+    fun sanitized(): LaunchTimes {
+        fun c(v: Int) = v.coerceIn(0, 60_000)
+        val seat = c(seatMs)
+        val click = c(clickMs).coerceAtMost(seat)
+        val clickAt = c(flyMs) + c(unboxMs) + c(dropMs) + click
+        return copy(
+            flyMs = c(flyMs), unboxMs = c(unboxMs), slideOutMs = c(slideOutMs), cardFadeAtMs = c(cardFadeAtMs), cardFadeMs = c(cardFadeMs),
+            dropMs = c(dropMs), dropInMs = c(dropInMs), seatMs = seat, clickMs = click,
+            glowMs = c(glowMs).coerceAtLeast(LaunchTokens.MIN_RAMP_MS),
+            fadeMs = c(fadeMs).coerceAtLeast(LaunchTokens.MIN_FLASH_RAMP_MS),
+            dimMs = c(dimMs).coerceAtLeast(LaunchTokens.MIN_FLASH_RAMP_MS),
+            fadeAtMs = c(fadeAtMs).coerceAtLeast(clickAt),
+            slotInAtMs = c(slotInAtMs), slotInMs = c(slotInMs),
+            cancelUntilMs = c(cancelUntilMs).coerceAtMost(clickAt),
+        )
+    }
+}
 
 /**
  * The 3D launch sequence: world, timing, motion, light, material, shapes and slots. Every value is
@@ -605,7 +623,7 @@ data class LaunchTokens(
     val on: LaunchTimes = LaunchTimes(),
     val short: LaunchTimes = LaunchTimes(
         flyMs = 110, unboxMs = 0, slideOutMs = 0, cardFadeAtMs = 0, cardFadeMs = 110, dropMs = 480, dropInMs = 340,
-        seatMs = 100, clickMs = 60, glowMs = 180, fadeAtMs = 780, fadeMs = 220, dimMs = 250, slotInAtMs = 0, slotInMs = 250,
+        seatMs = 100, clickMs = 60, glowMs = 260, fadeAtMs = 800, fadeMs = 300, dimMs = 300, slotInAtMs = 0, slotInMs = 250,
         cancelUntilMs = 600,
     ),
     val reverseSpeed: Float = 1.5f,
@@ -625,8 +643,13 @@ data class LaunchTokens(
     val cardTiltDeg: Float = 8f,
     val cardDriftZ: Float = 40f,
     val cartShowZ: Float = 240f,
-    val cartShowScale: Float = 1.25f,
-    val unboxTurnDeg: Float = 30f,
+    val cartShowScale: Float = 1.45f,
+    /** The cartridge's three-quarter turn (yaw) while it is shown and dropped; it eases face-on into the slot. */
+    val unboxTurnDeg: Float = 34f,
+    /** Its nose-up pitch in the same view, so the top edge and thickness show. */
+    val viewPitchDeg: Float = 12f,
+    /** The drop is at least this long a fall, so the cartridge always falls into the slot (also with one screen). */
+    val dropMinDp: Float = 40f,
     val slideOutGapDp: Float = 14f,
     val dropTipDeg: Float = 10f,
     val discTiltDeg: Float = 65f,
@@ -642,8 +665,13 @@ data class LaunchTokens(
     val dimDark: Float = 0.70f,
     val glowMix: Float = 0.35f,
     val glowPeak: Float = 0.55f,
-    val glowRadiusDp: Float = 1200f,
+    val glowRadiusDp: Float = 1300f,
     val glowSoft: Float = 0.45f,
+    /** The glow's brightness falls off with distance from the slot as (1 - d/R) to this power. */
+    val glowFalloff: Float = 1.2f,
+    /** A brighter front rides the glow's expanding edge: its extra strength and its width as a share of the radius. */
+    val glowFront: Float = 0.35f,
+    val glowFrontW: Float = 0.10f,
     val ledUpMs: Int = 60,
     val ledDownMs: Int = 100,
     val ledRest: Float = 0.80f,
@@ -670,7 +698,7 @@ data class LaunchTokens(
     val shadowBlurDp: Float = 8f,
     val shadowBlurPerZ: Float = 0.12f,
     /** How far a shadow falls from an object's height, as a share of the key light's slope. */
-    val shadowReach: Float = 0.5f,
+    val shadowReach: Float = 0.25f,
     val lipShadeDp: Float = 14f,
     val lipShade: Float = 0.55f,
     val msaa: Int = 4,
@@ -682,7 +710,33 @@ data class LaunchTokens(
     val sizes: Map<String, List<Float>> = DEFAULT_LAUNCH_SIZES,
     /** System id to shape. Unknown systems use "generic". */
     val systems: Map<String, String> = DEFAULT_LAUNCH_SYSTEMS,
-)
+) {
+    /**
+     * These tokens made safe: a camera that can project, a reverse that gets home, a glow no brighter
+     * than 55 percent, and timelines whose ramps last 250 ms or more, whose fade ends after the
+     * click and whose cancel window closes by the click. Applied when a theme is read.
+     */
+    fun sanitized(): LaunchTokens {
+        val e = if (eyeDp.isFinite() && eyeDp > 0f) eyeDp else 1400f
+        val n = if (near.isFinite() && near > 0f) near else 100f
+        val f = if (far.isFinite() && far > n) far else n * 40f
+        return copy(
+            eyeDp = e, near = n, far = f,
+            reverseSpeed = if (reverseSpeed.isFinite() && reverseSpeed > 0f) reverseSpeed else 1.5f,
+            glowPeak = if (glowPeak.isFinite()) glowPeak.coerceIn(0f, MAX_GLOW) else 0.55f,
+            on = on.sanitized(), short = short.sanitized(),
+        )
+    }
+
+    companion object {
+        /** The glow is never more opaque than this (plan check 8). */
+        const val MAX_GLOW = 0.55f
+        /** Dim, glow and fade are each a ramp at least this long, so no brightness step is a flash. */
+        const val MIN_RAMP_MS = 250
+        /** The dim and the fade change the whole screen's brightness, so over a near-white interface they need 300 ms to stay under a 15 percent step in 50 ms. */
+        const val MIN_FLASH_RAMP_MS = 300
+    }
+}
 
 val DEFAULT_LAUNCH_SIZES: Map<String, List<Float>> = linkedMapOf(
     "card" to listOf(106f, 112f, 8f),

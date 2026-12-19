@@ -87,13 +87,19 @@ class ImportsAuditTest {
     @Test fun `a full disk while rendering menu sounds does not crash the launcher`() {
         val uncaught = CopyOnWriteArrayList<Throwable>()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
+        val root = java.nio.file.Files.createTempDirectory("audit-sounds").toFile()
         Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
         try {
-            // The render folder can't be written (a full disk looks like this to writeBytes).
-            File(context.cacheDir, "synth").deleteRecursively()
-            File(context.cacheDir, "synth").writeText("in the way")
+            // The render folder can't be written (a full disk looks like this to writeBytes). The engine under test has its own
+            // folders: the application's own engine renders into the shared cache/synth at the same time and would race this.
+            val own = object : android.content.ContextWrapper(context) {
+                override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
+                override fun getCacheDir(): File = File(root, "cache").apply { mkdirs() }
+                override fun getApplicationContext(): Context = this
+            }
+            File(own.cacheDir, "synth").writeText("in the way")
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
-            val engine = SoundEngine(context, scope)
+            val engine = SoundEngine(own, scope)
             engine.apply(SoundTokens())
             val end = System.nanoTime() + 5_000_000_000L
             while (uncaught.isEmpty() && System.nanoTime() < end) Thread.sleep(20)
@@ -101,7 +107,7 @@ class ImportsAuditTest {
             assertTrue("SoundEngine.reload threw into the app scope (this runs from Application.onCreate on every start): $uncaught", uncaught.isEmpty())
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(previous)
-            File(context.cacheDir, "synth").deleteRecursively()
+            root.deleteRecursively()
         }
     }
 }

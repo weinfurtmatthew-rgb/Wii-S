@@ -9,6 +9,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -61,67 +62,106 @@ class GlbMesh(val primitives: List<GlbPrimitive>, val labelAspect: Double, val e
         /** The material names a primitive may carry, in the order the shader indexes them. */
         val MATERIALS = listOf("plastic", "label", "metal", "glass", "dark", "led", "rim", "hub", "grip", "bezel")
 
-        fun parse(bytes: ByteArray): GlbMesh {
+        /** The most vertices or indices one mesh may hold; far more than any launch shape, far fewer than memory. */
+        private const val MAX_ELEMENTS = 1_000_000L
+
+        /**
+         * Reads a mesh. Every length, count, offset and index is checked before anything is allocated;
+         * a file that does not hold together throws an [IllegalArgumentException] and nothing else.
+         */
+        fun parse(bytes: ByteArray): GlbMesh = try {
+            parseChecked(bytes)
+        } catch (e: IllegalArgumentException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalArgumentException("Not a usable mesh: ${e.message?.take(80)}", e)
+        }
+
+        private fun parseChecked(bytes: ByteArray): GlbMesh {
             val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             require(bytes.size >= 20 && b.getInt(0) == 0x46546C67 && b.getInt(4) == 2) { "Not a glTF 2 binary" }
             require(b.getInt(8) == bytes.size) { "Wrong length" }
-            var offset = 12
+            var offset = 12L
             var json: JsonObject? = null
             var bin: ByteBuffer? = null
             while (offset + 8 <= bytes.size) {
-                val length = b.getInt(offset)
-                val type = b.getInt(offset + 4)
+                val at = offset.toInt()
+                val length = b.getInt(at).toLong() and 0xFFFFFFFFL
+                val type = b.getInt(at + 4)
                 val start = offset + 8
-                require(length >= 0 && start + length <= bytes.size) { "Bad chunk" }
+                require(start + length <= bytes.size) { "Bad chunk" }
                 when (type) {
-                    0x4E4F534A -> json = Json.parseToJsonElement(String(bytes, start, length, Charsets.UTF_8)).jsonObject
-                    0x004E4942 -> bin = ByteBuffer.wrap(bytes, start, length).slice().order(ByteOrder.LITTLE_ENDIAN)
+                    0x4E4F534A -> json = Json.parseToJsonElement(String(bytes, start.toInt(), length.toInt(), Charsets.UTF_8)).jsonObject
+                    0x004E4942 -> bin = ByteBuffer.wrap(bytes, start.toInt(), length.toInt()).slice().order(ByteOrder.LITTLE_ENDIAN)
                 }
                 offset = start + length
             }
             val root = requireNotNull(json) { "No JSON chunk" }
             val data = requireNotNull(bin) { "No BIN chunk" }
+            val binSize = data.capacity().toLong()
             val accessors = root.getValue("accessors").jsonArray
             val views = root.getValue("bufferViews").jsonArray
             val materials = root["materials"]?.jsonArray
             val mesh = root.getValue("meshes").jsonArray[0].jsonObject
 
+            fun long(o: JsonObject, key: String, default: Long?): Long {
+                val v = o[key] ?: return requireNotNull(default) { "Missing $key" }
+                return requireNotNull(v.jsonPrimitive.longOrNull) { "$key is not a whole number" }
+            }
+
+            /** The byte offset of an accessor's first element, after checking it and all its [count] elements of [elementBytes] lie inside the view and the BIN chunk. */
+            fun place(accessor: Int, elementBytes: Int, wantType: String?): Pair<Long, Int> {
+                require(accessor in 0 until accessors.size) { "No such accessor" }
+                val a = accessors[accessor].jsonObject
+                val count = long(a, "count", null)
+                require(count in 0..MAX_ELEMENTS) { "Bad count" }
+                if (wantType != null) require(a["type"]?.jsonPrimitive?.contentOrNull == wantType) { "Wrong accessor type" }
+                val viewIndex = long(a, "bufferView", null)
+                require(viewIndex in 0 until views.size) { "No such view" }
+                val view = views[viewIndex.toInt()].jsonObject
+                val viewStart = long(view, "byteOffset", 0)
+                val viewLength = long(view, "byteLength", null)
+                require(viewStart >= 0 && viewLength >= 0 && viewStart + viewLength <= binSize) { "View outside the data" }
+                val stride = long(view, "byteStride", 0)
+                require(stride == 0L || stride == elementBytes.toLong()) { "Strided data is not supported" }
+                val within = long(a, "byteOffset", 0)
+                require(within >= 0 && within + count * elementBytes <= viewLength) { "Accessor outside its view" }
+                return (viewStart + within) to count.toInt()
+            }
+
             fun floats(accessor: Int, components: Int): FloatArray {
                 val a = accessors[accessor].jsonObject
-                require(a.getValue("componentType").jsonPrimitive.int() == 5126) { "Floats only" }
-                val count = a.getValue("count").jsonPrimitive.int()
-                val view = views[a.getValue("bufferView").jsonPrimitive.int()].jsonObject
-                val base = (view["byteOffset"]?.jsonPrimitive?.intOrNull ?: 0) + (a["byteOffset"]?.jsonPrimitive?.intOrNull ?: 0)
+                require(long(a, "componentType", null) == 5126L) { "Floats only" }
+                val (base, count) = place(accessor, components * 4, if (components == 3) "VEC3" else "VEC2")
                 val out = FloatArray(count * components)
-                for (n in out.indices) out[n] = data.getFloat(base + n * 4)
+                for (n in out.indices) out[n] = data.getFloat((base + n * 4L).toInt())
                 return out
             }
-            fun ints(accessor: Int): IntArray {
-                val a = accessors[accessor].jsonObject
-                val type = a.getValue("componentType").jsonPrimitive.int()
-                val count = a.getValue("count").jsonPrimitive.int()
-                val view = views[a.getValue("bufferView").jsonPrimitive.int()].jsonObject
-                val base = (view["byteOffset"]?.jsonPrimitive?.intOrNull ?: 0) + (a["byteOffset"]?.jsonPrimitive?.intOrNull ?: 0)
-                return when (type) {
-                    5123 -> IntArray(count) { data.getShort(base + it * 2).toInt() and 0xFFFF }
-                    5125 -> IntArray(count) { data.getInt(base + it * 4) }
-                    else -> error("Indices must be 16 or 32 bit")
-                }
+            fun ints(accessor: Int, vertexCount: Int): IntArray {
+                require(accessor in 0 until accessors.size) { "No such accessor" }
+                val type = long(accessors[accessor].jsonObject, "componentType", null)
+                val size = when (type) { 5123L -> 2; 5125L -> 4; else -> throw IllegalArgumentException("Indices must be 16 or 32 bit") }
+                val (base, count) = place(accessor, size, "SCALAR")
+                require(count % 3 == 0) { "Not whole triangles" }
+                val out = if (size == 2) IntArray(count) { data.getShort((base + it * 2L).toInt()).toInt() and 0xFFFF }
+                else IntArray(count) { data.getInt((base + it * 4L).toInt()) }
+                for (x in out) require(x in 0 until vertexCount) { "Index outside the vertices" }
+                return out
             }
 
             val prims = mesh.getValue("primitives").jsonArray.map { element ->
                 val p = element.jsonObject
                 val attrs = p.getValue("attributes").jsonObject
                 val materialIndex = p["material"]?.jsonPrimitive?.intOrNull
-                val name = materialIndex?.let { materials?.get(it)?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull } ?: "plastic"
-                GlbPrimitive(
-                    name,
-                    floats(attrs.getValue("POSITION").jsonPrimitive.int(), 3),
-                    floats(attrs.getValue("NORMAL").jsonPrimitive.int(), 3),
-                    floats(attrs.getValue("TEXCOORD_0").jsonPrimitive.int(), 2),
-                    ints(p.getValue("indices").jsonPrimitive.int()),
-                )
+                val name = materialIndex?.let { materials?.getOrNull(it)?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull } ?: "plastic"
+                val positions = floats(attrs.getValue("POSITION").jsonPrimitive.int(), 3)
+                val vertexCount = positions.size / 3
+                val normals = floats(attrs.getValue("NORMAL").jsonPrimitive.int(), 3)
+                val uvs = floats(attrs.getValue("TEXCOORD_0").jsonPrimitive.int(), 2)
+                require(normals.size / 3 == vertexCount && uvs.size / 2 == vertexCount) { "Attributes disagree on the vertex count" }
+                GlbPrimitive(name, positions, normals, uvs, ints(p.getValue("indices").jsonPrimitive.int(), vertexCount))
             }
+            require(prims.isNotEmpty()) { "No primitives" }
             val extras = mesh["extras"] as? JsonObject
             val aspect = extras?.get("labelAspect")?.jsonPrimitive?.doubleOrNull ?: 1.0
             return GlbMesh(prims, aspect, extras)

@@ -37,7 +37,27 @@ const LaunchJS = (() => {
     if (Array.isArray(s) && s.length >= 3 && s.every((v) => Number.isFinite(v) && v > 0)) return s;
     return PROPOSAL.launch.sizes[shape];
   };
-  const shapeForSystem = (k, id) => { const s = (k.systems && k.systems[id]) || PROPOSAL.launch.systems[id]; return SHAPES.includes(s) ? s : "generic"; };
+  // The theme's map first (an empty entry means generic, as in LaunchFamily.forSystem), then the default map.
+  const has = (o, key) => !!o && Object.prototype.hasOwnProperty.call(o, key);
+  const shapeForSystem = (k, id) => { const s = has(k.systems, id) ? k.systems[id] : PROPOSAL.launch.systems[id]; return SHAPES.includes(s) ? s : "generic"; };
+
+  // ---- limits (LaunchTokens.sanitized and LaunchTimes.sanitized): a theme can never end the sequence before the click,
+  // make a ramp fast enough to flash, or brighten the glow past 55 percent.
+  const MAX_GLOW = 0.55, MIN_RAMP = 250, MIN_FLASH_RAMP = 300;
+  const num = (v, d) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  const ms = (v) => Math.min(60000, Math.max(0, Math.round(num(v, 0))));
+  function sanitizeTimes(t) {
+    const seat = ms(t.seatMs), click = Math.min(ms(t.clickMs), seat), clickAt = ms(t.flyMs) + ms(t.unboxMs) + ms(t.dropMs) + click;
+    return { ...t, flyMs: ms(t.flyMs), unboxMs: ms(t.unboxMs), slideOutMs: ms(t.slideOutMs), cardFadeAtMs: ms(t.cardFadeAtMs), cardFadeMs: ms(t.cardFadeMs),
+      dropMs: ms(t.dropMs), dropInMs: ms(t.dropInMs), seatMs: seat, clickMs: click, glowMs: Math.max(MIN_RAMP, ms(t.glowMs)), fadeMs: Math.max(MIN_FLASH_RAMP, ms(t.fadeMs)),
+      dimMs: Math.max(MIN_FLASH_RAMP, ms(t.dimMs)), fadeAtMs: Math.max(clickAt, ms(t.fadeAtMs)), slotInAtMs: ms(t.slotInAtMs), slotInMs: ms(t.slotInMs),
+      cancelUntilMs: Math.min(clickAt, ms(t.cancelUntilMs)) };
+  }
+  function sanitize(k) {
+    const eye = num(k.eyeDp, 0) > 0 ? k.eyeDp : 1400, near = num(k.near, 0) > 0 ? k.near : 100, far = num(k.far, 0) > near ? k.far : near * 40;
+    return { ...k, eyeDp: eye, near, far, reverseSpeed: num(k.reverseSpeed, 0) > 0 ? k.reverseSpeed : 1.5,
+      glowPeak: Math.min(MAX_GLOW, Math.max(0, num(k.glowPeak, MAX_GLOW))), on: sanitizeTimes(k.on), short: sanitizeTimes(k.short) };
+  }
 
   function layout(k, single) {
     const bottom = single ? null : { x0: (TOP_W - BOTTOM_W) / 2, y0: TOP_H + k.hingeGapDp, x1: (TOP_W + BOTTOM_W) / 2, y1: TOP_H + k.hingeGapDp + BOTTOM_H };
@@ -80,11 +100,14 @@ const LaunchJS = (() => {
     return { m, nm };
   }
 
-  function marks(ts) {
+  function marks(raw) {
+    const ts = sanitizeTimes(raw);
     const flyEnd = ts.flyMs, unboxEnd = flyEnd + ts.unboxMs, dropEnd = unboxEnd + ts.dropMs, seatEnd = dropEnd + ts.seatMs;
     return { times: ts, flyEnd, unboxEnd, dropEnd, seatEnd, click: dropEnd + ts.clickMs, glowEnd: seatEnd + ts.glowMs, fadeStart: ts.fadeAtMs, total: ts.fadeAtMs + ts.fadeMs };
   }
   const timesOf = (k, mode) => (mode === "on" ? k.on : k.short);
+  /** B cancels while the time is before the cancel limit and before the click (LaunchTimeline.canCancel). */
+  function canCancel(k, mode, t) { const m = marks(timesOf(k, mode)); return t < Math.min(m.times.cancelUntilMs, m.click); }
   function cues(k, mode) {
     const m = marks(timesOf(k, mode)), out = [];
     if (m.times.unboxMs > 0) out.push({ event: "whoosh", atMs: 0 });
@@ -93,7 +116,8 @@ const LaunchJS = (() => {
   }
 
   /** What the scene needs, worked out once. tile is {x, y, w, h} in world dp, or null for a launch from the bottom screen's Play button. */
-  function params(k, mode, shape, dark, single, tile, defaultW = 196, defaultH = 196) {
+  function params(rawK, mode, shape, dark, single, tile, defaultW = 196, defaultH = 196) {
+    const k = sanitize(rawK);
     const l = layout(k, single), mk = marks(timesOf(k, mode)), ts = mk.times;
     const size = shapeSize(k, shape), isDisc = shape === "disc";
     const p = { k, mode, shape, dark, single, tile, l, marks: mk, times: ts, isDisc, fromPlay: !tile };
@@ -109,9 +133,11 @@ const LaunchJS = (() => {
     p.cardEndScale = Math.max(k.cardScale, k.cardMinDp / Math.min(p.tileW, p.tileH));
     p.cartBackZ = k.cardLiftZ - (p.cartW / 2 * Math.sin(k.unboxTurnDeg * DEG) + p.cartT / 2) * k.cartShowScale - 4;
     const cardHEnd = p.tileH * p.cardEndScale, showScale = k.cartShowScale;
-    p.unboxEndY = p.cardCy + cardHEnd / 2 + p.cartH * showScale / 2 + k.slideOutGapDp;
+    // The cartridge always falls into the slot: it starts at least dropMinDp above where it arrives.
+    const highest = p.arriveY - k.dropMinDp;
+    p.unboxEndY = Math.min(p.cardCy + cardHEnd / 2 + p.cartH * showScale / 2 + k.slideOutGapDp, Math.max(highest, p.cardCy));
     if (ts.unboxMs > 0) { p.dropFromX = p.cardCx; p.dropFromY = p.unboxEndY; p.dropFromZ = k.cartShowZ; p.dropFromScale = showScale; }
-    else { p.dropFromX = p.tileCx; p.dropFromY = p.tileCy; p.dropFromZ = k.shortLiftDp; p.dropFromScale = 1; }
+    else { p.dropFromX = p.tileCx; p.dropFromY = Math.min(p.tileCy, highest); p.dropFromZ = k.shortLiftDp; p.dropFromScale = 1; }
     p.restZ = (tilt, scale) => 1 + scale * (p.cartT / 2 * Math.cos(tilt) + p.cartH / 2 * Math.sin(Math.abs(tilt)));
     p.dimLevel = dark ? k.dimDark : k.dimLight;
     return p;
@@ -124,7 +150,7 @@ const LaunchJS = (() => {
 
   function evaluate(tMs, p, o) {
     const k = p.k, m = p.marks, ts = p.times;
-    const t = Math.min(Math.max(tMs, 0), m.total);
+    const t = Number.isNaN(tMs) ? 0 : Math.min(Math.max(tMs, 0), m.total);
     o.dim = ts.dimMs <= 0 ? 1 : smooth(t / ts.dimMs);
     const sp = ts.slotInMs <= 0 ? (t >= ts.slotInAtMs ? 1 : 0) : std((t - ts.slotInAtMs) / ts.slotInMs);
     o.slotA = sp; o.slotRise = (1 - sp) * k.slotRiseDp;
@@ -155,12 +181,14 @@ const LaunchJS = (() => {
         const liftFrom = m.flyEnd + 0.8 * ts.slideOutMs, lift = smooth((t - liftFrom) / Math.max(1, m.unboxEnd - liftFrom));
         o.cartA = 1; o.cartX = p.cardCx; o.cartY = lerp(p.cardCy, p.unboxEndY, u);
         o.cartZ = lerp(p.cartBackZ, k.cartShowZ, lift);
-        o.cartScale = lerp(1, k.cartShowScale, u); o.cartRotX = 0;
-        o.cartRotY = k.unboxTurnDeg * DEG * (1 - smooth(u));
+        o.cartScale = lerp(1, k.cartShowScale, u);
+        // Three-quarter view: turned (a side and the thickness show), and nose-up once clear of the card.
+        o.cartRotX = -k.viewPitchDeg * DEG * lift;
+        o.cartRotY = k.unboxTurnDeg * DEG;
       } else {
         const swap = clamp01(t / Math.max(1, ts.flyMs));
-        o.cartA = swap; o.cartX = tileCx; o.cartY = tileCy; o.cartZ = k.shortLiftDp * swap;
-        o.cartScale = lerp(k.shortStartScale, 1, swap); o.cartRotX = 0; o.cartRotY = 0;
+        o.cartA = swap; o.cartX = tileCx; o.cartY = lerp(tileCy, p.dropFromY, smooth(swap)); o.cartZ = k.shortLiftDp * swap;
+        o.cartScale = lerp(k.shortStartScale, 1, swap); o.cartRotX = -k.viewPitchDeg * DEG * smooth(swap); o.cartRotY = k.unboxTurnDeg * DEG * smooth(swap);
       }
     } else if (t < m.dropEnd) {
       const ms = t - m.unboxEnd, dropIn = Math.min(ts.dropInMs, ts.dropMs);
@@ -169,7 +197,9 @@ const LaunchJS = (() => {
       o.cartA = 1; o.cartX = lerp(p.dropFromX, p.slotX, u); o.cartY = lerp(p.dropFromY, p.arriveY, u);
       o.cartScale = lerp(p.dropFromScale, 1, zq);
       const tilt = p.isDisc ? p.finalTilt * smooth((u - 0.4) / 0.6) : 0;
-      o.cartRotX = -(k.dropTipDeg * DEG * smooth(tau / 0.25) * (1 - q) + tilt); o.cartRotY = 0;
+      // Eases from the three-quarter view to face-on as it reaches the slot.
+      const face = smooth((u - 0.25) / 0.75);
+      o.cartRotX = -(k.dropTipDeg * DEG * smooth(tau / 0.25) * (1 - q) + k.viewPitchDeg * DEG * (1 - face) + tilt); o.cartRotY = k.unboxTurnDeg * DEG * (1 - face);
       o.cartZ = lerp(p.dropFromZ, p.restZ(tilt, o.cartScale), zq);
     } else {
       const ms = t - m.dropEnd, push = k.clickPushDp;
@@ -184,16 +214,21 @@ const LaunchJS = (() => {
     o.glowX = p.slotX; o.glowY = p.mouthY;
     if (t <= m.seatEnd) { o.glowR = 0; o.glowA = 0; } else {
       const g = clamp01((t - m.seatEnd) / Math.max(1, ts.glowMs));
-      o.glowR = k.glowRadiusDp * outCubic(g); o.glowA = k.glowPeak * g;
+      o.glowR = k.glowRadiusDp * outCubic(g); o.glowA = Math.min(k.glowPeak, MAX_GLOW) * g;
     }
     o.fade = clamp01((t - m.fadeStart) / Math.max(1, ts.fadeMs));
 
-    const ox = -k.keyX / k.keyZ * k.shadowReach, oy = -k.keyY / k.keyZ * k.shadowReach, level = p.dark ? k.shadowDark : k.shadowLight;
-    o.shCardX = o.cardX + ox * o.cardZ; o.shCardY = o.cardY + oy * o.cardZ;
-    o.shCardHW = o.cardW / 2 * Math.abs(Math.cos(o.cardRotY)); o.shCardHH = o.cardH / 2;
+    // Soft shadows on the screen plane. They follow the object: centred under where it is drawn (its projection), sized as drawn,
+    // and pushed away from the key light by its height.
+    const ox = -k.keyX / k.keyZ * k.shadowReach, oy = -k.keyY / k.keyZ * k.shadowReach, level = p.dark ? k.shadowDark : k.shadowLight, l = p.l;
+    const cs = l.eyeZ / (l.eyeZ - o.cardZ);
+    o.shCardX = l.eyeX + (o.cardX - l.eyeX) * cs + ox * o.cardZ; o.shCardY = l.eyeY + (o.cardY - l.eyeY) * cs + oy * o.cardZ;
+    o.shCardHW = o.cardW / 2 * Math.abs(Math.cos(o.cardRotY)) * cs; o.shCardHH = o.cardH / 2 * cs;
     o.shCardBlur = k.shadowBlurDp + k.shadowBlurPerZ * o.cardZ; o.shCardA = level * o.cardA * smooth(o.cardZ / 12);
-    o.shCartX = o.cartX + ox * o.cartZ; o.shCartY = o.cartY + oy * o.cartZ;
-    o.shCartHW = p.cartW / 2 * o.cartScale * Math.abs(Math.cos(o.cartRotY)); o.shCartHH = p.cartH / 2 * o.cartScale * Math.abs(Math.cos(o.cartRotX));
+    const ps = l.eyeZ / (l.eyeZ - o.cartZ);
+    o.shCartX = l.eyeX + (o.cartX - l.eyeX) * ps + ox * o.cartZ; o.shCartY = l.eyeY + (o.cartY - l.eyeY) * ps + oy * o.cartZ;
+    o.shCartHW = (p.cartW / 2 * Math.abs(Math.cos(o.cartRotY)) + p.cartT / 2 * Math.abs(Math.sin(o.cartRotY))) * o.cartScale * ps;
+    o.shCartHH = (p.cartH / 2 * Math.abs(Math.cos(o.cartRotX)) + p.cartT / 2 * Math.abs(Math.sin(o.cartRotX))) * o.cartScale * ps;
     o.shCartBlur = k.shadowBlurDp + k.shadowBlurPerZ * o.cartZ; o.shCartA = level * o.cartA * smooth(o.cartZ / 12);
     return o;
   }
@@ -207,17 +242,18 @@ const LaunchJS = (() => {
 
   // ---- the clock: forward, reverse, hold, clamp (LaunchClock in LaunchTimeline.kt)
   function clock(startReal, total) { return mkClock(0, startReal, 1, 1, total); }
-  function mkClock(anchorT, anchorReal, direction, speed, total) {
+  function mkClock(anchorT, anchorReal, direction, speed, rawTotal) {
+    const total = Number.isFinite(rawTotal) && rawTotal > 0 ? rawTotal : 0;
     const c = {
       reversing: direction < 0, total,
-      timeAt: (now) => Math.min(total, Math.max(0, anchorT + direction * speed * Math.max(0, now - anchorReal))),
-      reversed: (now, sp) => (c.reversing ? c : mkClock(c.timeAt(now), now, -1, sp, total)),
+      timeAt: (now) => (Number.isNaN(now) ? Math.min(total, Math.max(0, anchorT)) : Math.min(total, Math.max(0, anchorT + direction * speed * Math.max(0, now - anchorReal)))),
+      reversed: (now, sp) => (c.reversing ? c : mkClock(c.timeAt(now), now, -1, Number.isFinite(sp) && sp > 0 ? sp : 1.5, total)),
       held: (now) => mkClock(c.timeAt(now), now, 1, 0, total),
     };
     return c;
   }
 
-  return { DEG, SHAPES, SLOT_OF, SHAPE_NAMES, FIELDS, shapeSize, shapeForSystem, layout, project, viewProjection, model, marks, timesOf, cues, params, evaluate, newState, labelCrop, clock, bezier, std, accel, smooth, outCubic, TOP_W, TOP_H };
+  return { DEG, sanitize, sanitizeTimes, canCancel, SHAPES, SLOT_OF, SHAPE_NAMES, FIELDS, shapeSize, shapeForSystem, layout, project, viewProjection, model, marks, timesOf, cues, params, evaluate, newState, labelCrop, clock, bezier, std, accel, smooth, outCubic, TOP_W, TOP_H };
 })();
 
 // ======================================================================================
@@ -269,7 +305,9 @@ class LaunchGL {
   constructor(canvas) {
     const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
     if (!gl) throw new Error("WebGL2 is not available");
-    this.gl = gl; this.canvas = canvas; this.log = [];
+    this.gl = gl; this.canvas = canvas; this.log = []; this.lost = false;
+    canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.lost = true; if (this.onLost) this.onLost(); });
+    canvas.addEventListener("webglcontextrestored", () => { if (this.onRestored) this.onRestored(); });
     const S = LaunchAssets.shaders;
     this.progs = {
       lit: this.program(S["lit.vert"], S["lit.frag"]), card: this.program(S["lit.vert"], S["card.frag"]), fx: this.program(S["fx.vert"], S["fx.frag"]),
@@ -292,7 +330,7 @@ class LaunchGL {
   texture(source) {
     const gl = this.gl, t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     if (source) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
     else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255])); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -402,9 +440,11 @@ function launchDraw(g, win, p, s, ctx) {
   // 4. The card (the tile's snapshot).
   if (s.cardA > 0.002 && g.tex.card) {
     const prog = g.progs.card; setCommon(prog);
-    const { m, nm } = LaunchJS.model(s.cardX, s.cardY, s.cardZ, 0, s.cardRotY, 0, s.cardW, s.cardH, 1);
+    // The snapshot includes the tile's focus ring, which lies [cardPad] dp outside the tile: the plane grows by that much at the card's scale.
+    const kk = s.cardW / p.tileW, pad = (ctx.cardPad || 0) * kk, cw = s.cardW + 2 * pad, ch = s.cardH + 2 * pad;
+    const { m, nm } = LaunchJS.model(s.cardX, s.cardY, s.cardZ, 0, s.cardRotY, 0, cw, ch, 1);
     gl.uniformMatrix4fv(prog.u.uModel, false, m); gl.uniformMatrix3fv(prog.u.uNormalMat, false, nm);
-    g.set("uSize", s.cardW, s.cardH); g.set("uRadius", ctx.cardRadius * s.cardW / p.tileW); g.set("uAlpha", s.cardA);
+    g.set("uSize", cw, ch); g.set("uRadius", ctx.cardRadius * kk + pad); g.set("uAlpha", s.cardA);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.tex.card); g.seti("uTex", 0);
     gl.bindVertexArray(g.quadVao.vao); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
   }
@@ -420,14 +460,14 @@ function launchDraw(g, win, p, s, ctx) {
   if (s.glowA > 0 || s.fade > 0) {
     fx(); g.seti("uPass", 2);
     const sys = lc.rgb(sysHex), gc = lc.mix(sys, [1, 1, 1], k.glowMix);
-    g.set("uGlowCol", gc[0], gc[1], gc[2]); g.set("uGlow", s.glowX, s.glowY, s.glowR, s.glowA); g.set("uGlowP", k.glowSoft, s.fade);
+    g.set("uGlowCol", gc[0], gc[1], gc[2]); g.set("uGlow", s.glowX, s.glowY, s.glowR, s.glowA); g.set("uGlowP", k.glowSoft, s.fade); g.set("uGlowShape", k.glowFalloff, k.glowFront, k.glowFrontW);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
   gl.bindVertexArray(null);
 }
 
 // ---- sample art for the mock (invented, like the mock's covers)
-function launchCover(title, sysId, ratio, withArt, w, h) {
+function launchCover(title, sysId, ratio, withArt, w, h, ring) {
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const x = c.getContext("2d"), color = theme.systemColors[sysId] || theme.colors.accent;
   const rgbs = (hex, t, to) => { const a = rgb(hex), b = rgb(to); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`; };
@@ -445,7 +485,16 @@ function launchCover(title, sysId, ratio, withArt, w, h) {
     const g = x.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, rgbs(color, 0.65, theme.colors.tile)); g.addColorStop(1, rgbs(color, 0.45, "#000000"));
     x.fillStyle = g; x.fillRect(0, 0, w, h);
-    x.fillStyle = "#fff"; x.font = `700 ${Math.round(Math.min(w, h) * 0.11)}px system-ui, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(title, w / 2, h / 2, w * 0.86);
+    if (ring) {
+      // A disc's label is a ring around the hub and the hole: the title is laid along the ring, over the top, not across the middle.
+      const size = Math.round(w * 0.075), r = w * 0.31;
+      x.fillStyle = "#fff"; x.font = `700 ${size}px system-ui, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+      const chars = [...title].slice(0, 22), widths = chars.map((ch) => x.measureText(ch).width + size * 0.06), span = widths.reduce((a, b) => a + b, 0) / r;
+      let a = -Math.PI / 2 - span / 2;
+      chars.forEach((ch, i) => { const half = widths[i] / r / 2; a += half; x.save(); x.translate(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); x.rotate(a + Math.PI / 2); x.fillText(ch, 0, 0); x.restore(); a += half; });
+    } else {
+      x.fillStyle = "#fff"; x.font = `700 ${Math.round(Math.min(w, h) * 0.11)}px system-ui, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(title, w / 2, h / 2, w * 0.86);
+    }
   }
   return c;
 }
@@ -455,17 +504,32 @@ function launchCover(title, sysId, ratio, withArt, w, h) {
 // ======================================================================================
 const LaunchPreview = (() => {
   const S = { mode: "on", shape: "cart", art: true, single: false, fromPlay: false, tile: null, key: null, game: null, systemId: "nds", title: "Star Courier", artRatio: 1,
-    running: false, clock: null, scrubT: 0, active: false, cuesDone: 0, reverseKind: null, onClick: null, onDone: null, clicked: false, ended: null, raf: 0, el: null };
+    running: false, clock: null, scrubT: 0, active: false, live: false, cuesDone: 0, reverseKind: null, onClick: null, onDone: null, clicked: false, ended: null, raf: 0, el: null,
+    timers: [], snap: null, cardRadius: 18 };
   let top = null, bottom = null, sheet = null, failure = null, size = { w: 0, h: 0 }, testNow = null;
+  // Every timer the preview starts is kept here, so stop() and begin() can clear them all.
+  const later = (fn, ms) => { const id = setTimeout(() => { S.timers = S.timers.filter((x) => x !== id); fn(); }, ms); S.timers.push(id); return id; };
+  const clearTimers = () => { S.timers.forEach(clearTimeout); S.timers = []; };
   const nowMs = () => (testNow ? testNow() : performance.now());
   const dark = () => (typeof isDark === "function" ? isDark() : false);
 
+  /** The WebGL context was lost: a sequence in flight ends and the launch goes the old, instant way; the tile is shown again. */
+  function contextLost() {
+    if (S.active && S.live) release("lost"); else if (S.active) stopNow();
+  }
+  /** After a restore the canvases are rebuilt on the next use. */
+  function teardown() {
+    if (S.active) return;
+    for (const g of [top, bottom]) if (g && g.canvas.parentNode) g.canvas.parentNode.removeChild(g.canvas);
+    top = bottom = sheet = null;
+  }
   function ensure() {
+    if ((top && top.lost) || (bottom && bottom.lost)) return false;
     if (top || failure) return !failure;
     try {
       const mk = (id, wrapId) => {
         const c = document.createElement("canvas"); c.id = id; c.className = "launch-canvas"; c.setAttribute("aria-hidden", "true");
-        document.getElementById(wrapId).appendChild(c); return new LaunchGL(c);
+        document.getElementById(wrapId).appendChild(c); const g = new LaunchGL(c); g.onLost = contextLost; g.onRestored = teardown; return g;
       };
       top = mk("launchTop", "topWrap"); bottom = mk("launchBottom", "bottomWrap");
       new ResizeObserver(fit).observe(document.getElementById("topWrap")); fit();
@@ -487,19 +551,26 @@ const LaunchPreview = (() => {
   function prepare() {
     P = params();
     const sys = S.systemId, ratio = S.artRatio;
-    // The card: the tile's snapshot. The label: the game's art, or (no art) the same placeholder.
+    // The card: a snapshot of the real tile (its plate, tab, badge and title), or a drawn stand-in when there is none.
     const tw = Math.max(2, Math.round((S.tile ? S.tile.w : 196) * 2)), th = Math.max(2, Math.round((S.tile ? S.tile.h : 196) * 2));
-    top.setTexture("card", launchCover(S.title, sys, ratio, S.art, tw, th));
-    const lw = 512, lh = Math.round(512 / (S.art ? ratio : tw / th));
-    const label = launchCover(S.title, sys, ratio, S.art, lw, Math.max(64, Math.min(1024, lh)));
-    top.setTexture("label", label); bottom.setTexture("label", label); bottom.setTexture("card", launchCover(S.title, sys, ratio, S.art, tw, th));
+    const card = S.snap ? S.snap.canvas : launchCover(S.title, sys, ratio, S.art, tw, th);
+    // Layout px of the mock to dp: the tile's rectangle (in dp) over the surface's own width.
+    const toDp = S.snap && S.tile ? S.tile.w / S.snap.surfW : 1;
+    S.cardPad = S.snap ? S.snap.pad * toDp : 0;
+    S.cardRadiusDp = S.cardRadius * toDp;
+    top.setTexture("card", card); bottom.setTexture("card", card);
+    // The label: the game's art, or (no art) the same placeholder, in the shape of this shape's label (a disc's is a ring).
+    const ml = LaunchAssets.meshes[S.shape].labelAspect, isDisc = S.shape === "disc";
+    const lw = 512, lh = Math.round(512 / (S.art ? ratio : ml));
+    const label = launchCover(S.title, sys, ratio, S.art, lw, Math.max(64, Math.min(1024, lh)), isDisc);
+    top.setTexture("label", label); bottom.setTexture("label", label);
     S.artAspect = label.width / label.height;
   }
   function draw() {
     if (!top || !P) return;
     const t = currentT();
     LaunchJS.evaluate(t, P, ST);
-    const ctx = { systemColor: theme.systemColors[S.systemId] || theme.colors.accent, cardRadius: theme.shape.tileRadius, artAspect: S.artAspect || 1 };
+    const ctx = { systemColor: theme.systemColors[S.systemId] || theme.colors.accent, cardRadius: S.cardRadiusDp == null ? S.cardRadius : S.cardRadiusDp, cardPad: S.cardPad || 0, artAspect: S.artAspect || 1 };
     launchDraw(top, "top", P, ST, ctx); launchDraw(bottom, "bottom", P, ST, ctx);
     hideTile();
     const lab = document.getElementById("launchT"); if (lab) lab.textContent = `${Math.round(t)} ms · ${phaseName(t)}`;
@@ -542,18 +613,19 @@ const LaunchPreview = (() => {
   function finish(reversed) {
     S.running = false;
     if (reversed) { release(S.reverseKind); return; }
-    // Black hold, then the overlay lifts.
-    S.ended = nowMs();
-    setTimeout(() => { if (S.active && !S.running) fadeOut(); }, 700);
+    // Black hold, then the overlay lifts. A redraw in the hold paints the last frame (black), never frame 0.
+    S.ended = nowMs(); S.scrubT = P.marks.total; S.clock = null;
+    later(() => { if (S.active && !S.running) fadeOut(); }, 700);
   }
   function fadeOut() {
     const c1 = top.canvas, c2 = bottom.canvas;
     for (const c of [c1, c2]) { c.style.transition = "opacity .3s"; c.style.opacity = "0"; }
-    setTimeout(() => release(S.lateKind), 320); S.lateKind = null;
+    const kind = S.lateKind; S.lateKind = null; later(() => release(kind), 320);
   }
   function release(kind) {
+    clearTimers();
     const done = S.onDone; S.onDone = null; S.onClick = null; S.reverseKind = null;
-    S.active = false; S.running = false; S.clock = null; showTile();
+    S.active = false; S.live = false; S.running = false; S.clock = null; S.snap = null; showTile();
     for (const g of [top, bottom]) if (g) { g.canvas.style.display = "none"; g.canvas.style.opacity = ""; g.canvas.style.transition = ""; g.canvas.classList.remove("on"); }
     if (done) done(kind || null);
   }
@@ -572,20 +644,98 @@ const LaunchPreview = (() => {
     if (c) return c;
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "on";
   }
+  // ---- the card is a picture of the real tile (the mock's own drawing), so nothing changes when the tile hides
+  const snaps = new Map();
+  let primeT = 0;
+  const sigOf = (el) => el.innerHTML.length + ":" + el.offsetWidth + "x" + el.offsetHeight + ":" + (dark() ? "d" : "l") + ":" + JSON.stringify([theme.colors, theme.shape, theme.tile, theme.glass, theme.type, theme.hero]);
+  const snapKey = (el) => el.dataset.game || el.dataset.hero || "";
+  // A picture drawn from SVG cannot use the page's web fonts, so the faces the tile uses are fetched (the same stylesheets the page loads)
+  // and written into the picture as data. Cached per face; if a face cannot be fetched the picture falls back to the system font.
+  const faceCache = new Map();
+  async function faceCss(family, weight) {
+    const key = family + ":" + weight; if (faceCache.has(key)) return faceCache.get(key);
+    const job = (async () => {
+      try {
+        const sheet = await (await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, "+")}:wght@${weight}&display=swap`)).text();
+        const blocks = [...sheet.matchAll(/(?:\/\*\s*([\w-]+)\s*\*\/\s*)?(@font-face\s*\{[^}]*\})/g)];
+        const pick = blocks.find((b) => b[1] === "latin") || blocks[0]; if (!pick) return "";
+        const url = /url\((['"]?)([^)'"]+)\1\)/.exec(pick[2]); if (!url) return "";
+        const bytes = new Uint8Array(await (await fetch(url[2])).arrayBuffer()); let bin = "";
+        for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        return pick[2].replace(url[0], `url(data:font/woff2;base64,${btoa(bin)})`);
+      } catch (e) { return ""; }
+    })();
+    faceCache.set(key, job); return job;
+  }
+  async function snapshotEl(el) {
+    const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return null;
+    const ring = el.querySelector(".tile-ring"), pad = ring ? Math.round(theme.shape.focusRingGap + theme.shape.focusRingWidth) : 0;
+    const root = el.cloneNode(true);
+    const faces = new Map();
+    const walk = (a, b) => {
+      const cs = getComputedStyle(a); for (const prop of cs) b.style.setProperty(prop, cs.getPropertyValue(prop));
+      const fam = cs.fontFamily.split(",")[0].trim().replace(/^['"]|['"]$/g, "");
+      if (fam && !/^(system-ui|sans-serif|serif|monospace|-apple-system|ui-[a-z-]+)$/i.test(fam)) faces.set(fam + ":" + cs.fontWeight, [fam, cs.fontWeight]);
+      for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]);
+    };
+    walk(el, root);
+    root.querySelectorAll(".tile-glow, .tile-hard").forEach((n) => n.remove());
+    Object.assign(root.style, { transform: "none", position: "relative", left: "0", top: "0", margin: "0", visibility: "visible", opacity: "1", transition: "none" });
+    const W = w + 2 * pad, H = h + 2 * pad;
+    // As many pixels as the tile has on the screen (at least 1 per layout px), so the card at t = 0 is sampled one to one; later, as it grows, it is a little soft.
+    const shown = el.getBoundingClientRect().width / Math.max(1, w), scale = Math.min(3, Math.max(2, shown * (window.devicePixelRatio || 1)));
+    const fonts = (await Promise.all([...faces.values()].map(([f, wt]) => faceCss(f, wt)))).join("\n");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><style>${fonts}</style><foreignObject x="${pad}" y="${pad}" width="${w}" height="${h}" style="overflow:visible">${new XMLSerializer().serializeToString(root)}</foreignObject></svg>`;
+    const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await img.decode();
+    const c = document.createElement("canvas"); c.width = Math.round(W * scale); c.height = Math.round(H * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    // A browser that taints the canvas (foreignObject) cannot upload it: report none and the stand-in is used.
+    try { c.getContext("2d").getImageData(0, 0, 1, 1); } catch (e) { return null; }
+    const surf = el.querySelector(".tile-surface");
+    return { canvas: c, pad, surfW: (surf && surf.offsetWidth) || w };
+  }
+  /** Take the picture ahead of A (called when a tile is focused), so A starts the sequence at once. */
+  function prime(el) {
+    clearTimeout(primeT);
+    if (!el || !(el.dataset.game || el.dataset.hero) || S.active) return;
+    primeT = setTimeout(async () => {
+      try {
+        if (!el.isConnected || S.active) return;
+        const sig = sigOf(el), key = snapKey(el), have = snaps.get(key);
+        if (have && have.sig === sig) return;
+        const snap = await snapshotEl(el);
+        if (snap) { snaps.set(key, { sig, ...snap }); if (snaps.size > 12) snaps.delete(snaps.keys().next().value); }
+      } catch (e) { /* no picture: the stand-in is drawn */ }
+    }, 100);
+  }
+  function snapFor(el) {
+    const have = el && snaps.get(snapKey(el));
+    return have && have.sig === sigOf(el) ? have : null;
+  }
+  function radiusOf(el) {
+    const surf = el && el.querySelector(".tile-surface"), r = surf ? parseFloat(getComputedStyle(surf).borderTopLeftRadius) : NaN;
+    return Number.isFinite(r) ? r : theme.shape.tileRadius;
+  }
+  function stopNow() { cancelAnimationFrame(S.raf); S.onDone = null; release(); }
   function startClock() { S.clock = LaunchJS.clock(nowMs(), P.marks.total); S.running = true; S.cuesDone = 0; S.clicked = false; S.scrubT = 0; }
 
   return {
     available() { return ensure(); },
     failure() { return failure; },
     active() { return S.active; },
+    /** True while a launch started by A is on screen (running, in the black hold, or fading out): every button but B-before-the-click is ignored. */
+    locked() { return S.active && S.live; },
+    prime,
     effectiveMode: mode,
     /** A on a game tile in the mock. Returns false when the sequence does not run (Off, or no WebGL2), and the caller launches as before. */
     begin({ el, game, key, onClick, onDone }) {
       const m = mode();
       if (m === "off" || S.active || !ensure()) return false;
+      clearTimers();
       const sys = game.sys || game.systemId || "nds";
       Object.assign(S, { mode: m, shape: LaunchJS.shapeForSystem(theme.launch, sys), art: game.ratio != null, single: false, fromPlay: !el, systemId: sys, title: game.title,
-        artRatio: game.ratio || 1, key: key || game.key, onClick, onDone, tile: el ? tileRect(el) : null });
+        artRatio: game.ratio || 1, key: key || game.key, onClick, onDone, tile: el ? tileRect(el) : null, live: true, snap: snapFor(el), cardRadius: radiusOf(el) });
       prepare(); S.active = true; show(); startClock(); draw();
       S.raf = requestAnimationFrame(tick);
       return true;
@@ -593,8 +743,7 @@ const LaunchPreview = (() => {
     /** B before the click: the clock turns round. */
     cancel(kind = "back") {
       if (!S.active || !S.running || S.clock.reversing) return false;
-      const t = currentT();
-      if (t >= theme.launch[S.mode === "on" ? "on" : "short"].cancelUntilMs) return false;
+      if (!LaunchJS.canCancel(theme.launch, S.mode, currentT())) return false;
       S.clock = S.clock.reversed(nowMs(), theme.launch.reverseSpeed); S.cuesDone = 99; S.reverseKind = kind;
       sound(kind === "fail" ? "bump" : "back"); return true;
     },
@@ -603,16 +752,20 @@ const LaunchPreview = (() => {
       if (!S.active || !S.running || S.clock.reversing) return false;
       sound("bump");
       // Before the glow: the cartridge pops out and flies back. Later (black is coming): no reverse, the overlay fades out.
-      if (currentT() >= P.marks.seatEnd) { S.running = false; S.scrubT = currentT(); S.lateKind = "fail"; for (const g of [top, bottom]) { g.canvas.style.transition = `opacity ${theme.launch.lateFailFadeMs}ms`; g.canvas.style.opacity = "0"; } setTimeout(() => release("fail"), theme.launch.lateFailFadeMs + 20); return true; }
+      if (currentT() >= P.marks.seatEnd) { S.running = false; S.scrubT = currentT(); S.clock = null; S.lateKind = "fail"; for (const g of [top, bottom]) { g.canvas.style.transition = `opacity ${theme.launch.lateFailFadeMs}ms`; g.canvas.style.opacity = "0"; } clearTimers(); later(() => release("fail"), theme.launch.lateFailFadeMs + 20); return true; }
       S.clock = S.clock.reversed(nowMs(), theme.launch.reverseSpeed); S.cuesDone = 99; S.reverseKind = "fail"; return true;
     },
     /** Workbench controls: show one frame (no sound), or play from the start. */
     setup(opts) {
       if (!ensure()) return false;
-      const tile = opts.tile === undefined ? defaultTile() : opts.tile;
-      const g = opts.game || { title: "Star Courier", sys: "nds", ratio: 1.1 };
+      clearTimers(); S.live = false;
+      // With no tile given, the sequence starts from the real first tile on the top screen, as a launch from it would.
+      const el = opts.el || (opts.tile === undefined && !opts.fromPlay ? defaultEl() : null);
+      S.snap = opts.snap || snapFor(el); S.cardRadius = el ? radiusOf(el) : theme.shape.tileRadius;
+      const tile = opts.tile === undefined ? (el ? tileRect(el) : { x: 120, y: 150, w: 196, h: 196 }) : opts.tile;
+      const g = opts.game || (el && typeof findGame === "function" && findGame(snapKey(el))) || { title: "Star Courier", sys: "nds", ratio: 1.1 };
       Object.assign(S, { mode: opts.mode || S.mode, shape: opts.shape || LaunchJS.shapeForSystem(theme.launch, g.sys), art: opts.art !== false, single: !!opts.single, fromPlay: !!opts.fromPlay,
-        systemId: g.sys, title: g.title, artRatio: g.ratio || 1, tile, key: null, onClick: null, onDone: null });
+        systemId: g.sys, title: g.title, artRatio: g.ratio || 1, tile, key: el ? snapKey(el) : null, onClick: null, onDone: null });
       prepare(); S.active = true; show();
       return true;
     },
@@ -621,7 +774,7 @@ const LaunchPreview = (() => {
     pause() { if (S.running) { S.scrubT = currentT(); S.running = false; } },
     resume() { if (!S.active || S.running) return; S.clock = LaunchJS.clock(nowMs() - S.scrubT, P.marks.total); S.running = true; S.raf = requestAnimationFrame(tick); },
     reverseNow() { if (!S.active) return; const t = currentT(); S.clock = LaunchJS.clock(nowMs() - t, P.marks.total).reversed(nowMs(), theme.launch.reverseSpeed); S.running = true; S.cuesDone = 99; S.reverseKind = S.reverseKind || "preview"; cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(tick); },
-    stop() { cancelAnimationFrame(S.raf); S.onDone = null; release(); },
+    stop() { stopNow(); },
     refresh() { if (S.active) { prepare(); draw(); } },
     state() { return { active: S.active, running: S.running, t: S.active ? currentT() : 0, reversing: !!(S.clock && S.clock.reversing), mode: S.mode, shape: S.shape }; },
     snapshotState() { return { ...ST }; },
@@ -667,7 +820,7 @@ const LaunchPreview = (() => {
     const o = ui(), el = document.querySelector("#topScreen [data-game], #topScreen [data-hero]");
     const key = el ? el.dataset.game || el.dataset.hero : null, game = key && typeof findGame === "function" ? findGame(key) : null;
     const was = S.active ? currentT() : 0;
-    if (!LaunchPreview.setup({ ...o, game: game || undefined, tile: el ? tileRect(el) : undefined })) return false;
+    if (!LaunchPreview.setup({ ...o, game: game || undefined, tile: el ? tileRect(el) : undefined, el })) return false;
     S.key = key; LaunchPreview.frame(t == null ? was : t);
     return true;
   }
@@ -688,21 +841,21 @@ const LaunchPreview = (() => {
       else if (act === "close") LaunchPreview.stop();
     });
     root.addEventListener("input", (e) => {
-      if (e.target.id === "launchScrub") { LaunchPreview.pause(); setupFromUi(Number(e.target.value)); }
+      if (e.target.id === "launchScrub") { LaunchPreview.pause(); const pb = document.querySelector('[data-lt="pause"]'); if (pb) pb.textContent = "Resume"; setupFromUi(Number(e.target.value)); }
     });
     root.addEventListener("change", (e) => {
       if (e.target.tagName !== "SELECT") return;
-      if (S.active) setupFromUi(); else if (e.target.id === "launchArt") drawSheets();
+      // A change in the middle of a run carries on from the same moment, with the button telling the truth.
+      const wasRunning = S.active && S.running;
+      if (S.active) { setupFromUi(); if (wasRunning) LaunchPreview.resume(); } else if (e.target.id === "launchArt") drawSheets();
+      const pb = document.querySelector('[data-lt="pause"]'); if (pb) pb.textContent = S.active && !S.running ? "Resume" : "Pause";
       if (e.target.id === "launchArt") drawSheets();
     });
     document.querySelector("#g-launch")?.addEventListener("toggle", () => { if (document.querySelector("#g-launch").open) drawSheets(); });
     setTimeout(drawSheets, 50);
   }
 
-  function defaultTile() {
-    const el = document.querySelector("#topScreen [data-game], #topScreen [data-hero]");
-    return el ? tileRect(el) : { x: 120, y: 150, w: 196, h: 196 };
-  }
+  function defaultEl() { return document.querySelector("#topScreen [data-hero], #topScreen [data-game]"); }
   // Render each shape at rest, turned a little, on its own small canvas.
   function renderSheet(canvasEls, opts) {
     if (!ensure()) return false;

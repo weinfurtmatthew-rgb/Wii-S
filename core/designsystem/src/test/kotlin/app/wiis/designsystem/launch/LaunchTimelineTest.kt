@@ -28,9 +28,9 @@ class LaunchTimelineTest {
         assertEquals(590.0, m.dropEnd, 0.0)
         assertEquals(690.0, m.seatEnd, 0.0)
         assertEquals(650.0, m.click, 0.0)
-        assertEquals(870.0, m.glowEnd, 0.0)
-        assertEquals(780.0, m.fadeStart, 0.0)
-        assertEquals(1000.0, m.total, 0.0)
+        assertEquals(950.0, m.glowEnd, 0.0)
+        assertEquals(800.0, m.fadeStart, 0.0)
+        assertEquals(1100.0, m.total, 0.0)
     }
 
     @Test fun `cues sit where the plan puts the sounds`() {

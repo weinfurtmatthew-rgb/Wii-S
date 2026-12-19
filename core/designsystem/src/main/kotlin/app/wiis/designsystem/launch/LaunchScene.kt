@@ -25,7 +25,7 @@ class TileRect(val x: Double, val y: Double, val w: Double, val h: Double) {
  * [defaultTile] is the card's size then.
  */
 class SceneParams(
-    val tokens: LaunchTokens,
+    rawTokens: LaunchTokens,
     val mode: LaunchMode,
     val family: LaunchFamily,
     val dark: Boolean,
@@ -34,6 +34,8 @@ class SceneParams(
     defaultTileW: Double = 196.0,
     defaultTileH: Double = 196.0,
 ) {
+    /** The tokens made safe (see [LaunchTokens.sanitized]). */
+    val tokens: LaunchTokens = rawTokens.sanitized()
     val layout = LaunchLayout(tokens, singleScreen)
     val marks = LaunchMarks(LaunchTimeline.times(tokens, mode))
     val times: app.wiis.designsystem.LaunchTimes = marks.times
@@ -76,11 +78,13 @@ class SceneParams(
     init {
         val cardHEnd = tileH * cardEndScale
         val showScale = tokens.cartShowScale.toDouble()
-        unboxEndY = cardCy + cardHEnd / 2 + cartH * showScale / 2 + tokens.slideOutGapDp
+        // The cartridge always falls into the slot: where it starts is at least dropMinDp above where it arrives.
+        val highest = arriveY - tokens.dropMinDp
+        unboxEndY = min(cardCy + cardHEnd / 2 + cartH * showScale / 2 + tokens.slideOutGapDp, max(highest, cardCy))
         if (marks.times.unboxMs > 0) {
             dropFromX = cardCx; dropFromY = unboxEndY; dropFromZ = tokens.cartShowZ.toDouble(); dropFromScale = showScale
         } else {
-            dropFromX = tileCx; dropFromY = tileCy; dropFromZ = tokens.shortLiftDp.toDouble(); dropFromScale = 1.0
+            dropFromX = tileCx; dropFromY = min(tileCy, highest); dropFromZ = tokens.shortLiftDp.toDouble(); dropFromScale = 1.0
         }
     }
 
@@ -139,7 +143,7 @@ object LaunchScene {
         val k = p.tokens
         val m = p.marks
         val ts = p.times
-        val t = min(max(tMs, 0.0), m.total)
+        val t = if (tMs.isNaN()) 0.0 else min(max(tMs, 0.0), m.total)
 
         // Dim and slot plate.
         out.dim = if (ts.dimMs <= 0) 1.0 else smooth(t / ts.dimMs)
@@ -187,16 +191,18 @@ object LaunchScene {
                 out.cartY = lerp(p.cardCy, p.unboxEndY, u)
                 out.cartZ = lerp(p.cartBackZ, k.cartShowZ.toDouble(), lift)
                 out.cartScale = lerp(1.0, showScale, u)
-                out.cartRotX = 0.0
-                out.cartRotY = k.unboxTurnDeg * SceneParams.DEG * (1 - smooth(u))
+                // Three-quarter view: turned (so a side and the thickness show), and nose-up once clear of the card.
+                out.cartRotX = -k.viewPitchDeg * SceneParams.DEG * lift
+                out.cartRotY = k.unboxTurnDeg * SceneParams.DEG
             } else {
                 // Short: the cartridge fades in where the card was, a little larger and lifted.
                 val swap = clamp01(t / max(1, ts.flyMs))
                 out.cartA = swap
-                out.cartX = tileCx; out.cartY = tileCy
+                out.cartX = tileCx; out.cartY = lerp(tileCy, p.dropFromY, smooth(swap))
                 out.cartZ = k.shortLiftDp * swap
                 out.cartScale = lerp(k.shortStartScale.toDouble(), 1.0, swap)
-                out.cartRotX = 0.0; out.cartRotY = 0.0
+                out.cartRotX = -k.viewPitchDeg * SceneParams.DEG * smooth(swap)
+                out.cartRotY = k.unboxTurnDeg * SceneParams.DEG * smooth(swap)
             }
         } else if (t < m.dropEnd) {
             val ms = t - m.unboxEnd
@@ -211,8 +217,10 @@ object LaunchScene {
             out.cartY = lerp(p.dropFromY, p.arriveY, u)
             out.cartScale = lerp(p.dropFromScale, 1.0, zq)
             val tilt = if (p.family.isDisc) p.finalTilt * smooth((u - 0.4) / 0.6) else 0.0
-            out.cartRotX = -(k.dropTipDeg * SceneParams.DEG * smooth(tau / 0.25) * (1 - q) + tilt)
-            out.cartRotY = 0.0
+            // Eases from the three-quarter view to face-on as it reaches the slot.
+            val face = smooth((u - 0.25) / 0.75)
+            out.cartRotX = -(k.dropTipDeg * SceneParams.DEG * smooth(tau / 0.25) * (1 - q) + k.viewPitchDeg * SceneParams.DEG * (1 - face) + tilt)
+            out.cartRotY = k.unboxTurnDeg * SceneParams.DEG * (1 - face)
             out.cartZ = lerp(p.dropFromZ, p.restZ(tilt, out.cartScale), zq)
         } else {
             // Seat: slide in, push past the lip, rebound a little (the click), settle.
@@ -243,20 +251,27 @@ object LaunchScene {
         if (t <= m.seatEnd) { out.glowR = 0.0; out.glowA = 0.0 } else {
             val g = clamp01((t - m.seatEnd) / max(1, ts.glowMs))
             out.glowR = k.glowRadiusDp * outCubic(g)
-            out.glowA = k.glowPeak * g
+            out.glowA = min(k.glowPeak.toDouble(), 0.55) * g
         }
         out.fade = clamp01((t - m.fadeStart) / max(1, ts.fadeMs))
 
-        // Soft shadows, falling away from the key light onto the screen plane.
+        // Soft shadows on the screen plane. They follow the object: centred under where the object is drawn
+        // (its projection), sized as drawn, and pushed away from the key light by the object's height.
         val ox = -k.keyX / k.keyZ.toDouble() * k.shadowReach
         val oy = -k.keyY / k.keyZ.toDouble() * k.shadowReach
         val shadowLevel = if (p.dark) k.shadowDark.toDouble() else k.shadowLight.toDouble()
-        out.shCardX = out.cardX + ox * out.cardZ; out.shCardY = out.cardY + oy * out.cardZ
-        out.shCardHW = out.cardW / 2 * abs(cos(out.cardRotY)); out.shCardHH = out.cardH / 2
+        val eye = p.layout
+        val cs = eye.eyeZ / (eye.eyeZ - out.cardZ)
+        out.shCardX = eye.eyeX + (out.cardX - eye.eyeX) * cs + ox * out.cardZ
+        out.shCardY = eye.eyeY + (out.cardY - eye.eyeY) * cs + oy * out.cardZ
+        out.shCardHW = out.cardW / 2 * abs(cos(out.cardRotY)) * cs; out.shCardHH = out.cardH / 2 * cs
         out.shCardBlur = k.shadowBlurDp + k.shadowBlurPerZ * out.cardZ
         out.shCardA = shadowLevel * out.cardA * smooth(out.cardZ / 12.0)
-        out.shCartX = out.cartX + ox * out.cartZ; out.shCartY = out.cartY + oy * out.cartZ
-        out.shCartHW = p.cartW / 2 * out.cartScale * abs(cos(out.cartRotY)); out.shCartHH = p.cartH / 2 * out.cartScale * abs(cos(out.cartRotX))
+        val ps = eye.eyeZ / (eye.eyeZ - out.cartZ)
+        out.shCartX = eye.eyeX + (out.cartX - eye.eyeX) * ps + ox * out.cartZ
+        out.shCartY = eye.eyeY + (out.cartY - eye.eyeY) * ps + oy * out.cartZ
+        out.shCartHW = (p.cartW / 2 * abs(cos(out.cartRotY)) + p.cartT / 2 * abs(sin(out.cartRotY))) * out.cartScale * ps
+        out.shCartHH = (p.cartH / 2 * abs(cos(out.cartRotX)) + p.cartT / 2 * abs(sin(out.cartRotX))) * out.cartScale * ps
         out.shCartBlur = k.shadowBlurDp + k.shadowBlurPerZ * out.cartZ
         out.shCartA = shadowLevel * out.cartA * smooth(out.cartZ / 12.0)
     }
@@ -274,12 +289,12 @@ object LaunchScene {
     }
 
     /**
-     * A rough picture of how bright the screen is over a mid-grey interface (0 to 1): the dim, the
+     * A rough picture of how bright the screen is over an interface of brightness [ui] (0 to 1; 0.5 is mid-grey, 0.92 the light theme): the dim, the
      * glow's share of the screen, and the fade. Used to check the sequence never flashes.
      */
-    fun brightness(tMs: Double, p: SceneParams, scratch: SceneState): Double {
+    fun brightness(tMs: Double, p: SceneParams, scratch: SceneState, ui: Double = 0.5): Double {
         evaluate(tMs, p, scratch)
-        val base = 0.5 * (1 - scratch.dim * p.dim)
+        val base = ui * (1 - scratch.dim * p.dim)
         val screenArea = 833.0 * 468.0
         val cover = min(1.0, PI * scratch.glowR * scratch.glowR / (2 * screenArea))
         val lit = min(1.0, base + 0.8 * scratch.glowA * cover)

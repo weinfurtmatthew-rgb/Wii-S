@@ -149,26 +149,36 @@ const ok = (cond, msg) => { if (cond) console.log("ok   " + msg); else { failure
   // ---- frames
   const shot = async (name) => { await page.waitForTimeout(60); await (await page.$("#device")).screenshot({ path: path.join(outDir, `launch-${name}.png`) }); };
   const setDark = (d) => page.evaluate((d) => { const el = document.getElementById("previewDark"); el.checked = d; el.dispatchEvent(new Event("change", { bubbles: true })); }, d);
-  const tile = { x: 100, y: 130, w: 196, h: 196 };
+  // Every frame starts from the real first tile on the top screen (the hero card, with its own picture), not a made-up rectangle.
+  const focusHero = async () => { await page.evaluate(() => { const i = focusables.findIndex((e) => e.matches("[data-hero]")); setFocus(i, false, true); }); await page.waitForTimeout(500); };
   const frame = async (mode, shape, t, name) => {
-    await page.evaluate(({ mode, shape, t, tile }) => { LaunchPreview.stop(); LaunchPreview.setup({ mode, shape, art: true, tile, game: { title: "Star Courier", sys: "nds", ratio: 1.1 } }); LaunchPreview.frame(t); }, { mode, shape, t, tile });
+    await page.evaluate(({ mode, shape, t }) => { LaunchPreview.stop(); LaunchPreview.setup({ mode, shape, art: true }); LaunchPreview.frame(t); }, { mode, shape, t });
     await shot(name);
   };
   await page.evaluate(() => { LaunchPreview.stop(); renderAll(); });
   await page.waitForTimeout(300);
   for (const dark of [false, true]) {
     await setDark(dark); const m = dark ? "dark" : "light";
+    await focusHero();
     for (const t of [0, 210, 420, 630, 840, 1040, 1240, 1340, 1600, 1900, 2000]) await frame("on", "cart", t, `on-cart-${m}-${String(t).padStart(4, "0")}`);
     for (const shape of ["card", "handheld_tall", "handheld_wide", "disc", "umd", "generic"]) for (const t of [630, 1040, 1340, 1600]) await frame("on", shape, t, `on-${shape}-${m}-${String(t).padStart(4, "0")}`);
     for (const t of [0, 110, 350, 650, 900]) await frame("short", "cart", t, `short-cart-${m}-${String(t).padStart(4, "0")}`);
     await frame("on", "cart", hinge[Math.floor(hinge.length / 2)] || 960, `on-cart-${m}-hinge`);
     // The same shape without art, and with no bottom screen.
-    await page.evaluate(({ tile }) => { LaunchPreview.stop(); LaunchPreview.setup({ mode: "on", shape: "disc", art: false, tile, game: { title: "Star Courier", sys: "nds", ratio: null } }); LaunchPreview.frame(1040); }, { tile });
+    await page.evaluate(() => { LaunchPreview.stop(); LaunchPreview.setup({ mode: "on", shape: "disc", art: false, game: { title: "Star Courier", sys: "nds", ratio: null } }); LaunchPreview.frame(1040); });
     await shot(`on-disc-noart-${m}-1040`);
-    await page.evaluate(({ tile }) => { LaunchPreview.stop(); LaunchPreview.setup({ mode: "on", shape: "cart", art: true, single: true, tile, game: { title: "Star Courier", sys: "nds", ratio: 1.1 } }); LaunchPreview.frame(1340); }, { tile });
+    await page.evaluate(() => { LaunchPreview.stop(); LaunchPreview.setup({ mode: "on", shape: "cart", art: true, single: true }); LaunchPreview.frame(1340); });
     await shot(`on-cart-single-${m}-1340`);
-    await page.evaluate(({ tile }) => { LaunchPreview.stop(); LaunchPreview.setup({ mode: "on", shape: "cart", art: true, fromPlay: true, tile: null, game: { title: "Star Courier", sys: "nds", ratio: 1.1 } }); LaunchPreview.frame(300); }, { tile });
+    await page.evaluate(() => { LaunchPreview.stop(); LaunchPreview.setup({ mode: "on", shape: "cart", art: true, fromPlay: true, tile: null, game: { title: "Star Courier", sys: "nds", ratio: 1.1 } }); LaunchPreview.frame(300); });
     await shot(`on-cart-play-${m}-0300`);
+    // A pressed on the real hero tile and on a recent tile, drawn at the clock's own times.
+    for (const [name, sel] of [["hero", "[data-hero]"], ["recent", "[data-game]"]]) {
+      await beginTest(sel);
+      for (const t of [0, 210, 420, 630, 840, 940, 1040, 1240, 1340, 2000]) { await setTime(1000 + t); await shot(`A-${name}-${m}-${String(t).padStart(4, "0")}`); }
+      await page.evaluate(() => { LaunchPreview.stop(); mock.nowPlaying = null; clearTimeout(activate.t); renderAll(); });
+      await page.waitForTimeout(200);
+    }
+    await focusHero();
   }
   await setDark(false);
 

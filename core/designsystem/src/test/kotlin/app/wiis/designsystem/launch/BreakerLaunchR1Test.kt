@@ -37,7 +37,8 @@ class BreakerLaunchR1Test {
     /** B1: a theme whose fade starts before 0 makes the clock's total negative; timeAt then throws. */
     @Test fun `B1 a theme with a negative total does not crash the clock`() {
         val k = theme("""{"on":{"fadeAtMs":-5000,"fadeMs":100}}""")
-        val total = LaunchMarks(k.on).total
+        // The fix (M1) clamps the fade to start at the click, so this theme can no longer make a negative total; the clock must still not throw if one is ever handed in.
+        val total = minOf(LaunchMarks(k.on).total, -4900.0)
         assertTrue("total is $total", total < 0)
         try {
             LaunchClock(0.0, total).timeAt(10.0)

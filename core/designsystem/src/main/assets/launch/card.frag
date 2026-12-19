@@ -10,6 +10,7 @@ uniform vec2 uSize;     // card size in dp
 uniform float uRadius;  // corner radius in dp
 uniform float uAlpha;
 uniform vec3 uKeyDir;
+uniform vec3 uEye;
 out vec4 outColor;
 
 void main() {
@@ -18,9 +19,11 @@ void main() {
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius;
     float w = max(fwidth(d), 0.0001);
     float a = clamp(0.5 - d / w, 0.0, 1.0);
-    vec3 c = texture(uTex, vUV).rgb;
-    // A little shading as the card turns, so its tilt reads.
-    float shade = 0.9 + 0.1 * clamp(dot(normalize(gl_FrontFacing ? vNormal : -vNormal), normalize(uKeyDir)) / 0.76, 0.0, 1.2);
-    c *= shade;
-    outColor = vec4(c * uAlpha * a, uAlpha * a);
+    // The picture is premultiplied: its own alpha (the tile's focus ring has soft, clear outer edges) multiplies in.
+    vec4 t = texture(uTex, vUV);
+    // A little shading as the card turns, so its tilt reads; face-on to the key light it is the picture exactly.
+    vec3 n = normalize(vNormal);
+    if (dot(n, uEye - vWorld) < 0.0) n = -n;
+    float shade = 0.9 + 0.1 * clamp(dot(n, normalize(uKeyDir)) / 0.76, 0.0, 1.2);
+    outColor = vec4(t.rgb * shade, t.a) * (uAlpha * a);
 }

@@ -468,10 +468,10 @@
       "dropInMs": 340,
       "seatMs": 100,
       "clickMs": 60,
-      "glowMs": 180,
-      "fadeAtMs": 780,
-      "fadeMs": 220,
-      "dimMs": 250,
+      "glowMs": 260,
+      "fadeAtMs": 800,
+      "fadeMs": 300,
+      "dimMs": 300,
       "slotInAtMs": 0,
       "slotInMs": 250,
       "cancelUntilMs": 600
@@ -491,8 +491,8 @@
     "cardTiltDeg": 8.0,
     "cardDriftZ": 40.0,
     "cartShowZ": 240.0,
-    "cartShowScale": 1.25,
-    "unboxTurnDeg": 30.0,
+    "cartShowScale": 1.45,
+    "unboxTurnDeg": 34.0,
     "slideOutGapDp": 14.0,
     "dropTipDeg": 10.0,
     "discTiltDeg": 65.0,
@@ -506,7 +506,7 @@
     "dimDark": 0.7,
     "glowMix": 0.35,
     "glowPeak": 0.55,
-    "glowRadiusDp": 1200.0,
+    "glowRadiusDp": 1300.0,
     "glowSoft": 0.45,
     "ledUpMs": 60,
     "ledDownMs": 100,
@@ -532,7 +532,7 @@
     "shadowDark": 0.5,
     "shadowBlurDp": 8.0,
     "shadowBlurPerZ": 0.12,
-    "shadowReach": 0.5,
+    "shadowReach": 0.25,
     "lipShadeDp": 14.0,
     "lipShade": 0.55,
     "msaa": 4,
@@ -595,6 +595,11 @@
       "psp": "umd",
       "switch": "generic",
       "steam": "generic"
-    }
+    },
+    "glowFalloff": 1.2,
+    "glowFront": 0.35,
+    "glowFrontW": 0.1,
+    "viewPitchDeg": 12.0,
+    "dropMinDp": 40.0
   }
 }

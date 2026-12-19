@@ -5,7 +5,7 @@
 ## How it works
 
 - **Theme as data.** Every visual and audio detail is a token in one theme file (`theme.json`, schema 1). The launcher draws only from it; nothing visual is hard-coded in screens. The proposal lives in `core/designsystem/src/main/assets/theme/default.json`.
-- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 354 details editable, and each detail has an **Approve** button.
+- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 359 details editable, and each detail has an **Approve** button.
   - Changing an approved value un-approves it.
   - Notes to Claude can be left per group.
   - Choices save to the workbench's store, where I read them.
@@ -400,8 +400,13 @@ Timing (ms)
 | Id | Value | Proposal | Status |
 |---|---|---|---|
 | On | Fly, unbox, drop, seat, glow, fade | fly 0-420, unbox 420-840, drop 840-1240, seat 1240-1400 (click 1340), glow 1400-1800, fade 1700-2000 | Proposed |
-| Short | Swap, flight, seat, glow, fade | swap 0-110, flight 110-590, seat 590-690 (click 650), glow 690-870, fade 780-1000 | Proposed |
-| Short fade | Starts at 780, lasts 220 | The brightness never steps by more than the fade allows; the first draft had 840 and 160 | Proposed |
+| Short | Swap, flight, seat, glow, fade | swap 0-110, flight 110-590, seat 590-690 (click 650), glow 690-950, fade 800-1100 (about 1 s) | Proposed |
+| Short fade, glow, dim | Fade starts at 800 and lasts 300; the glow grows over 260; the dim rises over 300 | Retimed for the ramp floors below (the first draft had a 160 ms fade and a 180 ms glow); still about 1 s | Proposed |
+| Ramp floors | The dim and the fade last at least 300 ms, the glow at least 250 ms | Over a near-white screen a 250 ms dim or fade steps brightness by more than 15% in 50 ms (a flash). A theme or slider below the floor is raised to it | Proposed |
+| Fade after the click | The fade starts at the click or later | A theme can never end the sequence before the game's click; an earlier time is raised to the click | Proposed |
+| B cancel limit | B works only before the cancel time and before the click | The cancel time can never go past the click; after the click B does nothing | Proposed |
+| Camera limits | Eye, near and far must be positive and near below far; reverse speed above 0 | A theme that gives other values gets 1,400, 100, 4,000 and 1.5x | Proposed |
+| Glow cap | The glow's peak is at most 55% whatever a theme says | | Proposed |
 | reverseSpeed | Cancel plays back at | 1.5x | Proposed |
 | B cancel until | Before the click | 1,300 (On), 600 (Short); other buttons are ignored | Proposed |
 | holdMs | Black holds until Home stops, or | 4 s from A | Proposed |
@@ -418,9 +423,12 @@ Motion
 | cardMinDp | The card is at least this big on its shorter side | 240 dp (new: a small tile would not cover the cartridge behind it) | Proposed |
 | cardCenterX, cardCenterY | Card centre | (416.5, 190) | Proposed |
 | cardTiltDeg | Card tilt, settles to 0 | 8 degrees | Proposed |
-| cartShowZ, cartShowScale | Cartridge in the unbox | z +240 dp, 1.25x | Proposed |
+| cartShowZ, cartShowScale | Cartridge in the unbox | z +240 dp, 1.45x (was 1.25x, so it reads bigger in the middle of the top screen) | Proposed |
 | slideOutGapDp | Slide-out gap | 14 dp | Proposed |
 | dropTipDeg | Nose-down during the drop | 10 degrees | Proposed |
+| unboxTurnDeg | Three-quarter turn (yaw) while shown and dropping | 34 degrees (was 30, turned face-on during the slide-out); it eases face-on as it reaches the slot, so the side and thickness show in flight | Proposed |
+| viewPitchDeg | Nose-up (pitch) in the same view | 12 degrees, easing to flat with the turn; in Short the cartridge appears already turned | Proposed |
+| dropMinDp | The cartridge falls at least this far into the slot | 40 dp. With one screen the slot sits low, so the cartridge comes out of the card no lower than this above it and never rises to the slot | Proposed |
 | discTiltDeg | Disc tilt at the slot | 65 degrees | Proposed |
 | insertDepth | Insert depth | 62% of the cartridge's length | Proposed |
 | clickPushDp, clickReboundDp | Click | 2.5 dp past, 1.5 dp back | Proposed |
@@ -434,9 +442,11 @@ Dim, glow, fade
 | dimLight, dimDark | Dim over the screens | black 60% in light, 70% in dark | Proposed |
 | glowMix | Glow colour | console colour mixed 35% to white | Proposed |
 | glowPeak | Glow peak | 55% opaque, additive, rising in a straight line | Proposed |
-| glowRadiusDp | Glow radius | 0 to 1,200 dp (was 1,100; 1,200 covers both screens when the fade begins) | Proposed |
+| glowRadiusDp | Glow radius | 0 to 1,300 dp (was 1,100; 1,300 reaches the farthest corner of both screens when the Short fade begins) | Proposed |
+| glowFalloff | Brightness falls off with distance from the slot | (1 - distance / radius) to the power 1.2, so it is brightest at the slot | Proposed |
+| glowFront, glowFrontW | A brighter front rides the spreading edge | extra strength 0.35, width 10% of the radius | Proposed |
 | glowSoft | Soft edge | 45% | Proposed |
-| fade | Fade to black | 300 ms (On), 220 ms (Short) | Proposed |
+| fade | Fade to black | 300 ms (On), 300 ms (Short) | Proposed |
 
 Light and material
 
@@ -450,7 +460,11 @@ Light and material
 | contactColor | Contacts | #D9B24A | Proposed |
 | shellLighten, gripDarken, bezelDarken | Shell, grip ribs, label bezel | console colour lightened 8%; ribs 18% darker; bezel 40% darker | Proposed |
 | shadow | Soft blob on the screen plane | opacity 35% (light), 50% (dark); blur 8 + 0.12 per dp of height | Proposed |
-| shadowReach | How far the shadow falls from the height | 0.5 of the key light's slope (new) | Proposed |
+| shadowReach | How far the shadow falls from the height | 0.25 of the key light's slope (new; was 0.5, which left it detached) | Proposed |
+| shadow follows | The shadow sits under the object as drawn | Centred on its projection and sized as drawn, so it stays under the cartridge across the hinge | Proposed |
+| hinge frame | The frame that shows the cartridge on both screens | On, t = 950 ms; it is on both from 920 to 990 ms. The first plan said about 1,070, from a smaller cartridge that dropped later | Proposed |
+| Card picture | The flying card at t = 0 is a snapshot of the clicked tile | Its plate, corner tab, badge, title and focus ring, so nothing changes when the tile hides; the plane grows by the ring's width | Proposed |
+| Disc, no art | The placeholder title | Laid along the label ring, over the top, not across the hub | Proposed |
 | lip | Slot-lip occlusion | 14 dp gradient to 55% dark | Proposed |
 | msaa | Anti-aliasing | 4x | Proposed |
 | slot colours | Plate, lip, interior | #2B2A36, #4A4960, #0A0A0F; the LED strip is the console colour | Proposed |

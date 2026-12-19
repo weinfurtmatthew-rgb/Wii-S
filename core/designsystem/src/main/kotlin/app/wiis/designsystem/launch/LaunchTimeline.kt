@@ -8,7 +8,9 @@ import kotlin.math.abs
 enum class LaunchMode { On, Short }
 
 /** The absolute times, in ms from the first drawn 3D frame, that a [LaunchTimes] makes. */
-class LaunchMarks(val times: LaunchTimes) {
+class LaunchMarks(raw: LaunchTimes) {
+    /** The times made safe (see [LaunchTimes.sanitized]), so the fade always ends after the click. */
+    val times: LaunchTimes = raw.sanitized()
     val flyEnd = times.flyMs.toDouble()
     val unboxEnd = flyEnd + times.unboxMs
     val dropEnd = unboxEnd + times.dropMs
@@ -37,8 +39,11 @@ object LaunchTimeline {
         return out
     }
 
-    /** B cancels until this time (the click). */
-    fun canCancel(tokens: LaunchTokens, mode: LaunchMode, t: Double): Boolean = t < times(tokens, mode).cancelUntilMs
+    /** B cancels while the time is before the cancel limit and before the click; after the click nothing can. */
+    fun canCancel(tokens: LaunchTokens, mode: LaunchMode, t: Double): Boolean {
+        val m = marks(tokens, mode)
+        return t < minOf(m.times.cancelUntilMs.toDouble(), m.click)
+    }
 }
 
 /** Easing curves. Written so the workbench's JavaScript gets the same numbers (fixed iteration count, no library). */
@@ -79,14 +84,18 @@ class LaunchClock private constructor(
     private val anchorReal: Double,
     private val direction: Int,
     private val speed: Double,
-    val total: Double,
+    total: Double,
 ) {
+    /** The length of the sequence; never negative. */
+    val total: Double = if (total.isNaN() || total < 0.0) 0.0 else total
+
     constructor(startRealMs: Double, total: Double) : this(0.0, startRealMs, 1, 1.0, total)
 
     val reversing: Boolean get() = direction < 0
 
     /** The sequence time at real time [nowMs], clamped to 0..total. A clock never runs before its anchor. */
     fun timeAt(nowMs: Double): Double {
+        if (nowMs.isNaN()) return anchorT.coerceIn(0.0, total)
         val elapsed = maxOf(0.0, nowMs - anchorReal)
         return (anchorT + direction * speed * elapsed).coerceIn(0.0, total)
     }
@@ -96,10 +105,15 @@ class LaunchClock private constructor(
 
     /** This clock turned round at [nowMs] to run backwards at [speed]x. Reversing again does nothing. */
     fun reversed(nowMs: Double, speed: Double): LaunchClock =
-        if (reversing) this else LaunchClock(timeAt(nowMs), nowMs, -1, speed, total)
+        if (reversing) this else LaunchClock(timeAt(nowMs), nowMs, -1, if (speed.isFinite() && speed > 0.0) speed else DEFAULT_REVERSE, total)
 
     /** This clock held still at [nowMs] (a launch that waits for its result). */
     fun held(nowMs: Double): LaunchClock = LaunchClock(timeAt(nowMs), nowMs, 1, 0.0, total)
+
+    companion object {
+        /** The reverse speed used when a theme's is not a positive number. */
+        const val DEFAULT_REVERSE = 1.5
+    }
 
     /** Two windows sampling at [aMs] and [bMs] see times at most this far apart. */
     fun skew(aMs: Double, bMs: Double): Double = abs(timeAt(aMs) - timeAt(bMs))

@@ -58,22 +58,27 @@ class LaunchLayout(val tokens: LaunchTokens, val singleScreen: Boolean) {
         out[5] = tokens.far.toDouble()
     }
 
-    /** View-projection for [window], column-major for OpenGL: world (y down) to clip space. */
+    /** View-projection for [window], column-major for OpenGL: world (y down) to clip space. Writes into [out]; allocates nothing. */
     fun viewProjection(window: LaunchWindow, out: FloatArray) {
-        val f = DoubleArray(6)
-        frustum(window, f)
-        val l = f[0]; val r = f[1]; val b = f[2]; val t = f[3]; val n = f[4]; val fa = f[5]
+        val r = rect(window)
+        val n = tokens.near.toDouble()
+        val fa = tokens.far.toDouble()
+        val k = n / eyeZ
+        val l = (r.x0 - eyeX) * k
+        val rt = (r.x1 - eyeX) * k
+        val b = -(r.y1 - eyeY) * k
+        val t = -(r.y0 - eyeY) * k
         // Projection (glFrustum), then the view: x - eyeX, flip y, z - eyeZ.
-        val p00 = 2 * n / (r - l); val p02 = (r + l) / (r - l)
+        val p00 = 2 * n / (rt - l); val p02 = (rt + l) / (rt - l)
         val p11 = 2 * n / (t - b); val p12 = (t + b) / (t - b)
         val p22 = -(fa + n) / (fa - n); val p23 = -2 * fa * n / (fa - n)
-        // view * point: vx = x - ex; vy = -(y - ey); vz = z - ez. clip = P * v.
-        val m = Array(4) { DoubleArray(4) }
-        m[0][0] = p00; m[0][1] = 0.0; m[0][2] = p02; m[0][3] = -p00 * eyeX - p02 * eyeZ
-        m[1][0] = 0.0; m[1][1] = -p11; m[1][2] = p12; m[1][3] = p11 * eyeY - p12 * eyeZ
-        m[2][0] = 0.0; m[2][1] = 0.0; m[2][2] = p22; m[2][3] = -p22 * eyeZ + p23
-        m[3][0] = 0.0; m[3][1] = 0.0; m[3][2] = -1.0; m[3][3] = eyeZ
-        for (c in 0 until 4) for (rw in 0 until 4) out[c * 4 + rw] = m[rw][c].toFloat()
+        out[0] = p00.toFloat(); out[1] = 0f; out[2] = 0f; out[3] = 0f
+        out[4] = 0f; out[5] = (-p11).toFloat(); out[6] = 0f; out[7] = 0f
+        out[8] = p02.toFloat(); out[9] = p12.toFloat(); out[10] = p22.toFloat(); out[11] = -1f
+        out[12] = (-p00 * eyeX - p02 * eyeZ).toFloat()
+        out[13] = (p11 * eyeY - p12 * eyeZ).toFloat()
+        out[14] = (-p22 * eyeZ + p23).toFloat()
+        out[15] = eyeZ.toFloat()
     }
 
     companion object {

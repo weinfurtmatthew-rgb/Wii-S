@@ -43,6 +43,7 @@ class TesterGapsTest {
         BackgroundErrors.log = previousLog
         File(context.cacheDir, "synth").deleteRecursively()
         File(context.filesDir, "theme.json").delete()
+        tempRoots.forEach { it.deleteRecursively() }
     }
 
     private fun waitUntil(ms: Long = 5_000, c: () -> Boolean): Boolean {
@@ -53,21 +54,37 @@ class TesterGapsTest {
 
     // ---- check 9: the pool that was playing stays when the next one can't be built ----
 
+    /**
+     * The engine under test gets its own files and cache folders. The application's own engine renders the same default
+     * sounds into the shared cache/synth folder with the same .tmp names; two writers racing there made one render
+     * fail for good, which is what an occasional "first load never finished" was.
+     */
+    private fun isolated(): Context {
+        val root = java.nio.file.Files.createTempDirectory("tester-sounds").toFile().also { tempRoots += it }
+        return object : android.content.ContextWrapper(context) {
+            override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
+            override fun getCacheDir(): File = File(root, "cache").apply { mkdirs() }
+            override fun getApplicationContext(): Context = this
+        }
+    }
+    private val tempRoots = ArrayList<File>()
+
     @Test fun `check 9 - sounds that were playing keep playing when a rebuild renders nothing`() {
-        File(context.filesDir, "sounds").deleteRecursively()
-        File(context.cacheDir, "synth").deleteRecursively()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
         val poisoned = 0.2468f
-        val engine = SoundEngine(context, scope) { spec ->
-            if (spec.volume == poisoned) throw IOException("disk full") else Synth.wav(Synth.render(spec))
+        val poisonedRenders = java.util.concurrent.atomic.AtomicInteger()
+        val engine = SoundEngine(isolated(), scope) { spec ->
+            if (spec.volume == poisoned) { poisonedRenders.incrementAndGet(); throw IOException("disk full") } else Synth.wav(Synth.render(spec))
         }
         val good = SoundTokens()
         engine.apply(good)
-        assertTrue(waitUntil(20_000) { engine.loadedEvents.size == SOUND_EVENTS.size })
+        // The wait only bounds a hang; the load itself is not timed.
+        assertTrue("the first load finished: ${engine.loadedEvents}", waitUntil(60_000) { engine.loadedEvents.size == SOUND_EVENTS.size })
         // Every sound is new (so nothing is cached) and every render fails.
         val bad = good.copy(events = good.events.mapValues { (_, s) -> s.copy(volume = poisoned) })
         engine.apply(bad)
-        Thread.sleep(800)
+        assertTrue("every event was tried and failed: ${poisonedRenders.get()}", waitUntil(60_000) { poisonedRenders.get() >= SOUND_EVENTS.size })
+        Thread.sleep(500) // the rebuild finishes right after its last failure; this is where it would swap the pool
         assertEquals("the old sounds are still loaded", SOUND_EVENTS.toSet(), engine.loadedEvents)
     }
 
