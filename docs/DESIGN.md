@@ -46,6 +46,7 @@ These are fixed for now. Each can become a token if you want control over it:
 | 2026-11-14 | Caption placement | In the header between wordmark and status pill (alternative: just above the dock) | Proposed |
 | 2026-11-14 | Draft 3 (`design/themes/draft-3-2026-11-14.json`, now the proposal in `default.json`) | Draft 2 + your six edits + the navigation dock | **Draft, open to change.** Not approved |
 | 2026-11-14 | Draft 3 built into the launcher (0.3.0-i3) | Every value from `default.json` (= Draft 3). Screenshot tests compare the device rendering with the workbench | **Built as a draft.** Still not approved |
+| 2026-12-19 | Launch sequence (round 1 preview, workbench Version 19) | Every value in "Launch sequence (2026-12-16)" below, as previewed | **Approved** (owner: "It all looks good") |
 
 ### Proposed, not in the workbench (0.3.0-i3)
 
@@ -382,130 +383,130 @@ Behaviour that is not a visual value: a message that already has a text in the a
 
 ### Launch sequence (2026-12-16)
 
-A game's box art flies to the middle of the top screen, a cartridge or disc slides out of it, drops across the hinge and clicks into a slot drawn on the bottom screen. A glow then spreads over both screens and fades to black. Round 1 is the preview in the workbench (group "Launch sequence", every value editable). Nothing here is approved. All shapes are original: no text, logos or maker marks, and the label is only the game's art.
+A game's box art flies to the middle of the top screen, a cartridge or disc slides out of it, drops across the hinge and clicks into a slot drawn on the bottom screen. A glow then spreads over both screens and fades to black. Round 1 is the preview in the workbench (group "Launch sequence", every value editable). **Approved by the owner on 2026-12-19 as previewed in workbench Version 19 ("It all looks good").** Round 2 builds these exact values into the app. All shapes are original: no text, logos or maker marks, and the label is only the game's art.
 
 World and camera
 
 | Id | Value | Proposal | Why | Status |
 |---|---|---|---|---|
-| hingeGapDp | Gap between the screens | 72 dp | A guess at the bezel; judge the feel | Proposed |
-| bottom placement | Bottom screen | centred under the top screen | Assumed from the device | Proposed |
-| eyeDp | Eye distance | 1,400 dp, at the centre of both screens | About 39 degrees, mild perspective | Proposed |
-| near, far | Clip planes | 100 and 4,000 | | Proposed |
-| slotMouthDp | Slot mouth above the bottom screen's bottom edge | 90 dp (70 dp with one screen) | Room for the slot plate | Proposed |
-| slotRiseDp | Slot plate slides up | 24 dp | The plate arrives with the dim | Proposed |
+| hingeGapDp | Gap between the screens | 72 dp | A guess at the bezel; judge the feel | **Approved** 2026-12-19 |
+| bottom placement | Bottom screen | centred under the top screen | Assumed from the device | **Approved** 2026-12-19 |
+| eyeDp | Eye distance | 1,400 dp, at the centre of both screens | About 39 degrees, mild perspective | **Approved** 2026-12-19 |
+| near, far | Clip planes | 100 and 4,000 | | **Approved** 2026-12-19 |
+| slotMouthDp | Slot mouth above the bottom screen's bottom edge | 90 dp (70 dp with one screen) | Room for the slot plate | **Approved** 2026-12-19 |
+| slotRiseDp | Slot plate slides up | 24 dp | The plate arrives with the dim | **Approved** 2026-12-19 |
 
 Timing (ms)
 
 | Id | Value | Proposal | Status |
 |---|---|---|---|
-| On | Fly, unbox, drop, seat, glow, fade | fly 0-420, unbox 420-840, drop 840-1240, seat 1240-1400 (click 1340), glow 1400-1800, fade 1700-2000 | Proposed |
-| Short | Swap, flight, seat, glow, fade | swap 0-110, flight 110-590, seat 590-690 (click 650), glow 690-950, fade 800-1100 (about 1 s) | Proposed |
-| Short fade, glow, dim | Fade starts at 800 and lasts 300; the glow grows over 260; the dim rises over 350 | Retimed for the ramp floors below (the first draft had a 160 ms fade and a 180 ms glow); still about 1 s | Proposed |
-| Ramp floors | The dim lasts at least 350 ms, the fade at least 300 ms, the glow at least 250 ms | Over a near-white screen a shorter ramp steps brightness by more than 15% in 50 ms (a flash); the dim (up to 70% of the screen, and its curve is 1.5 times steeper than its average) needs 350. Short's dim moved from 300 to 350 ms for this. A theme or slider below a floor is raised to it. The dim levels dimLight and dimDark are held to 70% at most | Proposed |
-| Fade after the click | The fade starts at the click or later | A theme can never end the sequence before the game's click; an earlier time is raised to the click | Proposed |
-| B cancel limit | B works only before the cancel time and before the click | The cancel time can never go past the click; after the click B does nothing | Proposed |
-| Camera limits | Eye between 300 and 20,000 and positive, near positive and at most half the eye distance, far beyond near; reverse speed above 0 and at most 10 | A theme that gives other values gets 1,400, 100, 40 times near and 1.5x (a too-small or too-large number is brought to the nearest limit) | Proposed |
-| Number rule | One rule for every number in a theme's launch group, the same in the app and in the workbench | A value that is not a plain number (null, quoted text such as "12", true, a list) counts as missing and takes its default (Short's own in the Short group, so a partial Short group keeps Short's other values); milliseconds and counts are rounded to whole numbers; a decimal too small for a Float (under about 1e-38) is 0, one too big (over about 3e38) counts as missing; then each number is held to its range | Proposed |
-| Number ranges | Every launch number is held to a range, so no theme can make the scene non-finite, put anything within 40% of the eye distance of the eye (z at most 60% of it), or make a shape larger than 1,000 dp | Sizes 1 to 1,000 dp; cardScale and cartShowScale 0.2 to 4; keyZ 0.2 to 1; keyX and keyY -1 to 1; glowRadiusDp 50 to 5,000; dropSplit 0.05 to 0.95; discTiltDeg 0 to 85; fractions (dims, glows, shadows, ambient) 0 to 1 or 1.5; the card centre on the top screen. A value outside is brought to the nearest limit | Proposed |
-| Card picture | The card is a picture of the real tile, taken when the tile is focused | Only the focused tile's picture is kept, and none are taken when Launch animation is Off. The picture's cache key is a content hash of the tile's markup and of the theme (except the launch group and sounds), so any change to the tile's look takes a new one. The picture and the textures are freed within 1 s of the overlay leaving. Web fonts come only from Google's stylesheet and fonts.gstatic.com, 1.5 s for all of a face; a face that fails is asked for again a second later and the card uses the system font until then | Proposed |
-| Keys during a launch | The keys are locked when they go down, not when they come up | A key pressed during the sequence does nothing when it is let go, even after the overlay is gone. B before the click turns the sequence back | Proposed |
-| Reverse and lost view | If the 3D view is lost while the sequence turns back (B or a failed launch) | It ends as that cancel or failure, never as a launch | Proposed |
-| Glow cap | The glow's peak is at most 55% whatever a theme says | | Proposed |
-| reverseSpeed | Cancel plays back at | 1.5x | Proposed |
-| B cancel until | Before the click | 1,300 (On), 600 (Short); other buttons are ignored | Proposed |
-| holdMs | Black holds until Home stops, or | 4 s from A (the workbench has no Home, so its overlay lifts 4 s after A) | Proposed |
-| releaseFadeMs, lateFailFadeMs | Overlay fade-out | 300 ms (200 ms after a late failure); the release fade is at least 300 ms | Proposed |
-| prerollMs, soundLeadMs, resultWaitMs | Pre-roll limit, sound lead, result wait | 350 ms, 30 ms, 1.5 s. A pressed before the tile's picture is ready waits for it up to the pre-roll (the tile stays as it is, the keys are locked), then the drawn stand-in is used. The result wait is for the launcher (round 2) and is not editable in the workbench, which has no launch result | Proposed |
-| ledUpMs, ledDownMs, ledRest | LED pulse | 60 ms up, 100 ms down to 80% | Proposed |
-| cardDriftZ | The fading card sinks away from you | 40 dp | Proposed |
-| slideOutMs | The cartridge slides out of the card over | 300 ms | Proposed |
-| cardFadeAtMs, cardFadeMs | The card starts to fade this long into the unbox, and fades over | 120 ms and 300 ms (Short: 0 and 110 ms) | Proposed |
-| dropInMs | The ease-in part of the drop | 300 ms (Short 340 ms) | Proposed |
-| slotInAtMs, slotInMs | The slot plate slides up from this time, over | 120 ms and 400 ms (Short 0 and 250 ms) | Proposed |
-| On dimMs | The dim rises over | 420 ms (Short 350 ms, above) | Proposed |
-| Play-start card scale | A launch from the bottom Play button starts the card at | 0.8 of its size, clear, growing to the middle | Proposed |
-| Glass, dark and rim colours | Fixed, not tokens (the same in every theme) | glass #BDDBF2, dark plastic #131219, rim #CCCFDB | Proposed |
-| Metal and rim shine | Fixed | power 24, strength 0.9 | Proposed |
-| Glass shine | Fixed | power 120, strength 1.0 | Proposed |
-| LED shading | The LED's brightness (fixed) | 0.25 + 1.1 x its pulse | Proposed |
-| Shadow height ramp | A shadow fades in as the object lifts (fixed) | smooth(z / 12 dp) | Proposed |
+| On | Fly, unbox, drop, seat, glow, fade | fly 0-420, unbox 420-840, drop 840-1240, seat 1240-1400 (click 1340), glow 1400-1800, fade 1700-2000 | **Approved** 2026-12-19 |
+| Short | Swap, flight, seat, glow, fade | swap 0-110, flight 110-590, seat 590-690 (click 650), glow 690-950, fade 800-1100 (about 1 s) | **Approved** 2026-12-19 |
+| Short fade, glow, dim | Fade starts at 800 and lasts 300; the glow grows over 260; the dim rises over 350 | Retimed for the ramp floors below (the first draft had a 160 ms fade and a 180 ms glow); still about 1 s | **Approved** 2026-12-19 |
+| Ramp floors | The dim lasts at least 350 ms, the fade at least 300 ms, the glow at least 250 ms | Over a near-white screen a shorter ramp steps brightness by more than 15% in 50 ms (a flash); the dim (up to 70% of the screen, and its curve is 1.5 times steeper than its average) needs 350. Short's dim moved from 300 to 350 ms for this. A theme or slider below a floor is raised to it. The dim levels dimLight and dimDark are held to 70% at most | **Approved** 2026-12-19 |
+| Fade after the click | The fade starts at the click or later | A theme can never end the sequence before the game's click; an earlier time is raised to the click | **Approved** 2026-12-19 |
+| B cancel limit | B works only before the cancel time and before the click | The cancel time can never go past the click; after the click B does nothing | **Approved** 2026-12-19 |
+| Camera limits | Eye between 300 and 20,000 and positive, near positive and at most half the eye distance, far beyond near; reverse speed above 0 and at most 10 | A theme that gives other values gets 1,400, 100, 40 times near and 1.5x (a too-small or too-large number is brought to the nearest limit) | **Approved** 2026-12-19 |
+| Number rule | One rule for every number in a theme's launch group, the same in the app and in the workbench | A value that is not a plain number (null, quoted text such as "12", true, a list) counts as missing and takes its default (Short's own in the Short group, so a partial Short group keeps Short's other values); milliseconds and counts are rounded to whole numbers; a decimal too small for a Float (under about 1e-38) is 0, one too big (over about 3e38) counts as missing; then each number is held to its range | **Approved** 2026-12-19 |
+| Number ranges | Every launch number is held to a range, so no theme can make the scene non-finite, put anything within 40% of the eye distance of the eye (z at most 60% of it), or make a shape larger than 1,000 dp | Sizes 1 to 1,000 dp; cardScale and cartShowScale 0.2 to 4; keyZ 0.2 to 1; keyX and keyY -1 to 1; glowRadiusDp 50 to 5,000; dropSplit 0.05 to 0.95; discTiltDeg 0 to 85; fractions (dims, glows, shadows, ambient) 0 to 1 or 1.5; the card centre on the top screen. A value outside is brought to the nearest limit | **Approved** 2026-12-19 |
+| Card picture | The card is a picture of the real tile, taken when the tile is focused | Only the focused tile's picture is kept, and none are taken when Launch animation is Off. The picture's cache key is a content hash of the tile's markup and of the theme (except the launch group and sounds), so any change to the tile's look takes a new one. The picture and the textures are freed within 1 s of the overlay leaving. Web fonts come only from Google's stylesheet and fonts.gstatic.com, 1.5 s for all of a face; a face that fails is asked for again a second later and the card uses the system font until then | **Approved** 2026-12-19 |
+| Keys during a launch | The keys are locked when they go down, not when they come up | A key pressed during the sequence does nothing when it is let go, even after the overlay is gone. B before the click turns the sequence back | **Approved** 2026-12-19 |
+| Reverse and lost view | If the 3D view is lost while the sequence turns back (B or a failed launch) | It ends as that cancel or failure, never as a launch | **Approved** 2026-12-19 |
+| Glow cap | The glow's peak is at most 55% whatever a theme says | | **Approved** 2026-12-19 |
+| reverseSpeed | Cancel plays back at | 1.5x | **Approved** 2026-12-19 |
+| B cancel until | Before the click | 1,300 (On), 600 (Short); other buttons are ignored | **Approved** 2026-12-19 |
+| holdMs | Black holds until Home stops, or | 4 s from A (the workbench has no Home, so its overlay lifts 4 s after A) | **Approved** 2026-12-19 |
+| releaseFadeMs, lateFailFadeMs | Overlay fade-out | 300 ms (200 ms after a late failure); the release fade is at least 300 ms | **Approved** 2026-12-19 |
+| prerollMs, soundLeadMs, resultWaitMs | Pre-roll limit, sound lead, result wait | 350 ms, 30 ms, 1.5 s. A pressed before the tile's picture is ready waits for it up to the pre-roll (the tile stays as it is, the keys are locked), then the drawn stand-in is used. The result wait is for the launcher (round 2) and is not editable in the workbench, which has no launch result | **Approved** 2026-12-19 |
+| ledUpMs, ledDownMs, ledRest | LED pulse | 60 ms up, 100 ms down to 80% | **Approved** 2026-12-19 |
+| cardDriftZ | The fading card sinks away from you | 40 dp | **Approved** 2026-12-19 |
+| slideOutMs | The cartridge slides out of the card over | 300 ms | **Approved** 2026-12-19 |
+| cardFadeAtMs, cardFadeMs | The card starts to fade this long into the unbox, and fades over | 120 ms and 300 ms (Short: 0 and 110 ms) | **Approved** 2026-12-19 |
+| dropInMs | The ease-in part of the drop | 300 ms (Short 340 ms) | **Approved** 2026-12-19 |
+| slotInAtMs, slotInMs | The slot plate slides up from this time, over | 120 ms and 400 ms (Short 0 and 250 ms) | **Approved** 2026-12-19 |
+| On dimMs | The dim rises over | 420 ms (Short 350 ms, above) | **Approved** 2026-12-19 |
+| Play-start card scale | A launch from the bottom Play button starts the card at | 0.8 of its size, clear, growing to the middle | **Approved** 2026-12-19 |
+| Glass, dark and rim colours | Fixed, not tokens (the same in every theme) | glass #BDDBF2, dark plastic #131219, rim #CCCFDB | **Approved** 2026-12-19 |
+| Metal and rim shine | Fixed | power 24, strength 0.9 | **Approved** 2026-12-19 |
+| Glass shine | Fixed | power 120, strength 1.0 | **Approved** 2026-12-19 |
+| LED shading | The LED's brightness (fixed) | 0.25 + 1.1 x its pulse | **Approved** 2026-12-19 |
+| Shadow height ramp | A shadow fades in as the object lifts (fixed) | smooth(z / 12 dp) | **Approved** 2026-12-19 |
 
 Motion
 
 | Id | Value | Proposal | Status |
 |---|---|---|---|
-| cardLiftZ | Card lift | +180 dp | Proposed |
-| cardScale | Card size in the middle | 1.30x of the tile as it looks on screen, perspective included (the lift toward you already adds about 15%, so the card itself is 1.13x) | Proposed |
-| cardMarginDp | The flying card keeps this much of the top screen clear on every side | 16 dp (new). The card's size is capped so all of it stays on the glass, also for the hero tile; a tile that would not fit is held to the room there is | Proposed |
-| cardMinDp | The card is at least this big on its shorter side | 240 dp as it looks on screen (new: a small tile would not cover the cartridge behind it) | Proposed |
-| cardCenterX, cardCenterY | Card centre | (416.5, 190) | Proposed |
-| cardTiltDeg | Card tilt, settles to 0 | 8 degrees | Proposed |
-| cartShowZ, cartShowScale | Cartridge in the unbox | z +240 dp, 1.45x (was 1.25x, so it reads bigger in the middle of the top screen) | Proposed |
-| slideOutGapDp | Slide-out gap | 14 dp | Proposed |
-| dropTipDeg | Nose-down during the drop | 10 degrees | Proposed |
-| unboxTurnDeg | Three-quarter turn (yaw) while shown and dropping | 34 degrees (was 30, turned face-on during the slide-out); it eases face-on as it reaches the slot, so the side and thickness show in flight | Proposed |
-| viewPitchDeg | Nose-up (pitch) in the same view | 12 degrees, easing to flat with the turn; in Short the cartridge appears already turned | Proposed |
-| dropMinDp | The cartridge falls at least this far into the slot | 40 dp. With one screen the slot sits low, so the cartridge comes out of the card no lower than this above it and never rises to the slot | Proposed |
-| discTiltDeg | Disc tilt at the slot | 65 degrees | Proposed |
-| insertDepth | Insert depth | 62% of the cartridge's length | Proposed |
-| clickPushDp, clickReboundDp | Click | 2.5 dp past, 1.5 dp back | Proposed |
-| dropSplit | Share of the drop that eases in | 85%, ease-in (0.4,0,1,1) then ease-out | Proposed |
-| shortLiftDp, shortStartScale | Short: start lift and scale | 60 dp, 0.9x | Proposed |
+| cardLiftZ | Card lift | +180 dp | **Approved** 2026-12-19 |
+| cardScale | Card size in the middle | 1.30x of the tile as it looks on screen, perspective included (the lift toward you already adds about 15%, so the card itself is 1.13x) | **Approved** 2026-12-19 |
+| cardMarginDp | The flying card keeps this much of the top screen clear on every side | 16 dp (new). The card's size is capped so all of it stays on the glass, also for the hero tile; a tile that would not fit is held to the room there is | **Approved** 2026-12-19 |
+| cardMinDp | The card is at least this big on its shorter side | 240 dp as it looks on screen (new: a small tile would not cover the cartridge behind it) | **Approved** 2026-12-19 |
+| cardCenterX, cardCenterY | Card centre | (416.5, 190) | **Approved** 2026-12-19 |
+| cardTiltDeg | Card tilt, settles to 0 | 8 degrees | **Approved** 2026-12-19 |
+| cartShowZ, cartShowScale | Cartridge in the unbox | z +240 dp, 1.45x (was 1.25x, so it reads bigger in the middle of the top screen) | **Approved** 2026-12-19 |
+| slideOutGapDp | Slide-out gap | 14 dp | **Approved** 2026-12-19 |
+| dropTipDeg | Nose-down during the drop | 10 degrees | **Approved** 2026-12-19 |
+| unboxTurnDeg | Three-quarter turn (yaw) while shown and dropping | 34 degrees (was 30, turned face-on during the slide-out); it eases face-on as it reaches the slot, so the side and thickness show in flight | **Approved** 2026-12-19 |
+| viewPitchDeg | Nose-up (pitch) in the same view | 12 degrees, easing to flat with the turn; in Short the cartridge appears already turned | **Approved** 2026-12-19 |
+| dropMinDp | The cartridge falls at least this far into the slot | 40 dp. With one screen the slot sits low, so the cartridge comes out of the card no lower than this above it and never rises to the slot | **Approved** 2026-12-19 |
+| discTiltDeg | Disc tilt at the slot | 65 degrees | **Approved** 2026-12-19 |
+| insertDepth | Insert depth | 62% of the cartridge's length | **Approved** 2026-12-19 |
+| clickPushDp, clickReboundDp | Click | 2.5 dp past, 1.5 dp back | **Approved** 2026-12-19 |
+| dropSplit | Share of the drop that eases in | 85%, ease-in (0.4,0,1,1) then ease-out | **Approved** 2026-12-19 |
+| shortLiftDp, shortStartScale | Short: start lift and scale | 60 dp, 0.9x | **Approved** 2026-12-19 |
 
 Dim, glow, fade
 
 | Id | Value | Proposal | Status |
 |---|---|---|---|
-| dimLight, dimDark | Dim over the screens | black 60% in light, 70% in dark | Proposed |
-| glowMix | Glow colour | console colour mixed 35% to white | Proposed |
-| glowPeak | Glow peak | 55% opaque, additive, rising in a straight line | Proposed |
-| glowRadiusDp | Glow radius | 0 to 1,300 dp (was 1,100; 1,300 reaches the farthest corner of both screens when the Short fade begins) | Proposed |
-| glowFalloff | Brightness falls off with distance from the slot | (1 - distance / radius) to the power 1.2, so it is brightest at the slot | Proposed |
-| glowFront, glowFrontW | A brighter front rides the spreading edge | extra strength 0.35, width 10% of the radius | Proposed |
-| glowSoft | Soft edge | 45% | Proposed |
-| fade | Fade to black | 300 ms (On), 300 ms (Short) | Proposed |
+| dimLight, dimDark | Dim over the screens | black 60% in light, 70% in dark | **Approved** 2026-12-19 |
+| glowMix | Glow colour | console colour mixed 35% to white | **Approved** 2026-12-19 |
+| glowPeak | Glow peak | 55% opaque, additive, rising in a straight line | **Approved** 2026-12-19 |
+| glowRadiusDp | Glow radius | 0 to 1,300 dp (was 1,100; 1,300 reaches the farthest corner of both screens when the Short fade begins) | **Approved** 2026-12-19 |
+| glowFalloff | Brightness falls off with distance from the slot | (1 - distance / radius) to the power 1.2, so it is brightest at the slot | **Approved** 2026-12-19 |
+| glowFront, glowFrontW | A brighter front rides the spreading edge | extra strength 0.35, width 10% of the radius | **Approved** 2026-12-19 |
+| glowSoft | Soft edge | 45% | **Approved** 2026-12-19 |
+| fade | Fade to black | 300 ms (On), 300 ms (Short) | **Approved** 2026-12-19 |
 
 Light and material
 
 | Id | Value | Proposal | Status |
 |---|---|---|---|
-| key | Key light | direction (-0.35, -0.55, 0.76), white at 0.90 | Proposed |
-| ambient | Sky and ground | 0.55 and 0.30, tinted #8A89A6 | Proposed |
-| plastic | Highlight | power 40, strength 0.45 | Proposed |
-| label | Lamination | power 90, strength 0.60 | Proposed |
-| rim | Rim light | strength 0.25, power 3 | Proposed |
-| contactColor | Contacts | #D9B24A | Proposed |
-| shellLighten, gripDarken, bezelDarken | Shell, grip ribs, label bezel | console colour lightened 8%; ribs 18% darker; bezel 40% darker | Proposed |
-| shadow | Soft blob on the screen plane | opacity 35% (light), 50% (dark); blur 8 + 0.12 per dp of height | Proposed |
-| shadowReach | How far the shadow falls from the height | 0.25 of the key light's slope (new; was 0.5, which left it detached) | Proposed |
-| shadow follows | The shadow sits under the object as drawn | Centred on its projection and sized as drawn, so it stays under the cartridge across the hinge | Proposed |
-| hinge frame | The frame that shows the cartridge on both screens | On, t = 970 ms; it is on both from 940 to 1,000 ms. The first plan said about 1,070, from a smaller cartridge that dropped later | Proposed |
-| Card picture | The flying card at t = 0 is a snapshot of the clicked tile | Its plate, corner tab, badge, title and focus ring, so nothing changes when the tile hides; the plane grows by the ring's width | Proposed |
-| Disc, no art | The placeholder title | Laid along the label ring, over the top, not across the hub | Proposed |
-| lip | Slot-lip occlusion | 14 dp gradient to 55% dark | Proposed |
-| msaa | Anti-aliasing | 4x (for the launcher, round 2; not editable in the workbench, whose preview asks the browser for it) | Proposed |
-| slot colours | Plate, lip, interior | #2B2A36, #4A4960, #0A0A0F; the LED strip is the console colour | Proposed |
+| key | Key light | direction (-0.35, -0.55, 0.76), white at 0.90 | **Approved** 2026-12-19 |
+| ambient | Sky and ground | 0.55 and 0.30, tinted #8A89A6 | **Approved** 2026-12-19 |
+| plastic | Highlight | power 40, strength 0.45 | **Approved** 2026-12-19 |
+| label | Lamination | power 90, strength 0.60 | **Approved** 2026-12-19 |
+| rim | Rim light | strength 0.25, power 3 | **Approved** 2026-12-19 |
+| contactColor | Contacts | #D9B24A | **Approved** 2026-12-19 |
+| shellLighten, gripDarken, bezelDarken | Shell, grip ribs, label bezel | console colour lightened 8%; ribs 18% darker; bezel 40% darker | **Approved** 2026-12-19 |
+| shadow | Soft blob on the screen plane | opacity 35% (light), 50% (dark); blur 8 + 0.12 per dp of height | **Approved** 2026-12-19 |
+| shadowReach | How far the shadow falls from the height | 0.25 of the key light's slope (new; was 0.5, which left it detached) | **Approved** 2026-12-19 |
+| shadow follows | The shadow sits under the object as drawn | Centred on its projection and sized as drawn, so it stays under the cartridge across the hinge | **Approved** 2026-12-19 |
+| hinge frame | The frame that shows the cartridge on both screens | On, t = 970 ms; it is on both from 940 to 1,000 ms. The first plan said about 1,070, from a smaller cartridge that dropped later | **Approved** 2026-12-19 |
+| Card picture | The flying card at t = 0 is a snapshot of the clicked tile | Its plate, corner tab, badge, title and focus ring, so nothing changes when the tile hides; the plane grows by the ring's width | **Approved** 2026-12-19 |
+| Disc, no art | The placeholder title | Laid along the label ring, over the top, not across the hub | **Approved** 2026-12-19 |
+| lip | Slot-lip occlusion | 14 dp gradient to 55% dark | **Approved** 2026-12-19 |
+| msaa | Anti-aliasing | 4x (for the launcher, round 2; not editable in the workbench, whose preview asks the browser for it) | **Approved** 2026-12-19 |
+| slot colours | Plate, lip, interior | #2B2A36, #4A4960, #0A0A0F; the LED strip is the console colour | **Approved** 2026-12-19 |
 
 Shapes (rest size w x h x thickness, dp). The system map is data and can be changed in the workbench; Switch, Steam and unknown systems use the generic shape.
 
 | Family | Systems | Size | Shape and slot | Status |
 |---|---|---|---|---|
-| card | DS, 3DS | 106 x 112 x 8 | Small card with a notched corner, ribbed back, contact strip; narrow slot | Proposed |
-| handheld tall | GB, GBC | 98 x 110 x 14 | Chamfered shoulders, label recess, ribbed top; wider slot with rails | Proposed |
-| handheld wide | GBA | 132 x 80 x 14 | As above, wide | Proposed |
-| cart | NES, SNES, N64, Genesis | 132 x 112 x 22 | Chunky slab, stepped shoulders, label recess, grip grooves; wide top-loading mouth with a back flap | Proposed |
-| disc | PS1, PS2, GC, Wii, Wii U, Xbox 360 | 150 across x 4 | Hole radius 8, hub ring to 24, label ring to 72, silver rim; slot-loading slit with a light strip | Proposed |
-| umd | PSP | 116 x 118 x 9 | One cut corner, round window showing a small disc with the label; small square door slot | Proposed |
-| generic | Switch, Steam, others | 96 x 108 x 12 | Slim card with a bottom notch; rounded slit | Proposed |
+| card | DS, 3DS | 106 x 112 x 8 | Small card with a notched corner, ribbed back, contact strip; narrow slot | **Approved** 2026-12-19 |
+| handheld tall | GB, GBC | 98 x 110 x 14 | Chamfered shoulders, label recess, ribbed top; wider slot with rails | **Approved** 2026-12-19 |
+| handheld wide | GBA | 132 x 80 x 14 | As above, wide | **Approved** 2026-12-19 |
+| cart | NES, SNES, N64, Genesis | 132 x 112 x 22 | Chunky slab, stepped shoulders, label recess, grip grooves; wide top-loading mouth with a back flap | **Approved** 2026-12-19 |
+| disc | PS1, PS2, GC, Wii, Wii U, Xbox 360 | 150 across x 4 | Hole radius 8, hub ring to 24, label ring to 72, silver rim; slot-loading slit with a light strip | **Approved** 2026-12-19 |
+| umd | PSP | 116 x 118 x 9 | One cut corner, round window showing a small disc with the label; small square door slot | **Approved** 2026-12-19 |
+| generic | Switch, Steam, others | 96 x 108 x 12 | Slim card with a bottom notch; rounded slit | **Approved** 2026-12-19 |
 
 Sounds (each a synth recipe the current engine renders; the workbench sliders now go to 600 ms note and 200 ms attack for them)
 
 | Event | Recipe | Haptic | Status |
 |---|---|---|---|
-| whoosh (Fly) | sine 220 Hz, 380 ms, attack 90, decay 220, sweep +9, lowpass 2600, noise 0.85, volume 0.30 | off | Proposed |
-| seat (Click) | square 180 and 140 Hz, 14 ms, attack 1, decay 70, sweep -5, lowpass 4200, noise 0.35, volume 0.55 | medium | Proposed |
-| hum (Power-on) | triangle 98 Hz, 450 ms, attack 120, decay 260, sweep +19, lowpass 1800, noise 0.06, volume 0.40 | off | Proposed |
+| whoosh (Fly) | sine 220 Hz, 380 ms, attack 90, decay 220, sweep +9, lowpass 2600, noise 0.85, volume 0.30 | off | **Approved** 2026-12-19 |
+| seat (Click) | square 180 and 140 Hz, 14 ms, attack 1, decay 70, sweep -5, lowpass 4200, noise 0.35, volume 0.55 | medium | **Approved** 2026-12-19 |
+| hum (Power-on) | triangle 98 Hz, 450 ms, attack 120, decay 260, sweep +19, lowpass 1800, noise 0.06, volume 0.40 | off | **Approved** 2026-12-19 |
 
 The hum is shared by On and Short. Older themes without these sounds use the defaults. Bump plays for a failure and Back for a cancel.
 
@@ -513,8 +514,8 @@ Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in r
 
 | Option | Text | Status |
 |---|---|---|
-| On | Cartridge flies to the middle, drops into the slot, then a glow. About 2 seconds | Proposed |
-| Short | Straight to the slot, then the glow. About 1 second | Proposed |
-| Off | Instant, as before | Proposed |
-| Note | Separate from Motion. Short skips the unboxing. | Proposed |
-| Row value | "On", "Short", "Off", shown in the Clock row's value only when not On | Proposed |
+| On | Cartridge flies to the middle, drops into the slot, then a glow. About 2 seconds | **Approved** 2026-12-19 |
+| Short | Straight to the slot, then the glow. About 1 second | **Approved** 2026-12-19 |
+| Off | Instant, as before | **Approved** 2026-12-19 |
+| Note | Separate from Motion. Short skips the unboxing. | **Approved** 2026-12-19 |
+| Row value | "On", "Short", "Off", shown in the Clock row's value only when not On | **Approved** 2026-12-19 |
