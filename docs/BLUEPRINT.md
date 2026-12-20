@@ -485,14 +485,17 @@ sequenceDiagram
   participant C as CompanionActivity (bottom)
 
   U->>H: Press A on game
-  H->>L: launch(gameId)
+  opt Launch animation On or Short, and the renderer works
+    H->>H: LaunchSequence plays the unboxing (350 ms pre-roll, cartridge flies to the slot), keys locked, B cancels before the click
+  end
+  H->>L: prepare(gameId), then start(ready, animated) at the click moment
   L->>R: resolve(system, overrides)
   R-->>L: EmulatorProfile
   L->>L: Pre-flight: installed? version ok? ROM readable?
   alt pre-flight fails
     L-->>H: Effect: show fix-it dialog (install / pick emulator / re-grant folder)
   else ok
-    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0))
+    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0)); animated launches use makeCustomAnimation(0, 0) so the emulator appears under the black hold
     A->>E: Start on top display
     L->>C: Session(gameId, emulatorId, startedAt)
     C->>C: Show "Now Playing" + controls (T3 if available)
@@ -638,5 +641,6 @@ I will not start Milestone 0 until you answer these.
 | Bottom screen while Settings is open: the card, large (drawing, colour, title, button hints, Back and Done), and the bottom keyboard | Built; replaces the touch twin |
 | Settings animations: popups and the quick panel balloon out of the status pill, Settings grows out of the same pill over Home (it no longer flips), pages slide; Motion setting Off, Calm, Normal (workbench mirrors it) | Built; values are proposals (DESIGN.md, Settings motion) |
 | Library and art safety, safer launching | Built |
+| Launch animation (3D cartridge on both screens, OpenGL ES, sounds, Settings › Clock, hints & motion; round 2) | Built; needs a check on the Thor (GL on the Presentation window, frame times) |
 | Play and Pin on the bottom screen | Built |
-| Left for later | One focus ring everywhere, launch feedback, release signing key, baseline profile |
+| Left for later | One focus ring everywhere, release signing key, baseline profile |

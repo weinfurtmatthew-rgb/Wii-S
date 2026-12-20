@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.wiis.designsystem.LayoutTokens
+import androidx.compose.ui.graphics.toArgb
 import app.wiis.designsystem.UiEvent
 import app.wiis.emulator.EmulatorChoice
 import app.wiis.emulator.Game
@@ -14,7 +15,19 @@ import app.wiis.emulator.LaunchResult
 import app.wiis.emulator.LibrarySnapshot
 import app.wiis.emulator.RomScanner
 import app.wiis.emulator.ScanResult
+import app.wiis.designsystem.launch.LaunchFamily
+import app.wiis.designsystem.launch.SceneParams
+import app.wiis.emulator.EmulatorLauncher
 import app.wiis.launcher.AppGraph
+import app.wiis.launcher.launch.LAUNCH_PICTURE_MAX_PX
+import app.wiis.launcher.launch.LaunchDirector
+import app.wiis.launcher.launch.LaunchOps
+import app.wiis.launcher.launch.LaunchPictures
+import app.wiis.launcher.launch.LaunchRendererStatus
+import app.wiis.launcher.launch.LaunchRun
+import app.wiis.launcher.launch.LaunchSide
+import app.wiis.launcher.launch.LaunchTime
+import app.wiis.launcher.launch.launchBitmap
 import app.wiis.launcher.Focus
 import app.wiis.launcher.Session
 import app.wiis.launcher.failureText
@@ -117,6 +130,12 @@ data class HomeUiState(
     val androidWidgets: List<AndroidWidgetChoice> = emptyList(),
     /** The game being started: its card is dimmed with "Launching…" and a second A does nothing. */
     val launching: Game? = null,
+    /** The 3D launch sequence is running for [launching] (so its card shows no veil). */
+    val launchAnimated: Boolean = false,
+    /** Every button but B is ignored, and touches too, from A until the overlay is gone. */
+    val launchLocked: Boolean = false,
+    /** The stable key of the game whose tile the 3D card has taken over (the tile is drawn clear), or null. */
+    val launchHidden: String? = null,
 )
 
 /** Unidirectional: the screen calls intents (functions); state flows back as one immutable value. */
@@ -126,6 +145,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private val systemOrder = graph.registry.systems.mapIndexed { i, s -> s.id to i }.toMap()
 
     private val local = MutableStateFlow(HomeUiState())
+    /** Drives the 3D launch sequence (declared early: collectors started in init may launch). */
+    private val director = LaunchDirector(viewModelScope, graph.shared.launch, Dispatchers.IO, LaunchTime::now)
     private var games: List<Game> = emptyList()
     /** The series found in the library's titles (worked out when the library changes). Before init: collected there. */
     private var series: List<SeriesFinder.Series> = emptyList()
@@ -176,7 +197,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 local.update { it.withBoard(graph.board.value) }
             }
         }
-        viewModelScope.launch { graph.shared.launches.collect { launchGame(it) } }
+        viewModelScope.launch { graph.shared.launches.collect { launchGame(it, fromPlay = true) } }
+        viewModelScope.launch {
+            graph.shared.launch.run.collect { r ->
+                local.update { it.copy(launchAnimated = r != null, launchLocked = r != null, launchHidden = if (r?.hidesTile == true) r.gameKey else null) }
+            }
+        }
         viewModelScope.launch { graph.shared.messages.collect { (text, error) -> showMessage(text, error) } }
         viewModelScope.launch { graph.shared.pinToggles.collect { togglePin(it, fromRow = false) } }
         viewModelScope.launch { graph.shared.openApps.collect { selectSection(Section.Apps) } }
@@ -740,7 +766,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private var launchClear: kotlinx.coroutines.Job? = null
 
-    fun launchGame(game: Game, choice: EmulatorChoice? = null) {
+    fun launchGame(game: Game, choice: EmulatorChoice? = null, fromPlay: Boolean = false) {
         local.update { it.copy(picker = null) }
         // One launch at a time: a second A while one is starting does nothing.
         if (local.value.launching != null) return
@@ -748,6 +774,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         // Whatever happens, the card is not dimmed for ever.
         launchClear?.cancel()
         launchClear = viewModelScope.launch { delay(LAUNCH_FEEDBACK_MS); local.update { it.copy(launching = null) } }
+        if (!startSequence(game, choice, fromPlay)) launchPlain(game, choice)
+    }
+
+    /** The launch with no animation (Launch animation Off, or no renderer): today's code. */
+    private fun launchPlain(game: Game, choice: EmulatorChoice?) {
         viewModelScope.launch {
             // Off the main thread: some emulators read the ROM file's first line while the launch is built.
             val r = withContext(Dispatchers.IO) { graph.launcher.launch(game, choice, displayId = graph.shared.topDisplayId) }
@@ -757,18 +788,80 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         }
     }
 
-    internal fun onLaunchResult(game: Game, r: LaunchResult) {
+    /**
+     * Starts the 3D sequence for [game] when the Launch animation is On or Short and the renderer works. False: the caller
+     * launches the plain way. The setting is read once, here.
+     */
+    private fun startSequence(game: Game, choice: EmulatorChoice?, fromPlay: Boolean): Boolean {
+        val mode = graph.effectiveLaunchSetting().mode ?: return false
+        val shared = graph.shared
+        if (shared.launchRenderer.value is LaunchRendererStatus.Unavailable || !shared.stageUp(LaunchSide.Top)) return false
+        val tokens = graph.themes.spec.value.launch
+        val pictures = graph.launchPictures
+        val key = game.stableKey
+        val from = if (fromPlay) null else pictures.start(key)
+        val single = shared.companion.value == null || !shared.stageUp(LaunchSide.Bottom)
+        val dark = from?.dark ?: pictures.dark
+        val params = SceneParams(tokens, mode, LaunchFamily.forSystem(game.systemId, tokens), dark, single, from?.rect)
+        val have = if (fromPlay) null else pictures.pictureFor(key)
+        val run = LaunchRun(
+            id = shared.launch.newId(), gameKey = key, title = game.title, params = params,
+            systemColor = graph.themes.spec.value.systemColor(game.systemId).toArgb(),
+            cardRadiusDp = from?.radiusWorldDp ?: DEFAULT_CARD_RADIUS_DP,
+            card = have?.card, art = have?.art, picturesReady = have != null,
+            startedAtMs = LaunchTime.now(), needsBottom = !single,
+        )
+        val ops = object : LaunchOps {
+            override suspend fun prepare() = graph.launcher.prepare(game, choice)
+            override suspend fun start(ready: EmulatorLauncher.Ready) = graph.launcher.start(ready, shared.topDisplayId, animated = true)
+            override fun cue(event: UiEvent) { _events.tryEmit(event) }
+            override fun started(result: LaunchResult.Launched) = onLaunchResult(game, result, animated = true)
+            override fun refused(result: LaunchResult) { launchClear?.cancel(); onLaunchResult(game, result, animated = true) }
+            override fun fallback() = launchPlain(game, choice)
+            override fun finished() { launchClear?.cancel(); local.update { it.copy(launching = null) } }
+            override suspend fun pictures(): LaunchPictures.Picture? {
+                if (fromPlay) {
+                    val art = runCatching { withContext(Dispatchers.IO) { if (graph.artEnabled) graph.art.load(game, LAUNCH_PICTURE_MAX_PX) else null } }.getOrNull()
+                    return LaunchPictures.Picture(key, null, launchBitmap(art))
+                }
+                // The tile's own picture, a moment: it is taken when the tile is focused.
+                while (true) { pictures.pictureFor(key)?.let { return it }; delay(10) }
+            }
+        }
+        return director.begin(run, ops, LaunchDirector::singleWorld)
+    }
+
+    /** B during the sequence: turns it back if the click has not happened. True when it did. */
+    fun cancelLaunch(): Boolean = director.cancel(object : LaunchOps {
+        override suspend fun prepare() = error("unused")
+        override suspend fun start(ready: EmulatorLauncher.Ready) = error("unused")
+        override fun cue(event: UiEvent) { _events.tryEmit(event) }
+        override fun started(result: LaunchResult.Launched) = Unit
+        override fun refused(result: LaunchResult) = Unit
+        override fun fallback() = Unit
+        override fun finished() = Unit
+        override suspend fun pictures(): LaunchPictures.Picture? = null
+    })
+
+    /** Home stopped (the emulator took the screen, or the screen went off): a sequence that has not clicked is dropped, and none launches a game. */
+    fun onHomeStopped() { director.end() }
+
+    /** A 3D view reported its state (see [LaunchSequence]). */
+    fun onLaunchViewLost(side: LaunchSide, lost: Boolean) = director.viewLost(side, lost)
+
+    /** [animated]: the 3D sequence is playing, so no launch chime (the hum replaces it) and no error sound (the bump does). */
+    internal fun onLaunchResult(game: Game, r: LaunchResult, animated: Boolean = false) {
         when (r) {
             is LaunchResult.Launched -> {
-                _events.tryEmit(UiEvent.Launch)
+                if (!animated) _events.tryEmit(UiEvent.Launch)
                 // A game still open (even this one) ends here; the new one starts.
                 graph.shared.endSession()?.let { closeSession(it, System.currentTimeMillis()) }
                 graph.shared.startSession(Session(game, r.emulator.name, r.emulator.usesBothScreens, System.currentTimeMillis()))
             }
-            is LaunchResult.NotInstalled -> showMessage("${r.emulator.name} isn't installed. Press Y to pick another emulator.", error = true)
-            is LaunchResult.NoEmulatorForSystem -> showMessage("No emulator is set up for ${r.systemId}.", error = true)
-            is LaunchResult.NeedsFilePath -> showMessage("${r.emulator.name} needs the ROM on internal storage or an SD card.", error = true)
-            is LaunchResult.Failed -> showMessage("Couldn't start ${r.emulator?.name ?: "the emulator"}: ${r.reason}", error = true)
+            is LaunchResult.NotInstalled -> showMessage("${r.emulator.name} isn't installed. Press Y to pick another emulator.", error = !animated)
+            is LaunchResult.NoEmulatorForSystem -> showMessage("No emulator is set up for ${r.systemId}.", error = !animated)
+            is LaunchResult.NeedsFilePath -> showMessage("${r.emulator.name} needs the ROM on internal storage or an SD card.", error = !animated)
+            is LaunchResult.Failed -> showMessage("Couldn't start ${r.emulator?.name ?: "the emulator"}: ${r.reason}", error = !animated)
         }
     }
 
@@ -790,6 +883,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
      * the library in the background if the last scan is stale.
      */
     fun onReturnedHome() {
+        director.end()
         launchClear?.cancel()
         local.update { it.copy(launching = null) }
         val ended = graph.shared.endSession()
@@ -864,6 +958,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         const val DROPPED_MESSAGE = "Dropped the games that were kept."
         /** How long a launched game's card stays dimmed if the emulator never takes the screen. */
         const val LAUNCH_FEEDBACK_MS = 4_000L
+        /** The card's corner radius (world dp) when the tile's is not known (a launch from the bottom screen's Play button). */
+        const val DEFAULT_CARD_RADIUS_DP = 18f
         const val RECOVERED_SESSION_CAP_MS = 4 * 60 * 60_000L
         const val KEY_ROOT = "rom_root"
         const val RECENT_ID = "recent"

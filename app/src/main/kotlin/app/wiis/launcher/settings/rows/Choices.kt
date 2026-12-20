@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.theme.DeviceLook
+import app.wiis.launcher.launch.LaunchSetting
 import app.wiis.launcher.theme.MotionLevel
 import app.wiis.system.controls.AndroidScreen
 import app.wiis.system.controls.BtKind
@@ -72,6 +73,20 @@ fun rememberChoice(id: String): Choice? {
                 ),
                 level.id,
             ) { v -> graph.themes.setLook { it.copy(motion = MotionLevel.of(v)) } }
+        }
+        "launch.anim" -> {
+            // The choice, else On unless Android removes animations; independent of Motion.
+            val chosen by graph.launchAnimation.collectAsStateWithLifecycle()
+            val level = LaunchSetting.effective(chosen, graph.themes.systemAnimationsOff)
+            Choice(
+                "Launch animation",
+                listOf(
+                    ChoiceOption("on", "On", "Cartridge flies to the middle, drops into the slot, then a glow. About 2 seconds", "gamepad"),
+                    ChoiceOption("short", "Short", "Straight to the slot, then the glow. About 1 second", "play"),
+                    ChoiceOption("off", "Off", "Instant, as before", "moon"),
+                ),
+                level.id,
+            ) { graph.setLaunchAnimation(it) }
         }
         "screen.timeout" -> {
             val screen by host.controls.screen.collectAsStateWithLifecycle()

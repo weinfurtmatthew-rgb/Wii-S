@@ -1,6 +1,8 @@
 package app.wiis.launcher.companion
 
 import app.wiis.launcher.failureText
+import app.wiis.launcher.launch.LaunchSide
+import app.wiis.launcher.launch.LaunchStage
 import app.wiis.launcher.settings.SettingsBottom
 import app.wiis.launcher.settings.keyboard.BottomKeyboard
 import app.wiis.launcher.settings.quick.QuickPage
@@ -168,8 +170,17 @@ class CompanionActivity : ComponentActivity() {
     }
 }
 
+/** The bottom screen, with the 3D launch layer over it (parked at 1x1 unless a launch sequence runs; nothing is composed with Launch animation Off). */
 @Composable
 internal fun CompanionScreen() {
+    Box(Modifier.fillMaxSize()) {
+        CompanionScreenContent()
+        LaunchStage(LaunchSide.Bottom)
+    }
+}
+
+@Composable
+private fun CompanionScreenContent() {
     val graph = LocalContext.current.graph
     val style = LocalWiis.current
     val tokens = style.spec.companion

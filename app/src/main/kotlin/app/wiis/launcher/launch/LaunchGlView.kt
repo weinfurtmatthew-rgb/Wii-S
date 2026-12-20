@@ -1,0 +1,115 @@
+package app.wiis.launcher.launch
+
+import android.content.Context
+import android.graphics.PixelFormat
+import android.opengl.GLSurfaceView
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.View
+import javax.microedition.khronos.egl.EGL10
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLContext
+import javax.microedition.khronos.egl.EGLDisplay
+
+/**
+ * One window's 3D layer: a translucent OpenGL ES 3.0 surface above the interface, cleared to nothing, premultiplied. It is parked at
+ * 1x1 dp (drawing nothing, taking no touch) until a sequence runs, then fills its window and swallows touches. Never focusable and
+ * hidden from accessibility.
+ */
+class LaunchGlView(
+    context: Context,
+    val side: LaunchSide,
+    private val renderer: LaunchRenderer,
+    private val onLost: (Boolean) -> Unit,
+) : GLSurfaceView(context) {
+
+    @Volatile private var swallowing = false
+
+    init {
+        setEGLContextClientVersion(3)
+        setEGLConfigChooser(ConfigChooser())
+        setEGLContextFactory(ContextFactory())
+        holder.setFormat(PixelFormat.TRANSLUCENT)
+        setZOrderOnTop(true)
+        isFocusable = false
+        isFocusableInTouchMode = false
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        // The context goes with the window: a view that Home stops holds no GPU memory.
+        preserveEGLContextOnPause = false
+        setRenderer(renderer)
+        renderMode = RENDERMODE_WHEN_DIRTY
+        setOnTouchListener { _, _ -> swallowing }
+    }
+
+    /** True while a sequence runs: the view draws every frame and swallows every touch. */
+    fun setActive(active: Boolean) {
+        swallowing = active
+        val wanted = if (active) RENDERMODE_CONTINUOUSLY else RENDERMODE_WHEN_DIRTY
+        if (renderMode != wanted) renderMode = wanted
+        if (!active) requestRender()
+    }
+
+    val isSwallowingTouches: Boolean get() = swallowing
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean = if (swallowing) { super.dispatchTouchEvent(event); true } else false
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        super.surfaceCreated(holder)
+        onLost(false)
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        onLost(true)
+        super.surfaceDestroyed(holder)
+    }
+
+    /** 8888 with a 16-bit depth buffer, 4x multisampling if the device has it, else without; OpenGL ES 3 first. */
+    private class ConfigChooser : EGLConfigChooser {
+        override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
+            for (msaa in intArrayOf(4, 0)) {
+                for (renderable in intArrayOf(EGL_OPENGL_ES3_BIT, EGL_OPENGL_ES2_BIT)) {
+                    val attrs = ArrayList<Int>().apply {
+                        addAll(listOf(EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_ALPHA_SIZE, 8, EGL10.EGL_DEPTH_SIZE, 16, EGL_RENDERABLE_TYPE, renderable))
+                        if (msaa > 0) addAll(listOf(EGL10.EGL_SAMPLE_BUFFERS, 1, EGL10.EGL_SAMPLES, msaa))
+                        add(EGL10.EGL_NONE)
+                    }.toIntArray()
+                    val count = IntArray(1)
+                    if (!egl.eglChooseConfig(display, attrs, null, 0, count) || count[0] <= 0) continue
+                    val configs = arrayOfNulls<EGLConfig>(count[0])
+                    if (!egl.eglChooseConfig(display, attrs, configs, count[0], count)) continue
+                    // The first with a true 8888 colour buffer.
+                    configs.filterNotNull().firstOrNull { c -> intArrayOf(EGL10.EGL_RED_SIZE, EGL10.EGL_ALPHA_SIZE).all { v -> value(egl, display, c, v) == 8 } }?.let { return it }
+                }
+            }
+            throw IllegalArgumentException("No usable EGL config")
+        }
+
+        private fun value(egl: EGL10, display: EGLDisplay, config: EGLConfig, attribute: Int): Int {
+            val v = IntArray(1)
+            return if (egl.eglGetConfigAttrib(display, config, attribute, v)) v[0] else 0
+        }
+    }
+
+    /**
+     * Makes an OpenGL ES 3 context; if the device cannot, an ES 2 one stands in so the view's thread does not die. The renderer then
+     * finds ES 3 missing and marks itself unavailable.
+     */
+    private class ContextFactory : EGLContextFactory {
+        override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext {
+            val three = egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 3, EGL10.EGL_NONE))
+            if (three != null && three != EGL10.EGL_NO_CONTEXT) return three
+            return egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE))
+        }
+
+        override fun destroyContext(egl: EGL10, display: EGLDisplay, context: EGLContext) {
+            egl.eglDestroyContext(display, context)
+        }
+    }
+
+    private companion object {
+        const val EGL_CONTEXT_CLIENT_VERSION = 0x3098
+        const val EGL_RENDERABLE_TYPE = 0x3040
+        const val EGL_OPENGL_ES2_BIT = 0x0004
+        const val EGL_OPENGL_ES3_BIT = 0x0040
+    }
+}

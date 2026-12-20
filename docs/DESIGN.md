@@ -531,3 +531,4 @@ Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in r
 | Off | Instant, as before | **Approved** 2026-12-19 |
 | Note | Separate from Motion. Short skips the unboxing. | **Approved** 2026-12-19 |
 | Row value | "On", "Short", "Off", shown in the Clock row's value only when not On | **Approved** 2026-12-19 |
+| Choice card text lines | The option cards show up to 4 lines of the option text (was 2) so the approved On and Short texts are not cut off. Other choices still use 2 | **Proposed** (round 2) |

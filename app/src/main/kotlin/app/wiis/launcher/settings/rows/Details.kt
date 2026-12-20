@@ -446,6 +446,8 @@ private fun ClockDetail() {
     val spec by graph.themes.spec.collectAsStateWithLifecycle()
     SettingSwitch("Button hints", spec.hints.show, onChange = { on -> graph.themes.setLook { it.copy(hints = on) } })
     ChoiceControl("motion.level", "Motion")
+    ChoiceControl("launch.anim", "Launch animation")
+    Note("Separate from Motion. Short skips the unboxing.")
     SettingSwitch("Show the date", spec.header.showDate, onChange = { on -> graph.themes.setLook { it.copy(showDate = on) } })
     Note("12- or 24-hour is in My Thor › Date & time.")
 }

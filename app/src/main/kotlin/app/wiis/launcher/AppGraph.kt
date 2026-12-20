@@ -20,6 +20,10 @@ import app.wiis.emulator.art.SteamGridDb
 import app.wiis.emulator.ra.RaCredentials
 import app.wiis.emulator.ra.RaRepository
 import app.wiis.launcher.home.AppRef
+import app.wiis.launcher.launch.LaunchPictures
+import app.wiis.launcher.launch.LaunchRendererStatus
+import app.wiis.launcher.launch.LaunchSequence
+import app.wiis.launcher.launch.LaunchSetting
 import app.wiis.launcher.home.BoardFile
 import app.wiis.launcher.home.WidgetBinder
 import app.wiis.launcher.home.CollectionsFile
@@ -172,6 +176,28 @@ class AppGraph(val context: Application) {
     fun setBottomMethod(value: String) {
         prefs.edit { putString("bottom_method", value) }
         _bottomMethod.value = value
+    }
+
+    // ---- Launch animation: "on", "short", "off"; null until chosen (then Android's "remove animations" counts as Off) ----
+
+    private val _launchAnimation = MutableStateFlow<String?>(prefs.getString("launch_anim", null)?.takeIf { LaunchSetting.of(it) != null })
+    val launchAnimation: StateFlow<String?> = _launchAnimation.asStateFlow()
+
+    fun setLaunchAnimation(value: String) {
+        if (LaunchSetting.of(value) == null) return
+        prefs.edit { putString("launch_anim", value) }
+        _launchAnimation.value = value
+    }
+
+    /** What a launch does now. Read once when A is pressed. */
+    fun effectiveLaunchSetting(): LaunchSetting = LaunchSetting.effective(_launchAnimation.value, themes.systemAnimationsOff)
+
+    /** A window's renderer says how it started (or why it could not): Settings › Report shows it. */
+    fun reportLaunchRenderer(status: LaunchRendererStatus) = shared.setLaunchRenderer(status)
+
+    /** The pictures kept for the focused tile (see [LaunchPictures]). */
+    val launchPictures = LaunchPictures().also { pictures ->
+        pictures.wanted = { effectiveLaunchSetting() != LaunchSetting.Off && shared.launchRenderer.value !is LaunchRendererStatus.Unavailable }
     }
 
     private val _bottomShown by lazy { MutableStateFlow(!CrashLog.bottomScreenPaused(context)) }
@@ -519,6 +545,23 @@ class SharedState(private val sessionStore: SessionStore? = null) {
             if (current.isEmpty()) return current
             if (_pendingCommands.compareAndSet(current, emptyList())) return current
         }
+    }
+
+    /** The one launch sequence both windows draw (see [LaunchSequence]); idle most of the time. */
+    val launch = LaunchSequence()
+
+    private val stages = MutableStateFlow(emptySet<app.wiis.launcher.launch.LaunchSide>())
+
+    /** A 3D stage (one per window) is composed and has a view; a sequence needs the top one. */
+    fun stageUp(side: app.wiis.launcher.launch.LaunchSide): Boolean = side in stages.value
+    fun setStage(side: app.wiis.launcher.launch.LaunchSide, up: Boolean) { stages.update { if (up) it + side else it - side } }
+
+    /** Whether the 3D renderer works in this process, as the windows found out; Settings › Report says. */
+    private val _launchRenderer = MutableStateFlow<LaunchRendererStatus>(LaunchRendererStatus.Unknown)
+    val launchRenderer: StateFlow<LaunchRendererStatus> = _launchRenderer.asStateFlow()
+    fun setLaunchRenderer(status: LaunchRendererStatus) {
+        // A failure sticks for the process; a success never undoes it.
+        _launchRenderer.update { if (it is LaunchRendererStatus.Unavailable) it else status }
     }
 
     fun setFocus(f: Focus) { _focus.value = f }

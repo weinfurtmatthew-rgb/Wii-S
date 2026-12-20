@@ -54,6 +54,8 @@ fun buildReport(context: Context, g: AppGraph): String = buildString {
     val spec = g.themes.spec.value
     appendLine("${spec.name} (${if (g.themes.isImported) "imported" else "built-in"}), schema ${spec.schema}")
     appendLine("Fonts: ${g.fonts.status.value}")
+    appendLine("Launch animation: ${g.effectiveLaunchSetting().title}")
+    appendLine(g.shared.launchRenderer.value.line())
     appendLine("Sounds: ${if (g.sounds.menuSoundsOn(g.themes.theme.value.sounds.enabled)) "on" else "off"}${if (g.sounds.forceOn.value) " (turned on on this device)" else if (g.sounds.muted.value) " (turned off on this device)" else ""}; your files: ${g.sounds.custom.value.keys.joinToString().ifEmpty { "none" }}")
     appendLine()
     appendLine("== Box art ==")

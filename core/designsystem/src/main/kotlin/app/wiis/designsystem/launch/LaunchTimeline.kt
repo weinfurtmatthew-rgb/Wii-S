@@ -110,6 +110,15 @@ class LaunchClock private constructor(
     /** This clock held still at [nowMs] (a launch that waits for its result). */
     fun held(nowMs: Double): LaunchClock = LaunchClock(timeAt(nowMs), nowMs, 1, 0.0, total)
 
+    /** This clock running forward again at 1x from [nowMs] (after [held]). A reversing clock does not turn forward again. */
+    fun resumed(nowMs: Double): LaunchClock = if (reversing) this else LaunchClock(timeAt(nowMs), nowMs, 1, 1.0, total)
+
+    /** This clock running forward at 1x from sequence time [toT] at [nowMs] (a jump, for a view that was lost). */
+    fun seeked(nowMs: Double, toT: Double): LaunchClock = if (reversing) this else LaunchClock(if (toT.isNaN()) 0.0 else toT.coerceIn(0.0, total), nowMs, 1, 1.0, total)
+
+    /** Whether time stands still (held). */
+    val isHeld: Boolean get() = speed == 0.0
+
     companion object {
         /** The reverse speed used when a theme's is not a positive number. */
         const val DEFAULT_REVERSE = 1.5

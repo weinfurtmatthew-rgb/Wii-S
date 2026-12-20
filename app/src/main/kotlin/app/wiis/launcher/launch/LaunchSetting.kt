@@ -1,0 +1,41 @@
+package app.wiis.launcher.launch
+
+import app.wiis.designsystem.launch.LaunchMode
+
+/** Settings › Clock, hints & motion › Launch animation. Independent of Motion. */
+enum class LaunchSetting(val id: String, val title: String) {
+    On("on", "On"),
+    Short("short", "Short"),
+    Off("off", "Off"),
+    ;
+
+    /** The timeline this plays; Off has none (it is today's instant launch). */
+    val mode: LaunchMode? get() = when (this) { On -> LaunchMode.On; Short -> LaunchMode.Short; Off -> null }
+
+    companion object {
+        fun of(id: String?): LaunchSetting? = entries.firstOrNull { it.id == id }
+
+        /**
+         * What a launch does: the choice if there is one (an explicit On or Short wins), else On, except that
+         * Android's "remove animations" counts as Off until a choice is made.
+         */
+        fun effective(chosen: String?, systemAnimationsOff: Boolean): LaunchSetting =
+            of(chosen) ?: if (systemAnimationsOff) Off else On
+    }
+}
+
+/** The 3D renderer's state for this process, shown in Settings › Report. */
+sealed interface LaunchRendererStatus {
+    /** No window has made a context yet. */
+    data object Unknown : LaunchRendererStatus
+    data class Ok(val glVersion: String, val firstFrameMs: Long?) : LaunchRendererStatus
+    /** The renderer could not start (no GL 3.0, a shader or EGL error, out of memory, a missing library): launches use the Off path. */
+    data class Unavailable(val reason: String) : LaunchRendererStatus
+
+    /** The one line the Report shows. */
+    fun line(): String = when (this) {
+        Unknown -> "Launch renderer: not started yet"
+        is Ok -> "Launch renderer: OK ($glVersion" + (firstFrameMs?.let { ", first frame $it ms" } ?: "") + ")"
+        is Unavailable -> "Launch renderer: off ($reason)"
+    }
+}

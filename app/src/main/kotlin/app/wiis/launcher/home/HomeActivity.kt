@@ -111,6 +111,8 @@ class HomeActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        // A launch sequence that has not clicked is dropped and launches nothing; after the click the game is already starting.
+        if (!reporting) viewModel.onHomeStopped()
         // Keep the window during a game that leaves the bottom screen free; hide it for anything else.
         if (!reporting && graph.shared.session.value?.usesBothScreens != false) hideBottom()
         if (!reporting) runCatching { graph.widgetHost.stopListening() }

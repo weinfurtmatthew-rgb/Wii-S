@@ -138,7 +138,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
                                         else TileIcon(o.icon ?: "settings", 40.dp, style.glassText)
                                     }
                                     Text(o.title, style = strong(15), maxLines = 2, textAlign = TextAlign.Center)
-                                    if (o.line.isNotEmpty()) Text(o.line, style = muted(12), minLines = 2, maxLines = 2, textAlign = TextAlign.Center)
+                                    if (o.line.isNotEmpty()) Text(o.line, style = muted(12), minLines = 2, maxLines = 4, textAlign = TextAlign.Center)
                                 }
                                 if (current) {
                                     Box(Modifier.align(Alignment.TopEnd).size(22.dp).background(style.glassText, CircleShape), contentAlignment = Alignment.Center) {

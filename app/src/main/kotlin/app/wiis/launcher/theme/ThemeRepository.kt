@@ -80,6 +80,9 @@ class ThemeRepository(private val context: Context) {
     private var android24 = android24()
     private var animationsOff = systemAnimationsOff()
 
+    /** Android's "Remove animations" is on (Launch animation counts it as Off until a choice is made). */
+    val systemAnimationsOff: Boolean get() = animationsOff
+
     private val _spec = MutableStateFlow(_look.value.applyTo(_theme.value, android24, animationsOff))
 
     private val _motion = MutableStateFlow(_look.value.level(_theme.value, animationsOff))

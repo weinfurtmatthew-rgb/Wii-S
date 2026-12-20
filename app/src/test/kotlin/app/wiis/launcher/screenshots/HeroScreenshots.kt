@@ -773,6 +773,76 @@ class HeroScreenshots {
         return (h and 0x7FFFFFFF).toInt()
     }
 
+    // ---- The 3D launch sequence: the tile it has taken over, and the locked buttons (checks 15, 16, 50) ----------
+
+    /** While the 3D card stands in for the tile it is drawn clear (it stays composed, so focus stays on it). */
+    @Test fun launchTileHidden() {
+        val base = home(focus = HomeViewModel.KEY_HERO)
+        shoot("launch-top-1-hero-tile-hidden", base.copy(launching = base.hero, launchAnimated = true, launchLocked = true, launchHidden = base.hero!!.stableKey))
+    }
+
+    @Test fun launchTileHiddenDark() {
+        val base = home(focus = HomeViewModel.KEY_HERO)
+        shoot("launch-top-2-hero-tile-hidden-dark", base.copy(launching = base.hero, launchAnimated = true, launchLocked = true, launchHidden = base.hero!!.stableKey), dark = true)
+    }
+
+    /** The tile in the row below the hero is the one hidden. */
+    @Test fun launchPinnedTileHidden() {
+        val base = home(focus = HomeViewModel.pinKey(game("gc", "Coral Drift")))
+        val g = game("gc", "Coral Drift")
+        shoot("launch-top-3-pinned-tile-hidden", base.copy(launching = g, launchAnimated = true, launchLocked = true, launchHidden = g.stableKey))
+    }
+
+    /** With the sequence on but idle, Home looks exactly as it did (the 3D layer is parked and draws nothing). */
+    @Test fun launchIdleLooksTheSame() = shoot("launch-top-4-idle-hero", home(focus = HomeViewModel.KEY_HERO))
+
+    /** Every button but B is ignored while the sequence runs, silently; B asks to turn it back; focus does not move. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun launchLocksTheButtons() {
+        val calls = ArrayList<String>()
+        var state by mutableStateOf(home(focus = HomeViewModel.KEY_HERO).let { it.copy(launching = it.hero, launchAnimated = true, launchLocked = true) })
+        val actions = object : HeroActions by NoActions {
+            override fun selectSection(section: Section) { calls += "section" }
+            override fun cycleSection(delta: Int) { calls += "cycle" }
+            override fun onStart() { calls += "start" }
+            override fun openSettings(page: String?) { calls += "settings" }
+            override fun launchGame(game: Game) { calls += "launch" }
+            override fun openPicker(game: Game) { calls += "picker" }
+            override fun togglePin(game: Game, fromRow: Boolean) { calls += "pin" }
+            override fun focusGame(game: Game) { calls += "focus:" + game.title }
+            override fun focusSystem(entry: SystemEntry) { calls += "focus:" + entry.name }
+            override fun closeView(): Boolean { calls += "close"; return false }
+            override fun cancelLaunch(): Boolean { calls += "cancel"; return true }
+            override fun focusApplied() { state = state.copy(heroFocus = null) }
+        }
+        render({ state }, actions)
+        calls.clear()
+        val before = compose.onAllNodes(isFocused()).fetchSemanticsNodes().single().boundsInRoot
+        for (key in listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionLeft, Key.DirectionUp, Key.ButtonA, Key.ButtonX, Key.ButtonY, Key.ButtonSelect, Key.ButtonStart, Key.ButtonL1, Key.ButtonR1, Key.Enter)) {
+            compose.onNode(isFocused()).performKeyInput { pressKey(key) }
+            settle()
+        }
+        check(calls.isEmpty()) { "ignored keys did something: $calls" }
+        check(compose.onAllNodes(isFocused()).fetchSemanticsNodes().single().boundsInRoot == before) { "focus moved" }
+        // B asks to turn the sequence back, once per press, and nothing else happens.
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonB) }
+        settle()
+        check(calls == listOf("cancel")) { "B did: $calls" }
+        // A key that went down during the sequence does nothing when it is let go, even once the sequence is gone.
+        calls.clear()
+        compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonA) }
+        settle()
+        state = state.copy(launchLocked = false, launchAnimated = false, launching = null)
+        settle()
+        compose.onNode(isFocused()).performKeyInput { keyUp(Key.ButtonA) }
+        settle()
+        check(calls.none { it == "launch" }) { "the released A launched: $calls" }
+        // After the lock, A works again.
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonA) }
+        settle()
+        check(calls.contains("launch")) { "A after the sequence: $calls" }
+    }
+
     private object NoActions : HeroActions {
         override fun selectSection(section: Section) = Unit
         override fun cycleSection(delta: Int) = Unit

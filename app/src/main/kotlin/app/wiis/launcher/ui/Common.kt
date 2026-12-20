@@ -65,7 +65,11 @@ fun WiisRoot(content: @Composable () -> Unit) {
     // A new source when box art is turned on or off, so every tile loads (or hides) its art again.
     val artOn by graph.artEnabledFlow.collectAsStateWithLifecycle()
     val images = remember(graph, artOn) { GraphImageSource(graph) }
-    CompositionLocalProvider(LocalImageSource provides images) {
+    CompositionLocalProvider(
+        LocalImageSource provides images,
+        app.wiis.launcher.launch.LocalLaunchGraph provides graph,
+        app.wiis.launcher.launch.LocalLaunchPictures provides graph.launchPictures,
+    ) {
         WiisTheme(spec = resolved, fonts = fonts, feedback = feedback, content = content)
     }
 }

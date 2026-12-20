@@ -1,0 +1,414 @@
+package app.wiis.launcher.launch
+
+import android.graphics.Bitmap
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import android.opengl.GLUtils
+import app.wiis.designsystem.launch.GlbMesh
+import app.wiis.designsystem.launch.LaunchFamily
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.IntBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+
+/**
+ * The launch sequence's OpenGL ES 3.0 drawing for one window. Thin on purpose: [LaunchFrame] works out what to draw (the same
+ * order and numbers as the workbench's WebGL2 preview, with the same GLSL), and this only compiles the shared shaders, uploads the shared
+ * meshes and two pictures, and sets uniforms. Nothing is allocated per frame. Any exception marks the renderer unavailable for the
+ * process (launching then takes the Off path); none reaches the user.
+ */
+class LaunchRenderer(
+    private val side: LaunchSide,
+    private val assets: LaunchAssets,
+    private val sequence: LaunchSequence,
+    private val now: () -> Double,
+    private val report: (LaunchRendererStatus) -> Unit,
+) : GLSurfaceView.Renderer {
+
+    private class Prog(val id: Int, val uniforms: HashMap<String, Int>) {
+        fun loc(name: String): Int = uniforms[name] ?: -1
+    }
+
+    private class GlMesh(val vao: Int, val vbo: Int, val ibo: Int, val count: Int)
+
+    private var lit: Prog? = null
+    private var card: Prog? = null
+    private var fx: Prog? = null
+    private val familyMeshes = HashMap<LaunchFamily, GlMesh>()
+    private val slotMeshes = HashMap<String, GlMesh>()
+    private var quad: GlMesh? = null
+    private var fxVao = 0
+    private var fxVbo = 0
+    private var emptyTex = 0
+    private var cardTex = 0
+    private var labelTex = 0
+    private var uploadedRun = -1L
+    private var uploadedCard: Bitmap? = null
+    private var uploadedArt: Bitmap? = null
+    private var glVersion = ""
+    private var failed = false
+    private var surfaceUp = false
+    private var width = 0
+    private var height = 0
+    private var cleared = true
+    private var okReported = false
+
+    private val plan = FramePlan()
+    private val pal = FloatArray(LaunchPalette.FLOATS)
+    private val glow = FloatArray(3)
+    private val ambient = FloatArray(3)
+    private var ambientFor: LaunchRun? = null
+
+    /** The 3D view is not big enough to be the whole window (it is parked): nothing is drawn and no frame is reported. */
+    private val parked: Boolean get() = width < MIN_SIZE || height < MIN_SIZE
+
+    override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {
+        // A new context knows nothing of the old one: every program, buffer and texture is made again.
+        surfaceUp = true
+        lit = null; card = null; fx = null
+        familyMeshes.clear(); slotMeshes.clear(); quad = null
+        uploadedRun = -1L; uploadedCard = null; uploadedArt = null; ambientFor = null
+        cardTex = 0; labelTex = 0; emptyTex = 0; standInTex = 0
+        cleared = true
+        try {
+            glVersion = GLES30.glGetString(GLES30.GL_VERSION).orEmpty()
+            require(glVersion.startsWith("OpenGL ES 3")) { "OpenGL ES 3 is not available ($glVersion)" }
+            build()
+            if (!okReported) { okReported = true; report(LaunchRendererStatus.Ok(glVersion.removePrefix("OpenGL ES ").take(24), null)) }
+        } catch (t: Throwable) {
+            fail(t)
+        }
+    }
+
+    override fun onSurfaceChanged(unused: GL10?, w: Int, h: Int) {
+        width = w; height = h
+        if (!failed) GLES30.glViewport(0, 0, w, h)
+    }
+
+    override fun onDrawFrame(unused: GL10?) {
+        if (failed || !surfaceUp) return
+        try {
+            val run = sequence.current
+            if (run == null) {
+                if (uploadedRun != -1L) freeTextures()
+                if (!cleared) clear()
+                return
+            }
+            if (parked) return
+            if (run.id != uploadedRun || run.card !== uploadedCard || run.art !== uploadedArt) uploadTextures(run)
+            // Nothing is drawn until the pictures are in, so the card never changes under the tile.
+            if (run.phase == LaunchPhase.Preroll && !run.picturesReady) { if (!cleared) clear(); return }
+            val t = now()
+            LaunchFrame.plan(run, side, t, assets, plan)
+            draw(run)
+            if (run.phase == LaunchPhase.Preroll) {
+                if (sequence.frameDrawn(side, run.id, t) && side == LaunchSide.Top) {
+                    report(LaunchRendererStatus.Ok(glVersion.removePrefix("OpenGL ES ").take(24), (t - run.startedAtMs).toLong().coerceAtLeast(0)))
+                }
+            }
+        } catch (t: Throwable) {
+            fail(t)
+        }
+    }
+
+    // ---- building ---------------------------------------------------------------------------------
+
+    private fun build() {
+        val s = assets.shaders
+        lit = program(s.getValue("lit.vert"), s.getValue("lit.frag"))
+        card = program(s.getValue("lit.vert"), s.getValue("card.frag"))
+        fx = program(s.getValue("fx.vert"), s.getValue("fx.frag"))
+        familyMeshes.clear(); slotMeshes.clear()
+        for ((family, mesh) in assets.meshes) familyMeshes[family] = upload(mesh)
+        for ((name, mesh) in assets.slots) slotMeshes[name] = upload(mesh)
+        quad = quadMesh()
+        buildFx()
+        emptyTex = texture(null)
+        uploadedRun = -1L; uploadedCard = null; uploadedArt = null
+    }
+
+    private fun program(vs: String, fs: String): Prog {
+        val v = shader(GLES30.GL_VERTEX_SHADER, vs)
+        val f = shader(GLES30.GL_FRAGMENT_SHADER, fs)
+        val p = GLES30.glCreateProgram()
+        GLES30.glAttachShader(p, v); GLES30.glAttachShader(p, f)
+        arrayOf("aPos", "aNormal", "aUV", "aMat").forEachIndexed { i, n -> GLES30.glBindAttribLocation(p, i, n) }
+        GLES30.glLinkProgram(p)
+        val ok = IntArray(1)
+        GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
+        if (ok[0] == 0) throw IllegalStateException("Program link: " + GLES30.glGetProgramInfoLog(p).take(80))
+        GLES30.glDeleteShader(v); GLES30.glDeleteShader(f)
+        val count = IntArray(1)
+        GLES30.glGetProgramiv(p, GLES30.GL_ACTIVE_UNIFORMS, count, 0)
+        val map = HashMap<String, Int>()
+        val size = IntArray(1); val type = IntArray(1)
+        for (i in 0 until count[0]) {
+            val name = GLES30.glGetActiveUniform(p, i, size, 0, type, 0)
+            map[name.removeSuffix("[0]")] = GLES30.glGetUniformLocation(p, name)
+        }
+        return Prog(p, map)
+    }
+
+    private fun shader(type: Int, src: String): Int {
+        val s = GLES30.glCreateShader(type)
+        GLES30.glShaderSource(s, src)
+        GLES30.glCompileShader(s)
+        val ok = IntArray(1)
+        GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0)
+        if (ok[0] == 0) throw IllegalStateException("Shader compile: " + GLES30.glGetShaderInfoLog(s).take(80))
+        return s
+    }
+
+    private fun upload(mesh: GlbMesh): GlMesh {
+        val (data, index) = mesh.interleaved()
+        return glMesh(data, index)
+    }
+
+    private fun glMesh(data: FloatArray, index: IntArray): GlMesh {
+        val ids = IntArray(3)
+        GLES30.glGenVertexArrays(1, ids, 0)
+        GLES30.glGenBuffers(2, ids, 1)
+        GLES30.glBindVertexArray(ids[0])
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, ids[1])
+        val fb: FloatBuffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(data).apply { position(0) }
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, data.size * 4, fb, GLES30.GL_STATIC_DRAW)
+        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, ids[2])
+        val ib: IntBuffer = ByteBuffer.allocateDirect(index.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer().put(index).apply { position(0) }
+        GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, index.size * 4, ib, GLES30.GL_STATIC_DRAW)
+        val stride = GlbMesh.FLOATS_PER_VERTEX * 4
+        intArrayOf(3, 3, 2, 1).forEachIndexed { i, n ->
+            GLES30.glEnableVertexAttribArray(i)
+            GLES30.glVertexAttribPointer(i, n, GLES30.GL_FLOAT, false, stride, intArrayOf(0, 12, 24, 32)[i])
+        }
+        GLES30.glBindVertexArray(0)
+        return GlMesh(ids[0], ids[1], ids[2], index.size)
+    }
+
+    private fun quadMesh(): GlMesh = glMesh(
+        floatArrayOf(
+            -0.5f, -0.5f, 0f, 0f, 0f, 1f, 0f, 0f, 0f,
+            0.5f, -0.5f, 0f, 0f, 0f, 1f, 1f, 0f, 0f,
+            0.5f, 0.5f, 0f, 0f, 0f, 1f, 1f, 1f, 0f,
+            -0.5f, 0.5f, 0f, 0f, 0f, 1f, 0f, 1f, 0f,
+        ),
+        intArrayOf(0, 1, 2, 0, 2, 3),
+    )
+
+    private fun buildFx() {
+        val ids = IntArray(2)
+        GLES30.glGenVertexArrays(1, ids, 0)
+        GLES30.glGenBuffers(1, ids, 1)
+        fxVao = ids[0]; fxVbo = ids[1]
+        GLES30.glBindVertexArray(fxVao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, fxVbo)
+        val v = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 0f, 1f, 1f, 0f, 1f)
+        val fb = ByteBuffer.allocateDirect(v.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(v).apply { position(0) }
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, v.size * 4, fb, GLES30.GL_STATIC_DRAW)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 8, 0)
+        GLES30.glBindVertexArray(0)
+    }
+
+    private fun texture(bitmap: Bitmap?): Int {
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
+        if (bitmap != null) {
+            GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        } else {
+            val grey = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder()).put(byteArrayOf(128.toByte(), 128.toByte(), 128.toByte(), 255.toByte())).apply { position(0) }
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, 1, 1, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, grey)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        }
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        return ids[0]
+    }
+
+    private fun deleteTexture(id: Int) { if (id != 0 && id != emptyTex) GLES30.glDeleteTextures(1, intArrayOf(id), 0) }
+
+    /** This run's pictures: the card (the top window only draws it) and the label. A picture that cannot be uploaded is left out: a plain console-colour card or label is drawn. */
+    private fun uploadTextures(run: LaunchRun) {
+        freeTextures()
+        uploadedRun = run.id; uploadedCard = run.card; uploadedArt = run.art
+        if (side == LaunchSide.Top) cardTex = upload(run.card)
+        labelTex = upload(run.labelBitmap())
+    }
+
+    private fun upload(bitmap: Bitmap?): Int {
+        if (bitmap == null || bitmap.isRecycled) return 0
+        return try {
+            texture(bitmap)
+        } catch (e: Exception) {
+            0
+        } catch (e: OutOfMemoryError) {
+            0
+        }
+    }
+
+    /** Frees the pictures, within a frame of the overlay going. */
+    private fun freeTextures() {
+        deleteTexture(cardTex); deleteTexture(labelTex)
+        cardTex = 0; labelTex = 0
+        uploadedRun = -1L; uploadedCard = null; uploadedArt = null
+        ambientFor = null
+    }
+
+    private fun clear() {
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        cleared = true
+    }
+
+    private fun fail(t: Throwable) {
+        if (failed) return
+        failed = true
+        // The reason is the error's class and a short text; never a path or a game's name.
+        val why = (t.javaClass.simpleName + (t.message?.let { ": " + it.take(80) } ?: "")).take(120)
+        report(LaunchRendererStatus.Unavailable(why))
+    }
+
+    // ---- drawing ----------------------------------------------------------------------------------
+
+    private fun draw(run: LaunchRun) {
+        val p = run.params
+        val k = p.tokens
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClearDepthf(1f)
+        GLES30.glDepthMask(true)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        cleared = false
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        if (ambientFor !== run) {
+            LaunchPalette.rgb(k.ambientTint, ambient, 0)
+            val mx = maxOf(ambient[0], ambient[1], ambient[2]).let { if (it <= 0f) 1f else it }
+            ambient[0] /= mx; ambient[1] /= mx; ambient[2] /= mx
+            ambientFor = run
+        }
+        var depth = false
+        for (i in 0 until plan.count) {
+            val c = plan.calls[i]
+            val needDepth = c.kind == DrawKind.Slot || c.kind == DrawKind.Card || c.kind == DrawKind.Cart
+            if (needDepth != depth) {
+                if (needDepth) { GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LEQUAL) } else GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+                depth = needDepth
+            }
+            when (c.kind) {
+                DrawKind.Dim -> { fxPass(0); GLES30.glUniform1f(fx!!.loc("uDim"), c.v[0]); fxDraw() }
+                DrawKind.Shadow -> {
+                    fxPass(1)
+                    val f = fx!!
+                    GLES30.glUniform4f(f.loc("uSh"), c.v[0], c.v[1], c.v[2], c.v[3])
+                    GLES30.glUniform3f(f.loc("uShP"), c.v[4], c.v[5], c.v[6])
+                    fxDraw()
+                }
+                DrawKind.Slot -> { LaunchPalette.slot(k, run.systemColor, pal); litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false) }
+                DrawKind.Cart -> { LaunchPalette.cart(k, run.systemColor, pal); litDraw(run, c, familyMeshes.getValue(c.mesh), true) }
+                DrawKind.Card -> cardDraw(run, c)
+                DrawKind.Glow -> {
+                    fxPass(2)
+                    val f = fx!!
+                    LaunchPalette.glow(k, run.systemColor, glow)
+                    GLES30.glUniform3f(f.loc("uGlowCol"), glow[0], glow[1], glow[2])
+                    GLES30.glUniform4f(f.loc("uGlow"), c.v[0], c.v[1], c.v[2], c.v[3])
+                    GLES30.glUniform2f(f.loc("uGlowP"), k.glowSoft, c.v[4])
+                    GLES30.glUniform3f(f.loc("uGlowShape"), k.glowFalloff, k.glowFront, k.glowFrontW)
+                    fxDraw()
+                }
+            }
+        }
+        GLES30.glBindVertexArray(0)
+    }
+
+    private fun fxPass(pass: Int) {
+        val f = fx!!
+        GLES30.glUseProgram(f.id)
+        GLES30.glUniform4f(f.loc("uRect"), plan.rect[0], plan.rect[1], plan.rect[2], plan.rect[3])
+        GLES30.glUniform1i(f.loc("uPass"), pass)
+        GLES30.glBindVertexArray(fxVao)
+    }
+
+    private fun fxDraw() = GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 6)
+
+    private fun common(prog: Prog, run: LaunchRun, c: DrawCall) {
+        val k = run.params.tokens
+        val l = run.params.layout
+        GLES30.glUseProgram(prog.id)
+        GLES30.glUniformMatrix4fv(prog.loc("uVP"), 1, false, plan.viewProjection, 0)
+        GLES30.glUniformMatrix4fv(prog.loc("uModel"), 1, false, c.model, 0)
+        GLES30.glUniformMatrix3fv(prog.loc("uNormalMat"), 1, false, c.normal, 0)
+        GLES30.glUniform3f(prog.loc("uKeyDir"), k.keyX, k.keyY, k.keyZ)
+        GLES30.glUniform3f(prog.loc("uEye"), l.eyeX.toFloat(), l.eyeY.toFloat(), l.eyeZ.toFloat())
+        GLES30.glUniform1f(prog.loc("uAlpha"), c.alpha)
+    }
+
+    private fun litDraw(run: LaunchRun, c: DrawCall, mesh: GlMesh, label: Boolean) {
+        val k = run.params.tokens
+        val p = lit!!
+        common(p, run, c)
+        GLES30.glUniform3fv(p.loc("uPal"), 10, pal, 0)
+        GLES30.glUniform1f(p.loc("uKeyStrength"), k.keyStrength)
+        GLES30.glUniform3f(p.loc("uAmbTint"), ambient[0], ambient[1], ambient[2])
+        GLES30.glUniform1f(p.loc("uSky"), k.skyAmbient)
+        GLES30.glUniform1f(p.loc("uGround"), k.groundAmbient)
+        GLES30.glUniform4f(p.loc("uSpec"), k.specPower, k.specStrength, k.labelPower, k.labelStrength)
+        GLES30.glUniform2f(p.loc("uRim"), k.rimStrength, k.rimPower)
+        GLES30.glUniform1f(p.loc("uLed"), c.led)
+        GLES30.glUniform1f(p.loc("uClipY"), c.clipY)
+        GLES30.glUniform2f(p.loc("uLip"), k.lipShadeDp, k.lipShade)
+        val has = label && c.hasLabel && labelTex != 0
+        GLES30.glUniform1f(p.loc("uHasLabel"), if (has) 1f else 0f)
+        GLES30.glUniform4f(p.loc("uCrop"), c.crop[0], c.crop[1], c.crop[2], c.crop[3])
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (has) labelTex else emptyTex)
+        GLES30.glUniform1i(p.loc("uLabel"), 0)
+        GLES30.glBindVertexArray(mesh.vao)
+        GLES30.glDrawElements(GLES30.GL_TRIANGLES, mesh.count, GLES30.GL_UNSIGNED_INT, 0)
+    }
+
+    private fun cardDraw(run: LaunchRun, c: DrawCall) {
+        val p = card!!
+        common(p, run, c)
+        GLES30.glUniform2f(p.loc("uSize"), c.w, c.h)
+        GLES30.glUniform1f(p.loc("uRadius"), c.radius)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        // With no picture the card is the console's colour (a flat stand-in), still rounded and lit.
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (cardTex != 0) cardTex else standIn(run))
+        GLES30.glUniform1i(p.loc("uTex"), 0)
+        val q = quad!!
+        GLES30.glBindVertexArray(q.vao)
+        GLES30.glDrawElements(GLES30.GL_TRIANGLES, q.count, GLES30.GL_UNSIGNED_INT, 0)
+    }
+
+    private var standInTex = 0
+    private var standInColor = 0
+
+    /** A 1x1 texture in the console's colour, made once per colour. */
+    private fun standIn(run: LaunchRun): Int {
+        if (standInTex != 0 && standInColor == run.systemColor) return standInTex
+        if (standInTex != 0) GLES30.glDeleteTextures(1, intArrayOf(standInTex), 0)
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0)
+        standInTex = ids[0]; standInColor = run.systemColor
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, standInTex)
+        val b = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+        b.put(((run.systemColor shr 16) and 0xFF).toByte()).put(((run.systemColor shr 8) and 0xFF).toByte()).put((run.systemColor and 0xFF).toByte()).put(255.toByte()).position(0)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, 1, 1, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, b)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        return standInTex
+    }
+
+    companion object {
+        /** A view smaller than this in either direction is parked (1x1 dp). */
+        const val MIN_SIZE = 64
+    }
+}

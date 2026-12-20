@@ -635,3 +635,17 @@ Where the workbench preview differs from the plan above. Each value is a Propose
 - Dim floor 350 ms, dim levels at most 70 percent, ramp floors, and one number rule with ranges for every launch number ("Ramp floors", "Number rule", "Number ranges", "Camera limits").
 - Workbench-only preview rules: the card picture, keys locked at keydown, a lost view in a reverse ("Card picture", "Keys during a launch", "Reverse and lost view"); `holdMs` and `releaseFadeMs` are wired, `resultWaitMs` and `msaa` are round 2 only.
 - Fixed look values (glass, dark and rim colours, shines, LED shading, shadow ramp) are listed as fixed Proposed rows rather than tokens.
+
+## 11. As built in round 2
+The Android renderer and everything around it. Code is in `app/.../launch` (plus small changes in `emulator`, `core/designsystem` and the Home and Settings code). No new visual values; every number comes from the approved rows.
+
+- **Renderer.** `LaunchRenderer` (OpenGL ES 3.0, GLSurfaceView) draws the plan from `LaunchFrame` (at most 8 draw calls) using the shared shaders, meshes and `launch.json`. One view per window (`LaunchStage`), parked at 1 dp and non-focusable until a run starts; touches are swallowed while it plays. 4x MSAA when the EGL config allows, else none. Any GL failure reports Unavailable and later launches use the plain path.
+- **State machine.** `LaunchSequence` holds an immutable `LaunchRun` in a StateFlow. Cancel and the click are one atomic step, so exactly one wins. `LaunchDirector` drives it on an injected clock (tests use virtual time).
+- **Click moment.** `EmulatorLauncher.prepare` checks everything; `start(ready, displayId, animated)` runs at the click. Animated starts use `makeCustomAnimation(0, 0)`. A failure before the click reverses at 1.5x; after it the result wait holds the glow for at most 1.5 s, then the black hold (4 s from A) ends it.
+- **Tile picture.** A graphics layer is recorded only for the focused tile (`launchFace`), taken 100 ms after focus and again when art arrives; 512 px at most. The pre-roll waits up to 120 ms for it, then uses a console-coloured stand-in. The real tile is hidden with `WiisTile(hidden = true)` (alpha 0 on the outer box, still composed and focused). The card is the face only (no ring).
+- **Input.** The Home root locks keys during a run, swallows the key-up of keys pressed during it, and B, Back or Escape (key down, not repeated) cancels. Games only (apps launch plainly). The bottom Play button runs the same sequence.
+- **Setting.** Settings › Clock, hints & motion › Launch animation (On, Short, Off; default On; prefs key `launch_anim`). Android's "remove animations" forces Off. The report shows the setting and the renderer line.
+- **Sounds.** Whoosh, seat and hum fire 30 ms early, obey Menu sounds, and can be replaced by a file. The launch chime and error sound are skipped when animated (the sequence has its own).
+- **Fallbacks (3.8).** Off, no renderer, no stage on a screen (single-screen run), lost view (300 ms limit then release), screen off or Home stopped (ends the run), failure before first frame (plain message).
+- **Not tested without a device.** Real GL on the Thor, the SurfaceView z-order over a Presentation window (a TextureView is the fallback if it is wrong), the hinge feel, the emulator's own window animation, and the JankStats and GPU timings in checks 42 to 46.
+- **Workbench.** Unchanged in round 2 (round 1 already mirrors the setting, the Clock row value and the sounds).
