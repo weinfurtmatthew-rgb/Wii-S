@@ -531,4 +531,5 @@ Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in r
 | Off | Instant, as before | **Approved** 2026-12-19 |
 | Note | Separate from Motion. Short skips the unboxing. | **Approved** 2026-12-19 |
 | Row value | "On", "Short", "Off", shown in the Clock row's value only when not On | **Approved** 2026-12-19 |
-| Choice card text lines | The option cards show up to 4 lines of the option text (was 2) so the approved On and Short texts are not cut off. Other choices still use 2 | **Proposed** (round 2) |
+| Choice card text lines | The option cards show up to 4 lines of the option text (was 2) so the approved On and Short texts are not cut off. Other choices still use 2 | **Approved** by the user 2026-12-20 |
+| Choice card alignment | On every option card the icon or picture sits in a fixed 50dp band at the top and the title right under it, so icons and titles are at the same height on all cards. Cards are 172dp tall (was 156) so 4 lines fit. The grey text hangs below at its own length (no 2-line minimum any more) | **Proposed** |

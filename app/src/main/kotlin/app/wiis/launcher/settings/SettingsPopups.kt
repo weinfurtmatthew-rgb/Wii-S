@@ -125,7 +125,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
                             elevated = false,
                             ringRadius = 20.dp,
                             modifier = Modifier
-                                .size(cardWidth - 4.dp, 156.dp)
+                                .size(cardWidth - 4.dp, 172.dp)
                                 .focusRequester(requesters[i])
                                 .onFocusChanged { focused = it.isFocused }
                                 .alpha(if (focused) 1f else 0.75f),
@@ -133,12 +133,13 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
                             Box(Modifier.fillMaxSize().padding(12.dp)) {
                                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     // A picture of what the option does (Appearance, Motion), else its icon, centred and large.
-                                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    // A fixed height, so the icon and the title sit at the same height on every card.
+                                    Box(Modifier.fillMaxWidth().height(CHOICE_ART_HEIGHT), contentAlignment = Alignment.Center) {
                                         if (o.preview != null) ChoicePreviewArt(o.preview, Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT))
                                         else TileIcon(o.icon ?: "settings", 40.dp, style.glassText)
                                     }
                                     Text(o.title, style = strong(15), maxLines = 2, textAlign = TextAlign.Center)
-                                    if (o.line.isNotEmpty()) Text(o.line, style = muted(12), minLines = 2, maxLines = 4, textAlign = TextAlign.Center)
+                                    if (o.line.isNotEmpty()) Text(o.line, style = muted(12), maxLines = 4, textAlign = TextAlign.Center)
                                 }
                                 if (current) {
                                     Box(Modifier.align(Alignment.TopEnd).size(22.dp).background(style.glassText, CircleShape), contentAlignment = Alignment.Center) {
@@ -242,6 +243,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
 
 private val PREVIEW_WIDTH = 76.dp
 private val PREVIEW_HEIGHT = 50.dp
+private val CHOICE_ART_HEIGHT = PREVIEW_HEIGHT
 
 /**
  * What an option looks like, small: the app in light, in dark, or split in half (the theme or

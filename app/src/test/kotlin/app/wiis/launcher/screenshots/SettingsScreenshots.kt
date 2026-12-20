@@ -16,6 +16,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -223,6 +224,30 @@ class SettingsScreenshots {
     @Test fun launchAnimationDark() { open(SettingsRoute("wiis", "clock"), dark = true); shot("settings-35-clock-launch-dark") }
     @Test fun choiceLaunch() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on"))); shot("settings-36-choice-launch") }
     @Test fun choiceLaunchDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "short")), dark = true); shot("settings-36-choice-launch-dark") }
+    /**
+     * Every card's icon and title sit at the same height, whatever the length of the text under them.
+     * The two cards that are not focused must match exactly; the focused one grows a little (its
+     * ring), so it may only be a few pixels off.
+     */
+    @Test fun choiceCardTitlesAlignAtTheTop() = titlesAlign(0)
+    @Test fun choiceCardTitlesAlignAtTheTopShortFocused() = titlesAlign(1)
+    @Test fun choiceCardTitlesAlignAtTheTopOffFocused() = titlesAlign(2)
+
+    private fun titlesAlign(focused: Int) {
+        val names = listOf("On", "Short", "Off")
+        names[focused].let { current ->
+            open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")))
+            press(Key.DirectionRight, focused)
+            compose.settle()
+            val tops = names.map { t ->
+                compose.onAllNodes(hasText(t), useUnmergedTree = true).fetchSemanticsNodes()
+                    .last { it.boundsInRoot.top > 300f && it.boundsInRoot.top < 700f }.boundsInRoot.top
+            }
+            val still = tops.filterIndexed { i, _ -> i != focused }
+            check(still.max() - still.min() == 0f) { "card titles are at different heights ($current focused): $tops" }
+            check(kotlin.math.abs(tops[focused] - still.first()) < 12f) { "the focused card's title is too far off ($current focused): $tops" }
+        }
+    }
     @Test fun choiceMotionDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "calm")), dark = true); shot("settings-33-choice-motion-dark") }
     @Test fun choiceIcons() { open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons") }
     @Test fun choiceList() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("settings-31-choice-list") }
