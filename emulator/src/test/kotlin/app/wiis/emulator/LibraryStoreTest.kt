@@ -72,4 +72,28 @@ class LibraryStoreTest {
         s.save(LibrarySnapshot("content://root", 5L, listOf(game), unreadable = listOf("snes", "psx")))
         assertEquals(listOf("snes", "psx"), s.load()!!.unreadable)
     }
+
+    @Test fun `many saves at once always leave a whole library and no temp files, and a failed rename keeps the old one`() {
+        val dir = Files.createTempDirectory("lib").toFile()
+        val file = File(dir, "library.json")
+        val a = LibraryStore(file)
+        val b = LibraryStore(file)
+        val threads = List(8) { i -> Thread { repeat(30) { (if (i % 2 == 0) a else b).save(snapshot(game).copy(scannedAtMillis = (i * 100 + it).toLong())) } } }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+        assertTrue(a.load() != null)
+        assertEquals(listOf("library.json"), dir.list()!!.toList())
+        assertEquals(240, a.saves.value + b.saves.value)
+        // A rename that can't happen (a folder in the way) throws and leaves what was there.
+        val blocked = File(dir, "other.json").apply { mkdirs(); File(this, "inner").writeText("keep") }
+        assertTrue(runCatching { writeAtomically(blocked, byteArrayOf(1)) }.isFailure)
+        assertEquals("keep", File(blocked, "inner").readText())
+        assertEquals(listOf("library.json", "other.json"), dir.list()!!.sorted())
+    }
+
+    @Test fun `a root such as primary colon is found inside an incomplete folder without comparing every pair`() {
+        val ids = listOf("primary:", "primary:Roms", "primary:Roms/nes", "primary:Roms/nes/a")
+        val parents = ids.map { parentOf(it) }
+        assertEquals(listOf(null, "primary:", "primary:Roms", "primary:Roms/nes"), parents)
+    }
 }

@@ -148,7 +148,7 @@ class ArtValidationTest {
 
     @Test fun `a blocked index file does not crash and the art still lands`() {
         File(context.filesDir, "art").mkdirs()
-        File(context.filesDir, "art/index.json.tmp").mkdirs()
+        File(context.filesDir, "art/index.json/inner").apply { parentFile!!.mkdirs(); writeText("x") }
         val repo = ArtRepository(context, registry, scope)
         repo.providers = listOf(provider("p") { image(Bitmap.CompressFormat.PNG) })
         repo.prefetch(listOf(game(1)))
@@ -157,7 +157,7 @@ class ArtValidationTest {
         repo.clearMisses()
         repo.clearAll()
         assertTrue(uncaught.isEmpty())
-        File(context.filesDir, "art/index.json.tmp").deleteRecursively()
+        File(context.filesDir, "art/index.json").deleteRecursively()
     }
 
     @Test fun `eight failures in a row stop the run`() {

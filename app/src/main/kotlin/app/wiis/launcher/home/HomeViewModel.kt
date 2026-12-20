@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 enum class Section { Games, Apps, Collections }
@@ -130,6 +131,9 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** Below Home: where focus goes back to after a game started from a tile there. */
     private var returnKey: String? = null
     private var scanning = false
+
+    /** One library change at a time: a scan's keep, save and show, and Drop them's save, never interleave. */
+    private val libraryLock = kotlinx.coroutines.sync.Mutex()
     private var lastScanAt = 0L
     private var lastFocused: Pair<String, String>? = null
 
@@ -595,6 +599,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         scanning = true
         if (!silent) local.update { it.copy(library = LibraryStatus.Scanning(0)) }
         viewModelScope.launch {
+          // Scanning stays on until the scan's keep, save and show are done, so a second ask can't start in the middle.
+          try {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     RomScanner(graph.context.contentResolver, graph.detector).scan(root) { found ->
@@ -602,11 +608,10 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                     }
                 }
             }
-            scanning = false
             lastScanAt = SystemClock.elapsedRealtime()
             // Being cancelled (the screen went away) is not a failed scan.
             result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-            result.onSuccess { scanned ->
+            result.onSuccess { scanned -> libraryLock.withLock {
                 val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
                 // A folder that was unreadable or cut off keeps the games the library already had for it (a later clean scan drops the ones that are gone).
                 // (Worked out off the main thread: it looks at every saved game.)
@@ -640,22 +645,27 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                     !silent && r.unreadable.isNotEmpty() -> showMessage(unreadableMessage(r.unreadable))
                     silent && added > 0 -> showMessage("Found $added new game${if (added == 1) "" else "s"}")
                 }
-            }.onFailure { e ->
+            } }.onFailure { e ->
                 local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
                 showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
             }
+          } finally {
+              scanning = false
+          }
         }
     }
 
     /** Settings › Games folder › Drop them: the games kept from folders that couldn't be read leave the library. */
-    private suspend fun dropKeptGames() {
-        val snapshot = withContext(Dispatchers.IO) { graph.libraryStore.load() } ?: return
-        if (snapshot.keptIds.isEmpty()) return
+    private suspend fun dropKeptGames() = libraryLock.withLock {
+        val snapshot = withContext(Dispatchers.IO) { graph.libraryStore.load() } ?: return@withLock
+        if (snapshot.keptIds.isEmpty()) return@withLock
         val gone = snapshot.keptIds.toHashSet()
         val left = snapshot.games.filter { it.documentId !in gone }
         val saved = withContext(Dispatchers.IO) { runCatching { graph.libraryStore.save(snapshot.copy(games = left, keptIds = emptyList())) }.isSuccess }
+        // The games leave this session either way; Settings says so only once the list is saved.
         setGames(left, focusFirst = false)
-        if (!saved) showMessage("Couldn't save the game list. The storage may be full.", error = true)
+        if (saved) graph.settingsSession.say("games", "Dropped the games that were kept.")
+        else showMessage("Couldn't save the game list. The storage may be full.", error = true)
     }
 
     /** Tells the bottom screen which game is the Jump back in game now. */

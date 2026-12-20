@@ -328,6 +328,8 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 |---|---|---|
 | Games folder, kept line | Under the folder facts, when a rescan kept games from a folder it couldn't finish reading: a muted 13 sp note, "N games kept from folders that couldn't be read" ("1 game kept…" for one) | Proposed |
 | Drop them | A plain (not primary) button under "Look for new games", shown only while games are kept | Proposed |
+| Folder with no saved library | When the saved library belongs to another folder than the one set now, the Found fact reads "Not scanned yet"; the kept line, the Drop them button and the old counts are hidden | Proposed |
+| Dropped message | After the smaller list is saved: "Dropped the games that were kept." (said only once the save is done) | Proposed |
 | Drop confirm | Title "Drop the kept games?", body "They leave your library, with their pins and collections. A game comes back if a later scan finds it. Your files stay where they are.", confirm "Drop them" | Proposed |
 
 ### Design audit fixes (2026-12-15)

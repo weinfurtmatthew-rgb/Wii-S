@@ -486,7 +486,7 @@ private fun WidgetsDetail() {
     Note("Android widgets: Select › Add a tile here… › Android widgets. Android asks once whether Wii-S may show them.")
 }
 
-private data class GamesInfo(val folder: String?, val games: Int, val systems: Int, val truncated: Boolean, val unreadable: List<String> = emptyList(), val kept: Int = 0)
+private data class GamesInfo(val folder: String?, val games: Int, val systems: Int, val truncated: Boolean, val unreadable: List<String> = emptyList(), val kept: Int = 0, val scanned: Boolean = true)
 
 /** The line under Games folder when games are kept from folders that couldn't be read (Proposed). */
 internal fun keptGamesLine(n: Int) = "$n game${if (n == 1) "" else "s"} kept from folders that couldn't be read"
@@ -507,16 +507,21 @@ private fun GamesDetail() {
     val host = LocalSettingsHost.current
     val graph = host.graph
     val messages by host.session.messages.collectAsStateWithLifecycle()
-    val info by produceState<GamesInfo?>(null, messages) {
+    // Reloads whenever the library is saved (a scan, or Drop them), not only when a message comes.
+    val saves by graph.libraryStore.saves.collectAsStateWithLifecycle()
+    val info by produceState<GamesInfo?>(null, messages, saves) {
         value = withContext(Dispatchers.IO) {
             val lib = runCatching { graph.libraryStore.load() }.getOrNull()
             val root = graph.prefs.getString(HomeViewModel.KEY_ROOT, null)
-            GamesInfo(root?.let { folderName(android.net.Uri.parse(it)) }, lib?.games?.size ?: 0, lib?.games?.map { it.systemId }?.toSet()?.size ?: 0, lib?.truncated == true, lib?.unreadable.orEmpty(), lib?.keptIds?.size ?: 0)
+            // A library saved for another folder says nothing about this one.
+            val mine = lib?.takeIf { it.rootUri == root }
+            GamesInfo(root?.let { folderName(android.net.Uri.parse(it)) }, mine?.games?.size ?: 0, mine?.games?.map { it.systemId }?.toSet()?.size ?: 0, mine?.truncated == true, mine?.unreadable.orEmpty(), mine?.keptIds?.size ?: 0, scanned = mine != null)
         }
     }
-    info?.let { (folder, games, systems, truncated, unreadable, kept) ->
+    info?.let { (folder, games, systems, truncated, unreadable, kept, scanned) ->
         SettingFact("Folder", folder ?: "None yet")
-        if (folder != null) SettingFact("Found", "$games game${if (games == 1) "" else "s"} for $systems system${if (systems == 1) "" else "s"}")
+        if (folder != null && !scanned) SettingFact("Found", "Not scanned yet")
+        else if (folder != null) SettingFact("Found", "$games game${if (games == 1) "" else "s"} for $systems system${if (systems == 1) "" else "s"}")
         if (folder != null && unreadable.isNotEmpty()) Note(unreadableNote(unreadable))
         else if (folder != null && truncated) Note("The folder is very big, so some games may be missing. Pick a folder closer to your games.")
         if (folder != null && kept > 0) Note(keptGamesLine(kept))

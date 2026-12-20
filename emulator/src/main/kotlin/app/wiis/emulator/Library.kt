@@ -184,15 +184,30 @@ class LibraryStore(private val file: File) {
         return Kept((next.games + kept).sortedWith(order), kept.map { it.documentId })
     }
 
-    private fun parentOf(id: String): String? = when {
-        '/' in id -> id.substringBeforeLast('/')
-        ':' in id && !id.endsWith(':') -> id.substringBefore(':') + ":"
-        else -> null
+    /** Writes the library; one save at a time, each through its own temp file, so the saved file is always whole. */
+    fun save(snapshot: LibrarySnapshot) {
+        synchronized(saveLock) {
+            app.wiis.emulator.art.writeAtomically(file, json.encodeToString(LibrarySnapshot.serializer(), snapshot).toByteArray())
+        }
+        _saves.value++
     }
 
-    fun save(snapshot: LibrarySnapshot) {
-        app.wiis.emulator.art.writeAtomically(file, json.encodeToString(LibrarySnapshot.serializer(), snapshot).toByteArray())
+    private val _saves = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** Counts the saves this store has made, so a page showing the library can reload when it changes. */
+    val saves: kotlinx.coroutines.flow.StateFlow<Int> = _saves
+
+    private companion object {
+        /** One lock for every store: two stores on the same file (a restart in a test) must not interleave either. */
+        val saveLock = Any()
     }
+}
+
+/** The folder around a document id: the part before the last "/", or for a root such as "primary:" the id up to its colon; null when unknown. */
+internal fun parentOf(id: String): String? = when {
+    '/' in id -> id.substringBeforeLast('/')
+    ':' in id && !id.endsWith(':') -> id.substringBefore(':') + ":"
+    else -> null
 }
 
 /**
@@ -298,8 +313,22 @@ class RomScanner(
             truncated = truncated || unreadable.isNotEmpty(),
             unreadable = unreadable,
             incompleteFolderIds = incomplete,
-            completeInsideIncomplete = complete.filter { c -> incomplete.any { c.startsWith("$it/") } },
+            completeInsideIncomplete = insideIncomplete(complete, incomplete),
         )
+    }
+
+    /** The [complete] folders with an incomplete one somewhere above them (found by walking up each id, not by comparing every pair). */
+    private fun insideIncomplete(complete: Collection<String>, incomplete: Collection<String>): List<String> {
+        if (incomplete.isEmpty()) return emptyList()
+        val bad = incomplete.toHashSet()
+        return complete.filter { c ->
+            var up = parentOf(c)
+            while (up != null) {
+                if (up in bad) return@filter true
+                up = parentOf(up)
+            }
+            false
+        }
     }
 
     companion object {

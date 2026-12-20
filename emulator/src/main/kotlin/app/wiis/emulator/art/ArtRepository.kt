@@ -80,16 +80,14 @@ internal suspend fun lookupArt(
 internal const val NOT_A_PICTURE = "didn't send a picture (a Wi-Fi sign-in page?)"
 internal const val ART_SAVE_FAILED = "Couldn't save art. The storage may be full."
 
-/** Writes [bytes] to a .tmp file beside [target], then renames it over, so a crash never leaves half a file. Its folder is made first unless [makeDirs] is false. */
+/** Writes [bytes] to a uniquely named .tmp file beside [target], then renames it over, so a crash never leaves half a file. Its folder is made first unless [makeDirs] is false. */
 fun writeAtomically(target: File, bytes: ByteArray, makeDirs: Boolean = true) {
     if (makeDirs) target.parentFile?.mkdirs()
-    val tmp = File(target.parentFile, target.name + ".tmp")
+    val tmp = File(target.parentFile, target.name + "." + java.util.UUID.randomUUID().toString().take(8) + ".tmp")
     try {
         tmp.writeBytes(bytes)
-        if (!tmp.renameTo(target)) {
-            target.delete()
-            if (!tmp.renameTo(target)) throw java.io.IOException("Couldn't save ${target.name}")
-        }
+        // A rename over an existing file replaces it. If it fails the old file stays; it is never deleted first.
+        if (!tmp.renameTo(target)) throw java.io.IOException("Couldn't save ${target.name}")
     } catch (e: Throwable) {
         tmp.delete()
         throw e

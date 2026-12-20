@@ -299,8 +299,8 @@ class LibraryFlowTest {
         val tree = setUp()
         File(app.filesDir, "library.json").delete()
         app.graph.prefs.edit { putString(HomeViewModel.KEY_ROOT, tree.toString()) }
-        // The save has no room: a directory sits where its .tmp would go.
-        File(app.filesDir, "library.json.tmp").mkdirs()
+        // The save has no room: a non-empty directory sits where library.json would be renamed to.
+        File(app.filesDir, "library.json/inner").apply { parentFile!!.mkdirs(); writeText("x") }
         val vm = started(HomeViewModel(app.graph))
         val watch = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         assertTrue(pump { vm.state.value.games.size == 3 })
@@ -308,7 +308,7 @@ class LibraryFlowTest {
         assertEquals("Couldn't save the game list. The storage may be full.", vm.state.value.message)
         assertTrue(vm.state.value.library is LibraryStatus.Ready)
         watch.cancel()
-        File(app.filesDir, "library.json.tmp").deleteRecursively()
+        File(app.filesDir, "library.json").deleteRecursively()
     }
 
     @Test fun `the older of two quick libraries never overwrites the newer`() {

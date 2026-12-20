@@ -90,9 +90,10 @@ class HardeningTest {
         assertTrue(runCatching { writeAtomically(target, byteArrayOf(1, 2, 3)) }.isFailure)
         assertFalse(File(dir, "a.bin.tmp").exists())
         // And when the bytes can't be written at all.
-        val blocked = File(dir, "b.bin")
-        File(dir, "b.bin.tmp").mkdirs()
-        assertTrue(runCatching { writeAtomically(blocked, byteArrayOf(1)) }.isFailure)
+        // A file sits where the folder would be, so the temp file can't be created.
+        val notAFolder = File(dir, "plain").apply { writeText("x") }
+        assertTrue(runCatching { writeAtomically(File(notAFolder, "b.bin"), byteArrayOf(1), makeDirs = false) }.isFailure)
+        assertEquals(listOf("a.bin", "plain"), dir.list()!!.sorted())
     }
 
     @Test fun `recording a crash on an unwritable directory does not throw`() {
@@ -107,8 +108,13 @@ class HardeningTest {
     }
 
     @Test fun `one failing sound leaves the others loaded`() {
-        File(context.filesDir, "sounds").deleteRecursively()
-        File(context.cacheDir, "synth").deleteRecursively()
+        // Folders of its own: another test's engine writes renders into the shared cache, and a cached render of a sound would load it.
+        val root = java.nio.file.Files.createTempDirectory("hardening-sounds").toFile()
+        val context = object : android.content.ContextWrapper(context) {
+            override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
+            override fun getCacheDir(): File = File(root, "cache").apply { mkdirs() }
+            override fun getApplicationContext(): Context = this
+        }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes += it }
         val bad = SOUND_EVENTS.first()
         // A spec of its own, so no earlier render of the same sound is already cached.
@@ -119,6 +125,7 @@ class HardeningTest {
         assertTrue(waitUntil { engine.loadedEvents.size >= SOUND_EVENTS.size - 1 })
         Thread.sleep(150)
         assertEquals(SOUND_EVENTS.toSet() - bad, engine.loadedEvents)
+        root.deleteRecursively()
     }
 
     @Test fun `a failed pick leaves the old sound and no tmp`() {
@@ -183,16 +190,17 @@ class HardeningTest {
         shadowOf(context.contentResolver).registerInputStream(junk, ByteArrayInputStream("not json".toByteArray()))
         assertTrue(repo.import(junk).isFailure)
         assertEquals(before, file.readText())
-        // The save fails: a directory sits where the .tmp would go.
-        File(context.filesDir, "theme.json.tmp").mkdirs()
+        // The save fails: a non-empty directory sits where the theme file would be renamed to.
+        file.delete()
+        File(file, "inner").apply { parentFile!!.mkdirs(); writeText("kept") }
         val next = Uri.parse("content://hardening.files/t2")
         shadowOf(context.contentResolver).registerInputStream(next, ByteArrayInputStream("{\"schema\":4,\"name\":\"Second\"}".toByteArray()))
         val result = repo.import(next)
         assertEquals("Couldn't save the theme. The storage may be full.", result.exceptionOrNull()?.message)
         assertEquals("First", repo.theme.value.name)
-        assertEquals(before, file.readText())
-        File(context.filesDir, "theme.json.tmp").deleteRecursively()
-        file.delete()
+        assertEquals("kept", File(file, "inner").readText())
+        assertTrue(file.listFiles().orEmpty().none { it.name.endsWith(".tmp") } && context.filesDir.list()!!.none { it.endsWith(".tmp") })
+        file.deleteRecursively()
     }
 
     @Test fun `a theme with absurd sounds saved before the fix starts, loads and renders without throwing`() {
