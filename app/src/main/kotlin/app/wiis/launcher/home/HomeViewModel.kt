@@ -201,8 +201,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             graph.shared.launch.run.collect { r ->
                 local.update { it.copy(launchAnimated = r != null, launchLocked = r != null, launchHidden = if (r?.hidesTile == true) r.gameKey else null) }
+                // The overlay is gone: the kept pictures (the card's face and the art) are freed.
+                if (r == null) graph.launchPictures.clear()
             }
         }
+        // The renderer died mid-run: nothing draws the card, so the tile comes back and the launch goes the plain way.
+        viewModelScope.launch { graph.shared.launchRenderer.collect { if (it is LaunchRendererStatus.Unavailable) director.rendererLost() } }
         viewModelScope.launch { graph.shared.messages.collect { (text, error) -> showMessage(text, error) } }
         viewModelScope.launch { graph.shared.pinToggles.collect { togglePin(it, fromRow = false) } }
         viewModelScope.launch { graph.shared.openApps.collect { selectSection(Section.Apps) } }
@@ -769,7 +773,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     fun launchGame(game: Game, choice: EmulatorChoice? = null, fromPlay: Boolean = false) {
         local.update { it.copy(picker = null) }
         // One launch at a time: a second A while one is starting does nothing.
-        if (local.value.launching != null) return
+        if (local.value.launching != null || director.active) return
         local.update { it.copy(launching = game) }
         // Whatever happens, the card is not dimmed for ever.
         launchClear?.cancel()
@@ -812,7 +816,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             startedAtMs = LaunchTime.now(), needsBottom = !single,
         )
         val ops = object : LaunchOps {
-            override suspend fun prepare() = graph.launcher.prepare(game, choice)
+            // Interruptible, so a stalled read of the ROM ends when the sequence lets go of it.
+            override suspend fun prepare() = kotlinx.coroutines.runInterruptible { graph.launcher.prepare(game, choice) }
             override suspend fun start(ready: EmulatorLauncher.Ready) = graph.launcher.start(ready, shared.topDisplayId, animated = true)
             override fun cue(event: UiEvent) { _events.tryEmit(event) }
             override fun started(result: LaunchResult.Launched) = onLaunchResult(game, result, animated = true)
@@ -866,7 +871,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun openPicker(game: Game) {
-        if (local.value.launching != null) return
+        if (local.value.launching != null || director.active) return
         val options = graph.launcher.choicesFor(game.systemId).mapNotNull { c ->
             val def = graph.registry.emulator(c.emulator) ?: return@mapNotNull null
             val label = c.vars["core"]?.let { "${def.name} · $it" } ?: def.name

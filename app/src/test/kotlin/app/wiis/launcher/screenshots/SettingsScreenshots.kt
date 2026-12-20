@@ -222,6 +222,7 @@ class SettingsScreenshots {
     @Test fun launchAnimation() { open(SettingsRoute("wiis", "clock")); shot("settings-35-clock-launch") }
     @Test fun launchAnimationDark() { open(SettingsRoute("wiis", "clock"), dark = true); shot("settings-35-clock-launch-dark") }
     @Test fun choiceLaunch() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on"))); shot("settings-36-choice-launch") }
+    @Test fun choiceLaunchDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "short")), dark = true); shot("settings-36-choice-launch-dark") }
     @Test fun choiceMotionDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "calm")), dark = true); shot("settings-33-choice-motion-dark") }
     @Test fun choiceIcons() { open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons") }
     @Test fun choiceList() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("settings-31-choice-list") }

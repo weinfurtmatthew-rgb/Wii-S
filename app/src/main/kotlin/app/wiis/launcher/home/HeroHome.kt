@@ -460,6 +460,10 @@ fun HeroHomeScreen(
         nav.onFocus = { spot -> if (spot.page != 1 && editing != null) actions.boardEndEdit() }
     }
 
+    // A Start still being held when the sequence begins does not open quick settings under it.
+    LaunchedEffect(state.launchLocked) {
+        if (state.launchLocked) { startHold?.cancel(); startHold = null; startHeld = false }
+    }
     // Keys that went down while the launch sequence ran: their release does nothing either, even after the overlay is gone.
     val lockedDown = remember { HashSet<Long>() }
     CompositionLocalProvider(

@@ -53,6 +53,22 @@ class LaunchDirector(
     private val pollMs: Long = 8,
 ) {
 
+    @Volatile private var liveOps: LaunchOps? = null
+    /** The run that already went the plain way (the renderer died): its end is not announced a second time. */
+    @Volatile private var fellBack = -1L
+
+    /**
+     * The renderer reported itself unavailable mid-run: nothing draws the card any more, so the run ends at once. Before the click
+     * the launch goes the plain way (as when the first frame never comes); after it the game is already starting and only the overlay goes.
+     */
+    fun rendererLost() {
+        val ops = liveOps ?: return
+        val r = sequence.current ?: return
+        if (r.seated) { sequence.end(r.id); return }
+        fellBack = r.id
+        if (sequence.end(r.id)) ops.fallback()
+    }
+
     /** Whether a sequence is running (any phase). */
     val active: Boolean get() = sequence.current != null
 
@@ -62,6 +78,7 @@ class LaunchDirector(
      */
     fun begin(run: LaunchRun, ops: LaunchOps, singleWorld: (LaunchRun) -> SceneParams): Boolean {
         if (!sequence.begin(run)) return false
+        liveOps = ops
         scope.launch { drive(run, ops, singleWorld) }
         return true
     }
@@ -110,10 +127,24 @@ class LaunchDirector(
         var heldSince = Double.NaN
         var gaveUp = false
         var pendingMessage: LaunchResult? = null
+        // A start still in flight when the run ends (Home stopped, the release came) is still reported: the session is recorded or the failure shown.
+        fun handOff() {
+            val s = start ?: return
+            if (resultHandled) return
+            resultHandled = true
+            scope.launch {
+                val res = try { s.await() } catch (e: kotlinx.coroutines.CancellationException) { return@launch } catch (e: Exception) { return@launch }
+                if (res is LaunchResult.Launched) ops.started(res) else ops.refused(res)
+            }
+        }
         try {
             while (true) {
                 val r = sequence.current
-                if (r == null || r.id != id) { if (r == null) ops.finished(); return }
+                if (r == null || r.id != id) {
+                    if (r == null && fellBack != id) ops.finished()
+                    handOff()
+                    return
+                }
                 val tNow = now()
                 when (r.phase) {
                     LaunchPhase.Preroll -> {
@@ -139,8 +170,9 @@ class LaunchDirector(
                                 continue
                             }
                             // A launch that is refused is known in a few ms: the card flies back to its tile.
-                            if (!r.seated && prep.isCompleted && !prep.isCancelled) {
-                                val p = prep.await()
+                            val early = prepared(prep)
+                            if (!r.seated && early != null) {
+                                val p = early
                                 if (p is EmulatorLauncher.Prepared.Refused) {
                                     reversed = true
                                     when (sequence.fail(tNow, k.reverseSpeed.toDouble(), k.lateFailFadeMs.toDouble())) {
@@ -159,8 +191,8 @@ class LaunchDirector(
                                     cueAt++
                                 }
                                 // The click: the game starts here. Committing the seat and B are one step; exactly one wins.
-                                if (!r.seated && t >= r.marks.click) {
-                                    val p = prep.await()
+                                if (!r.seated && t >= r.marks.click && prepared(prep) != null) {
+                                    val p = prepared(prep)!!
                                     if (p is EmulatorLauncher.Prepared.Go) {
                                         if (sequence.commitSeat()) start = scope.async(io) {
                                             try { ops.start(p.ready) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
@@ -202,7 +234,13 @@ class LaunchDirector(
                                 }
                                 // Black holds until Home stops or the limit from A.
                                 if (!clock.isHeld && tNow - r.startedAtMs >= k.holdMs && t >= r.marks.total) {
-                                    sequence.release(tNow, k.releaseFadeMs.toDouble().coerceAtLeast(MIN_RELEASE_MS))
+                                    // A preflight that never came back ends the way a refusal does, with the plain message.
+                                    if (!r.seated && !prep.isCompleted && sequence.release(tNow, k.releaseFadeMs.toDouble().coerceAtLeast(MIN_RELEASE_MS))) {
+                                        prep.cancel()
+                                        ops.refused(LaunchResult.Failed(null, "Couldn't get it ready"))
+                                    } else {
+                                        sequence.release(tNow, k.releaseFadeMs.toDouble().coerceAtLeast(MIN_RELEASE_MS))
+                                    }
                                 }
                             }
                         }
@@ -215,7 +253,7 @@ class LaunchDirector(
                         }
                     }
                     LaunchPhase.Releasing -> {
-                        if (sequence.finishRelease(tNow)) { ops.finished(); return }
+                        if (sequence.finishRelease(tNow)) { ops.finished(); handOff(); return }
                     }
                 }
                 delay(pollMs)
@@ -223,7 +261,17 @@ class LaunchDirector(
         } finally {
             if (prep.isActive) prep.cancel()
             if (pictures.isActive) pictures.cancel()
+            // A driver that dies with its scope leaves nothing locked behind; a newer run is not touched.
+            sequence.end(id)
         }
+    }
+
+    /** The preflight's answer, or null while it is still working (never waits). A cancelled or failed one counts as a refusal. */
+    private fun prepared(prep: Deferred<EmulatorLauncher.Prepared>): EmulatorLauncher.Prepared? {
+        if (!prep.isCompleted) return null
+        if (prep.isCancelled) return EmulatorLauncher.Prepared.Refused(LaunchResult.Failed(null, "Couldn't get it ready"))
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        return try { prep.getCompleted() } catch (e: Exception) { EmulatorLauncher.Prepared.Refused(LaunchResult.Failed(null, "Couldn't get it ready")) }
     }
 
     private fun cueFor(name: String): UiEvent? = when (name) {

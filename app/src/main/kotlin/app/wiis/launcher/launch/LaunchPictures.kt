@@ -21,6 +21,8 @@ class LaunchPictures {
         val radiusDp: Float,
         val density: Float,
         val dark: Boolean,
+        /** This tile has the focus now (A starts from it when a game has several tiles). */
+        val focused: Boolean = false,
     )
 
     /** The focused tile's picture: its face (premultiplied ARGB) and the game's box art, either may be missing. */
@@ -29,7 +31,7 @@ class LaunchPictures {
     /** Where the sequence starts from. */
     class Start(val rect: TileRect, val radiusWorldDp: Float, val dark: Boolean)
 
-    private val faces = ConcurrentHashMap<String, Face>()
+    private val faces = ConcurrentHashMap<String, java.util.concurrent.CopyOnWriteArrayList<Face>>()
 
     @Volatile var picture: Picture? = null
         private set
@@ -40,8 +42,11 @@ class LaunchPictures {
     /** The last tile look seen, for a launch that has no tile (the bottom screen's Play button). */
     @Volatile var dark: Boolean = false
 
-    fun register(key: String, face: Face) { faces[key] = face }
-    fun unregister(key: String, face: Face) { faces.remove(key, face) }
+    /** A game can have several tiles at once; each is kept until it leaves composition. */
+    fun register(key: String, face: Face) { faces.computeIfAbsent(key) { java.util.concurrent.CopyOnWriteArrayList() }.add(face) }
+    fun unregister(key: String, face: Face) {
+        faces.computeIfPresent(key) { _, list -> list.remove(face); if (list.isEmpty()) null else list }
+    }
 
     /** Keeps [p] as the focused tile's picture; the one before is dropped. */
     fun put(p: Picture) { picture = p }
@@ -50,13 +55,18 @@ class LaunchPictures {
     fun pictureFor(key: String): Picture? = picture?.takeIf { it.key == key }
 
     /** Drops every picture (the sequence is over, or the animation was turned off). */
-    fun clear() { picture = null }
+    fun clear() { picture = null; _epoch.value++ }
 
-    fun hasFace(key: String): Boolean = faces.containsKey(key)
+    private val _epoch = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** Counts [clear]s, so the focused tile takes its picture again after one. */
+    val epoch: kotlinx.coroutines.flow.StateFlow<Int> get() = _epoch
+
+    fun hasFace(key: String): Boolean = faces[key]?.isNotEmpty() == true
 
     /** The tile for [key] in world dp, or null when it is not on screen. */
     fun start(key: String): Start? {
-        val f = faces[key] ?: return null
+        val list = faces[key] ?: return null
+        val f = list.lastOrNull { it.focused } ?: list.lastOrNull() ?: return null
         val b = runCatching { f.bounds() }.getOrNull() ?: return null
         val c = f.container()
         if (c[0] <= 0 || c[1] <= 0 || b[2] - b[0] <= 1f || b[3] - b[1] <= 1f) return null

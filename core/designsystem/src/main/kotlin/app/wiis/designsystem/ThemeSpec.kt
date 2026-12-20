@@ -811,11 +811,16 @@ data class LaunchTokens(
             shadowLight = f(shadowLight, d.shadowLight, 0f, 1f), shadowDark = f(shadowDark, d.shadowDark, 0f, 1f), shadowBlurDp = f(shadowBlurDp, d.shadowBlurDp, 0f, 100f),
             shadowBlurPerZ = f(shadowBlurPerZ, d.shadowBlurPerZ, 0f, 2f), shadowReach = f(shadowReach, d.shadowReach, 0f, 2f),
             lipShadeDp = f(lipShadeDp, d.lipShadeDp, 0f, 100f), lipShade = f(lipShade, d.lipShade, 0f, 1f), msaa = i(msaa, 0, 8),
+            ambientTint = hex(ambientTint, d.ambientTint), contactColor = hex(contactColor, d.contactColor),
+            slotColor = hex(slotColor, d.slotColor), slotLip = hex(slotLip, d.slotLip), slotInterior = hex(slotInterior, d.slotInterior),
             sizes = sz,
         )
     }
 
+    private fun hex(v: String, def: String) = if (HEX.matches(v)) v else def
+
     companion object {
+        private val HEX = Regex("#?[0-9A-Fa-f]{6}")
         /** The glow is never more opaque than this (plan check 8). */
         const val MAX_GLOW = 0.55f
         /** Dim, glow and fade are each a ramp at least this long, so no brightness step is a flash. */

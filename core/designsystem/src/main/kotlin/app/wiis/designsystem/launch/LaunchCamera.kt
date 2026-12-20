@@ -35,6 +35,10 @@ class LaunchLayout(val tokens: LaunchTokens, val singleScreen: Boolean) {
     val slotX: Double = TOP_W / 2
     val mouthY: Double = if (bottom != null) bottom.y1 - tokens.slotMouthDp else TOP_H - tokens.singleSlotDp
 
+    /** Whether [window] is part of this world: the bottom window is not when there is only one screen. */
+    fun hasWindow(window: LaunchWindow): Boolean = window == LaunchWindow.Top || bottom != null
+
+    /** The window's rectangle; a bottom window outside the world gets the top's, for the maths only (see [hasWindow]: nothing is drawn there). */
     fun rect(window: LaunchWindow): WorldRect = if (window == LaunchWindow.Top) top else bottom ?: top
 
     /** Where a world point lands in [window], in that window's own dp (0,0 at its top left). */

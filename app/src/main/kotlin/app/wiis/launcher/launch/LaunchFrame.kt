@@ -74,6 +74,8 @@ object LaunchFrame {
         val p = run.params
         val k = p.tokens
         val window = if (side == LaunchSide.Top) LaunchWindow.Top else LaunchWindow.Bottom
+        // A bottom window outside the world (one screen) draws nothing.
+        if (!p.layout.hasWindow(window)) return
         val rect = p.layout.rect(window)
         out.rect[0] = rect.x0.toFloat(); out.rect[1] = rect.y0.toFloat(); out.rect[2] = rect.width.toFloat(); out.rect[3] = rect.height.toFloat()
         p.layout.viewProjection(window, out.viewProjection)
@@ -170,8 +172,9 @@ object LaunchPalette {
     const val FLOATS = 30
 
     fun rgb(hex: String, out: FloatArray, at: Int) {
-        val h = hex.removePrefix("#").takeLast(6)
-        for (i in 0 until 3) out[at + i] = (h.substring(i * 2, i * 2 + 2).toIntOrNull(16) ?: 0) / 255f
+        // Never throws: anything that is not six hex digits is mid grey.
+        val h = hex.removePrefix("#")
+        for (i in 0 until 3) out[at + i] = (if (h.length == 6) h.substring(i * 2, i * 2 + 2).toIntOrNull(16) else null)?.div(255f) ?: 0.5f
     }
 
     fun argb(color: Int, out: FloatArray, at: Int) {

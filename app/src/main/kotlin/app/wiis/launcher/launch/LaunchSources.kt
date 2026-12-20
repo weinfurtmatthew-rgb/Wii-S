@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -56,7 +58,7 @@ internal fun Modifier.launchFace(game: Game, focused: Boolean, radiusDp: Int): M
     val style = LocalWiis.current
     val dark = style.background.luminance() < 0.5f
     val coords = remember(key) { arrayOfNulls<LayoutCoordinates>(1) }
-    val face = remember(key, radiusDp, density, dark) {
+    val face = remember(key, radiusDp, density, dark, focused) {
         LaunchPictures.Face(
             bounds = {
                 val c = coords[0]
@@ -64,7 +66,7 @@ internal fun Modifier.launchFace(game: Game, focused: Boolean, radiusDp: Int): M
             },
             layoutWidth = { coords[0]?.takeIf { it.isAttached }?.size?.width ?: 0 },
             container = { window.containerSize.let { intArrayOf(it.width, it.height) } },
-            radiusDp = radiusDp.toFloat(), density = density, dark = dark,
+            radiusDp = radiusDp.toFloat(), density = density, dark = dark, focused = focused,
         )
     }
     DisposableEffect(pictures, key, face) { pictures.register(key, face); onDispose { pictures.unregister(key, face) } }
@@ -76,7 +78,8 @@ internal fun Modifier.launchFace(game: Game, focused: Boolean, radiusDp: Int): M
     val layer = remember(key, graphicsContext) { graphicsContext.createGraphicsLayer() }
     DisposableEffect(layer) { onDispose { graphicsContext.releaseGraphicsLayer(layer) } }
     val images = LocalImageSource.current
-    LaunchedEffect(key, images, pictures, layer) {
+    val epoch by pictures.epoch.collectAsState()
+    LaunchedEffect(key, images, pictures, layer, epoch) {
         if (!pictures.wanted()) return@LaunchedEffect
         suspend fun take() {
             val card = try {

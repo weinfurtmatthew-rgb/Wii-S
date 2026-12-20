@@ -187,6 +187,8 @@ class AppGraph(val context: Application) {
         if (LaunchSetting.of(value) == null) return
         prefs.edit { putString("launch_anim", value) }
         _launchAnimation.value = value
+        // Nothing is kept while Off.
+        if (LaunchSetting.of(value) == LaunchSetting.Off) launchPictures.clear()
     }
 
     /** What a launch does now. Read once when A is pressed. */
