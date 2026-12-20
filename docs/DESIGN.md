@@ -330,7 +330,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Drop them | A plain (not primary) button under "Look for new games", shown only while games are kept | Proposed |
 | Folder with no saved library | When the saved library belongs to another folder than the one set now, the Found fact reads "Not scanned yet"; the kept line, the Drop them button and the old counts are hidden | Proposed |
 | Dropped message | After the smaller list is saved: "Dropped the games that were kept." (said only once the save is done) | Proposed |
-| Drop confirm | Title "Drop the kept games?", body "They leave your library, with their pins and collections. A game comes back if a later scan finds it. Your files stay where they are.", confirm "Drop them" | Proposed |
+| Drop confirm | Title "Drop the kept games?", body "They leave your library and its shelves. Their pins and collections stay saved but hidden, and come back if a later scan finds the games. Your files stay where they are.", confirm "Drop them" | Proposed |
 
 ### Design audit fixes (2026-12-15)
 

@@ -145,6 +145,9 @@ class StableKeyTest {
     // ---- files ----
 
     @Test fun `collections and board are re-keyed with their originals kept, through the graph, and a second start changes nothing`() {
+        // The test application started a graph of its own, which reads these same two files on the IO thread. In the app only one graph exists;
+        // here it could read them half-written, or migrate them at the same time as the graph below, so it is stopped first.
+        app.graph.scope.cancel()
         val g = game("t1", 1)
         val collections = CollectionsFile(
             kept = listOf(KeptSeries("k:sonic", added = listOf(g.uri), removed = listOf(game("t1", 2).uri))),

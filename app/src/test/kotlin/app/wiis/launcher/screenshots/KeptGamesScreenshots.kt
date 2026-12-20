@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +99,22 @@ class KeptGamesScreenshots {
         shot("kept-02-games-dark")
     }
 
+    /** With Drop them focused the pane scrolls so the whole button shows, clear of the bottom fade. */
+    private fun focusedDrop(dark: Boolean, name: String) {
+        show(3, dark)
+        compose.onNodeWithText("Drop them").requestFocus()
+        settle()
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val button = compose.onNodeWithText("Drop them").fetchSemanticsNode().boundsInRoot
+        val fade = 32f * compose.density.density
+        assertTrue("Drop them is whole above the bottom fade: ${button.bottom} of ${root.bottom}", button.top >= root.top && button.bottom <= root.bottom - fade / 2)
+        shot(name)
+    }
+
+    @Test fun dropThemFocusedLight() = focusedDrop(false, "kept-06-drop-focused-light")
+
+    @Test fun dropThemFocusedDark() = focusedDrop(true, "kept-07-drop-focused-dark")
+
     @Test fun oneGameIsSingular() {
         show(1, false)
         compose.onNodeWithText("1 game kept from folders that couldn't be read").assertIsDisplayed()
@@ -117,7 +135,7 @@ class KeptGamesScreenshots {
         compose.onNodeWithText("Drop them").performClick()
         settle()
         compose.onNodeWithText("Drop the kept games?").assertIsDisplayed()
-        compose.onNodeWithText("They leave your library, with their pins and collections. A game comes back if a later scan finds it. Your files stay where they are.").assertIsDisplayed()
+        compose.onNodeWithText("They leave your library and its shelves. Their pins and collections stay saved but hidden, and come back if a later scan finds the games. Your files stay where they are.").assertIsDisplayed()
         return dropped
     }
 

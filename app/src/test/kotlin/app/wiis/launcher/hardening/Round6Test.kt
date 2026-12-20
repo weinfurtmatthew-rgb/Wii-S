@@ -248,7 +248,7 @@ class Round6Test {
         return ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
     }
 
-    @Test fun `a bare FF D8 between segments or after the scan refuses the jpeg, a restart marker does not`() {
+    @Test fun `a bare FF D8 after the scan refuses the jpeg, a restart marker does not`() {
         val j = jpeg()
         val body = j.copyOf(j.size - 2)
         val eoi = byteArrayOf(0xFF.toByte(), 0xD9.toByte())
@@ -256,6 +256,6 @@ class Round6Test {
         assertTrue(looksLikeImage(j))
         assertFalse("SOI after the scan", looksLikeImage(body + soi + eoi))
         assertFalse("SOI then another picture", looksLikeImage(body + soi + j))
-        assertFalse("SOI between header segments", looksLikeImage(j.copyOf(2) + soi + j.copyOfRange(2, j.size)))
+        // (An SOI between header segments is not tested here: Android refuses that file itself, so it proves nothing about the check. BreakerRound5Test covers the walker.)
     }
 }
