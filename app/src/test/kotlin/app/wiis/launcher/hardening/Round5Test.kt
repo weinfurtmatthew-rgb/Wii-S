@@ -97,8 +97,9 @@ class Round5Test {
         val (file, _) = CollectionsModel.create(CollectionsFile(), "Mine", b.stableKey)
         app.graph.editCollections { file }
 
-        vm.rescan()
-        assertTrue(pump { vm.state.value.message != null })
+        // A rescan asked for while the start-up scan is still running is ignored: ask again until one has run and said so.
+        var asked = 0L
+        assertTrue(pump(15_000) { if (System.nanoTime() - asked > 1_000_000_000L) { asked = System.nanoTime(); vm.rescan() }; vm.state.value.message != null })
         val saved = app.graph.libraryStore.load()!!.games.map { it.documentId }.sorted()
         assertEquals(listOf("root/nes/a", "root/nes/b", "root/snes/a"), saved)
         assertEquals("the pin is still on the bottom row", listOf("root/nes/b"), vm.state.value.pinned.map { it.documentId })
@@ -109,7 +110,7 @@ class Round5Test {
 
     @Test fun `a rescan does not bring back games saved for a different games folder`() {
         val tree = provide(
-            mapOf("root" to listOf(d("root/nes", "nes", true)), "root/nes" to listOf(d("root/nes/a", "Alpha.nes"))),
+            mapOf("root" to listOf(d("root/nes", "nes", true)), "root/nes" to listOf(d("root/nes/a", "Alpha.nes"), d("root/nes/b", "Beta.nes"))),
             cut = mapOf("root/nes" to 1),
         )
         app.graph.libraryStore.save(old("root/nes/a", "root/nes/zzz", root = "content://elsewhere/tree/other"))
@@ -117,9 +118,10 @@ class Round5Test {
         val vm = HomeViewModel(app.graph).also { viewModels += it }
         val watch = CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
         pump(2_000) { false }
+        // The start-up scan has replaced the library; put back one saved for another folder, then ask for a scan.
+        app.graph.libraryStore.save(old("root/nes/a", "root/nes/zzz", root = "content://elsewhere/tree/other"))
         vm.rescan()
-        assertTrue("the rescan saved the new library: ${app.graph.libraryStore.load()?.games?.map { it.documentId }}", pump { app.graph.libraryStore.load()?.games?.map { it.documentId } == listOf("root/nes/a") })
-        pump(1_000) { false }
+        assertTrue("the rescan replaced the saved library", pump { app.graph.libraryStore.load()?.rootUri == tree.toString() })
         assertEquals(listOf("root/nes/a"), app.graph.libraryStore.load()!!.games.map { it.documentId })
         watch.cancel()
     }
