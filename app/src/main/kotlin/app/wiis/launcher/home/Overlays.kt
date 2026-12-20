@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -76,6 +77,7 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, 
         Box(
             modifier
                 .then(if (balloon != null) Modifier.balloonLayer(balloon.progress, balloon.origin, level) else Modifier)
+                .testTag("popup")
                 .width(width)
                 // B closes it here, before Android turns B into Back (and in tests, which have no Back).
                 .onPreviewKeyEvent { e ->

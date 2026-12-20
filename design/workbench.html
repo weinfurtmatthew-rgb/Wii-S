@@ -169,6 +169,14 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .focusable { position: relative; flex: none; }
 .ch-card { display: flex; }
 .ch-card > .focusable { flex: 1 1 auto; }
+/* The shorter cards of a popup stretch to the tallest: the inner layer too, so the surface and its border are drawn once (no double border). */
+.ch-card > .focusable > .tile-inner { height: 100%; }
+/* Cards share the popup's width evenly. */
+.ch-card { flex: 1 1 0; min-width: 0; }
+/* A choice popup never reaches down onto the hint bar (the bar's height plus a gap each side, since the popup is centred): if its cards are still taller, the row of cards scrolls. */
+.m-popup.ch-pop { max-height: calc(100% - 112px); display: flex; flex-direction: column; box-sizing: border-box; }
+.ch-row { overflow-y: auto; min-height: 0; scrollbar-width: none; }
+.ch-row::-webkit-scrollbar { display: none; }
 .tile-surface { position: absolute; inset: 0; overflow: hidden; }
 .tile-ring { position: absolute; pointer-events: none; opacity: 0; }
 .tile-glow { position: absolute; inset: 0; filter: blur(22px); opacity: 0; pointer-events: none; transform: scale(1.04, 1.06); }
@@ -5062,7 +5070,7 @@ function stPopupTopHtml(c) {
   const r = mock.settings, p = r && r.popup; if (!p) return "";
   const t = theme, scrim = `background:rgba(0,0,0,${isDark() ? 0.55 : 0.4})`;
   const head = (title, sub) => `<div style="padding:0 4px 12px"><div style="font-family:${c.display};font-weight:600;font-size:19px;color:${c.text}">${esc(title)}</div>${sub ? `<div style="${txt(13, 500, c.muted, "margin-top:3px")}">${esc(sub)}</div>` : ""}</div>`;
-  const box = (w, inner) => `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:${w}px;padding:22px">${inner}</div></div>`;
+  const box = (w, inner, extra = "") => `<div class="m-scrim" style="${scrim}"><div class="m-popup${extra}" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:${w}px;padding:22px">${inner}</div></div>`;
   let n = 2000; const idx = () => n++;
   if (p.kind === "choice" && p.options.length <= 4) {
     const cw = p.options.length === 2 ? 200 : p.options.length === 3 ? 176 : 172, gap = 12;
@@ -5073,9 +5081,9 @@ function stPopupTopHtml(c) {
       // Flow layout, so the card is as tall as its content and the row stretches every card to the tallest one (the app does the same). The check mark is a fixed 22px circle.
       const inner = `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;width:100%;box-sizing:border-box;text-align:center"><div style="flex:none;height:50px;width:100%;display:flex;align-items:center;justify-content:center">${mid}</div><div style="${txt(15, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div>${o.sub ? `<div style="${txt(12, 500, c.muted, "line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden")}">${esc(o.sub)}</div>` : ""}</div>${sel ? `<span style="position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:11px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center;z-index:4">${tileIcon("check", 14, c.pillText, 2.6)}</span>` : ""}${edgeOverlay(20)}`;
       // Only the card's fill dims when it is not focused; its icon, title and caption stay at full strength.
-      return `<div class="ch-card" style="width:${cw}px">${focusableHtml({ w: 0, h: 0, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() + `opacity:${foc ? 1 : 0.75};` })}</div>`;
+      return `<div class="ch-card">${focusableHtml({ w: 0, h: 0, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() + `opacity:${foc ? 1 : 0.75};` })}</div>`;
     }).join("");
-    return box(p.options.length * cw + (p.options.length - 1) * gap + 44 + 16, `${head(p.title, "The current one is marked.")}<div style="display:flex;align-items:stretch;gap:${gap}px;padding:8px">${cards}</div>`);
+    return box(p.options.length * cw + (p.options.length - 1) * gap + 44 + 16, `${head(p.title, "The current one is marked.")}<div class="ch-row" style="display:flex;align-items:stretch;gap:${gap}px;padding:14px;margin:-6px">${cards}</div>`, " ch-pop");
   }
   if (p.kind === "choice") {
     const rows = p.options.map((o) => stFocusHtml({ key: `pop:${o.id}`, w: 336, h: 44, rad: 14, idx: idx(), ring: false, fill: "#00000000", fillFocused: c.hl, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;z-index:3"><span style="${txt(15, String(o.id) === String(p.selected) ? 700 : 600, c.text)}">${esc(o.title)}</span><span style="margin-left:auto">${String(o.id) === String(p.selected) ? tileIcon("check", 20, c.text, 2.2) : ""}</span></div>` })).join("");

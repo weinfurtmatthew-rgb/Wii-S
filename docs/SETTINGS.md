@@ -111,7 +111,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 
 **Popups**
 - Glass over the dimmed screen (`PopupLayer` look).
-- Choice with 2–4 options: big option cards side by side (the picture or icon centred in the middle, title and one grey line under it). Appearance shows a small light swatch and dark swatch (the theme and Android options show both, split in half); Motion shows still frames of Off, Calm and Normal; other choices show their icon, 40 dp. The current option is marked, and the unfocused ones are at 75% opacity.
+- Choice with 2–4 options: big option cards side by side that share the popup's width evenly (the popup is at most the screen less 64 dp wide). Each has the picture or icon in a 50 dp band at the top, the title right under it and a grey caption of up to 4 lines (all of it at a larger font size); every card is as tall as the tallest. Appearance shows a small light swatch and dark swatch (the theme and Android options show both, split in half); Motion shows still frames of Off, Calm and Normal; other choices show their icon, 40 dp. The current option has a check in a 22 dp circle at the top right; unfocused cards dim by their fill only. At a large font size the popup stops above the hint bar and, if still too tall, its cards scroll.
 - Choice with more options: a list with a check mark.
 - Confirm: title, one line, **Cancel** (focused first) and the action.
 - Text: the label, the field (masked with a Show switch), the action button, and the line "Type on the bottom screen or with Android's keyboard".

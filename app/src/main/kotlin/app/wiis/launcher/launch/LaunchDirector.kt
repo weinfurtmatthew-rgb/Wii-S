@@ -58,6 +58,25 @@ class LaunchDirector(
     @Volatile private var fellBack = -1L
     /** A start has been asked for and not yet reported: no new launch begins until it has (the screen and keys are not held for it). */
     @Volatile private var startInFlight = false
+    /** Counts the starts; a late report or a timeout only clears the flag of its own start, never a newer one's. */
+    @Volatile private var flightSeq = 0L
+    private var flightWatch: kotlinx.coroutines.Job? = null
+
+    private fun beginFlight(): Long {
+        val g = ++flightSeq
+        startInFlight = true
+        flightWatch?.cancel()
+        // A start that never reports (a stuck call into the system) does not refuse every later launch for ever.
+        flightWatch = scope.launch { delay(START_TIMEOUT_MS); endFlight(g) }
+        return g
+    }
+
+    private fun endFlight(g: Long) {
+        if (flightSeq != g) return
+        startInFlight = false
+        flightWatch?.cancel()
+        flightWatch = null
+    }
 
     /**
      * The renderer reported itself unavailable mid-run: nothing draws the card any more, so the run ends at once. Before the click
@@ -78,7 +97,13 @@ class LaunchDirector(
     val active: Boolean get() = sequence.current != null
 
     /**
-     * Starts [run]. False when one is already going (nothing changes). [singleWorld] makes the world for a bottom screen that
+     * A launch is in hand: a sequence is running, or the game's start has been asked for and not yet reported. A new launch
+     * (or the emulator picker) waits for this to be false; it is not the same as "no animation", which launches the plain way.
+     */
+    val busy: Boolean get() = active || startInFlight
+
+    /**
+     * Starts [run]. False when one is already going or a start is unreported (nothing changes; the caller checks [busy] first, so this is never a reason to launch the plain way). [singleWorld] makes the world for a bottom screen that
      * did not draw in time.
      */
     fun begin(run: LaunchRun, ops: LaunchOps, singleWorld: (LaunchRun) -> SceneParams): Boolean {
@@ -123,6 +148,7 @@ class LaunchDirector(
             }
         }
         var start: Deferred<LaunchResult>? = null
+        var gen = 0L
         // The picture of the tile is waited for a moment; the first frame is not drawn before it is in or given up on.
         // The wait is the pre-roll limit (DESIGN.md: pre-roll limit, approved); the first frame then gets a moment more before the run is dropped.
         var picturesAt = run0.startedAtMs
@@ -140,8 +166,8 @@ class LaunchDirector(
             if (resultHandled) return
             resultHandled = true
             scope.launch {
-                val res = try { s.await() } catch (e: kotlinx.coroutines.CancellationException) { startInFlight = false; return@launch } catch (e: Exception) { startInFlight = false; return@launch }
-                startInFlight = false
+                val res = try { s.await() } catch (e: kotlinx.coroutines.CancellationException) { endFlight(gen); return@launch } catch (e: Exception) { endFlight(gen); return@launch }
+                endFlight(gen)
                 if (res is LaunchResult.Launched) ops.started(res) else ops.refused(res)
             }
         }
@@ -209,7 +235,7 @@ class LaunchDirector(
                                 if (!r.seated && t >= r.marks.click && prepared(prep) != null) {
                                     val p = prepared(prep)!!
                                     if (p is EmulatorLauncher.Prepared.Go) {
-                                        if (sequence.commitSeat()) { startInFlight = true; start = scope.async(io) {
+                                        if (sequence.commitSeat()) { gen = beginFlight(); start = scope.async(io) {
                                             try { ops.start(p.ready) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                                                 LaunchResult.Failed(p.ready.emulator, "Couldn't open it")
                                             }
@@ -226,7 +252,7 @@ class LaunchDirector(
                                 val s = start
                                 if (s != null && s.isCompleted && !resultHandled) {
                                     resultHandled = true
-                                    startInFlight = false
+                                    endFlight(gen)
                                     val res = s.await()
                                     if (res is LaunchResult.Launched) {
                                         sequence.started(tNow)
@@ -308,6 +334,8 @@ class LaunchDirector(
         const val IDLE_POLL_MS = 50L
         /** After a late picture is given up on at the pre-roll limit, the first frame has this long before the run is dropped. */
         const val FIRST_FRAME_GRACE_MS = 100L
+        /** A start not reported by now stops holding back new launches (Proposed in DESIGN.md). */
+        const val START_TIMEOUT_MS = 15_000L
 
         /** The world with one screen, for the same run. */
         fun singleWorld(r: LaunchRun): SceneParams {

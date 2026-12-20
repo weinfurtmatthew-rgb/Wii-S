@@ -25,3 +25,6 @@ internal fun LaunchSequence.playing(run: LaunchRun = testRun(), at: Double = 0.0
     check(frameDrawn(LaunchSide.Top, run.id, at))
     return current!!
 }
+
+/** Gives the IO threads (prepare, start, art) their turn while the main looper runs, for the view-model tests. */
+internal fun settleIo() { repeat(20) { Thread.sleep(5); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() } }

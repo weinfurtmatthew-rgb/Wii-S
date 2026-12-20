@@ -33,8 +33,11 @@ class LaunchStageTest {
     private var root: View? = null
     private val app get() = ApplicationProvider.getApplicationContext<WiisApplication>()
 
-    @Before fun setUp() { app.graph.shared.launch.end(); app.graph.setLaunchAnimation("on") }
-    @After fun tearDown() { app.graph.shared.launch.end() }
+    private val realProbe = app.graph.launchEglProbe
+
+    // Robolectric has no EGL: the probe is stood in for (its own tests are in LaunchEglProbeTest).
+    @Before fun setUp() { app.graph.shared.launch.end(); app.graph.setLaunchAnimation("on"); app.graph.launchEglProbe = {} }
+    @After fun tearDown() { app.graph.shared.launch.end(); app.graph.launchEglProbe = realProbe }
 
     private fun views(): List<LaunchGlView> {
         val out = ArrayList<LaunchGlView>()
@@ -114,5 +117,26 @@ class LaunchStageTest {
         assertTrue(views().isEmpty())
         // A failure sticks for the process; reset by a fresh graph is not possible, so leave the status for other tests to be independent:
         assertNotNull(app.graph.shared.launchRenderer.value)
+    }
+
+    @Test fun `a device that fails the EGL probe reports Unavailable, composes no view and launches the Off way`() {
+        app.graph.launchEglProbe = { throw IllegalStateException("No EGL context") }
+        show(LaunchSide.Top, LaunchSide.Bottom)
+        assertTrue(views().isEmpty())
+        val status = app.graph.shared.launchRenderer.value
+        assertTrue("reported: $status", status is LaunchRendererStatus.Unavailable)
+        assertEquals("the reason is the probe's, not a path", "Launch renderer: off (IllegalStateException)", status.line())
+        assertFalse(app.graph.shared.stageUp(LaunchSide.Top))
+    }
+
+    @Test fun `Top and Bottom stages together send exactly one announcement for a run`() {
+        val manager = app.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        org.robolectric.Shadows.shadowOf(manager).setEnabled(true)
+        show(LaunchSide.Top, LaunchSide.Bottom)
+        assertTrue(app.graph.shared.launch.begin(testRun(1)))
+        compose.waitForIdle()
+        val sent = org.robolectric.Shadows.shadowOf(manager).sentAccessibilityEvents.filter { it.eventType == android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT }
+        assertEquals("one announcement for one run: ${sent.map { it.text }}", 1, sent.size)
+        assertEquals("Starting Game", sent[0].text.joinToString(""))
     }
 }

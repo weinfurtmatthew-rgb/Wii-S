@@ -93,7 +93,6 @@ class LaunchHomeTest {
         }
     }
 
-    private fun settleIo() { repeat(20) { Thread.sleep(5); shadowOf(Looper.getMainLooper()).idle() } }
 
     /** The fake window: reports its first frame for the run. */
     private fun draw(side: LaunchSide = LaunchSide.Top) {

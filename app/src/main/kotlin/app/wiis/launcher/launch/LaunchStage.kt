@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -47,19 +46,24 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
     LaunchedEffect(active) {
         if (active) filling = true else { delay(PARK_DELAY_MS); filling = false }
     }
-    // TalkBack: one polite "Starting {title}" when a run begins (top window only, so it is said once). The 3D view itself stays hidden from accessibility.
-    val host = LocalView.current
-    val runId = run?.id
-    LaunchedEffect(runId) { run?.let { if (side == LaunchSide.Top) announceStarting(host.context, it.title) } }
     val context = LocalContext.current
+    // TalkBack: one polite "Starting {title}" when a run begins (top window only, so it is said once). The 3D view itself stays hidden from accessibility.
+    val runId = run?.id
+    LaunchedEffect(runId) { run?.let { if (side == LaunchSide.Top) announceStarting(context, it.title) } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val view = remember(side) {
         try {
+            // Ask EGL first, here on the main thread: a device that cannot give a config or a context would kill the view's own thread.
+            graph.launchEglProbe()
             val assets = LaunchAssets(context.assets)
             val renderer = LaunchRenderer(side, assets, graph.shared.launch, LaunchTime::now, graph::reportLaunchRenderer)
             LaunchGlView(context, side, renderer, onViewLost)
         } catch (e: Exception) {
             // No 3D layer on this device: launching takes the Off path from now on.
+            graph.reportLaunchRenderer(LaunchRendererStatus.Unavailable(e.javaClass.simpleName))
+            null
+        } catch (e: LinkageError) {
+            // The EGL classes or a library are missing: the same.
             graph.reportLaunchRenderer(LaunchRendererStatus.Unavailable(e.javaClass.simpleName))
             null
         }

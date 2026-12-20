@@ -7,7 +7,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.core.graphics.scale
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -73,7 +75,8 @@ internal fun Modifier.launchFace(game: Game, focused: Boolean, radiusDp: Int): M
     val placed = Modifier.onGloballyPositioned { coords[0] = it }
     if (!focused) return this.then(placed)
 
-    pictures.dark = dark
+    // Written after the composition, not during it.
+    SideEffect { pictures.dark = dark }
     val graphicsContext = LocalGraphicsContext.current
     val layer = remember(key, graphicsContext) { graphicsContext.createGraphicsLayer() }
     DisposableEffect(layer) { onDispose { graphicsContext.releaseGraphicsLayer(layer) } }
@@ -117,7 +120,7 @@ internal fun launchBitmap(src: Bitmap?): Bitmap? {
         val soft = if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
         if (soft == null) null
         else if (w == soft.width && h == soft.height && soft.config == Bitmap.Config.ARGB_8888) soft
-        else Bitmap.createScaledBitmap(soft, w, h, true).copy(Bitmap.Config.ARGB_8888, false).also { if (soft !== src) soft.recycle() }
+        else soft.scale(w, h, true).copy(Bitmap.Config.ARGB_8888, false).also { if (soft !== src) soft.recycle() }
     } catch (e: Exception) {
         null
     } catch (e: OutOfMemoryError) {

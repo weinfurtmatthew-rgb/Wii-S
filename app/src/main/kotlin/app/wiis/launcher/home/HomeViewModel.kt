@@ -23,6 +23,7 @@ import app.wiis.launcher.launch.LAUNCH_PICTURE_MAX_PX
 import app.wiis.launcher.launch.LaunchDirector
 import app.wiis.launcher.launch.LaunchOps
 import app.wiis.launcher.launch.LaunchPictures
+import app.wiis.launcher.launch.awaitBlocking
 import app.wiis.launcher.launch.LaunchRendererStatus
 import app.wiis.launcher.launch.LaunchRun
 import app.wiis.launcher.launch.LaunchSide
@@ -772,8 +773,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun launchGame(game: Game, choice: EmulatorChoice? = null, fromPlay: Boolean = false) {
         local.update { it.copy(picker = null) }
-        // One launch at a time: a second A while one is starting does nothing.
-        if (local.value.launching != null || director.active) return
+        // One launch at a time: a second A while one is starting (or its start is not yet reported) does nothing, and never launches the plain way.
+        if (local.value.launching != null || director.busy) return
         local.update { it.copy(launching = game) }
         // Whatever happens, the card is not dimmed for ever.
         launchClear?.cancel()
@@ -826,7 +827,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             override fun finished() { launchClear?.cancel(); local.update { it.copy(launching = null) } }
             override suspend fun pictures(): LaunchPictures.Picture? {
                 if (fromPlay) {
-                    val art = runCatching { withContext(Dispatchers.IO) { if (graph.artEnabled) graph.art.load(game, LAUNCH_PICTURE_MAX_PX) else null } }.getOrNull()
+                    // A blocking read, awaited so that the director's limit ends the wait at once.
+                    val art = try { awaitBlocking(viewModelScope, Dispatchers.IO) { if (graph.artEnabled) graph.art.load(game, LAUNCH_PICTURE_MAX_PX) else null } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                     return LaunchPictures.Picture(key, null, launchBitmap(art))
                 }
                 // The tile's own picture, a moment: it is taken when the tile is focused.
@@ -862,7 +864,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun openPicker(game: Game) {
-        if (local.value.launching != null || director.active) return
+        if (local.value.launching != null || director.busy) return
         val options = graph.launcher.choicesFor(game.systemId).mapNotNull { c ->
             val def = graph.registry.emulator(c.emulator) ?: return@mapNotNull null
             val label = c.vars["core"]?.let { "${def.name} · $it" } ?: def.name

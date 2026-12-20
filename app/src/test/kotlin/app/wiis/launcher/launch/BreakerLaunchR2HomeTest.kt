@@ -86,7 +86,6 @@ class BreakerLaunchR2HomeTest {
         }
     }
 
-    private fun settleIo() { repeat(20) { Thread.sleep(5); shadowOf(Looper.getMainLooper()).idle() } }
     private fun on() { graph.setLaunchAnimation("on"); graph.shared.setStage(LaunchSide.Top, true); installEmulators() }
 
     private fun startedActivities(): Int { var n = 0; while (shadowOf(app).nextStartedActivity != null) n++; return n }

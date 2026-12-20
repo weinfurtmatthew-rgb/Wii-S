@@ -16,6 +16,8 @@ import javax.microedition.khronos.egl.EGLDisplay
  * 1x1 dp (drawing nothing, taking no touch) until a sequence runs, then fills its window and swallows touches. Never focusable and
  * hidden from accessibility.
  */
+// The only constructor is the stage's, which hands it a renderer; nothing inflates this view from XML.
+@android.annotation.SuppressLint("ViewConstructor")
 class LaunchGlView(
     context: Context,
     val side: LaunchSide,
@@ -27,8 +29,8 @@ class LaunchGlView(
 
     init {
         setEGLContextClientVersion(3)
-        setEGLConfigChooser(ConfigChooser())
-        setEGLContextFactory(ContextFactory())
+        setEGLConfigChooser(LaunchEglConfigChooser())
+        setEGLContextFactory(LaunchEglContextFactory())
         holder.setFormat(PixelFormat.TRANSLUCENT)
         setZOrderOnTop(true)
         isFocusable = false
@@ -38,7 +40,10 @@ class LaunchGlView(
         preserveEGLContextOnPause = false
         setRenderer(renderer)
         renderMode = RENDERMODE_WHEN_DIRTY
-        setOnTouchListener { _, _ -> swallowing }
+        // The listener only reports whether the view is swallowing; it takes no click, so there is nothing for performClick to do.
+        @android.annotation.SuppressLint("ClickableViewAccessibility")
+        val swallow = OnTouchListener { _, _ -> swallowing }
+        setOnTouchListener(swallow)
     }
 
     /** True while a sequence runs: the view draws every frame and swallows every touch. */
@@ -63,53 +68,89 @@ class LaunchGlView(
         super.surfaceDestroyed(holder)
     }
 
-    /** 8888 with a 16-bit depth buffer, 4x multisampling if the device has it, else without; OpenGL ES 3 first. */
-    private class ConfigChooser : EGLConfigChooser {
-        override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
-            for (msaa in intArrayOf(4, 0)) {
-                for (renderable in intArrayOf(EGL_OPENGL_ES3_BIT, EGL_OPENGL_ES2_BIT)) {
-                    val attrs = ArrayList<Int>().apply {
-                        addAll(listOf(EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_ALPHA_SIZE, 8, EGL10.EGL_DEPTH_SIZE, 16, EGL_RENDERABLE_TYPE, renderable))
-                        if (msaa > 0) addAll(listOf(EGL10.EGL_SAMPLE_BUFFERS, 1, EGL10.EGL_SAMPLES, msaa))
-                        add(EGL10.EGL_NONE)
-                    }.toIntArray()
-                    val count = IntArray(1)
-                    if (!egl.eglChooseConfig(display, attrs, null, 0, count) || count[0] <= 0) continue
-                    val configs = arrayOfNulls<EGLConfig>(count[0])
-                    if (!egl.eglChooseConfig(display, attrs, configs, count[0], count)) continue
-                    // The first with a true 8888 colour buffer.
-                    configs.filterNotNull().firstOrNull { c -> intArrayOf(EGL10.EGL_RED_SIZE, EGL10.EGL_ALPHA_SIZE).all { v -> value(egl, display, c, v) == 8 } }?.let { return it }
-                }
+}
+
+private const val EGL_CONTEXT_CLIENT_VERSION = 0x3098
+private const val EGL_RENDERABLE_TYPE = 0x3040
+private const val EGL_OPENGL_ES2_BIT = 0x0004
+private const val EGL_OPENGL_ES3_BIT = 0x0040
+
+/** 8888 with a 16-bit depth buffer, 4x multisampling if the device has it, else without; OpenGL ES 3 first. */
+internal class LaunchEglConfigChooser : GLSurfaceView.EGLConfigChooser {
+    override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
+        for (msaa in intArrayOf(4, 0)) {
+            for (renderable in intArrayOf(EGL_OPENGL_ES3_BIT, EGL_OPENGL_ES2_BIT)) {
+                val attrs = ArrayList<Int>().apply {
+                    addAll(listOf(EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_ALPHA_SIZE, 8, EGL10.EGL_DEPTH_SIZE, 16, EGL_RENDERABLE_TYPE, renderable))
+                    if (msaa > 0) addAll(listOf(EGL10.EGL_SAMPLE_BUFFERS, 1, EGL10.EGL_SAMPLES, msaa))
+                    add(EGL10.EGL_NONE)
+                }.toIntArray()
+                val count = IntArray(1)
+                if (!egl.eglChooseConfig(display, attrs, null, 0, count) || count[0] <= 0) continue
+                val configs = arrayOfNulls<EGLConfig>(count[0])
+                if (!egl.eglChooseConfig(display, attrs, configs, count[0], count)) continue
+                // The first with a true 8888 colour buffer.
+                configs.filterNotNull().firstOrNull { c -> intArrayOf(EGL10.EGL_RED_SIZE, EGL10.EGL_ALPHA_SIZE).all { v -> value(egl, display, c, v) == 8 } }?.let { return it }
             }
-            throw IllegalArgumentException("No usable EGL config")
         }
-
-        private fun value(egl: EGL10, display: EGLDisplay, config: EGLConfig, attribute: Int): Int {
-            val v = IntArray(1)
-            return if (egl.eglGetConfigAttrib(display, config, attribute, v)) v[0] else 0
-        }
+        throw IllegalArgumentException("No usable EGL config")
     }
 
-    /**
-     * Makes an OpenGL ES 3 context; if the device cannot, an ES 2 one stands in so the view's thread does not die. The renderer then
-     * finds ES 3 missing and marks itself unavailable.
-     */
-    private class ContextFactory : EGLContextFactory {
-        override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext {
-            val three = egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 3, EGL10.EGL_NONE))
-            if (three != null && three != EGL10.EGL_NO_CONTEXT) return three
-            return egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE))
-        }
+    private fun value(egl: EGL10, display: EGLDisplay, config: EGLConfig, attribute: Int): Int {
+        val v = IntArray(1)
+        return if (egl.eglGetConfigAttrib(display, config, attribute, v)) v[0] else 0
+    }
+}
 
-        override fun destroyContext(egl: EGL10, display: EGLDisplay, context: EGLContext) {
-            egl.eglDestroyContext(display, context)
-        }
+/**
+ * Makes an OpenGL ES 3 context; if the device cannot, an ES 2 one stands in so the view's thread does not die. The renderer then
+ * finds ES 3 missing and marks itself unavailable.
+ */
+internal class LaunchEglContextFactory : GLSurfaceView.EGLContextFactory {
+    override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext {
+        val three = egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 3, EGL10.EGL_NONE))
+        if (three != null && three != EGL10.EGL_NO_CONTEXT) return three
+        return egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE))
     }
 
-    private companion object {
-        const val EGL_CONTEXT_CLIENT_VERSION = 0x3098
-        const val EGL_RENDERABLE_TYPE = 0x3040
-        const val EGL_OPENGL_ES2_BIT = 0x0004
-        const val EGL_OPENGL_ES3_BIT = 0x0040
+    override fun destroyContext(egl: EGL10, display: EGLDisplay, context: EGLContext) {
+        egl.eglDestroyContext(display, context)
+    }
+}
+
+/** The four things the probe asks of EGL, so the check can be tested without it (the unit-test classpath has no EGL classes). */
+internal interface EglPort {
+    /** The display, or null when there is none. */
+    fun display(): Any?
+    fun initialize(display: Any): Boolean
+    /** A usable config, or null when there is none. */
+    fun config(display: Any): Any?
+    /** A context for the config, or null when none could be made. */
+    fun createContext(display: Any, config: Any): Any?
+    fun destroyContext(display: Any, context: Any)
+}
+
+/**
+ * Asks EGL, on the calling thread, whether a view could get a config and a context: the view's own thread dies on either failing.
+ * Throws [IllegalStateException] with a short reason (never a path or an account) when it could not.
+ */
+internal object LaunchEglProbe {
+    fun check(egl: EglPort = RealEgl()) {
+        val display = egl.display() ?: throw IllegalStateException("No EGL display")
+        // The display is shared with the process: it is initialised (a no-op when it already is) and never terminated here.
+        if (!egl.initialize(display)) throw IllegalStateException("EGL did not start")
+        val config = egl.config(display) ?: throw IllegalStateException("No usable EGL config")
+        val context = egl.createContext(display, config) ?: throw IllegalStateException("No EGL context")
+        egl.destroyContext(display, context)
+    }
+
+    private class RealEgl : EglPort {
+        private val egl = EGLContext.getEGL() as EGL10
+        override fun display(): Any? = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY)?.takeIf { it != EGL10.EGL_NO_DISPLAY }
+        override fun initialize(display: Any) = egl.eglInitialize(display as EGLDisplay, IntArray(2))
+        override fun config(display: Any): Any? = try { LaunchEglConfigChooser().chooseConfig(egl, display as EGLDisplay) } catch (e: IllegalArgumentException) { null }
+        override fun createContext(display: Any, config: Any): Any? =
+            LaunchEglContextFactory().createContext(egl, display as EGLDisplay, config as EGLConfig)?.takeIf { it != EGL10.EGL_NO_CONTEXT }
+        override fun destroyContext(display: Any, context: Any) = LaunchEglContextFactory().destroyContext(egl, display as EGLDisplay, context as EGLContext)
     }
 }

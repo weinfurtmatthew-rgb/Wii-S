@@ -66,6 +66,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -317,6 +319,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
             }
             val pad = style.spec.spacing.screenPadding
+            val hintTop = remember { mutableIntStateOf(Int.MAX_VALUE) }
             // The header's pill sits where Home's pill is (the header is 44 dp tall, 14 dp down, so its pill's centre is 36 dp down).
             val homePill = LocalHomePill.current
             val safeTop = WindowInsets.safeDrawing.getTop(density)
@@ -354,7 +357,12 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                         }
                     }
                 }
-                HintBar(hintsFor(route, networksState, devicesState), Modifier.heightIn(min = 32.dp).padding(top = if (LocalDensity.current.fontScale > 1.3f) 14.dp else 6.dp))
+                HintBar(
+                    hintsFor(route, networksState, devicesState),
+                    Modifier.heightIn(min = 32.dp).padding(top = if (LocalDensity.current.fontScale > 1.3f) 14.dp else 6.dp)
+                        // Where the bar starts: a choice popup stops above it.
+                        .onGloballyPositioned { hintTop.intValue = it.positionInRoot().y.toInt() },
+                )
             }
             // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
             if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen) { quick?.open(pill.bounds) }
@@ -363,7 +371,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
             val lastText = remember { arrayOfNulls<TextEntry>(1) }
             if (text != null) lastText[0] = text
             BalloonHost(visible = route.popup != null, origin = { pill.bounds }) { balloon, closing ->
-                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0]) } }
+                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { hintTop.intValue }) } }
             }
         }
     }

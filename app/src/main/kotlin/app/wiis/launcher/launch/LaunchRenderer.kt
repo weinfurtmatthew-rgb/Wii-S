@@ -49,7 +49,6 @@ class LaunchRenderer(
     private var uploadedArt: Bitmap? = null
     private var glVersion = ""
     private var failed = false
-    private var surfaceUp = false
     private var width = 0
     private var height = 0
     private var cleared = true
@@ -69,7 +68,6 @@ class LaunchRenderer(
 
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {
         // A new context knows nothing of the old one: every program, buffer and texture is made again.
-        surfaceUp = true
         lit = null; card = null; fx = null
         familyMeshes.clear(); slotMeshes.clear(); quad = null
         uploadedRun = -1L; uploadedCard = null; uploadedArt = null; ambientFor = null
@@ -91,7 +89,7 @@ class LaunchRenderer(
     }
 
     override fun onDrawFrame(unused: GL10?) {
-        if (failed || !surfaceUp) return
+        if (failed) return
         try {
             val run = sequence.current
             if (run == null) {

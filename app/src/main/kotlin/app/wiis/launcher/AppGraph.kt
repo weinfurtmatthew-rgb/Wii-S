@@ -194,6 +194,12 @@ class AppGraph(val context: Application) {
     /** What a launch does now. Read once when A is pressed. */
     fun effectiveLaunchSetting(): LaunchSetting = LaunchSetting.effective(_launchAnimation.value, themes.systemAnimationsOff)
 
+    /**
+     * Asks the device, on the main thread, whether a 3D view could get an EGL config and context; throws when not. A test swaps it
+     * (Robolectric has no EGL).
+     */
+    @Volatile var launchEglProbe: () -> Unit = { app.wiis.launcher.launch.LaunchEglProbe.check() }
+
     /** A window's renderer says how it started (or why it could not): Settings › Report shows it. */
     fun reportLaunchRenderer(status: LaunchRendererStatus) = shared.setLaunchRenderer(status)
 

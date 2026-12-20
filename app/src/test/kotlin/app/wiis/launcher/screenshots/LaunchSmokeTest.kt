@@ -45,6 +45,9 @@ import java.time.Duration
 class LaunchSmokeTest {
     private val app get() = ApplicationProvider.getApplicationContext<WiisApplication>()
 
+    // Robolectric has no EGL: the launch stage's probe is stood in for (its own tests are in LaunchEglProbeTest).
+    @org.junit.Before fun noEgl() { app.graph.launchEglProbe = {} }
+
     private fun run(millis: Long) {
         var left = millis
         while (left > 0) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); left -= 50 }

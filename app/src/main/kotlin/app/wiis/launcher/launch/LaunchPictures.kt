@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import app.wiis.designsystem.launch.LaunchLayout
 import app.wiis.designsystem.launch.TileRect
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.async
 
 /**
  * What the launch sequence takes from Home: where each game tile is on screen, and the picture of the one that is focused (kept ready so
@@ -76,5 +77,19 @@ class LaunchPictures {
             f.radiusDp * f.density * grow * sx.toFloat(),
             f.dark,
         )
+    }
+}
+
+/**
+ * Runs [block] (a blocking read) on [context] and waits for it. Cancelling the caller (a timeout) ends the wait at once and cancels the read;
+ * `withContext` would hold the caller until the read returned, so a stalled disk would outlast the limit.
+ */
+internal suspend fun <T> awaitBlocking(scope: kotlinx.coroutines.CoroutineScope, context: kotlin.coroutines.CoroutineContext, block: suspend () -> T): T {
+    val job = scope.async(context) { block() }
+    try {
+        return job.await()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        job.cancel()
+        throw e
     }
 }
