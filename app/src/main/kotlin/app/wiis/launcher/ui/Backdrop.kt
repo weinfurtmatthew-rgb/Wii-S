@@ -70,9 +70,9 @@ fun ArtBackground(subject: BgSubject, modifier: Modifier = Modifier) {
         val wPx = constraints.maxWidth
         val hPx = constraints.maxHeight
         val blurPx = with(LocalDensity.current) { colors.artBlur.coerceAtLeast(0).dp.toPx() }
-        val gameUri = (subject as? BgSubject.OfGame)?.game?.stableKey
-        var artVersion by remember(gameUri) { mutableIntStateOf(0) }
-        LaunchedEffect(gameUri, images) { if (gameUri != null) images.artUpdates.filter { it == gameUri }.collect { artVersion++ } }
+        val gameKey = (subject as? BgSubject.OfGame)?.game?.stableKey
+        var artVersion by remember(gameKey) { mutableIntStateOf(0) }
+        LaunchedEffect(gameKey, images) { if (gameKey != null) images.artUpdates.filter { it == gameKey }.collect { artVersion++ } }
 
         var look by remember { mutableStateOf<Look>(Look.Plain) }
         LaunchedEffect(subject, artVersion, wPx, hPx, blurPx, style) {

@@ -53,6 +53,8 @@ internal suspend fun lookupArt(
     game: Game,
     system: SystemDef?,
     accept: (ByteArray) -> Boolean = { true },
+    /** A provider that was asked and answered without error (a picture, or "none"). Providers after a hit are never asked, so never reported. */
+    onAnswered: (ArtProvider) -> Unit = {},
     onError: (ArtProvider, Exception) -> Unit = { _, _ -> },
 ): ArtLookup {
     var failed = false
@@ -60,11 +62,11 @@ internal suspend fun lookupArt(
         try {
             val bytes = provider.find(game, system)
             if (bytes != null && bytes.isNotEmpty()) {
-                if (accept(bytes)) return ArtLookup.Hit(provider.id, bytes)
+                if (accept(bytes)) { onAnswered(provider); return ArtLookup.Hit(provider.id, bytes) }
                 // A Wi-Fi sign-in page or a cut-off download: a failure of this source, so the next one is still asked.
                 failed = true
                 onError(provider, java.io.IOException(NOT_A_PICTURE))
-            }
+            } else onAnswered(provider)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -78,19 +80,50 @@ internal suspend fun lookupArt(
 internal const val NOT_A_PICTURE = "didn't send a picture (a Wi-Fi sign-in page?)"
 internal const val ART_SAVE_FAILED = "Couldn't save art. The storage may be full."
 
-/** Writes [bytes] to a .tmp file beside [target], then renames it over, so a crash never leaves half a file. Its folder is made first unless [makeDirs] is false. */
-fun writeAtomically(target: File, bytes: ByteArray, makeDirs: Boolean = true) {
+/** Temp files a write in this process is using right now: [sweepTempFiles] leaves them alone. */
+private val liveTemps: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+/**
+ * Writes [bytes] to a uniquely named .tmp file, then renames it over [target], so a crash never leaves half a file. The temp file sits
+ * beside [target], or in [tmpDir] (on the same file system) when given. Its folder is made first unless [makeDirs] is false.
+ * A write that is killed part way leaves its temp file behind. The next write of the same [target] removes such leftovers first (not those
+ * of a write running now), so a file that is saved again and again never piles them up; [cleanStale] false skips that look into the folder
+ * (art folders hold thousands of files), and [sweepTempFiles] removes the rest at start.
+ */
+fun writeAtomically(target: File, bytes: ByteArray, makeDirs: Boolean = true, tmpDir: File? = null, cleanStale: Boolean = true) {
     if (makeDirs) target.parentFile?.mkdirs()
-    val tmp = File(target.parentFile, target.name + ".tmp")
+    val dir = tmpDir ?: target.parentFile
+    if (makeDirs && tmpDir != null) tmpDir.mkdirs()
+    val tmp = File(dir, target.name + "." + java.util.UUID.randomUUID().toString().take(8) + ".tmp")
+    if (cleanStale) {
+        val own = Regex(Regex.escape(target.name) + "(\\.[0-9a-f]{8})?\\.tmp")
+        dir?.listFiles { f -> own.matches(f.name) && f.path !in liveTemps }?.forEach { it.delete() }
+    }
+    liveTemps += tmp.path
     try {
         tmp.writeBytes(bytes)
-        if (!tmp.renameTo(target)) {
-            target.delete()
-            if (!tmp.renameTo(target)) throw java.io.IOException("Couldn't save ${target.name}")
-        }
+        // A rename over an existing file replaces it. If it fails the old file stays; it is never deleted first.
+        if (!tmp.renameTo(target)) throw java.io.IOException("Couldn't save ${target.name}")
     } catch (e: Throwable) {
         tmp.delete()
         throw e
+    } finally {
+        liveTemps -= tmp.path
+    }
+}
+
+/**
+ * Deletes the .tmp files that killed writes left in [root] and, when [recursive], below it: both the unique names (`<file>.<8 hex>.tmp`)
+ * and the older fixed `<file>.tmp`. A temp file a write of this process is using is never touched. Meant for app start, off the main thread.
+ */
+fun sweepTempFiles(root: File, recursive: Boolean = false) {
+    val stack = ArrayDeque<File>().apply { add(root) }
+    while (stack.isNotEmpty()) {
+        val dir = stack.removeLast()
+        for (f in dir.listFiles().orEmpty()) {
+            if (f.isDirectory) { if (recursive) stack.add(f); continue }
+            if (f.name.endsWith(".tmp") && f.path !in liveTemps) f.delete()
+        }
     }
 }
 
@@ -199,7 +232,7 @@ class ArtRepository(
     private var pending: Pending? = null
     @Volatile private var generation = 0
 
-    /** What was asked for while a run was going: the games, whether to ignore remembered misses, and the sources. */
+    /** What was asked for while a run was going: the games, and whether to ignore remembered misses. (A source added meanwhile is noticed by comparing `providers` when the pass ends.) */
     private class Pending(val games: List<Game>, val force: Boolean)
 
     fun hasArt(game: Game): Boolean = index.found.containsKey(game.stableKey)
@@ -254,7 +287,8 @@ class ArtRepository(
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: Throwable) {
+            } catch (e: java.io.IOException) {
+                // Only a failure to write or read a file says the storage may be full; anything else is a bug and goes on to the scope's handler.
                 _status.value = _status.value.copy(lastError = ART_SAVE_FAILED)
             } finally {
                 synchronized(this@ArtRepository) {
@@ -274,16 +308,32 @@ class ArtRepository(
         val gate = Semaphore(PARALLEL)
         // Lookups that failed one after another; a dead network or a rate limit stops the pass (L2).
         val failedInARow = AtomicInteger()
+        // Each source's own failures one after another: a source that keeps erroring is given up on even while another answers "none".
+        // Changed and read under [counts], so parallel lookups cannot slip past the limit between a read and an update.
+        val counts = Any()
+        val sourceFailed = active.associate { it.id to 0 }.toMutableMap()
         val jobs = todo.map { game ->
             launch {
                 gate.withPermit {
                     if (failedInARow.get() >= GIVE_UP_AFTER) return@withPermit
+                    // Sources that failed this many lookups running are not asked again in this pass; the others carry on.
+                    val asking = synchronized(counts) { active.filter { sourceFailed.getValue(it.id) < GIVE_UP_AFTER } }
+                    if (asking.isEmpty()) return@withPermit
+                    val skipped = asking.size < active.size
                     val system = registry.system(game.systemId)
                     val errors = AtomicInteger()
-                    val outcome = lookupArt(active, game, system, ::looksLikeImage) { provider, e ->
+                    val erroredHere = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+                    val rawOutcome = lookupArt(asking, game, system, ::looksLikeImage, onError = { provider, e ->
                         errors.incrementAndGet()
+                        erroredHere += provider.id
+                        synchronized(counts) { sourceFailed[provider.id] = sourceFailed.getValue(provider.id) + 1 }
                         _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
-                    }
+                    }, onAnswered = { provider ->
+                        // Only a source that was asked and answered cleanly starts its count again.
+                        synchronized(counts) { sourceFailed[provider.id] = 0 }
+                    })
+                    // "None" from only some of the sources, because a failing one was left out, is not a miss.
+                    val outcome = if (skipped && rawOutcome is ArtLookup.None) ArtLookup.Failed else rawOutcome
                     val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }
                     var landed = false
                     var saveFailed = false
@@ -292,7 +342,7 @@ class ArtRepository(
                         if (gen != generation) return@synchronized
                         index = when {
                             hit != null -> try {
-                                writeAtomically(fileFor(game), hit.second)
+                                writeAtomically(fileFor(game), hit.second, cleanStale = false)
                                 landed = true
                                 index.copy(found = index.found + (game.stableKey to hit.first), missed = index.missed - game.stableKey)
                             } catch (e: java.io.IOException) {
@@ -310,7 +360,7 @@ class ArtRepository(
                         if (checked % SAVE_EVERY == 0) saveIndex()
                     }
                     // Only a lookup in which every source failed counts: a working source answering "no art" keeps the pass going.
-                    if ((outcome is ArtLookup.Failed && errors.get() >= active.size) || saveFailed) failedInARow.incrementAndGet() else failedInARow.set(0)
+                    if ((outcome is ArtLookup.Failed && errors.get() >= asking.size && erroredHere.size >= asking.size) || saveFailed) failedInARow.incrementAndGet() else failedInARow.set(0)
                     if (landed) _updates.tryEmit(game.stableKey)
                 }
             }

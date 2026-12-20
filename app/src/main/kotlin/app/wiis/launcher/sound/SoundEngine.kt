@@ -54,6 +54,11 @@ class SoundEngine(
     @Volatile private var ids: Map<String, Int> = emptyMap()
     @Volatile private var tokens = SoundTokens()
     @Volatile private var suppressMoveUntil = 0L
+    // The newest action on an event always wins. Each clear or import bumps the event's counter; [cleared] holds the events whose newest
+    // action is a clear. A rebuild notes the counters when it starts, so it can tell an action made while it ran from one it already saw.
+    private val actionLock = Any()
+    private val actions = HashMap<String, Int>()
+    private val cleared = HashSet<String>()
 
     private val _muted = MutableStateFlow(prefs.getBoolean(KEY_MUTED, false))
     val muted: StateFlow<Boolean> = _muted.asStateFlow()
@@ -141,6 +146,7 @@ class SoundEngine(
         }
         customDir.listFiles()?.filter { it.nameWithoutExtension == event && it.name != target.name }?.forEach { it.delete() }
         prefs.edit { putString("name_$event", name) }
+        synchronized(actionLock) { actions[event] = (actions[event] ?: 0) + 1; cleared -= event }
         _custom.value = customFiles()
         reload()
         name
@@ -149,6 +155,8 @@ class SoundEngine(
     fun clearCustom(event: String) {
         customDir.listFiles()?.filter { it.nameWithoutExtension == event }?.forEach { it.delete() }
         prefs.edit { remove("name_$event") }
+        synchronized(actionLock) { actions[event] = (actions[event] ?: 0) + 1; cleared += event }
+        ids = ids - event
         _custom.value = customFiles()
         reload()
     }
@@ -176,6 +184,8 @@ class SoundEngine(
 
     /** Builds a pool from the custom files and the theme's synthesised sounds; one bad event stays silent, the rest load. */
     private fun rebuild() {
+        // What this build starts from; a clear or import that lands while it runs is judged against it at the end.
+        val seen = synchronized(actionLock) { HashMap(actions) }
         val newPool = SoundPool.Builder()
             .setMaxStreams(4)
             .setAudioAttributes(
@@ -200,13 +210,22 @@ class SoundEngine(
                 }
             }
             if (failed && newIds.isEmpty() && pool != null) {
-                // Nothing rendered this time: the sounds that were playing keep playing.
+                // Nothing rendered this time: the sounds that were playing keep playing, except one whose own sound was just cleared.
                 newPool.release()
+                ids = ids - synchronized(actionLock) { HashSet(cleared) }
                 return
             }
             val old = pool
             pool = newPool
-            ids = newIds
+            // A clear that came in while this build ran may have been listed before its file was deleted: that event stays silent.
+            // An event whose newest action is a clear that came in during this build stays silent (the build may have listed its file
+            // before it was deleted); one cleared before the build started is reflected in it, so its mark is dropped.
+            val silent = synchronized(actionLock) {
+                val during = cleared.filter { (actions[it] ?: 0) != (seen[it] ?: 0) }.toSet()
+                cleared.removeAll(cleared - during)
+                during
+            }
+            ids = newIds - silent
             old?.release()
         } catch (e: Throwable) {
             // The old pool stays; this half-built one goes.

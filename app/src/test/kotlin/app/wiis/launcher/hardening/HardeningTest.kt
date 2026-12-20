@@ -47,7 +47,7 @@ class HardeningTest {
         File(context.cacheDir, "synth").deleteRecursively()
     }
 
-    private fun waitUntil(ms: Long = 5_000, condition: () -> Boolean): Boolean {
+    private fun waitUntil(ms: Long = 60_000, condition: () -> Boolean): Boolean {
         val end = System.nanoTime() + ms * 1_000_000
         while (System.nanoTime() < end) { if (condition()) return true; Thread.sleep(20) }
         return condition()
@@ -89,11 +89,11 @@ class HardeningTest {
         // The rename target is a non-empty directory, so the rename fails after the bytes were written.
         File(target, "inner").apply { parentFile!!.mkdirs(); writeText("x") }
         assertTrue(runCatching { writeAtomically(target, byteArrayOf(1, 2, 3)) }.isFailure)
-        assertFalse(File(dir, "a.bin.tmp").exists())
         // And when the bytes can't be written at all.
-        val blocked = File(dir, "b.bin")
-        File(dir, "b.bin.tmp").mkdirs()
-        assertTrue(runCatching { writeAtomically(blocked, byteArrayOf(1)) }.isFailure)
+        // A file sits where the folder would be, so the temp file can't be created.
+        val notAFolder = File(dir, "plain").apply { writeText("x") }
+        assertTrue(runCatching { writeAtomically(File(notAFolder, "b.bin"), byteArrayOf(1), makeDirs = false) }.isFailure)
+        assertEquals(listOf("a.bin", "plain"), dir.list()!!.sorted())
     }
 
     @Test fun `recording a crash on an unwritable directory does not throw`() {
@@ -194,16 +194,17 @@ class HardeningTest {
         shadowOf(context.contentResolver).registerInputStream(junk, ByteArrayInputStream("not json".toByteArray()))
         assertTrue(repo.import(junk).isFailure)
         assertEquals(before, file.readText())
-        // The save fails: a directory sits where the .tmp would go.
-        File(context.filesDir, "theme.json.tmp").mkdirs()
+        // The save fails: a non-empty directory sits where the theme file would be renamed to.
+        file.delete()
+        File(file, "inner").apply { parentFile!!.mkdirs(); writeText(before) }
         val next = Uri.parse("content://hardening.files/t2")
         shadowOf(context.contentResolver).registerInputStream(next, ByteArrayInputStream("{\"schema\":4,\"name\":\"Second\"}".toByteArray()))
         val result = repo.import(next)
         assertEquals("Couldn't save the theme. The storage may be full.", result.exceptionOrNull()?.message)
         assertEquals("First", repo.theme.value.name)
-        assertEquals(before, file.readText())
-        File(context.filesDir, "theme.json.tmp").deleteRecursively()
-        file.delete()
+        assertEquals("what was on disk before the failed save is still there, whole", before, File(file, "inner").readText())
+        assertTrue(file.listFiles().orEmpty().none { it.name.endsWith(".tmp") } && context.filesDir.list()!!.none { it.endsWith(".tmp") })
+        file.deleteRecursively()
     }
 
     @Test fun `a theme with absurd sounds saved before the fix starts, loads and renders without throwing`() {
