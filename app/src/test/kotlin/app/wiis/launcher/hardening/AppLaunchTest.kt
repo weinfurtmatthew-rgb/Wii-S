@@ -37,7 +37,7 @@ class AppLaunchTest {
 
     private fun entry(name: String) = AppEntry(name, ComponentName("p.$name", "p.$name.Main"), Process.myUserHandle())
 
-    private fun waitUntil(ms: Long = 60_000, c: () -> Boolean): Boolean {
+    private fun waitUntil(ms: Long = 10_000, c: () -> Boolean): Boolean {
         val end = System.nanoTime() + ms * 1_000_000
         while (System.nanoTime() < end) { if (c()) return true; Thread.sleep(10) }
         return c()

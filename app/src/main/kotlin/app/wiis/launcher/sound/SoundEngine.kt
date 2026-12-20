@@ -178,6 +178,8 @@ class SoundEngine(
 
     /** Builds a pool from the custom files and the theme's synthesised sounds; one bad event stays silent, the rest load. */
     private fun rebuild() {
+        // The clears this build knows about; one that lands while it runs is kept for the next build.
+        val seenCleared = cleared.toSet()
         val newPool = SoundPool.Builder()
             .setMaxStreams(4)
             .setAudioAttributes(
@@ -209,8 +211,9 @@ class SoundEngine(
             }
             val old = pool
             pool = newPool
-            ids = newIds
-            cleared.clear()
+            // A clear that came in while this build ran may have been listed before its file was deleted: that event stays silent.
+            ids = newIds - (cleared - seenCleared)
+            cleared.removeAll(seenCleared)
             old?.release()
         } catch (e: Throwable) {
             // The old pool stays; this half-built one goes.

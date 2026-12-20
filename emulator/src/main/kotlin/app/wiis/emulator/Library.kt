@@ -190,7 +190,7 @@ class RomScanner(
             try {
             cursor.use { c ->
                 while (c.moveToNext()) {
-                    if (visited >= maxFiles) { truncated = true; break }
+                    if (visited >= maxFiles) { truncated = true; partial = true; break }
                     visited++
                     val id = c.getString(0)
                     val name = c.getString(1) ?: continue
@@ -235,7 +235,7 @@ class RomScanner(
                 partial = true
             }
             // A folder read only in part may not have reached its .cue/.gdi/.m3u yet: its track files are not games of their own.
-            games += collapseTrackFiles(here).let { kept -> if (partial) kept.filter { SystemDetector.extensionOf(it.fileName) !in TRACK_EXTENSIONS } else kept }
+            games += collapseTrackFiles(here).let { kept -> if (partial) kept.filterNot { looksLikeTrackFile(it) } else kept }
             onProgress(games.size)
         }
 
@@ -285,6 +285,11 @@ class RomScanner(
             }
         }
 
+        /** A .bin/.img named like a disc's track ("Disc (Track 1).bin", "Track02.bin"): in a folder read only in part its sheet may not have been reached. */
+        private fun looksLikeTrackFile(g: Game): Boolean =
+            SystemDetector.extensionOf(g.fileName) in TRACK_EXTENSIONS && TRACK_NAME.containsMatchIn(g.fileName)
+
+        private val TRACK_NAME = Regex("(?i)track[\\s_-]*\\d+")
         private val SHEET_EXTENSIONS = setOf("cue", "m3u")
         private val TRACK_EXTENSIONS = setOf("bin", "img")
 

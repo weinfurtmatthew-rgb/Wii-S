@@ -295,6 +295,8 @@ class BreakerRound2Test {
         val engine = app.wiis.launcher.sound.SoundEngine(context, scope) { throw java.io.IOException("disk full") }
         engine.apply(app.wiis.designsystem.SoundTokens(events = mapOf("select" to spec)))
         assertTrue(waitFor { engine.loadedEvents == setOf("select") })
+        // A render cached by an earlier test's engine (same spec, same cache folder) would be a theme sound to fall back to: start from none.
+        File(context.cacheDir, "synth").listFiles()?.forEach { it.delete() }
         engine.clearCustom("select")
         Thread.sleep(800)
         assertEquals("your sound was cleared and there is no other; the pool still holds ${engine.loadedEvents}", emptySet<String>(), engine.loadedEvents)

@@ -61,7 +61,7 @@ class ArtRepositoryAuditTest {
         override suspend fun find(game: Game, system: SystemDef?) = answer(game)
     }
 
-    private fun waitUntil(ms: Long = 60_000, condition: () -> Boolean): Boolean {
+    private fun waitUntil(ms: Long = 10_000, condition: () -> Boolean): Boolean {
         val end = System.nanoTime() + ms * 1_000_000
         while (System.nanoTime() < end) { if (condition()) return true; Thread.sleep(20) }
         return condition()
@@ -78,7 +78,7 @@ class ArtRepositoryAuditTest {
         // The folder for this system can't be made (what a full or broken disk looks like to writeBytes).
         File(context.filesDir, "art/nes").writeText("in the way")
         repo.prefetch(listOf(game(1)))
-        waitUntil { uncaught.isNotEmpty() || (!repo.status.value.running && repo.status.value.checked > 0) }
+        assertTrue("the wait timed out", waitUntil { uncaught.isNotEmpty() || (!repo.status.value.running && repo.status.value.checked > 0) })
         Thread.sleep(300)
         assertTrue("an IOException from writeAtomically reached the thread's uncaught handler (app crash): $uncaught", uncaught.isEmpty())
         assertFalse("status must not stay on 'running' after a failed pass", repo.status.value.running)
@@ -90,7 +90,7 @@ class ArtRepositoryAuditTest {
         repo.providers = listOf(provider("libretro") { portal })
         val g = game(1)
         repo.prefetch(listOf(g))
-        waitUntil { repo.status.value.checked > 0 && !repo.status.value.running }
+        assertTrue("the wait timed out", waitUntil { repo.status.value.checked > 0 && !repo.status.value.running })
         Thread.sleep(200)
         assertFalse("bytes that are not an image were saved and now count as art for the game", repo.hasArt(g))
     }
@@ -111,7 +111,7 @@ class ArtRepositoryAuditTest {
         repo.clearMisses()
         repo.prefetch(games, force = true)
         release.countDown()
-        waitUntil { !repo.status.value.running && repo.status.value.checked > 0 }
+        assertTrue("the wait timed out", waitUntil { !repo.status.value.running && repo.status.value.checked > 0 })
         Thread.sleep(500)
         assertTrue("the new source was never asked about any of ${games.size} games (calls=${calls.get()})", calls.get() > 0)
         assertEquals("every game should have art now", games.size, games.count { repo.hasArt(it) })
@@ -123,7 +123,7 @@ class ArtRepositoryAuditTest {
         repo.providers = listOf(provider("steamgriddb") { calls.incrementAndGet(); throw java.io.IOException("SteamGridDB is busy (too many requests); try again later") })
         val games = List(200) { game(it) }
         repo.prefetch(games)
-        waitUntil { !repo.status.value.running && repo.status.value.checked > 0 }
+        assertTrue("the wait timed out", waitUntil { !repo.status.value.running && repo.status.value.checked > 0 })
         Thread.sleep(300)
         assertTrue("every one of ${games.size} games was still asked after the provider answered 429 (calls=${calls.get()}); on a 5000-game library that is 5000+ requests", calls.get() <= 20)
     }

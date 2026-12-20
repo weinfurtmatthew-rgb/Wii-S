@@ -53,6 +53,8 @@ internal suspend fun lookupArt(
     game: Game,
     system: SystemDef?,
     accept: (ByteArray) -> Boolean = { true },
+    /** A provider that was asked and answered without error (a picture, or "none"). Providers after a hit are never asked, so never reported. */
+    onAnswered: (ArtProvider) -> Unit = {},
     onError: (ArtProvider, Exception) -> Unit = { _, _ -> },
 ): ArtLookup {
     var failed = false
@@ -60,11 +62,11 @@ internal suspend fun lookupArt(
         try {
             val bytes = provider.find(game, system)
             if (bytes != null && bytes.isNotEmpty()) {
-                if (accept(bytes)) return ArtLookup.Hit(provider.id, bytes)
+                if (accept(bytes)) { onAnswered(provider); return ArtLookup.Hit(provider.id, bytes) }
                 // A Wi-Fi sign-in page or a cut-off download: a failure of this source, so the next one is still asked.
                 failed = true
                 onError(provider, java.io.IOException(NOT_A_PICTURE))
-            }
+            } else onAnswered(provider)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -275,26 +277,29 @@ class ArtRepository(
         // Lookups that failed one after another; a dead network or a rate limit stops the pass (L2).
         val failedInARow = AtomicInteger()
         // Each source's own failures one after another: a source that keeps erroring is given up on even while another answers "none".
-        val sourceFailedInARow = active.associate { it.id to AtomicInteger() }
+        // Changed and read under [counts], so parallel lookups cannot slip past the limit between a read and an update.
+        val counts = Any()
+        val sourceFailed = active.associate { it.id to 0 }.toMutableMap()
         val jobs = todo.map { game ->
             launch {
                 gate.withPermit {
                     if (failedInARow.get() >= GIVE_UP_AFTER) return@withPermit
                     // Sources that failed this many lookups running are not asked again in this pass; the others carry on.
-                    val asking = active.filter { sourceFailedInARow.getValue(it.id).get() < GIVE_UP_AFTER }
+                    val asking = synchronized(counts) { active.filter { sourceFailed.getValue(it.id) < GIVE_UP_AFTER } }
                     if (asking.isEmpty()) return@withPermit
                     val skipped = asking.size < active.size
                     val system = registry.system(game.systemId)
                     val errors = AtomicInteger()
                     val erroredHere = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-                    val rawOutcome = lookupArt(asking, game, system, ::looksLikeImage) { provider, e ->
+                    val rawOutcome = lookupArt(asking, game, system, ::looksLikeImage, onError = { provider, e ->
                         errors.incrementAndGet()
                         erroredHere += provider.id
-                        sourceFailedInARow.getValue(provider.id).incrementAndGet()
+                        synchronized(counts) { sourceFailed[provider.id] = sourceFailed.getValue(provider.id) + 1 }
                         _status.value = _status.value.copy(lastError = "${provider.label}: ${e.message}")
-                    }
-                    // A source that answered without error starts its count again.
-                    asking.filter { it.id !in erroredHere }.forEach { sourceFailedInARow.getValue(it.id).set(0) }
+                    }, onAnswered = { provider ->
+                        // Only a source that was asked and answered cleanly starts its count again.
+                        synchronized(counts) { sourceFailed[provider.id] = 0 }
+                    })
                     // "None" from only some of the sources, because a failing one was left out, is not a miss.
                     val outcome = if (skipped && rawOutcome is ArtLookup.None) ArtLookup.Failed else rawOutcome
                     val hit = (outcome as? ArtLookup.Hit)?.let { it.providerId to it.bytes }

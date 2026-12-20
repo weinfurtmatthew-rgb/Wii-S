@@ -50,6 +50,19 @@ class LaunchSmokeTest {
         while (left > 0) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); left -= 50 }
     }
 
+    /**
+     * Runs the main looper until [condition] holds, giving the real background threads (the library load, the saves) time in between;
+     * a fixed stretch of looper time is not enough when the machine is busy. The long bound only caps a hang.
+     */
+    private fun runUntil(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 60_000L * 1_000_000
+        while (!condition()) {
+            check(System.nanoTime() < end) { "timed out waiting for $what" }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+            Thread.sleep(10)
+        }
+    }
+
     /** Draws the whole window, as a frame on the device would; [save] keeps it as a PNG for a look. */
     private fun draw(activity: Activity, save: String? = null) {
         val v = activity.window.decorView
@@ -100,13 +113,13 @@ class LaunchSmokeTest {
         val graph = app.graph
         val vm = HomeViewModel(graph)
         val watch = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { vm.state.collect {} }
-        run(1500)
+        runUntil("the library to load") { graph.currentGames().isNotEmpty() && vm.state.value.games.isNotEmpty() }
         val game = graph.currentGames()[0]
         graph.shared.requestTogglePin(game)
-        run(300)
+        runUntil("the pin") { vm.state.value.pinned.isNotEmpty() }
         org.junit.Assert.assertEquals(listOf(game.uri), vm.state.value.pinned.map { it.uri })
         graph.shared.requestTogglePin(game)
-        run(300)
+        runUntil("the unpin") { vm.state.value.pinned.isEmpty() }
         org.junit.Assert.assertTrue(vm.state.value.pinned.isEmpty())
         watch.cancel()
     }
