@@ -157,4 +157,38 @@ class KeptGamesScreenshots {
         assertEquals(1, dropped.get())
         assertEquals(0, compose.onAllNodesWithText("Drop the kept games?").fetchSemanticsNodes().size)
     }
+
+    // ---- round 7: the page follows the library, and a library for another folder says "Not scanned yet" ----
+
+    private fun saveOther(kept: Int, root: String = "content://x/tree/primary%3AROMs") {
+        val games = List(5) { game(it) }
+        graph.libraryStore.save(LibrarySnapshot(root, 2L, games, keptIds = games.take(kept).map { it.documentId }))
+    }
+
+    @Test fun pageReloadsWhenTheLibraryIsSavedWithoutAnyMessage() {
+        show(3, false)
+        compose.onNodeWithText("3 games kept from folders that couldn't be read").assertIsDisplayed()
+        saveOther(0)
+        settle()
+        assertEquals(0, compose.onAllNodesWithText("kept from folders", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Drop them").fetchSemanticsNodes().size)
+        saveOther(2)
+        settle()
+        compose.onNodeWithText("2 games kept from folders that couldn't be read").assertIsDisplayed()
+    }
+
+    private fun notScanned(dark: Boolean, name: String) {
+        show(3, dark)
+        saveOther(3, root = "content://x/tree/primary%3AOtherFolder")
+        settle()
+        compose.onNodeWithText("Not scanned yet").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithText("kept from folders", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Drop them").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("games for", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Look for new games").assertIsDisplayed()
+        shot(name)
+    }
+
+    @Test fun notScannedYetLight() = notScanned(false, "kept-08-not-scanned-light")
+    @Test fun notScannedYetDark() = notScanned(true, "kept-09-not-scanned-dark")
 }
