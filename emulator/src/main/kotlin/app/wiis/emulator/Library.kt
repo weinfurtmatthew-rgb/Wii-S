@@ -315,7 +315,12 @@ class RomScanner(
         private fun looksLikeTrackFile(g: Game): Boolean =
             SystemDetector.extensionOf(g.fileName) in TRACK_EXTENSIONS && TRACK_NAME.containsMatchIn(g.fileName)
 
-        private val TRACK_NAME = Regex("(?i)track[\\s_-]*\\d+")
+        // "track" and its common translations, standing alone: at the start of the name, or after "(", "[", "_" or "-" (the "(Track 1)" of cue rips,
+        // "Disc - Track 01"); not inside a longer word or title ("Racetrack 2", "Dirt Track 3", "Spurious 2").
+        private val TRACK_NAME = Regex(
+            "(?:^|[(\\[_-])\\s*(?:track|pista|spur|piste|faixa|traccia|\u0442\u0440\u0435\u043a|\u30c8\u30e9\u30c3\u30af)[\\s_-]*\\d+",
+            setOf(RegexOption.IGNORE_CASE),
+        )
         private val SHEET_EXTENSIONS = setOf("cue", "m3u")
         private val TRACK_EXTENSIONS = setOf("bin", "img")
 

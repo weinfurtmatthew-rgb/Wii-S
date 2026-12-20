@@ -217,6 +217,22 @@ class LibraryFlowTest {
         assertEquals(listOf("root/nes/a", "root/nes/b", "root/snes/a"), merged(oldSnapshot("root/nes/a", "root/nes/b", "root/snes/a"), r))
     }
 
+    /** Real titles holding a track word inside a longer word or name stay listed in a cut-off folder; only standalone track names are hidden. */
+    @Test fun `titles that merely contain a track word are still games in a cut off folder`() {
+        val names = listOf(
+            "Spurious 2.bin", "Pistachio 3.bin", "Faixaria 2.bin", "Tracciato 3.bin", "Pistelli 1.bin", "Racetrack 2.bin",
+            "Dirt Track 3 (USA).bin", "Soundtrack 2.bin", "Spurtrack 4.bin", "Zzz (Pista 01).bin", "Zzz (Faixa 02).bin", "Zzz (Traccia 3).bin",
+        )
+        Fake.tree = mapOf(
+            "root" to listOf(Doc("root/psx", "psx", true)),
+            "root/psx" to names.mapIndexed { i, n -> Doc("root/psx/$i", n) },
+        )
+        Fake.unreadable = emptySet(); Fake.broken = emptySet(); Fake.cutAfter = mapOf("root/psx" to names.size - 3)
+        Robolectric.buildContentProvider(Fake::class.java).create("flow.docs")
+        val r = RomScanner(context.contentResolver, detector).scan(DocumentsContract.buildTreeDocumentUri("flow.docs", "root"))
+        assertEquals(names.take(names.size - 3).filter { !it.startsWith("Zzz") }.toSet(), r.games.map { it.fileName }.toSet())
+    }
+
     @Test fun `an unreadable child folder keeps its saved games and the parent is replaced as usual`() {
         Fake.tree = mapOf(
             "root" to listOf(Doc("nes", "nes", true)),
