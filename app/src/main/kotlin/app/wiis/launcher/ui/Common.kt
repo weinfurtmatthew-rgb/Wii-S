@@ -95,10 +95,10 @@ fun GameArt(game: Game, sizePx: Int, fit: ContentScale, modifier: Modifier = Mod
 @Composable
 fun rememberArt(game: Game?, sizePx: Int): Bitmap? {
     val images = LocalImageSource.current
-    val uri = game?.stableKey
-    var version by remember(uri) { mutableIntStateOf(0) }
-    LaunchedEffect(uri, images) { if (uri != null) images.artUpdates.filter { it == uri }.collect { version++ } }
-    val bitmap by produceState<Bitmap?>(null, uri, version, sizePx, images) { value = game?.let { images.art(it, sizePx) } }
+    val key = game?.stableKey
+    var version by remember(key) { mutableIntStateOf(0) }
+    LaunchedEffect(key, images) { if (key != null) images.artUpdates.filter { it == key }.collect { version++ } }
+    val bitmap by produceState<Bitmap?>(null, key, version, sizePx, images) { value = game?.let { images.art(it, sizePx) } }
     return bitmap
 }
 

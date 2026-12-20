@@ -3,6 +3,9 @@ package app.wiis.emulator
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
@@ -187,19 +190,22 @@ class LibraryStore(private val file: File) {
     /** Writes the library; one save at a time, each through its own temp file, so the saved file is always whole. */
     fun save(snapshot: LibrarySnapshot) {
         synchronized(saveLock) {
-            app.wiis.emulator.art.writeAtomically(file, json.encodeToString(LibrarySnapshot.serializer(), snapshot).toByteArray())
+            app.wiis.emulator.art.writeAtomically(file, json.encodeToString(LibrarySnapshot.serializer(), snapshot).toByteArray(), tmpDir = File(file.parentFile, TEMP_DIR))
         }
-        _saves.value++
+        _saves.update { it + 1 }
     }
 
-    private val _saves = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private val _saves = MutableStateFlow(0)
 
     /** Counts the saves this store has made, so a page showing the library can reload when it changes. */
-    val saves: kotlinx.coroutines.flow.StateFlow<Int> = _saves
+    val saves: StateFlow<Int> = _saves
 
-    private companion object {
+    companion object {
+        /** The folder (beside the library file) its temp files go in; the backup rules leave it out, so a save under way is never backed up. */
+        const val TEMP_DIR = "tmp"
+
         /** One lock for every store: two stores on the same file (a restart in a test) must not interleave either. */
-        val saveLock = Any()
+        private val saveLock = Any()
     }
 }
 
@@ -253,46 +259,46 @@ class RomScanner(
             }
             var partial = false
             try {
-            cursor.use { c ->
-                while (c.moveToNext()) {
-                    if (visited >= maxFiles) { truncated = true; partial = true; break }
-                    visited++
-                    val id = c.getString(0)
-                    val name = c.getString(1) ?: continue
-                    val mime = c.getString(2)
-                    if (name.startsWith('.')) continue
-                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        if (!isSupportFolder(name)) walk(id, folders + name, depth + 1)
-                        continue
-                    }
-                    val system = detector.detect(folders, name)
-                    if (system == null) {
-                        val ext = SystemDetector.extensionOf(name).ifEmpty { "(none)" }
-                        if (ext in IGNORED_EXTENSIONS) continue
-                        unrecognized[ext] = (unrecognized[ext] ?: 0) + 1
-                        if (ext !in exampleExts && examples.size < MAX_EXAMPLES) {
-                            exampleExts += ext
-                            val path = (folders + name).joinToString("/")
-                            val folderSystem = detector.folderSystem(folders)
-                            examples += if (folderSystem != null) {
-                                "$path  <- .$ext is not a ${folderSystem.name} format its emulator opens"
-                            } else {
-                                "$path  <- not inside a recognised system folder"
-                            }
+                cursor.use { c ->
+                    while (c.moveToNext()) {
+                        if (visited >= maxFiles) { truncated = true; partial = true; break }
+                        visited++
+                        val id = c.getString(0)
+                        val name = c.getString(1) ?: continue
+                        val mime = c.getString(2)
+                        if (name.startsWith('.')) continue
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                            if (!isSupportFolder(name)) walk(id, folders + name, depth + 1)
+                            continue
                         }
-                        continue
+                        val system = detector.detect(folders, name)
+                        if (system == null) {
+                            val ext = SystemDetector.extensionOf(name).ifEmpty { "(none)" }
+                            if (ext in IGNORED_EXTENSIONS) continue
+                            unrecognized[ext] = (unrecognized[ext] ?: 0) + 1
+                            if (ext !in exampleExts && examples.size < MAX_EXAMPLES) {
+                                exampleExts += ext
+                                val path = (folders + name).joinToString("/")
+                                val folderSystem = detector.folderSystem(folders)
+                                examples += if (folderSystem != null) {
+                                    "$path  <- .$ext is not a ${folderSystem.name} format its emulator opens"
+                                } else {
+                                    "$path  <- not inside a recognised system folder"
+                                }
+                            }
+                            continue
+                        }
+                        here += Game(
+                            uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString(),
+                            authority = authority,
+                            documentId = id,
+                            title = cleanTitle(name),
+                            fileName = name,
+                            systemId = system.id,
+                            sizeBytes = c.getLong(3),
+                        )
                     }
-                    here += Game(
-                        uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString(),
-                        authority = authority,
-                        documentId = id,
-                        title = cleanTitle(name),
-                        fileName = name,
-                        systemId = system.id,
-                        sizeBytes = c.getLong(3),
-                    )
                 }
-            }
             } catch (e: RuntimeException) {
                 // A cursor that fails while it is read: at the root the scan fails; below it the folder is noted and what was read stays.
                 if (depth == 0) throw e

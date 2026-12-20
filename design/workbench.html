@@ -321,6 +321,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
       <label><input type="checkbox" id="previewSound" checked> Play sounds in the preview</label>
       <label><input type="checkbox" id="previewMotion" checked> Animate the preview</label>
       <label><input type="checkbox" id="previewDark"> Dark mode</label>
+      <label>Settings › Games folder page: <select id="gamesState"><option value="kept">3 games kept</option><option value="clean">Scanned, nothing kept</option><option value="notScanned">Not scanned yet</option><option value="unreadable">Unreadable folders</option></select></label>
     </div>
   </section>
 
@@ -3036,7 +3037,7 @@ const DEV = {
   controllers: [{ id: "c1", name: "Thor controls", kind: "Built in" }, { id: "c7", name: "8BitDo Ultimate 2", kind: "Bluetooth · 80%" }],
   access: { nearby: true, write: true }, denied: 0,
 };
-const PREF = { kept: 3, found: 22, appearance: "theme", hints: true, motion: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {} };
+const PREF = { kept: 3, found: 22, scanned: true, unreadable: [], found: 22, appearance: "theme", hints: true, motion: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {} };
 const ST_CARDS = [
   { id: "thor", title: "My Thor", colour: "recent", rows: [["wifi", "Wi-Fi", "wifi", "wifi"], ["bluetooth", "Bluetooth", "bluetooth", "bluetooth"], ["controllers", "Controllers", "gamepad", "controllers"], ["screen", "Screen", "display", "screen"], ["sound", "Sound", "sound", "sound"], ["battery", "Battery", "battery", "battery"], ["storage", "Storage", "storage", "storage"], ["time", "Date & time", "clock", "time", true]] },
   { id: "wiis", title: "Wii-S", colour: "snes", rows: [["theme", "Theme", "palette", "theme"], ["clock", "Clock, hints & motion", "clock", "hints"], ["sounds", "Menu sounds", "music", "sounds"], ["art", "Box art", "image", "art"], ["widgets", "Widgets", "widget", "widgets"], ["games", "Games folder", "folder", "games"], ["bottom", "Bottom screen", "screens", "bottom"], ["homeapp", "Home app", "home", "home"]] },
@@ -3366,10 +3367,27 @@ function stDetail(id) {
         controls: [Btn("choose", "Choose a folder…", () => stAndroid("folder:widgets")), ...(PREF.widgets ? [Btn("remove", "Remove folder", () => stConfirm("widgets.remove", "Remove the widgets folder?", "Its widgets leave the page below Home. The files stay.", "Remove", () => (PREF.widgets = null)))] : []),
           Note("HTML widgets: each .html file, or folder with an index.html, is one widget."), Note("Android widgets: below Home, Select › Add a tile here… › Android widgets.")] };
     case "games":
-      // Games kept from a folder a scan couldn't read: a line saying so and a button to drop them (Proposed, docs/DESIGN.md).
+      // Games kept from a folder a scan couldn't read, a library saved for another folder, and unreadable folders: the Proposed rows in docs/DESIGN.md.
+      // The "Games folder page" picker under the preview shows each state.
+      const names = PREF.unreadable.map((x) => `"${x}"`);
+      const shown = names.length <= 1 ? names.join() : names.length <= 3 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+      const kept = PREF.scanned ? PREF.kept : 0;
       return { title: "Games folder", text: "",
-        facts: [["Folder", PREF.roms], ["Found", mock.stScan || `${PREF.found} games · 6 systems`]],
-        controls: [...(PREF.kept > 0 ? [Note(`${PREF.kept} game${PREF.kept === 1 ? "" : "s"} kept from folders that couldn't be read`)] : []), Btn("change", "Change folder…", () => stAndroid("folder:roms")), Btn("rescan", "Look for new games", () => { mock.stScan = "Looking…"; stGo(); setTimeout(() => { PREF.kept = 0; mock.stScan = `${PREF.found} games · 6 systems · nothing new`; stGo(); }, 1200); }), ...(PREF.kept > 0 ? [Btn("dropKept", "Drop them", () => stConfirm("games.dropKept", "Drop the kept games?", "They leave your library and its shelves. Their pins and collections stay saved but hidden, and come back if a later scan finds the games. Your files stay where they are.", "Drop them", () => { PREF.found -= PREF.kept; PREF.kept = 0; mock.stScan = null; }))] : [])] };
+        facts: [["Folder", PREF.roms], ["Found", !PREF.scanned ? "Not scanned yet" : mock.stScan || `${PREF.found} games · 6 systems`]],
+        controls: [...(PREF.scanned && PREF.unreadable.length ? [Note(`Couldn't read ${shown}, so some games may be missing. Try Look for new games again.`)] : []),
+          ...(kept > 0 ? [Note(`${kept} game${kept === 1 ? "" : "s"} kept from folders that couldn't be read`)] : []),
+          Btn("change", "Change folder…", () => stAndroid("folder:roms"), { primary: false }),
+          Btn("rescan", "Look for new games", () => {
+            const id = (mock.stScanId = (mock.stScanId || 0) + 1);
+            mock.stScan = "Looking…"; stGo();
+            setTimeout(() => {
+              // Only the newest scan ends the message; a clean scan takes the kept games off Found, as the app does.
+              if (mock.stScanId !== id) return;
+              PREF.found -= PREF.kept; PREF.kept = 0; PREF.scanned = true; PREF.unreadable = [];
+              mock.stScan = `${PREF.found} games · 6 systems · nothing new`; stGo();
+            }, 1200);
+          }, { primary: true }),
+          ...(kept > 0 ? [Btn("dropKept", "Drop them", () => stConfirm("games.dropKept", "Drop the kept games?", "They leave your library and its shelves. Their pins and collections stay saved but hidden, and come back if a later scan finds the games. Your files stay where they are.", "Drop them", () => { PREF.found -= PREF.kept; PREF.kept = 0; mock.stScan = null; }), { primary: false })] : [])] };
     case "bottom":
       return { title: "Bottom screen", text: "Turning it on also undoes the crash screen's “Top screen only”.",
         controls: [Sw("show", "Show the bottom screen", PREF.bottom, (v) => (PREF.bottom = v)), Ch("method", "Method", PREF.method === "app" ? "App" : "Window", pickFrom("bottom.method", "Method", [{ id: "window", title: "Window", sub: "Wii-S draws it (recommended)", icon: "screens" }, { id: "app", title: "App", sub: "A separate app on the bottom", icon: "external" }], PREF.method, (v) => (PREF.method = v))),
@@ -3470,6 +3488,12 @@ function stFocusKey() {
   return `card:${r.row || "thor"}`;
 }
 /** After a change: draw both screens, focus where the route says (animated). */
+$("#gamesState").addEventListener("change", (e) => {
+  const v = e.target.value;
+  Object.assign(PREF, { found: 22, kept: v === "kept" ? 3 : 0, scanned: v !== "notScanned", unreadable: v === "unreadable" ? ["snes", "psx", "gba", "n64"] : [] });
+  mock.stScan = null; mock.stScanId = (mock.stScanId || 0) + 1;
+  renderAll();
+});
 function stGo() { if (!mock.settings && !mock.quick) { renderAll(); return; } mock.focus = mock.quick ? `q:${mock.quick.focus}` : stFocusKey(); mock.focusSoft = true; renderAll(); }
 function openSettings(keepSaved, route) {
   if (!keepSaved && !mock.menu) mock.savedFocus = focusables[focusIdx] ? keyOf(focusables[focusIdx]) : null;
@@ -3721,7 +3745,7 @@ function stFocusHtml({ key, w, h, rad = 14, inner, fill = "#00000000", fillFocus
   return focusableHtml({ w, h, rad, idx, data: `data-sk="${esc(key)}" ${extra}`, inner, elevated: false, ring, grow: false, fill, fillFocused: fillFocused || fill });
 }
 function ctlTopHtml(ctl, key, w, c, first, idx) {
-  if (ctl.kind === "note") return `<div style="${txt(12, 500, c.muted, "line-height:1.45;padding:2px 4px")}">${esc(ctl.text)}</div>`;
+  if (ctl.kind === "note") return `<div style="${txt(13, 500, c.muted, "line-height:1.45;padding:2px 4px")}">${esc(ctl.text)}</div>`;
   const label = `<span style="${txt(15, 600, c.text, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(ctl.label)}</span>`;
   const icon = ctl.icon ? tileIcon(ctl.icon, 20, c.muted) : "";
   let right = "", fill = c.soft, fg = c.text, h = 48, rad = 14, justify = "flex-start";
@@ -3731,7 +3755,7 @@ function ctlTopHtml(ctl, key, w, c, first, idx) {
   if (ctl.kind === "slider") return stFocusHtml({ key, w, h, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px;z-index:3">${label}${trackHtml(ctl.value, c)}<span style="${txt(13, 600, c.text, "width:38px;text-align:right")}">${ctl.value}%</span></div>` });
   if (ctl.kind === "button") {
     rad = 24; justify = "center";
-    if (first && !ctl.plain) { fill = c.pill; fg = c.pillText; } else fill = c.soft2;
+    if (ctl.primary ?? (first && !ctl.plain)) { fill = c.pill; fg = c.pillText; } else fill = c.soft2;
     const lab = `<span style="${txt(15, 600, fg, "white-space:nowrap")}">${esc(ctl.label)}</span>`;
     return stFocusHtml({ key, w, h, rad, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 16px;z-index:3">${lab}${ctl.ext ? `<span style="display:inline-flex;margin-left:6px;opacity:.85">${tileIcon("external", 14, fg, 2)}</span>` : ""}</div>` });
   }

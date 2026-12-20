@@ -80,10 +80,26 @@ internal suspend fun lookupArt(
 internal const val NOT_A_PICTURE = "didn't send a picture (a Wi-Fi sign-in page?)"
 internal const val ART_SAVE_FAILED = "Couldn't save art. The storage may be full."
 
-/** Writes [bytes] to a uniquely named .tmp file beside [target], then renames it over, so a crash never leaves half a file. Its folder is made first unless [makeDirs] is false. */
-fun writeAtomically(target: File, bytes: ByteArray, makeDirs: Boolean = true) {
+/** Temp files a write in this process is using right now: [sweepTempFiles] leaves them alone. */
+private val liveTemps: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+/**
+ * Writes [bytes] to a uniquely named .tmp file, then renames it over [target], so a crash never leaves half a file. The temp file sits
+ * beside [target], or in [tmpDir] (on the same file system) when given. Its folder is made first unless [makeDirs] is false.
+ * A write that is killed part way leaves its temp file behind. The next write of the same [target] removes such leftovers first (not those
+ * of a write running now), so a file that is saved again and again never piles them up; [cleanStale] false skips that look into the folder
+ * (art folders hold thousands of files), and [sweepTempFiles] removes the rest at start.
+ */
+fun writeAtomically(target: File, bytes: ByteArray, makeDirs: Boolean = true, tmpDir: File? = null, cleanStale: Boolean = true) {
     if (makeDirs) target.parentFile?.mkdirs()
-    val tmp = File(target.parentFile, target.name + "." + java.util.UUID.randomUUID().toString().take(8) + ".tmp")
+    val dir = tmpDir ?: target.parentFile
+    if (makeDirs && tmpDir != null) tmpDir.mkdirs()
+    val tmp = File(dir, target.name + "." + java.util.UUID.randomUUID().toString().take(8) + ".tmp")
+    if (cleanStale) {
+        val own = Regex(Regex.escape(target.name) + "(\\.[0-9a-f]{8})?\\.tmp")
+        dir?.listFiles { f -> own.matches(f.name) && f.path !in liveTemps }?.forEach { it.delete() }
+    }
+    liveTemps += tmp.path
     try {
         tmp.writeBytes(bytes)
         // A rename over an existing file replaces it. If it fails the old file stays; it is never deleted first.
@@ -91,6 +107,23 @@ fun writeAtomically(target: File, bytes: ByteArray, makeDirs: Boolean = true) {
     } catch (e: Throwable) {
         tmp.delete()
         throw e
+    } finally {
+        liveTemps -= tmp.path
+    }
+}
+
+/**
+ * Deletes the .tmp files that killed writes left in [root] and, when [recursive], below it: both the unique names (`<file>.<8 hex>.tmp`)
+ * and the older fixed `<file>.tmp`. A temp file a write of this process is using is never touched. Meant for app start, off the main thread.
+ */
+fun sweepTempFiles(root: File, recursive: Boolean = false) {
+    val stack = ArrayDeque<File>().apply { add(root) }
+    while (stack.isNotEmpty()) {
+        val dir = stack.removeLast()
+        for (f in dir.listFiles().orEmpty()) {
+            if (f.isDirectory) { if (recursive) stack.add(f); continue }
+            if (f.name.endsWith(".tmp") && f.path !in liveTemps) f.delete()
+        }
     }
 }
 
@@ -199,7 +232,7 @@ class ArtRepository(
     private var pending: Pending? = null
     @Volatile private var generation = 0
 
-    /** What was asked for while a run was going: the games, whether to ignore remembered misses, and the sources. */
+    /** What was asked for while a run was going: the games, and whether to ignore remembered misses. (A source added meanwhile is noticed by comparing `providers` when the pass ends.) */
     private class Pending(val games: List<Game>, val force: Boolean)
 
     fun hasArt(game: Game): Boolean = index.found.containsKey(game.stableKey)
@@ -254,7 +287,8 @@ class ArtRepository(
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
-            } catch (e: Throwable) {
+            } catch (e: java.io.IOException) {
+                // Only a failure to write or read a file says the storage may be full; anything else is a bug and goes on to the scope's handler.
                 _status.value = _status.value.copy(lastError = ART_SAVE_FAILED)
             } finally {
                 synchronized(this@ArtRepository) {
@@ -308,7 +342,7 @@ class ArtRepository(
                         if (gen != generation) return@synchronized
                         index = when {
                             hit != null -> try {
-                                writeAtomically(fileFor(game), hit.second)
+                                writeAtomically(fileFor(game), hit.second, cleanStale = false)
                                 landed = true
                                 index.copy(found = index.found + (game.stableKey to hit.first), missed = index.missed - game.stableKey)
                             } catch (e: java.io.IOException) {

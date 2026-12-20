@@ -3,7 +3,7 @@
   What a cloud backup or a device-to-device transfer leaves out (minSdk 33, so these rules are all
   that is needed; there is no legacy fullBackupContent file).
   - wiis_secrets: the RetroAchievements username and Web API key and the SteamGridDB key stay on this device.
-  - library.json, ra/ (matches and game lists), art/ (images and its index): they describe folder
+  - library.json and tmp/ (where its saves write their temp file first), ra/ (matches and game lists), art/ (images and its index): they describe folder
     grants and files that do not survive a restore. A restored copy would point at nothing, so they
     are rebuilt by the first scan instead.
   - wiis_session: the game being played, kept so a killed launcher still records its play time; it
@@ -16,6 +16,7 @@
         <exclude domain="sharedpref" path="wiis_secrets.xml" />
         <exclude domain="sharedpref" path="wiis_session.xml" />
         <exclude domain="file" path="library.json" />
+        <exclude domain="file" path="tmp/" />
         <exclude domain="file" path="ra/" />
         <exclude domain="file" path="art/" />
         <exclude domain="file" path="fonts/" />
@@ -24,6 +25,7 @@
         <exclude domain="sharedpref" path="wiis_secrets.xml" />
         <exclude domain="sharedpref" path="wiis_session.xml" />
         <exclude domain="file" path="library.json" />
+        <exclude domain="file" path="tmp/" />
         <exclude domain="file" path="ra/" />
         <exclude domain="file" path="art/" />
         <exclude domain="file" path="fonts/" />

@@ -13,6 +13,7 @@ import app.wiis.emulator.Game
 import app.wiis.emulator.LaunchResult
 import app.wiis.emulator.LibrarySnapshot
 import app.wiis.emulator.RomScanner
+import app.wiis.emulator.ScanResult
 import app.wiis.launcher.AppGraph
 import app.wiis.launcher.Focus
 import app.wiis.launcher.Session
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -131,15 +133,20 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** Below Home: where focus goes back to after a game started from a tile there. */
     private var returnKey: String? = null
     private var scanning = false
+    /** A scan was asked for while another ran (a folder picked meanwhile): it starts as soon as that one is done, so the newest pick is always scanned. */
+    private var rescanAgain = false
 
     /** One library change at a time: a scan's keep, save and show, and Drop them's save, never interleave. */
-    private val libraryLock = kotlinx.coroutines.sync.Mutex()
+    private val libraryLock = Mutex()
     private var lastScanAt = 0L
     private var lastFocused: Pair<String, String>? = null
 
     // Declared before init: its coroutines may reach setGames as soon as the constructor lets them.
     /** Where the series are found; tests swap it to hold one library back. */
     internal var findSeries: (List<Game>) -> List<SeriesFinder.Series> = SeriesFinder::find
+
+    /** How the library is written; tests swap it to hold a save or make it fail. */
+    internal var saveLibrary: (LibrarySnapshot) -> Unit = { graph.libraryStore.save(it) }
 
     /** Counts calls of [setGames], so a library whose series were still being worked out when a newer one arrived is dropped. */
     private var libraryGeneration = 0
@@ -595,63 +602,77 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private fun rescan(silent: Boolean) {
         val root = rootUri() ?: return
-        if (scanning) return
+        if (scanning) {
+            // A quiet scan (a timer) can wait for the next one; one you asked for, or a folder you just picked, is scanned when this one ends.
+            if (!silent) rescanAgain = true
+            return
+        }
         scanning = true
         if (!silent) local.update { it.copy(library = LibraryStatus.Scanning(0)) }
         viewModelScope.launch {
-          // Scanning stays on until the scan's keep, save and show are done, so a second ask can't start in the middle.
-          try {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    RomScanner(graph.context.contentResolver, graph.detector).scan(root) { found ->
-                        if (!silent) local.update { it.copy(library = LibraryStatus.Scanning(found)) }
+            // Scanning stays on until the scan's keep, save and show are done, so a second ask can't start in the middle.
+            try {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        RomScanner(graph.context.contentResolver, graph.detector).scan(root) { found ->
+                            if (!silent) local.update { it.copy(library = LibraryStatus.Scanning(found)) }
+                        }
                     }
                 }
-            }
-            lastScanAt = SystemClock.elapsedRealtime()
-            // Being cancelled (the screen went away) is not a failed scan.
-            result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-            result.onSuccess { scanned -> libraryLock.withLock {
-                val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
-                // A folder that was unreadable or cut off keeps the games the library already had for it (a later clean scan drops the ones that are gone).
-                // (Worked out off the main thread: it looks at every saved game.)
-                val kept = withContext(Dispatchers.Default) { graph.libraryStore.keepFromIncompleteResult(old?.takeIf { it.rootUri == root.toString() }, scanned) }
-                val r = scanned.copy(games = kept.games)
-                // A scan that finds nothing never wipes a library that had games (a folder that is
-                // briefly unreadable looks like that), nor does a quiet one that couldn't read a
-                // folder, unless you asked for it just now.
-                if (!graph.libraryStore.shouldReplace(old, r, asked = !silent)) {
-                    local.update { it.copy(library = LibraryStatus.Ready) }
-                    return@onSuccess
-                }
-                val saved = withContext(Dispatchers.IO) {
-                    try {
-                        graph.libraryStore.save(
-                            LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated, r.unreadable, kept.keptIds),
-                        )
-                        true
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        false
+                lastScanAt = SystemClock.elapsedRealtime()
+                // Being cancelled (the screen went away) is not a failed scan.
+                result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                result.onSuccess { scanned ->
+                    libraryLock.withLock {
+                        // The folder was changed while this one was read: what was found belongs to the old folder, and the scan of the new one follows.
+                        if (rootUri() != root) return@withLock
+                        postProcess(root, scanned, silent)
                     }
+                }.onFailure { e ->
+                    local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
+                    showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
                 }
-                val added = r.games.size - games.size
-                // The games show for this session even when the list couldn't be saved.
-                setGames(r.games, focusFirst = !silent)
-                local.update { it.copy(library = LibraryStatus.Ready) }
-                when {
-                    !saved -> showMessage("Couldn't save the game list. The storage may be full.", error = true)
-                    !silent && r.unreadable.isNotEmpty() -> showMessage(unreadableMessage(r.unreadable))
-                    silent && added > 0 -> showMessage("Found $added new game${if (added == 1) "" else "s"}")
-                }
-            } }.onFailure { e ->
-                local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
-                showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
+            } finally {
+                scanning = false
+                // "Looking for new games…" under the Games folder row is over.
+                if (!rescanAgain && graph.settingsSession.messages.value["games"] == LOOKING_MESSAGE) graph.settingsSession.say("games", null)
+                if (rescanAgain) { rescanAgain = false; rescan(silent = false) }
             }
-          } finally {
-              scanning = false
-          }
+        }
+    }
+
+    /** What a finished scan does under the library lock: keep what the folders it couldn't finish had, save, show. */
+    private suspend fun postProcess(root: Uri, scanned: ScanResult, silent: Boolean) {
+        val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
+        // A folder that was unreadable or cut off keeps the games the library already had for it (a later clean scan drops the ones that are gone).
+        // (Worked out off the main thread: it looks at every saved game.)
+        val kept = withContext(Dispatchers.Default) { graph.libraryStore.keepFromIncompleteResult(old?.takeIf { it.rootUri == root.toString() }, scanned) }
+        val r = scanned.copy(games = kept.games)
+        // A scan that finds nothing never wipes a library that had games (a folder that is
+        // briefly unreadable looks like that), nor does a quiet one that couldn't read a
+        // folder, unless you asked for it just now.
+        if (!graph.libraryStore.shouldReplace(old, r, asked = !silent)) {
+            local.update { it.copy(library = LibraryStatus.Ready) }
+            return
+        }
+        val saved = withContext(Dispatchers.IO) {
+            try {
+                saveLibrary(LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated, r.unreadable, kept.keptIds))
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+        }
+        val added = r.games.size - games.size
+        // The games show for this session even when the list couldn't be saved.
+        setGames(r.games, focusFirst = !silent)
+        local.update { it.copy(library = LibraryStatus.Ready) }
+        when {
+            !saved -> showMessage("Couldn't save the game list. The storage may be full.", error = true)
+            !silent && r.unreadable.isNotEmpty() -> showMessage(unreadableMessage(r.unreadable))
+            silent && added > 0 -> showMessage("Found $added new game${if (added == 1) "" else "s"}")
         }
     }
 
@@ -661,10 +682,10 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         if (snapshot.keptIds.isEmpty()) return@withLock
         val gone = snapshot.keptIds.toHashSet()
         val left = snapshot.games.filter { it.documentId !in gone }
-        val saved = withContext(Dispatchers.IO) { runCatching { graph.libraryStore.save(snapshot.copy(games = left, keptIds = emptyList())) }.isSuccess }
+        val saved = withContext(Dispatchers.IO) { runCatching { saveLibrary(snapshot.copy(games = left, keptIds = emptyList())) }.isSuccess }
         // The games leave this session either way; Settings says so only once the list is saved.
         setGames(left, focusFirst = false)
-        if (saved) graph.settingsSession.say("games", "Dropped the games that were kept.")
+        if (saved) sayGames(DROPPED_MESSAGE)
         else showMessage("Couldn't save the game list. The storage may be full.", error = true)
     }
 
@@ -813,11 +834,20 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         runCatching { graph.sessions.add(Played(s.game.stableKey, s.game.systemId, s.startedAtMillis, end)) }
     }
 
+    /** A message under the Games folder row in Settings; like the message bar's, it goes away by itself. */
+    private fun sayGames(text: String) {
+        graph.settingsSession.say("games", text)
+        viewModelScope.launch {
+            delay(MESSAGE_MS)
+            if (graph.settingsSession.messages.value["games"] == text) graph.settingsSession.say("games", null)
+        }
+    }
+
     private fun showMessage(text: String, error: Boolean = false) {
         if (error) _events.tryEmit(UiEvent.Error)
         local.update { it.copy(message = text) }
         viewModelScope.launch {
-            delay(5_000)
+            delay(MESSAGE_MS)
             local.update { if (it.message == text) it.copy(message = null) else it }
         }
     }
@@ -827,6 +857,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun token() = SystemClock.uptimeMillis()
 
     companion object {
+        /** How long a message stays: the message bar's, and the one under a Settings row. */
+        const val MESSAGE_MS = 5_000L
+        /** Said under Games folder while a scan runs (by the row), cleared when it ends. */
+        const val LOOKING_MESSAGE = "Looking for new games…"
+        const val DROPPED_MESSAGE = "Dropped the games that were kept."
         /** How long a launched game's card stays dimmed if the emulator never takes the screen. */
         const val LAUNCH_FEEDBACK_MS = 4_000L
         const val RECOVERED_SESSION_CAP_MS = 4 * 60 * 60_000L

@@ -42,7 +42,19 @@ class LibraryStoreTest {
         writeAtomically(f, "one".toByteArray())
         writeAtomically(f, "two".toByteArray())
         assertEquals("two", f.readText())
-        assertFalse(File(f.parentFile, "x.json.tmp").exists())
+        assertEquals(listOf("x.json"), f.parentFile.list()!!.toList())
+    }
+
+    @Test fun `the temp sweep removes unique and old fixed temp names, in the folder and (when asked) below it, and nothing else`() {
+        val dir = Files.createTempDirectory("sweep").toFile()
+        val files = listOf("library.json.1a2b3c4d.tmp", "library.json.tmp", "theme.json", "notes.txt").map { File(dir, it).apply { writeText("x") } }
+        val deep = File(dir, "art/nes/a.img.cafef00d.tmp").apply { parentFile!!.mkdirs(); writeText("x") }
+        app.wiis.emulator.art.sweepTempFiles(dir)
+        assertEquals(listOf("theme.json", "notes.txt").sorted(), dir.list()!!.filter { File(dir, it).isFile }.sorted())
+        assertTrue("not below unless asked", deep.exists())
+        app.wiis.emulator.art.sweepTempFiles(dir, recursive = true)
+        assertFalse(deep.exists())
+        assertTrue(files[2].exists() && files[3].exists())
     }
 
     private fun partial(vararg games: Game) = ScanResult(games.toList(), emptyMap(), emptyList(), truncated = true, unreadable = listOf("snes"))
@@ -82,13 +94,14 @@ class LibraryStoreTest {
         threads.forEach { it.start() }
         threads.forEach { it.join() }
         assertTrue(a.load() != null)
-        assertEquals(listOf("library.json"), dir.list()!!.toList())
+        assertEquals(listOf("library.json", "tmp"), dir.list()!!.sorted())
+        assertEquals(emptyList<String>(), File(dir, "tmp").list()!!.toList())
         assertEquals(240, a.saves.value + b.saves.value)
         // A rename that can't happen (a folder in the way) throws and leaves what was there.
         val blocked = File(dir, "other.json").apply { mkdirs(); File(this, "inner").writeText("keep") }
         assertTrue(runCatching { writeAtomically(blocked, byteArrayOf(1)) }.isFailure)
         assertEquals("keep", File(blocked, "inner").readText())
-        assertEquals(listOf("library.json", "other.json"), dir.list()!!.sorted())
+        assertEquals(listOf("library.json", "other.json", "tmp"), dir.list()!!.sorted())
     }
 
     @Test fun `a root such as primary colon is found inside an incomplete folder without comparing every pair`() {

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.emptyFlow
  * package manager; screenshot tests and previews pass their own.
  */
 interface ImageSource {
-    /** Emits a game uri whenever its art arrives after the tile was drawn. */
+    /** Emits a game's stable key (see Game.stableKey) whenever its art arrives after the tile was drawn. */
     val artUpdates: Flow<String>
 
     /** Box art at roughly [sizePx] on its longest side, or null if there is none yet. */

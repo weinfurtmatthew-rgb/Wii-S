@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.wiis.emulator.EmulatorRegistry
 import app.wiis.emulator.Game
 import app.wiis.emulator.LibrarySnapshot
+import app.wiis.emulator.LibraryStore
 import app.wiis.emulator.RomScanner
 import app.wiis.emulator.SystemDetector
 import app.wiis.launcher.AppGraph
@@ -143,7 +144,7 @@ class BreakerRound7Test {
     @Test fun `starting the app removes the temp files a killed write left`() {
         val stray = listOf(
             File(app.filesDir, "library.json.1a2b3c4d.tmp"), File(app.filesDir, "library.json.tmp"), File(app.filesDir, "theme.json.deadbeef.tmp"),
-            File(app.filesDir, "collections.json.0badf00d.tmp"), File(app.filesDir, "art/nes/abc.img.cafef00d.tmp"), File(app.filesDir, "art/index.json.12345678.tmp"),
+            File(app.filesDir, "collections.json.0badf00d.tmp"), File(app.filesDir, "art/nes/abc.img.cafef00d.tmp"), File(app.filesDir, "art/index.json.12345678.tmp"), File(app.filesDir, "tmp/library.json.99999999.tmp"),
         )
         stray.forEach { it.parentFile!!.mkdirs(); it.writeText("half a file") }
         app.graph.scope.cancel()
@@ -164,7 +165,8 @@ class BreakerRound7Test {
     @Test fun `the backup rules also leave out the library's temp files`() {
         val xml = File("src/main/res/xml/data_extraction_rules.xml").readText()
         val excluded = Regex("""<exclude domain="file" path="([^"]+)"""").findAll(xml).map { it.groupValues[1] }.toList()
-        val tmp = "library.json.1a2b3c4d.tmp"
+        // Android's rules take literal paths and folders, no wildcards, so a save writes its temp file into the folder LibraryStore.TEMP_DIR, which the rules exclude.
+        val tmp = "${LibraryStore.TEMP_DIR}/library.json.1a2b3c4d.tmp"
         val covered = excluded.any { it == tmp || (it.endsWith("/") && tmp.startsWith(it)) || (it.contains("*") && Regex(it.replace(".", "\\.").replace("*", ".*")).matches(tmp)) }
         assertTrue("excluded: $excluded; library temp file covered: $covered", covered)
     }

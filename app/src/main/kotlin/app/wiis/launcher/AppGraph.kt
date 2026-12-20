@@ -93,6 +93,17 @@ val Context.graph: AppGraph get() = (applicationContext as WiisApplication).grap
 class AppGraph(val context: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BackgroundErrors.handler)
 
+    // First thing at start, off the main thread: the temp files a killed write left (they are as big as the file it was writing).
+    init {
+        scope.launch(Dispatchers.IO) {
+            BackgroundErrors.guarded {
+                app.wiis.emulator.art.sweepTempFiles(context.filesDir)
+                app.wiis.emulator.art.sweepTempFiles(File(context.filesDir, LibraryStore.TEMP_DIR))
+                app.wiis.emulator.art.sweepTempFiles(File(context.filesDir, "art"), recursive = true)
+            }
+        }
+    }
+
     val registry: EmulatorRegistry by lazy {
         EmulatorRegistry.parse(context.assets.open("emulators.json").bufferedReader().use { it.readText() })
     }
