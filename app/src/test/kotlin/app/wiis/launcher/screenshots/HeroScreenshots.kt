@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -841,6 +842,35 @@ class HeroScreenshots {
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonA) }
         settle()
         check(calls.contains("launch")) { "A after the sequence: $calls" }
+    }
+
+    /** Check 16: Back and Escape cancel like B, once per press (a held key repeating does not cancel again), and a cancel is never turned into a launch. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun launchCancelKeys() {
+        val calls = ArrayList<String>()
+        val state = home(focus = HomeViewModel.KEY_HERO).let { it.copy(launching = it.hero, launchAnimated = true, launchLocked = true) }
+        val actions = object : HeroActions by NoActions {
+            override fun launchGame(game: Game) { calls += "launch" }
+            override fun cancelLaunch(): Boolean { calls += "cancel"; return true }
+            override fun closeView(): Boolean { calls += "close"; return false }
+        }
+        render({ state }, actions)
+        calls.clear()
+        for (key in listOf(Key.Back, Key.Escape, Key.ButtonB)) {
+            compose.onNode(isFocused()).performKeyInput { pressKey(key) }
+            settle()
+        }
+        check(calls == listOf("cancel", "cancel", "cancel")) { "Back, Escape and B did: $calls" }
+        calls.clear()
+        // Held: the first down cancels, the repeats do not.
+        for (repeat in 0..2) {
+            val e = android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_B, repeat)
+            compose.onNode(isFocused()).performKeyPress(androidx.compose.ui.input.key.KeyEvent(e))
+        }
+        settle()
+        compose.onNode(isFocused()).performKeyPress(androidx.compose.ui.input.key.KeyEvent(android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BUTTON_B, 0)))
+        settle()
+        check(calls == listOf("cancel")) { "a held B did: $calls" }
     }
 
     private object NoActions : HeroActions {
