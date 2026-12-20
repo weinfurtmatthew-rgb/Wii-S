@@ -233,6 +233,18 @@ class SettingsScreenshots {
     @Test fun choiceCardTitlesAlignAtTheTopShortFocused() = titlesAlign(1)
     @Test fun choiceCardTitlesAlignAtTheTopOffFocused() = titlesAlign(2)
 
+    /** No 2-line minimum on the grey text: a one-line text takes one line, a long one takes its own (fix: "no minimum line count, up to 4"). */
+    @Test fun choiceCardTextHangsAtItsOwnLength() {
+        open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")))
+        compose.settle()
+        fun h(t: String) = compose.onAllNodes(hasText(t), useUnmergedTree = true).fetchSemanticsNodes().last { it.boundsInRoot.top > 300f && it.boundsInRoot.top < 900f }.boundsInRoot.height
+        val one = h("Instant, as before")
+        val long = h("Straight to the slot, then the glow. About 1 second")
+        val longest = h("Cartridge flies to the middle, drops into the slot, then a glow. About 2 seconds")
+        check(long >= 2.5f * one) { "the short text does not take just its own line: one line $one, three lines $long" }
+        check(longest >= 3.3f * one && longest <= 4.8f * one) { "the long text is cut off or padded: one line $one, four lines $longest" }
+    }
+
     private fun titlesAlign(focused: Int) {
         val names = listOf("On", "Short", "Off")
         names[focused].let { current ->

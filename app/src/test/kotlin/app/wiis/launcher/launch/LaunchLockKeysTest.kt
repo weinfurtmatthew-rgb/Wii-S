@@ -12,6 +12,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performKeyPress
@@ -32,6 +33,10 @@ import app.wiis.launcher.home.HomeViewModel
 import app.wiis.launcher.home.LibraryStatus
 import app.wiis.launcher.home.Section
 import app.wiis.launcher.home.SystemEntry
+import app.wiis.launcher.settings.controls.LocalSettingsHost
+import app.wiis.launcher.settings.controls.LocalSystemControls
+import app.wiis.launcher.settings.controls.PreviewSettingsHost
+import app.wiis.system.controls.PreviewSystemControls
 import app.wiis.launcher.ui.ImageSource
 import app.wiis.launcher.ui.LocalImageSource
 import app.wiis.system.AppEntry
@@ -82,7 +87,7 @@ class LaunchLockKeysTest {
             LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
             if (ready) {
                 WiisTheme(spec = spec, fonts = WiisFonts(), feedback = UiFeedback.None) {
-                    CompositionLocalProvider(LocalImageSource provides images) {
+                    CompositionLocalProvider(LocalImageSource provides images, LocalSystemControls provides PreviewSystemControls(), LocalSettingsHost provides PreviewSettingsHost()) {
                         HeroHomeScreen(state(), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
                     }
                 }
@@ -167,6 +172,38 @@ class LaunchLockKeysTest {
         compose.onNode(isFocused()).performKeyPress(androidx.compose.ui.input.key.KeyEvent(android.view.KeyEvent(0L, 0L, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BUTTON_B, 0)))
         settle()
         check(calls == listOf("cancel")) { "a held B did: $calls" }
+    }
+
+
+    /**
+     * A Start that went down before the sequence began and is still held when it does: the hold does not mature into the quick panel under the
+     * overlay (fix round 2, item "held Start"). Control: the same hold with no sequence opens it.
+     */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun aHeldStartDoesNotOpenQuickSettingsWhileLocked() {
+        var state by mutableStateOf(home())
+        val actions = object : HeroActions by NoActions { override fun focusApplied() { state = state.copy(heroFocus = null) } }
+        render({ state }, actions)
+        compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonStart) }
+        compose.mainClock.advanceTimeBy(100); compose.waitForIdle()
+        state = state.copy(launching = state.hero, launchAnimated = true, launchLocked = true)
+        compose.mainClock.advanceTimeBy(spec.motion.holdMs + 500L); compose.waitForIdle()
+        settle()
+        check(compose.onAllNodesWithText("Brightness").fetchSemanticsNodes().isEmpty()) { "the held Start opened quick settings under the launch" }
+        compose.onNode(isFocused()).performKeyInput { keyUp(Key.ButtonStart) }
+        settle()
+        check(compose.onAllNodesWithText("Brightness").fetchSemanticsNodes().isEmpty()) { "the released Start opened quick settings under the launch" }
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun aHeldStartOpensQuickSettingsWhenNothingIsLocked() {
+        var state by mutableStateOf(home())
+        val actions = object : HeroActions by NoActions { override fun focusApplied() { state = state.copy(heroFocus = null) } }
+        render({ state }, actions)
+        compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonStart) }
+        compose.mainClock.advanceTimeBy(spec.motion.holdMs + 500L); compose.waitForIdle()
+        settle()
+        check(compose.onAllNodesWithText("Brightness").fetchSemanticsNodes().isNotEmpty()) { "control: a held Start should open quick settings" }
     }
 
     private object NoActions : HeroActions {
