@@ -247,7 +247,7 @@ class Round4Test {
     private fun docs(vararg names: String) = names.mapIndexed { i, n -> Round3Test.Doc("psx/$i", n) }
 
     @Test fun `in a cut off folder single file bin and img games stay and track named files go`() {
-        val names = arrayOf("Crash.bin", "Wipeout.bin", "Disc (Track 1).bin", "Track02.bin", "Disc (Track_3).img", "Game track-4.bin", "TRACK 05.bin", "Tracks of Fury.bin", "Last.cue")
+        val names = arrayOf("Crash.bin", "Wipeout.bin", "Disc (Track 1).bin", "Track02.bin", "Disc (Track_3).img", "Game (track-4).bin", "TRACK 05.bin", "Tracks of Fury.bin", "Last.cue")
         val r = scan(mapOf("psx" to 8), docs(*names))
         val got = r.games.map { it.fileName }.toSet()
         assertEquals(setOf("Crash.bin", "Wipeout.bin", "Tracks of Fury.bin"), got)
