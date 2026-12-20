@@ -60,7 +60,9 @@ private fun pngEnd(b: ByteArray): Int {
 private fun jpegEnd(b: ByteArray): Int {
     var pos = 2
     while (pos < b.size) {
-        if (b[pos] != 0xFF.toByte()) return -1
+        // Between segments libjpeg skips bytes that are not FF (padding some writers leave); a long run of them is not a JPEG.
+        var skipped = 0
+        while (pos < b.size && b[pos] != 0xFF.toByte()) { pos++; if (++skipped > MAX_JPEG_PADDING) return -1 }
         while (pos < b.size && b[pos] == 0xFF.toByte()) pos++
         if (pos >= b.size) return -1
         val marker = b[pos].toInt() and 0xFF
@@ -80,6 +82,8 @@ private fun jpegEnd(b: ByteArray): Int {
                 if (pos + 1 >= b.size) return -1
                 val m = b[pos + 1].toInt() and 0xFF
                 if (m == 0 || m in 0xD0..0xD7) { pos += 2; continue }
+                // A start of image inside a scan is no restart: the file is broken.
+                if (m == 0xD8) return -1
                 if (m == 0xFF) { pos++; continue }
                 break
             }
@@ -91,7 +95,7 @@ private fun jpegEnd(b: ByteArray): Int {
 /** True when [bytes] are a whole PNG, JPEG or WebP that Android reads a size from; a sign-in page or a cut-off download is not. */
 fun looksLikeImage(bytes: ByteArray): Boolean {
     val format = sniffImage(bytes) ?: return false
-    if (!(if (format == "jpeg") endsWholeBeforeTrailer(bytes, format) else endsLikeWholeImage(bytes, format) || endsWholeBeforeTrailer(bytes, format))) return false
+    if (!(if (format == "webp") endsLikeWholeImage(bytes, format) else endsWholeBeforeTrailer(bytes, format))) return false
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     return try {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -104,6 +108,7 @@ fun looksLikeImage(bytes: ByteArray): Boolean {
 private val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 private val JPEG = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
 private val IEND = "IEND".toByteArray() + byteArrayOf(0xAE.toByte(), 0x42, 0x60, 0x82.toByte())
+private const val MAX_JPEG_PADDING = 1024
 private val TRAILING_WHITESPACE = setOf(0, 9, 10, 13, 32)
 private val RIFF = "RIFF".toByteArray()
 private val WEBP = "WEBP".toByteArray()

@@ -124,6 +124,10 @@ data class ScanResult(
     val truncated: Boolean = false,
     /** Folders below the root that couldn't be read (paths, at most [RomScanner.MAX_UNREADABLE]); the scan may have missed games in them. */
     val unreadable: List<String> = emptyList(),
+    /** Document ids of folders that were not read in full (unreadable, cut off by an error or the file limit). */
+    val incompleteFolderIds: List<String> = emptyList(),
+    /** Document ids of folders read in full that sit inside an incomplete one: what the scan saw there is the whole truth. */
+    val completeInsideIncomplete: List<String> = emptyList(),
 )
 
 /** Persists the last scan as JSON so the library is instant on cold start. Room comes later if queries need it. */
@@ -141,6 +145,22 @@ class LibraryStore(private val file: File) {
     fun shouldReplace(old: LibrarySnapshot?, next: ScanResult, asked: Boolean): Boolean {
         if (!asked && next.unreadable.isNotEmpty() && old != null && old.games.isNotEmpty()) return false
         return next.games.isNotEmpty() || old == null || old.games.isEmpty() || asked
+    }
+
+    /**
+     * [next]'s games plus the saved games under a folder the scan could not finish reading (unreadable, or cut off by an error or
+     * the file limit) that this scan did not see: they stay in the library, so a hiccup never removes them. A game belongs to the
+     * nearest folder around it that the scan visited; a folder read in full replaces what was saved for it as always, and so does a
+     * later clean scan of the incomplete one. A game is taken to be in a folder when its document id starts with the folder's id and a "/".
+     */
+    fun keepFromIncomplete(old: LibrarySnapshot?, next: ScanResult): List<Game> {
+        if (old == null || next.incompleteFolderIds.isEmpty() || old.games.isEmpty()) return next.games
+        val seen = next.games.mapTo(HashSet()) { it.documentId }
+        fun under(g: Game, folder: String) = g.documentId.startsWith("$folder/")
+        val kept = old.games.filter { g ->
+            g.documentId !in seen && next.incompleteFolderIds.any { under(g, it) } && next.completeInsideIncomplete.none { under(g, it) }
+        }
+        return if (kept.isEmpty()) next.games else next.games + kept
     }
 
     fun save(snapshot: LibrarySnapshot) {
@@ -168,6 +188,8 @@ class RomScanner(
         var visited = 0
         var truncated = false
         val unreadable = ArrayList<String>()
+        val incomplete = ArrayList<String>()
+        val complete = ArrayList<String>()
 
         fun walk(docId: String, folders: List<String>, depth: Int) {
             if (visited >= maxFiles) { truncated = true; return }
@@ -184,6 +206,7 @@ class RomScanner(
             if (cursor == null) {
                 if (depth == 0) throw java.io.IOException("The games folder can't be read")
                 if (unreadable.size < MAX_UNREADABLE) unreadable += folders.joinToString("/")
+                incomplete += docId
                 return
             }
             var partial = false
@@ -234,6 +257,7 @@ class RomScanner(
                 if (unreadable.size < MAX_UNREADABLE) unreadable += folders.joinToString("/")
                 partial = true
             }
+            if (partial) incomplete += docId else complete += docId
             // A folder read only in part may not have reached its .cue/.gdi/.m3u yet: its track files are not games of their own.
             games += collapseTrackFiles(here).let { kept -> if (partial) kept.filterNot { looksLikeTrackFile(it) } else kept }
             onProgress(games.size)
@@ -246,6 +270,8 @@ class RomScanner(
             unrecognizedExamples = examples,
             truncated = truncated || unreadable.isNotEmpty(),
             unreadable = unreadable,
+            incompleteFolderIds = incomplete,
+            completeInsideIncomplete = complete.filter { c -> incomplete.any { c.startsWith("$it/") } },
         )
     }
 
@@ -289,7 +315,12 @@ class RomScanner(
         private fun looksLikeTrackFile(g: Game): Boolean =
             SystemDetector.extensionOf(g.fileName) in TRACK_EXTENSIONS && TRACK_NAME.containsMatchIn(g.fileName)
 
-        private val TRACK_NAME = Regex("(?i)track[\\s_-]*\\d+")
+        // "track" and its common translations, standing alone: at the start of the name, or after "(", "[", "_" or "-" (the "(Track 1)" of cue rips,
+        // "Disc - Track 01"); not inside a longer word or title ("Racetrack 2", "Dirt Track 3", "Spurious 2").
+        private val TRACK_NAME = Regex(
+            "(?:^|[(\\[_-])\\s*(?:track|pista|spur|piste|faixa|traccia|\u0442\u0440\u0435\u043a|\u30c8\u30e9\u30c3\u30af)[\\s_-]*\\d+",
+            setOf(RegexOption.IGNORE_CASE),
+        )
         private val SHEET_EXTENSIONS = setOf("cue", "m3u")
         private val TRACK_EXTENSIONS = setOf("bin", "img")
 
