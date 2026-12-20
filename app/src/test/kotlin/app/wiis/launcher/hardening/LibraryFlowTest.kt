@@ -62,7 +62,11 @@ class LibraryFlowTest {
             val id = DocumentsContract.getDocumentId(uri)
             if (id in broken) throw IllegalStateException("provider died")
             if (id in unreadable) return null
-            val c = MatrixCursor(arrayOf("document_id", "_display_name", "mime_type", "_size"))
+            val limit = cutAfter[id]
+            val c = object : MatrixCursor(arrayOf("document_id", "_display_name", "mime_type", "_size")) {
+                override fun onMove(oldPosition: Int, newPosition: Int): Boolean =
+                    if (limit != null && newPosition >= limit) throw IllegalStateException("provider died while listing") else super.onMove(oldPosition, newPosition)
+            }
             tree[id].orEmpty().forEach { c.addRow(arrayOf<Any>(it.id, it.name, if (it.dir) DocumentsContract.Document.MIME_TYPE_DIR else "application/octet-stream", 10L)) }
             return c
         }
@@ -74,6 +78,7 @@ class LibraryFlowTest {
             var tree: Map<String, List<Doc>> = emptyMap()
             var unreadable: Set<String> = emptySet()
             var broken: Set<String> = emptySet()
+            var cutAfter: Map<String, Int> = emptyMap()
         }
     }
 
@@ -85,6 +90,7 @@ class LibraryFlowTest {
         )
         Fake.unreadable = unreadable
         Fake.broken = broken
+        Fake.cutAfter = emptyMap()
         Robolectric.buildContentProvider(Fake::class.java).create("flow.docs")
         return DocumentsContract.buildTreeDocumentUri("flow.docs", "root")
     }
@@ -168,10 +174,61 @@ class LibraryFlowTest {
         vm.rescan()
         assertTrue(pump { vm.state.value.message != null })
         assertEquals("Couldn't read the \"snes\" folder, so some games may be missing.", vm.state.value.message)
-        assertEquals(2, app.graph.libraryStore.load()!!.games.size)
+        // The nes folder was read in full, so its old games are replaced by what is there now; the snes folder could not be read, so its saved game stays.
+        assertEquals(listOf("nes/a", "nes/b", "snes/3"), app.graph.libraryStore.load()!!.games.map { it.documentId }.sorted())
         assertEquals(listOf("snes"), app.graph.libraryStore.load()!!.unreadable)
         assertTrue(vm.state.value.library is LibraryStatus.Ready)
         watch.cancel()
+    }
+
+    // ---- a folder that could not be read in full keeps its saved games ----
+
+    private fun oldSnapshot(vararg docs: String) = LibrarySnapshot("t", 1L, docs.map { d -> val sys = d.substringBefore('/'); Game("content://flow.docs/tree/root/document/${d.replace("/", "%2F")}", "flow.docs", d, "T", d.substringAfterLast('/'), sys, 1) })
+    private fun merged(old: LibrarySnapshot, r: app.wiis.emulator.ScanResult) = app.graph.libraryStore.keepFromIncomplete(old, r).map { it.documentId }.sorted()
+
+    @Test fun `a folder cut off partway keeps the saved games it did not get to`() {
+        val tree = setUp()
+        Fake.cutAfter = mapOf("nes" to 1)
+        val r = RomScanner(context.contentResolver, detector).scan(tree)
+        assertEquals(listOf("nes/a", "snes/a"), r.games.map { it.documentId }.sorted())
+        assertEquals(listOf("nes/a", "nes/b", "snes/a"), merged(oldSnapshot("nes/a", "nes/b", "snes/a", "snes/old"), r))
+    }
+
+    @Test fun `a later clean scan of that folder removes a game that has gone`() {
+        val tree = setUp()
+        val r = RomScanner(context.contentResolver, detector).scan(tree)
+        assertTrue(r.incompleteFolderIds.isEmpty())
+        // nes/gone is not in the folder any more, and nothing was cut, so nothing is kept.
+        assertEquals(listOf("nes/a", "nes/b", "snes/a"), merged(oldSnapshot("nes/a", "nes/b", "nes/gone", "snes/a"), r))
+    }
+
+    @Test fun `a folder cut by the file limit keeps what it did not reach`() {
+        // Ids that name their folders, as a real provider's do, so the cut folders' games can be told from the rest.
+        Fake.tree = mapOf(
+            "root" to listOf(Doc("root/nes", "nes", true), Doc("root/snes", "snes", true)),
+            "root/nes" to listOf(Doc("root/nes/a", "Alpha.nes"), Doc("root/nes/b", "Beta.nes")),
+            "root/snes" to listOf(Doc("root/snes/a", "Gamma.sfc")),
+        )
+        Fake.unreadable = emptySet(); Fake.broken = emptySet(); Fake.cutAfter = emptyMap()
+        Robolectric.buildContentProvider(Fake::class.java).create("flow.docs")
+        val r = RomScanner(context.contentResolver, detector, maxFiles = 3).scan(DocumentsContract.buildTreeDocumentUri("flow.docs", "root"))
+        assertTrue(r.truncated)
+        assertEquals("snes was never reached", listOf("root/nes/a", "root/nes/b"), r.games.map { it.documentId }.sorted())
+        assertEquals(listOf("root/nes/a", "root/nes/b", "root/snes/a"), merged(oldSnapshot("root/nes/a", "root/nes/b", "root/snes/a"), r))
+    }
+
+    @Test fun `an unreadable child folder keeps its saved games and the parent is replaced as usual`() {
+        Fake.tree = mapOf(
+            "root" to listOf(Doc("nes", "nes", true)),
+            "nes" to listOf(Doc("nes/a", "Alpha.nes"), Doc("nes/sub", "more", true)),
+            "nes/sub" to listOf(Doc("nes/sub/x", "Deep.nes")),
+        )
+        Fake.unreadable = setOf("nes/sub"); Fake.broken = emptySet(); Fake.cutAfter = emptyMap()
+        Robolectric.buildContentProvider(Fake::class.java).create("flow.docs")
+        val r = RomScanner(context.contentResolver, detector).scan(DocumentsContract.buildTreeDocumentUri("flow.docs", "root"))
+        assertEquals(listOf("nes/sub"), r.incompleteFolderIds)
+        // nes/old was in the parent, which was read in full: gone. nes/sub/x is under the folder that could not be read: stays.
+        assertEquals(listOf("nes/a", "nes/sub/x"), merged(oldSnapshot("nes/a", "nes/old", "nes/sub/x"), r))
     }
 
     @Test fun `a library that cannot be saved still shows its games and says the storage may be full`() {

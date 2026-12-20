@@ -605,8 +605,10 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             lastScanAt = SystemClock.elapsedRealtime()
             // Being cancelled (the screen went away) is not a failed scan.
             result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-            result.onSuccess { r ->
+            result.onSuccess { scanned ->
                 val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
+                // A folder that was unreadable or cut off keeps the games the library already had for it (a later clean scan drops the ones that are gone).
+                val r = scanned.copy(games = graph.libraryStore.keepFromIncomplete(old?.takeIf { it.rootUri == root.toString() }, scanned))
                 // A scan that finds nothing never wipes a library that had games (a folder that is
                 // briefly unreadable looks like that), nor does a quiet one that couldn't read a
                 // folder, unless you asked for it just now.
