@@ -1,5 +1,6 @@
 package app.wiis.launcher.breaker
 
+import app.wiis.launcher.themeEvents
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -455,7 +456,7 @@ class BreakerRound4Test {
             throw java.io.IOException("disk full")
         }
         engine.apply(tokens)
-        assertTrue("first build loaded", waitUntil { engine.loadedEvents == setOf("move", "select", "back") })
+        assertTrue("first build loaded", waitUntil { engine.themeEvents == setOf("move", "select", "back") })
         File(ctx.cacheDir, "synth").listFiles()?.forEach { it.delete() }
         failing.set(true)
         engine.clearCustom("select")                       // clear 1: the rebuild this starts takes a snapshot with select in it
@@ -467,7 +468,7 @@ class BreakerRound4Test {
         engine.clearCustom("select")                       // clear 2, after the snapshot was taken
         go2.countDown()
         Thread.sleep(2000)
-        assertFalse("select was cleared twice, yet it is still loaded: ${engine.loadedEvents}", "select" in engine.loadedEvents)
+        assertFalse("select was cleared twice, yet it is still loaded: ${engine.themeEvents}", "select" in engine.loadedEvents)
     }
 
     /** Control: the same sequence with renders that work ends with the theme's sound, not the cleared custom one. */
@@ -476,14 +477,14 @@ class BreakerRound4Test {
         customWav(ctx, "select")
         val engine = SoundEngine(ctx, scope)
         engine.apply(SoundTokens())
-        assertTrue(waitUntil { engine.loadedEvents.size == 7 })
+        assertTrue(waitUntil { engine.loadedEvents.size == app.wiis.designsystem.SOUND_EVENTS.size })
         engine.clearCustom("select")
         val pick = File(ctx.cacheDir, "pick.wav").also { it.writeBytes(Synth.wav(Synth.render(SoundTokens().events.getValue("select")))) }
         assertTrue(engine.importCustom("select", Uri.fromFile(pick)).isSuccess)
         engine.clearCustom("select")
         Thread.sleep(1500)
         assertFalse(engine.custom.value.containsKey("select"))
-        assertEquals(7, engine.loadedEvents.size)
+        assertEquals(app.wiis.designsystem.SOUND_EVENTS.size, engine.loadedEvents.size)
     }
 
     private companion object {

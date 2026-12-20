@@ -1,5 +1,6 @@
 package app.wiis.launcher.breaker
 
+import app.wiis.launcher.themeEvents
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -281,7 +282,7 @@ class BreakerRound2Test {
         engine.apply(good)
         assertTrue(waitFor { engine.loadedEvents.size == app.wiis.designsystem.SOUND_EVENTS.size })
         engine.apply(good.copy(events = emptyMap()))
-        assertTrue("the old theme's sounds still play under a theme with none: ${engine.loadedEvents}", waitFor { engine.loadedEvents.isEmpty() })
+        assertTrue("the old theme's sounds still play under a theme with none: ${engine.themeEvents}", waitFor { engine.themeEvents.isEmpty() })
     }
 
     /** You cleared your own sound for an event; the theme's sound can't be made (full disk): the file you removed keeps playing from the old pool. */
@@ -300,10 +301,10 @@ class BreakerRound2Test {
             File(ctx.filesDir, "sounds/select.wav").writeBytes(app.wiis.designsystem.Synth.wav(app.wiis.designsystem.Synth.render(spec)))
             val engine = app.wiis.launcher.sound.SoundEngine(ctx, scope) { throw java.io.IOException("disk full") }
             engine.apply(app.wiis.designsystem.SoundTokens(events = mapOf("select" to spec)))
-            assertTrue(waitFor { engine.loadedEvents == setOf("select") })
+            assertTrue(waitFor { engine.themeEvents == setOf("select") })
             engine.clearCustom("select")
             Thread.sleep(800)
-            assertEquals("your sound was cleared and there is no other; the pool still holds ${engine.loadedEvents}", emptySet<String>(), engine.loadedEvents)
+            assertEquals("your sound was cleared and there is no other; the pool still holds ${engine.themeEvents}", emptySet<String>(), engine.themeEvents)
         } finally {
             root.deleteRecursively()
         }

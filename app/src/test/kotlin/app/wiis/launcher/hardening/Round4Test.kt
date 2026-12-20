@@ -1,5 +1,6 @@
 package app.wiis.launcher.hardening
 
+import app.wiis.launcher.themeEvents
 import android.content.Context
 import android.graphics.Bitmap
 import android.provider.DocumentsContract
@@ -299,7 +300,7 @@ class Round4Test {
         }
         val tokens = SoundTokens(events = SoundTokens().events.filterKeys { it == "select" || it == "back" })
         engine.apply(tokens)
-        assertTrue("both loaded: ${engine.loadedEvents}", waitUntil { engine.loadedEvents == setOf("select", "back") })
+        assertTrue("both loaded: ${engine.themeEvents}", waitUntil { engine.themeEvents == setOf("select", "back") })
         File(ctx.cacheDir, "synth").listFiles()?.forEach { it.delete() }
         mode.set(1)
         engine.apply(tokens.copy(volume = 0.5f))
@@ -309,6 +310,6 @@ class Round4Test {
         mode.set(2)
         release.countDown()
         Thread.sleep(1500)
-        assertEquals("the cleared sound must stay silent; both rebuilds rendered nothing for the theme's sounds, so nothing plays", emptySet<String>(), engine.loadedEvents)
+        assertEquals("the cleared sound must stay silent; both rebuilds rendered nothing for the theme's sounds, so nothing plays", emptySet<String>(), engine.themeEvents)
     }
 }

@@ -1,5 +1,6 @@
 package app.wiis.launcher.hardening
 
+import app.wiis.launcher.themeEvents
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -323,7 +324,7 @@ class Round3Test {
         val engine = SoundEngine(ctx, newScope()) { spec -> if (broken.get()) throw java.io.IOException("disk full") else Synth.wav(Synth.render(spec)) }
         val tokens = SoundTokens(events = SoundTokens().events.filterKeys { it == "select" || it == "back" })
         engine.apply(tokens)
-        assertTrue("both loaded: ${engine.loadedEvents}", waitUntil { engine.loadedEvents == setOf("select", "back") })
+        assertTrue("both loaded: ${engine.themeEvents}", waitUntil { engine.themeEvents == setOf("select", "back") })
         File(ctx.cacheDir, "synth").listFiles()?.forEach { it.delete() }
         broken.set(true)
         return engine to tokens
@@ -334,11 +335,11 @@ class Round3Test {
         val (engine, tokens) = engineWithCustomSelect(broken)
         engine.clearCustom("select")
         Thread.sleep(800)
-        assertEquals("the cleared sound stopped, the other kept playing", setOf("back"), engine.loadedEvents)
+        assertEquals("the cleared sound stopped, the other kept playing", setOf("back"), engine.themeEvents)
         // A later working rebuild brings the theme's own sound back for the cleared event.
         broken.set(false)
         engine.apply(tokens)
-        assertTrue("after a working rebuild: ${engine.loadedEvents}", waitUntil { engine.loadedEvents == setOf("select", "back") })
+        assertTrue("after a working rebuild: ${engine.themeEvents}", waitUntil { engine.themeEvents == setOf("select", "back") })
     }
 
     @Test fun `a cleared sound stays gone through further failed rebuilds`() {
@@ -348,7 +349,7 @@ class Round3Test {
         Thread.sleep(500)
         engine.apply(tokens.copy(volume = 0.5f))
         Thread.sleep(500)
-        assertEquals(setOf("back"), engine.loadedEvents)
+        assertEquals(setOf("back"), engine.themeEvents)
     }
 
     @Test fun `a sound that was not cleared is untouched by a failed rebuild`() {
@@ -356,6 +357,6 @@ class Round3Test {
         val (engine, _) = engineWithCustomSelect(broken)
         engine.clearCustom("back") // had no custom sound: the theme's back is gone too when nothing renders, select stays
         Thread.sleep(800)
-        assertTrue("select kept: ${engine.loadedEvents}", "select" in engine.loadedEvents)
+        assertTrue("select kept: ${engine.themeEvents}", "select" in engine.themeEvents)
     }
 }

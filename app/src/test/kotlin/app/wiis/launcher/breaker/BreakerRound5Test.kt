@@ -1,5 +1,6 @@
 package app.wiis.launcher.breaker
 
+import app.wiis.launcher.themeEvents
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -382,7 +383,7 @@ class BreakerRound5Test {
         val engine = SoundEngine(ctx, scope) { s -> if (block.get()) { at.countDown(); gate.await(20, TimeUnit.SECONDS) }; Synth.wav(Synth.render(s)) }
         val t1 = SoundTokens(events = mapOf("move" to spec, "select" to spec.copy(notes = listOf(400f))))
         engine.apply(t1)
-        assertTrue(waitUntil { engine.loadedEvents == setOf("move", "select") })
+        assertTrue(waitUntil { engine.themeEvents == setOf("move", "select") })
         File(ctx.cacheDir, "synth").listFiles()?.forEach { it.delete() }
         block.set(true)
         engine.apply(t1.copy(events = t1.events + ("back" to spec)))     // rebuild 1: blocks in a render
@@ -390,7 +391,7 @@ class BreakerRound5Test {
         engine.clearCustom("select")                                     // during it
         engine.apply(t1)                                                 // theme change in between
         gate.countDown(); block.set(false)
-        assertTrue("select is back from the theme: ${engine.loadedEvents}", waitUntil { engine.loadedEvents == setOf("move", "select") })
+        assertTrue("select is back from the theme: ${engine.themeEvents}", waitUntil { engine.themeEvents == setOf("move", "select") })
         assertFalse(engine.custom.value.containsKey("select"))
     }
 
@@ -403,14 +404,14 @@ class BreakerRound5Test {
             Synth.wav(Synth.render(s))
         }
         engine.apply(SoundTokens(events = mapOf("move" to spec, "select" to spec)))
-        assertTrue(waitUntil { engine.loadedEvents == setOf("move", "select") })
+        assertTrue(waitUntil { engine.themeEvents == setOf("move", "select") })
         File(ctx.cacheDir, "synth").listFiles()?.forEach { it.delete() }
         failing.set(true)
         engine.clearCustom("select")
         assertTrue(at.await(20, TimeUnit.SECONDS))
         assertTrue(engine.importCustom("select", Uri.fromFile(pickFile(ctx))).isSuccess)
         gate.countDown()
-        assertTrue("the imported sound plays: ${engine.loadedEvents}", waitUntil { "select" in engine.loadedEvents })
+        assertTrue("the imported sound plays: ${engine.themeEvents}", waitUntil { "select" in engine.loadedEvents })
         assertTrue(engine.custom.value.containsKey("select"))
     }
 
@@ -445,7 +446,7 @@ class BreakerRound5Test {
             assertEquals(emptyList<Throwable>(), errors.toList())
             engine.apply(tokens)    // the last word: settle with the final theme
             fun expected() = names.filter { n -> File(ctx.filesDir, "sounds").listFiles().orEmpty().any { it.nameWithoutExtension == n && it.extension != "tmp" } || n in tokens.events }.toSet()
-            assertTrue("round $round: loaded ${engine.loadedEvents}, expected ${expected()}", waitUntil { engine.loadedEvents == expected() })
+            assertTrue("round $round: loaded ${engine.themeEvents}, expected ${expected()}", waitUntil { engine.themeEvents == expected() })
         }
     }
 }
