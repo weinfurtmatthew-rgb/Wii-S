@@ -47,4 +47,29 @@ class ArtLookupTest {
         try { ByteArrayInputStream(ByteArray(1)).readCapped(declaredLength = MAX_DOWNLOAD_BYTES + 1L); fail() } catch (_: IOException) {}
         assertEquals(10, ByteArrayInputStream(ByteArray(10)).readCapped().size)
     }
+
+    private fun answered(accept: (ByteArray) -> Boolean = { true }, vararg p: ArtProvider): List<String> {
+        val seen = ArrayList<String>()
+        runBlocking { lookupArt(p.toList(), game, null, accept, onAnswered = { seen += it.id }) }
+        return seen
+    }
+
+    @Test fun `onAnswered names a source that returned a picture or none, in the order asked`() {
+        assertEquals(listOf("a", "b"), answered({ true }, provider("a") { null }, provider("b") { byteArrayOf(1) }))
+        assertEquals(listOf("a", "b"), answered({ true }, provider("a") { null }, provider("b") { ByteArray(0) }))
+    }
+
+    @Test fun `onAnswered never names a source that failed`() {
+        assertEquals(listOf("b"), answered({ true }, provider("a") { throw IOException("x") }, provider("b") { null }))
+    }
+
+    @Test fun `onAnswered never names a source after a hit, because it was not asked`() {
+        var asked = false
+        assertEquals(listOf("a"), answered({ true }, provider("a") { byteArrayOf(1) }, provider("b") { asked = true; null }))
+        assertEquals(false, asked)
+    }
+
+    @Test fun `onAnswered does not name a source whose picture was refused`() {
+        assertEquals(listOf("b"), answered({ it.size > 1 }, provider("a") { byteArrayOf(1) }, provider("b") { byteArrayOf(1, 2) }))
+    }
 }
