@@ -642,10 +642,25 @@ The Android renderer and everything around it. Code is in `app/.../launch` (plus
 - **Renderer.** `LaunchRenderer` (OpenGL ES 3.0, GLSurfaceView) draws the plan from `LaunchFrame` (at most 8 draw calls) using the shared shaders, meshes and `launch.json`. One view per window (`LaunchStage`), parked at 1 dp and non-focusable until a run starts; touches are swallowed while it plays. 4x MSAA when the EGL config allows, else none. Any GL failure reports Unavailable and later launches use the plain path.
 - **State machine.** `LaunchSequence` holds an immutable `LaunchRun` in a StateFlow. Cancel and the click are one atomic step, so exactly one wins. `LaunchDirector` drives it on an injected clock (tests use virtual time).
 - **Click moment.** `EmulatorLauncher.prepare` checks everything; `start(ready, displayId, animated)` runs at the click. Animated starts use `makeCustomAnimation(0, 0)`. A failure before the click reverses at 1.5x; after it the result wait holds the glow for at most 1.5 s, then the black hold (4 s from A) ends it.
-- **Tile picture.** A graphics layer is recorded only for the focused tile (`launchFace`), taken 100 ms after focus and again when art arrives; 512 px at most. The pre-roll waits up to 120 ms for it, then uses a console-coloured stand-in. The real tile is hidden with `WiisTile(hidden = true)` (alpha 0 on the outer box, still composed and focused). The card is the face only (no ring).
+- **Tile picture.** A graphics layer is recorded only for the focused tile (`launchFace`), taken 100 ms after focus and again when art arrives; 512 px at most. The pre-roll waits up to the pre-roll limit (350 ms, approved) for it, then uses a console-coloured stand-in; the first frame then has 100 ms more before the run is dropped. The real tile is hidden with `WiisTile(hidden = true)` (alpha 0 on the outer box, still composed and focused). The card is the face only (no ring).
 - **Input.** The Home root locks keys during a run, swallows the key-up of keys pressed during it, and B, Back or Escape (key down, not repeated) cancels. Games only (apps launch plainly). The bottom Play button runs the same sequence.
 - **Setting.** Settings › Clock, hints & motion › Launch animation (On, Short, Off; default On; prefs key `launch_anim`). Android's "remove animations" forces Off. The report shows the setting and the renderer line.
 - **Sounds.** Whoosh, seat and hum fire 30 ms early, obey Menu sounds, and can be replaced by a file. The launch chime and error sound are skipped when animated (the sequence has its own).
 - **Fallbacks (3.8).** Off, no renderer, no stage on a screen (single-screen run), lost view (300 ms limit then release), screen off or Home stopped (ends the run), failure before first frame (plain message).
 - **Not tested without a device.** Real GL on the Thor, the SurfaceView z-order over a Presentation window (a TextureView is the fallback if it is wrong), the hinge feel, the emulator's own window animation, and the JankStats and GPU timings in checks 42 to 46.
-- **Workbench.** Unchanged in round 2 (round 1 already mirrors the setting, the Clock row value and the sounds).
+- **Workbench.** The Launch animation choice popup mirrors the app's cards (see "Choice popup cards" below); the rest is unchanged in round 2 (round 1 already mirrors the setting, the Clock row value and the sounds).
+
+### Choice popup cards (2026-12-20)
+- The option cards (Launch animation, Appearance, Motion, Bottom screen and every other card popup) show up to 4 lines of caption. Approved by the user.
+- Icon or picture in a fixed 50 dp band at the top, title right under it, caption below at its own length: icons and titles line up on every card. Proposed.
+- Every card is as tall as the tallest card's content (no fixed height), so cards stay even and grow with the font size; text is never clipped at 1.3x or 2x. Proposed (chosen by the user).
+- An unfocused card dims its fill only; icon, title and caption stay at full strength (caption at least 4.5:1, asserted in a test). The check mark is a fixed 22 dp circle at any font size. Proposed (chosen by the user).
+- The workbench draws the same: flow layout with the row stretching every card to the tallest, caption clamped to 4 lines, fill-only dim.
+
+### Fix round 2 (launch)
+- A renderer lost mid-run falls back to the plain launch only in the pre-roll or in play before the click. After B, after a refusal turning back, or while fading after a preflight timeout the overlay just ends (B stays cancelled, a refusal is not launched again).
+- A new launch is refused until the previous start has been reported; the screen and keys are not held for it.
+- A failure message waiting for the card to be home is shown once if the run ends first.
+- Picture wait is the pre-roll limit (350 ms). New Proposed rows: tile picture delay (100 ms), lost view limit (300 ms), first frame grace (100 ms).
+- The per-frame palette is parsed once per run (allocation-free colour code, covered by the allocation test). "Starting {title}" is announced once, politely, to the screen reader (section 3.7). A run that has reached black checks for its end every 50 ms, not every frame.
+- Dead code removed (`locksInput`, the draw call's palette flag, `hasFace` moved to the test); `LaunchDirector.cancel` takes a plain `(UiEvent) -> Unit`; `LAUNCH_SOUND_EVENTS` sits beside `SOUND_EVENTS`.

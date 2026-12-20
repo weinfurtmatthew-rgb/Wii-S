@@ -563,6 +563,9 @@ data class SynthSpec(
 
 val SOUND_EVENTS = listOf("move", "select", "back", "tab", "launch", "error", "bump", "whoosh", "seat", "hum")
 
+/** The launch sequence's sounds: the ones a theme file from before them has no entry for (they come from the defaults). */
+val LAUNCH_SOUND_EVENTS = setOf("whoosh", "seat", "hum")
+
 val DEFAULT_SOUNDS: Map<String, SynthSpec> = linkedMapOf(
     "move" to SynthSpec("sine", listOf(880f, 988f), 18, 2, 45, 0f, 7000f, 0f, 0.32f),
     "select" to SynthSpec("triangle", listOf(659f, 988f), 45, 2, 90, 0f, 8000f, 0f, 0.5f),

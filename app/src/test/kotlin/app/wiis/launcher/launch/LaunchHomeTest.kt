@@ -158,7 +158,8 @@ class LaunchHomeTest {
         assertNull("the tile is hidden only after the first frame", v.state.value.launchHidden)
         v.launchGame(game("gba", 2))
         assertEquals("a second A starts nothing", run.id, graph.shared.launch.current!!.id)
-        advance(200); settleIo(); advance(50)
+        // The picture is waited for up to the pre-roll limit (350 ms), then the first frame draws.
+        advance(400); settleIo(); advance(50)
         assertEquals(g.stableKey, v.state.value.launchHidden)
     }
 

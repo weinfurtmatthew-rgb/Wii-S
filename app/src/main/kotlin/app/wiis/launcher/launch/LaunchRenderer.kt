@@ -56,7 +56,10 @@ class LaunchRenderer(
     private var okReported = false
 
     private val plan = FramePlan()
-    private val pal = FloatArray(LaunchPalette.FLOATS)
+    /** The palettes of the run being drawn, parsed once when it changes (not every frame). [pal] is the one in use. */
+    private val cartPal = FloatArray(LaunchPalette.FLOATS)
+    private val slotPal = FloatArray(LaunchPalette.FLOATS)
+    private var pal = cartPal
     private val glow = FloatArray(3)
     private val ambient = FloatArray(3)
     private var ambientFor: LaunchRun? = null
@@ -291,6 +294,9 @@ class LaunchRenderer(
             LaunchPalette.rgb(k.ambientTint, ambient, 0)
             val mx = maxOf(ambient[0], ambient[1], ambient[2]).let { if (it <= 0f) 1f else it }
             ambient[0] /= mx; ambient[1] /= mx; ambient[2] /= mx
+            LaunchPalette.cart(k, run.systemColor, cartPal)
+            LaunchPalette.slot(k, run.systemColor, slotPal)
+            LaunchPalette.glow(k, run.systemColor, glow)
             ambientFor = run
         }
         var depth = false
@@ -310,13 +316,12 @@ class LaunchRenderer(
                     GLES30.glUniform3f(f.loc("uShP"), c.v[4], c.v[5], c.v[6])
                     fxDraw()
                 }
-                DrawKind.Slot -> { LaunchPalette.slot(k, run.systemColor, pal); litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false) }
-                DrawKind.Cart -> { LaunchPalette.cart(k, run.systemColor, pal); litDraw(run, c, familyMeshes.getValue(c.mesh), true) }
+                DrawKind.Slot -> { pal = slotPal; litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false) }
+                DrawKind.Cart -> { pal = cartPal; litDraw(run, c, familyMeshes.getValue(c.mesh), true) }
                 DrawKind.Card -> cardDraw(run, c)
                 DrawKind.Glow -> {
                     fxPass(2)
                     val f = fx!!
-                    LaunchPalette.glow(k, run.systemColor, glow)
                     GLES30.glUniform3f(f.loc("uGlowCol"), glow[0], glow[1], glow[2])
                     GLES30.glUniform4f(f.loc("uGlow"), c.v[0], c.v[1], c.v[2], c.v[3])
                     GLES30.glUniform2f(f.loc("uGlowP"), k.glowSoft, c.v[4])

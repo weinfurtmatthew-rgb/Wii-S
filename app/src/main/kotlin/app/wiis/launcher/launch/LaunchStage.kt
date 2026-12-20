@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -46,6 +47,10 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
     LaunchedEffect(active) {
         if (active) filling = true else { delay(PARK_DELAY_MS); filling = false }
     }
+    // TalkBack: one polite "Starting {title}" when a run begins (top window only, so it is said once). The 3D view itself stays hidden from accessibility.
+    val host = LocalView.current
+    val runId = run?.id
+    LaunchedEffect(runId) { run?.let { if (side == LaunchSide.Top) announceStarting(host.context, it.title) } }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val view = remember(side) {
@@ -84,3 +89,14 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
 }
 
 private const val PARK_DELAY_MS = 120L
+
+/** One polite announcement for screen readers ("Starting {title}"); nothing is sent when no screen reader is on. */
+internal fun announceStarting(context: android.content.Context, title: String) {
+    val manager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) ?: return
+    if (!manager.isEnabled) return
+    val event = android.view.accessibility.AccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT)
+    event.packageName = context.packageName
+    event.className = "app.wiis.launcher.launch.LaunchStage"
+    event.text.add("Starting $title")
+    manager.sendAccessibilityEvent(event)
+}

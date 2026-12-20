@@ -76,7 +76,7 @@ class BreakerLaunchR2bDirectorTest {
         val r = rig()
         r.begin()
         advanceTimeBy(600); runCurrent()
-        assert(r.dir.cancel(r.ops)) { "B should have turned the run back" }
+        assert(r.dir.cancel(r.ops::cue)) { "B should have turned the run back" }
         advanceTimeBy(40); runCurrent()
         assertEquals(LaunchPhase.Reversing, r.seq.current?.phase)
         r.dir.rendererLost()

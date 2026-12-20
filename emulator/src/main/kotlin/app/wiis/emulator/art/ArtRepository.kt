@@ -406,13 +406,15 @@ class ArtRepository(
     }
 
     private fun summarize(games: List<Game>): ArtStatus {
-        val found = games.filter { index.found.containsKey(it.stableKey) && fileFor(it).exists() }
+        // One look at the index: it is replaced while art is found, and two looks could disagree (a key there, then gone).
+        val seen = index.found
+        val found = games.filter { seen.containsKey(it.stableKey) && fileFor(it).exists() }
         return ArtStatus(
             running = false,
             checked = games.size,
             total = games.size,
             found = found.size,
-            byProvider = found.groupingBy { index.found.getValue(it.stableKey) }.eachCount(),
+            byProvider = found.groupingBy { seen[it.stableKey] ?: "" }.eachCount(),
             missingBySystem = games.filterNot { it in found }.groupingBy { it.systemId }.eachCount(),
         )
     }

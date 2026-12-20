@@ -46,6 +46,8 @@ class BreakerLaunchR2UnitTest {
         assertEquals("the bottom window is not in this world", 0, plan.count)
     }
 
+    private fun LaunchPictures.hasFace(key: String): Boolean = start(key) != null
+
     private fun face(left: Float = 10f) = LaunchPictures.Face(
         bounds = { floatArrayOf(left, 10f, left + 100f, 110f) }, layoutWidth = { 100 }, container = { intArrayOf(833, 468) },
         radiusDp = 18f, density = 1f, dark = false,

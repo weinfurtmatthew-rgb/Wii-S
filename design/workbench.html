@@ -167,6 +167,8 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .m-track { display: flex; transition: transform .26s cubic-bezier(.2,.7,.2,1); will-change: transform; }
 .m-grid { display: flex; flex-wrap: wrap; }
 .focusable { position: relative; flex: none; }
+.ch-card { display: flex; }
+.ch-card > .focusable { flex: 1 1 auto; }
 .tile-surface { position: absolute; inset: 0; overflow: hidden; }
 .tile-ring { position: absolute; pointer-events: none; opacity: 0; }
 .tile-glow { position: absolute; inset: 0; filter: blur(22px); opacity: 0; pointer-events: none; transform: scale(1.04, 1.06); }
@@ -5068,10 +5070,12 @@ function stPopupTopHtml(c) {
       const sel = String(o.id) === String(p.selected), foc = String(o.id) === String(p.focus);
       // The middle of a card: a picture of what the option does (Appearance, Motion), else its icon, large and centred.
       const mid = o.preview ? choicePreviewHtml(o.preview, c) : tileIcon(o.icon || "settings", 40, c.text);
-      const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;z-index:3;text-align:center;opacity:${foc ? 1 : 0.75};transition:opacity .15s"><div style="flex:none;height:50px;display:flex;align-items:center;justify-content:center">${mid}</div><div style="${txt(15, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div>${o.sub ? `<div style="${txt(12, 500, c.muted, "line-height:1.35")}">${esc(o.sub)}</div>` : ""}${sel ? `<span style="position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:11px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center">${tileIcon("check", 14, c.pillText, 2.6)}</span>` : ""}</div>${edgeOverlay(20)}`;
-      return focusableHtml({ w: cw, h: 172, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
+      // Flow layout, so the card is as tall as its content and the row stretches every card to the tallest one (the app does the same). The check mark is a fixed 22px circle.
+      const inner = `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;width:100%;box-sizing:border-box;text-align:center"><div style="flex:none;height:50px;width:100%;display:flex;align-items:center;justify-content:center">${mid}</div><div style="${txt(15, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div>${o.sub ? `<div style="${txt(12, 500, c.muted, "line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden")}">${esc(o.sub)}</div>` : ""}</div>${sel ? `<span style="position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:11px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center;z-index:4">${tileIcon("check", 14, c.pillText, 2.6)}</span>` : ""}${edgeOverlay(20)}`;
+      // Only the card's fill dims when it is not focused; its icon, title and caption stay at full strength.
+      return `<div class="ch-card" style="width:${cw}px">${focusableHtml({ w: 0, h: 0, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() + `opacity:${foc ? 1 : 0.75};` })}</div>`;
     }).join("");
-    return box(p.options.length * cw + (p.options.length - 1) * gap + 44 + 16, `${head(p.title, "The current one is marked.")}<div style="display:flex;gap:${gap}px;padding:8px">${cards}</div>`);
+    return box(p.options.length * cw + (p.options.length - 1) * gap + 44 + 16, `${head(p.title, "The current one is marked.")}<div style="display:flex;align-items:stretch;gap:${gap}px;padding:8px">${cards}</div>`);
   }
   if (p.kind === "choice") {
     const rows = p.options.map((o) => stFocusHtml({ key: `pop:${o.id}`, w: 336, h: 44, rad: 14, idx: idx(), ring: false, fill: "#00000000", fillFocused: c.hl, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;z-index:3"><span style="${txt(15, String(o.id) === String(p.selected) ? 700 : 600, c.text)}">${esc(o.title)}</span><span style="margin-left:auto">${String(o.id) === String(p.selected) ? tileIcon("check", 20, c.text, 2.2) : ""}</span></div>` })).join("");

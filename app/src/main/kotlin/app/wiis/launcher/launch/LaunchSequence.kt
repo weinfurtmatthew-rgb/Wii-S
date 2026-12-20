@@ -83,9 +83,6 @@ class LaunchRun(
 
     /** The tile is hidden (the 3D card stands in for it) from the first frame until the sequence is over or turned back to it. */
     val hidesTile: Boolean get() = phase == LaunchPhase.Playing || phase == LaunchPhase.Reversing
-
-    /** Buttons and touches are swallowed from A until the overlay is gone. */
-    val locksInput: Boolean get() = true
 }
 
 /**

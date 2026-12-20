@@ -59,9 +59,11 @@ import app.wiis.system.controls.Access
 import app.wiis.system.controls.PreviewSystemControls
 import app.wiis.system.controls.SystemControls
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -108,6 +110,8 @@ class SettingsScreenshots {
     @get:Rule val compose = createComposeRule()
 
     private var closed = 0
+
+    @After fun resetFontScale() { RuntimeEnvironment.setFontScale(1f) }
 
     private fun open(route: SettingsRoute, controls: SystemControls = PreviewSystemControls(), dark: Boolean = false) {
         graph.shared.openSettings(route)
@@ -224,15 +228,6 @@ class SettingsScreenshots {
     @Test fun launchAnimationDark() { open(SettingsRoute("wiis", "clock"), dark = true); shot("settings-35-clock-launch-dark") }
     @Test fun choiceLaunch() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on"))); shot("settings-36-choice-launch") }
     @Test fun choiceLaunchDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "short")), dark = true); shot("settings-36-choice-launch-dark") }
-    /**
-     * Every card's icon and title sit at the same height, whatever the length of the text under them.
-     * The two cards that are not focused must match exactly; the focused one grows a little (its
-     * ring), so it may only be a few pixels off.
-     */
-    @Test fun choiceCardTitlesAlignAtTheTop() = titlesAlign(0)
-    @Test fun choiceCardTitlesAlignAtTheTopShortFocused() = titlesAlign(1)
-    @Test fun choiceCardTitlesAlignAtTheTopOffFocused() = titlesAlign(2)
-
     /** No 2-line minimum on the grey text: a one-line text takes one line, a long one takes its own (fix: "no minimum line count, up to 4"). */
     @Test fun choiceCardTextHangsAtItsOwnLength() {
         open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")))
@@ -245,23 +240,84 @@ class SettingsScreenshots {
         check(longest >= 3.3f * one && longest <= 4.8f * one) { "the long text is cut off or padded: one line $one, four lines $longest" }
     }
 
-    private fun titlesAlign(focused: Int) {
-        val names = listOf("On", "Short", "Off")
-        names[focused].let { current ->
-            open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")))
-            press(Key.DirectionRight, focused)
-            compose.settle()
-            val tops = names.map { t ->
-                compose.onAllNodes(hasText(t), useUnmergedTree = true).fetchSemanticsNodes()
-                    .last { it.boundsInRoot.top > 300f && it.boundsInRoot.top < 700f }.boundsInRoot.top
-            }
-            val still = tops.filterIndexed { i, _ -> i != focused }
-            check(still.max() - still.min() == 0f) { "card titles are at different heights ($current focused): $tops" }
-            check(kotlin.math.abs(tops[focused] - still.first()) < 12f) { "the focused card's title is too far off ($current focused): $tops" }
-        }
-    }
     @Test fun choiceMotionDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "calm")), dark = true); shot("settings-33-choice-motion-dark") }
     @Test fun choiceIcons() { open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons") }
+    @Test fun choiceLaunchFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on"))); shot("settings-36-choice-launch-font1.3") }
+    @Test fun choiceLaunchFont2() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on"))); shot("settings-36-choice-launch-font2.0") }
+    @Test fun choiceLaunchFont2Dark() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), dark = true); shot("settings-36-choice-launch-font2.0-dark") }
+    @Test fun choiceAppearanceFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "theme", popup = SettingsPopup.Choice("theme.appearance", "theme"))); shot("settings-30-choice-cards-font1.3") }
+    @Test fun choiceAppearanceFont2() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "theme", popup = SettingsPopup.Choice("theme.appearance", "theme"))); shot("settings-30-choice-cards-font2.0") }
+    @Test fun choiceMotionFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "normal"))); shot("settings-33-choice-motion-font1.3") }
+    @Test fun choiceMotionFont2() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "normal"))); shot("settings-33-choice-motion-font2.0") }
+    @Test fun choiceIconsFont2() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons-font2.0") }
+
+    /**
+     * Every card's icon and title sit at the same height, whatever the length of the text under them.
+     * The two cards that are not focused must match exactly; the focused one grows a little (its
+     * ring), so it may only be a few pixels off.
+     */
+    @Test fun choiceCardTitlesAlignAtTheTop() = titlesAlign(0)
+    @Test fun choiceCardTitlesAlignAtTheTopShortFocused() = titlesAlign(1)
+    @Test fun choiceCardTitlesAlignAtTheTopOffFocused() = titlesAlign(2)
+
+    private fun titlesAlign(focused: Int) {
+        val names = listOf("On", "Short", "Off")
+        open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")))
+        press(Key.DirectionRight, focused)
+        compose.settle()
+        val tops = names.map { t ->
+            compose.onAllNodes(hasText(t), useUnmergedTree = true).fetchSemanticsNodes()
+                .last { it.boundsInRoot.top > 300f && it.boundsInRoot.top < 700f }.boundsInRoot.top
+        }
+        val still = tops.filterIndexed { i, _ -> i != focused }
+        check(still.max() - still.min() == 0f) { "card titles are at different heights (${names[focused]} focused): $tops" }
+        check(kotlin.math.abs(tops[focused] - still.first()) < 12f) { "the focused card's title is too far off (${names[focused]} focused): $tops" }
+    }
+
+    /** Every card in a popup is as tall as the tallest one, at the normal font size and at 2x. */
+    @Test fun choiceCardsAreAllTheSameHeight() = cardsEven(1f)
+    @Test fun choiceCardsAreAllTheSameHeightAtDoubleFont() = cardsEven(2f)
+
+    private fun cardsEven(fontScale: Float) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")))
+        press(Key.DirectionRight, 2) // the last card is focused: it grows, the others do not
+        compose.settle()
+        val cards = compose.onAllNodes(androidx.compose.ui.test.isFocusable(), useUnmergedTree = true).fetchSemanticsNodes()
+            .filter { it.boundsInRoot.width in 250f..560f && it.boundsInRoot.height > 150f }.sortedBy { it.boundsInRoot.left }
+        check(cards.size == 3) { "expected three cards, found ${cards.size}" }
+        val heights = cards.take(2).map { it.boundsInRoot.height }
+        check(heights.max() - heights.min() < 1f) { "cards differ in height at font scale $fontScale: $heights" }
+        check(cards[2].boundsInRoot.height >= heights[0] - 1f) { "the focused card is shorter at font scale $fontScale" }
+    }
+
+    /** The grey caption of a card that is not focused reads at 4.5:1 or better against the card (the card is dimmed, not the text), light and dark. */
+    @Test fun choiceCaptionContrastLight() = captionContrast(false)
+    @Test fun choiceCaptionContrastDark() = captionContrast(true)
+
+    private fun captionContrast(dark: Boolean) {
+        val name = "caption-contrast-${if (dark) "dark" else "light"}"
+        open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), dark = dark)
+        shot(name)
+        val bmp = android.graphics.BitmapFactory.decodeFile(File(outDir, "$name.png").path)
+        // "Straight to the slot, then the glow. About 1 second": the middle card, not focused.
+        val b = compose.onAllNodes(hasText("Straight to the slot, then the glow. About 1 second"), useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
+        fun lum(c: Int): Double {
+            fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+            return 0.2126 * ch((c shr 16) and 255) + 0.7152 * ch((c shr 8) and 255) + 0.0722 * ch(c and 255)
+        }
+        var lo = 2.0; var hi = -1.0; var bg = 0.0
+        for (y in b.top.toInt() until b.bottom.toInt()) for (x in b.left.toInt() until b.right.toInt()) {
+            val l = lum(bmp.getPixel(x, y)); lo = minOf(lo, l); hi = maxOf(hi, l)
+        }
+        // The card behind the words is the most common value; the words are the far end.
+        val corner = lum(bmp.getPixel(b.left.toInt() + 1, b.top.toInt() + 1))
+        val ink = if (kotlin.math.abs(hi - corner) > kotlin.math.abs(lo - corner)) hi else lo
+        bg = corner
+        val ratio = (maxOf(ink, bg) + 0.05) / (minOf(ink, bg) + 0.05)
+        println("CAPTION $name contrast=$ratio")
+        check(ratio >= 4.5) { "$name: the caption on an unfocused card is only $ratio:1 (needs 4.5:1)" }
+    }
     @Test fun choiceList() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("settings-31-choice-list") }
     @Test fun confirmPopup() { open(SettingsRoute("thor", "storage", popup = SettingsPopup.Confirm("storage.clearArt"))); shot("settings-32-confirm") }
 

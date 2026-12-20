@@ -17,6 +17,7 @@ import app.wiis.launcher.BackgroundErrors
 import app.wiis.designsystem.HapticTokens
 import app.wiis.designsystem.DEFAULT_HAPTICS
 import app.wiis.designsystem.DEFAULT_SOUNDS
+import app.wiis.designsystem.LAUNCH_SOUND_EVENTS
 import app.wiis.designsystem.SOUND_EVENTS
 import app.wiis.designsystem.SoundTokens
 import app.wiis.designsystem.Synth
@@ -236,7 +237,7 @@ class SoundEngine(
 
     private fun soundFile(event: String): File? =
         // A theme file from before the launch sounds has no whoosh, seat or hum: they come from the defaults.
-        customFile(event) ?: (tokens.events[event] ?: DEFAULT_SOUNDS[event]?.takeIf { event in setOf("whoosh", "seat", "hum") })?.let { spec ->
+        customFile(event) ?: (tokens.events[event] ?: DEFAULT_SOUNDS[event]?.takeIf { event in LAUNCH_SOUND_EVENTS })?.let { spec ->
             File(renderDir, "$event-${spec.hashCode().toUInt()}.wav").also {
                 if (!it.exists()) writeAtomically(it, render(spec), makeDirs = false)
             }

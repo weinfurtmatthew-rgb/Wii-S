@@ -837,16 +837,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     /** B during the sequence: turns it back if the click has not happened. True when it did. */
-    fun cancelLaunch(): Boolean = director.cancel(object : LaunchOps {
-        override suspend fun prepare() = error("unused")
-        override suspend fun start(ready: EmulatorLauncher.Ready) = error("unused")
-        override fun cue(event: UiEvent) { _events.tryEmit(event) }
-        override fun started(result: LaunchResult.Launched) = Unit
-        override fun refused(result: LaunchResult) = Unit
-        override fun fallback() = Unit
-        override fun finished() = Unit
-        override suspend fun pictures(): LaunchPictures.Picture? = null
-    })
+    fun cancelLaunch(): Boolean = director.cancel { _events.tryEmit(it) }
 
     /** Home stopped (the emulator took the screen, or the screen went off): a sequence that has not clicked is dropped, and none launches a game. */
     fun onHomeStopped() { director.end() }

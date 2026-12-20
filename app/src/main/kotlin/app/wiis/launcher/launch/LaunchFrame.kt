@@ -29,8 +29,6 @@ class DrawCall {
     /** [DrawKind.Cart]: the label crop (offset u, offset v, scale u, scale v) and whether the label has a picture. */
     val crop = FloatArray(4)
     var hasLabel = false
-    /** The cartridge uses the system colour palette, the slot its own. */
-    var palette = 0
 
     companion object { const val NO_CLIP = 1e9f }
 }
@@ -110,7 +108,7 @@ object LaunchFrame {
             c.mesh = p.family
             LaunchLayout.model(p.slotX, p.mouthY + s.slotRise, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, c.model)
             normalOf(c.model, c.normal)
-            c.alpha = s.slotA.toFloat(); c.led = s.led.toFloat(); c.palette = 1
+            c.alpha = s.slotA.toFloat(); c.led = s.led.toFloat()
         }
         // 4. The card: the tile's picture.
         if (s.cardA > 0.002) {
@@ -137,7 +135,6 @@ object LaunchFrame {
             val crop = out.cropTmp
             LaunchScene.labelCrop(artAspect, meshes.labelAspect(p.family), crop)
             for (i in 0 until 4) c.crop[i] = crop[i].toFloat()
-            c.palette = 0
         }
         // 6. The glow and the fade to black.
         if (s.glowA > 0.0 || s.fade > 0.0) {
@@ -172,9 +169,11 @@ object LaunchPalette {
     const val FLOATS = 30
 
     fun rgb(hex: String, out: FloatArray, at: Int) {
-        // Never throws: anything that is not six hex digits is mid grey.
-        val h = hex.removePrefix("#")
-        for (i in 0 until 3) out[at + i] = (if (h.length == 6) h.substring(i * 2, i * 2 + 2).toIntOrNull(16) else null)?.div(255f) ?: 0.5f
+        // Never throws and allocates nothing: anything that is not six hex digits (after an optional #) is mid grey.
+        val o = if (hex.isNotEmpty() && hex[0] == '#') 1 else 0
+        var ok = hex.length - o == 6
+        if (ok) for (i in 0 until 6) if (Character.digit(hex[o + i], 16) < 0) { ok = false; break }
+        for (i in 0 until 3) out[at + i] = if (ok) (Character.digit(hex[o + i * 2], 16) * 16 + Character.digit(hex[o + i * 2 + 1], 16)) / 255f else 0.5f
     }
 
     fun argb(color: Int, out: FloatArray, at: Int) {
@@ -183,20 +182,20 @@ object LaunchPalette {
 
     private fun set(out: FloatArray, i: Int, r: Float, g: Float, b: Float) { out[i * 3] = r; out[i * 3 + 1] = g; out[i * 3 + 2] = b }
 
-    /** The cartridge's palette in [out] (30 floats). */
+    /** The cartridge's palette in [out] (30 floats). Allocates nothing. */
     fun cart(k: LaunchTokens, systemColor: Int, out: FloatArray) {
-        val sys = FloatArray(3).also { argb(systemColor, it, 0) }
-        val shell = FloatArray(3) { sys[it] + (1f - sys[it]) * k.shellLighten }
-        set(out, 0, shell[0], shell[1], shell[2])
-        set(out, 1, sys[0] + (1f - sys[0]) * 0.1f, sys[1] + (1f - sys[1]) * 0.1f, sys[2] + (1f - sys[2]) * 0.1f)
+        val r = ((systemColor shr 16) and 0xFF) / 255f; val g = ((systemColor shr 8) and 0xFF) / 255f; val b = (systemColor and 0xFF) / 255f
+        val sr = r + (1f - r) * k.shellLighten; val sg = g + (1f - g) * k.shellLighten; val sb = b + (1f - b) * k.shellLighten
+        set(out, 0, sr, sg, sb)
+        set(out, 1, r + (1f - r) * 0.1f, g + (1f - g) * 0.1f, b + (1f - b) * 0.1f)
         rgb(k.contactColor, out, 6)
         set(out, 3, 0.74f, 0.86f, 0.95f)
         set(out, 4, 0.075f, 0.07f, 0.10f)
-        set(out, 5, sys[0], sys[1], sys[2])
+        set(out, 5, r, g, b)
         set(out, 6, 0.80f, 0.81f, 0.86f)
-        set(out, 7, sys[0], sys[1], sys[2])
-        set(out, 8, shell[0] * (1 - k.gripDarken), shell[1] * (1 - k.gripDarken), shell[2] * (1 - k.gripDarken))
-        set(out, 9, shell[0] * (1 - k.bezelDarken), shell[1] * (1 - k.bezelDarken), shell[2] * (1 - k.bezelDarken))
+        set(out, 7, r, g, b)
+        set(out, 8, sr * (1 - k.gripDarken), sg * (1 - k.gripDarken), sb * (1 - k.gripDarken))
+        set(out, 9, sr * (1 - k.bezelDarken), sg * (1 - k.bezelDarken), sb * (1 - k.bezelDarken))
     }
 
     /** The slot plate's palette: its own plate, lip and interior, with the console colour for the LED. */

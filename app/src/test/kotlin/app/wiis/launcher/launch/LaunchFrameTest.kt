@@ -181,4 +181,19 @@ class LaunchFrameTest {
         // The scene function and the plan fill reused arrays; boxing of a few doubles may happen but never a per-frame object graph.
         assertTrue("allocated ${after - before} bytes over 1000 frames", after - before < 64 * 1024)
     }
+
+    @Test fun `the palette step allocates nothing - a thousand frames of colours`() {
+        val k = TOKENS
+        val cart = FloatArray(LaunchPalette.FLOATS); val slot = FloatArray(LaunchPalette.FLOATS); val glow = FloatArray(3); val amb = FloatArray(3)
+        val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+        val counter = Class.forName("com.sun.management.ThreadMXBean").getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
+        val id = Thread.currentThread().id
+        fun allocated(): Long = counter.invoke(bean, id) as Long
+        fun step() { LaunchPalette.rgb(k.ambientTint, amb, 0); LaunchPalette.cart(k, 0xFFE60012.toInt(), cart); LaunchPalette.slot(k, 0xFFE60012.toInt(), slot); LaunchPalette.glow(k, 0xFFE60012.toInt(), glow) }
+        repeat(2000) { step() }
+        val before = allocated()
+        repeat(1000) { step() }
+        val after = allocated()
+        assertTrue("allocated ${after - before} bytes over 1000 palette steps", after - before < 16 * 1024)
+    }
 }

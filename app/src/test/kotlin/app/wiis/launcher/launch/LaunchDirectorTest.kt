@@ -148,7 +148,7 @@ class LaunchDirectorTest {
         e.ops.startResult = launched()
         e.go(); e.window(1, 0)
         advanceTimeBy(1_000); runCurrent()
-        assertTrue(e.dir.cancel(e.ops))
+        assertTrue(e.dir.cancel(e.ops::cue))
         advanceTimeBy(3_000); runCurrent()
         assertEquals(1, e.ops.count("cue:Back"))
         assertEquals(0, e.ops.count("start"))
@@ -165,7 +165,7 @@ class LaunchDirectorTest {
         e.ops.startResult = launched(); e.ops.startTakes = 400
         e.go(); e.window(1, 0)
         advanceTimeBy(1_380); runCurrent()
-        assertFalse(e.dir.cancel(e.ops))
+        assertFalse(e.dir.cancel(e.ops::cue))
         assertEquals(0, e.ops.count("cue:Back"))
         advanceTimeBy(500); runCurrent()
         assertEquals(1, e.ops.count("start"))
@@ -177,7 +177,7 @@ class LaunchDirectorTest {
         e.ops.startResult = launched()
         e.go(); e.window(1, 0)
         advanceTimeBy(1_320); runCurrent()
-        assertFalse(e.dir.cancel(e.ops))
+        assertFalse(e.dir.cancel(e.ops::cue))
     }
 
     @Test fun `every refusal turns back, plays bump once, shows the message at the tile, and starts nothing`() = runVirtual {
@@ -361,13 +361,15 @@ class LaunchDirectorTest {
         assertTrue(e.seq.current!!.picturesReady)
     }
 
-    @Test fun `a picture that is late for 120 ms is given up on, the stand-in is drawn`() = runVirtual {
+    @Test fun `a picture that is late for the pre-roll limit (350 ms) is given up on, the stand-in is drawn`() = runVirtual {
         val e = env(this)
         e.ops.prepared = EmulatorLauncher.Prepared.Go(readyFor())
         e.ops.startResult = launched()
         e.ops.picture = LaunchPictures.Picture("g1", null, null); e.ops.pictureDelay = 5_000
         e.go(picturesReady = false)
-        advanceTimeBy(200); runCurrent()
+        advanceTimeBy(300); runCurrent()
+        assertFalse("still waited for at 300 ms", e.seq.current!!.picturesReady)
+        advanceTimeBy(100); runCurrent()
         assertTrue("given up on", e.seq.current!!.picturesReady)
     }
 

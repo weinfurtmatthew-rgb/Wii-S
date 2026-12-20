@@ -56,6 +56,8 @@ class LaunchDirector(
     @Volatile private var liveOps: LaunchOps? = null
     /** The run that already went the plain way (the renderer died): its end is not announced a second time. */
     @Volatile private var fellBack = -1L
+    /** A start has been asked for and not yet reported: no new launch begins until it has (the screen and keys are not held for it). */
+    @Volatile private var startInFlight = false
 
     /**
      * The renderer reported itself unavailable mid-run: nothing draws the card any more, so the run ends at once. Before the click
@@ -64,7 +66,10 @@ class LaunchDirector(
     fun rendererLost() {
         val ops = liveOps ?: return
         val r = sequence.current ?: return
-        if (r.seated) { sequence.end(r.id); return }
+        // Only a run that has not clicked and is not turning back or fading goes the plain way. After B, a refusal or a
+        // timeout the overlay just goes: B stays cancelled and a refusal is not launched again (a waiting message is still shown).
+        val plain = !r.seated && (r.phase == LaunchPhase.Preroll || r.phase == LaunchPhase.Playing)
+        if (!plain) { sequence.end(r.id); return }
         fellBack = r.id
         if (sequence.end(r.id)) ops.fallback()
     }
@@ -77,18 +82,18 @@ class LaunchDirector(
      * did not draw in time.
      */
     fun begin(run: LaunchRun, ops: LaunchOps, singleWorld: (LaunchRun) -> SceneParams): Boolean {
-        if (!sequence.begin(run)) return false
+        if (startInFlight || !sequence.begin(run)) return false
         liveOps = ops
         scope.launch { drive(run, ops, singleWorld) }
         return true
     }
 
     /** B: turns the sequence back if the click has not happened. True when it did. */
-    fun cancel(ops: LaunchOps): Boolean {
+    fun cancel(cue: (UiEvent) -> Unit): Boolean {
         val r = sequence.current ?: return false
         val k = r.params.tokens
         if (!sequence.cancel(now(), k.reverseSpeed.toDouble())) return false
-        ops.cue(UiEvent.Back)
+        cue(UiEvent.Back)
         return true
     }
 
@@ -119,9 +124,11 @@ class LaunchDirector(
         }
         var start: Deferred<LaunchResult>? = null
         // The picture of the tile is waited for a moment; the first frame is not drawn before it is in or given up on.
+        // The wait is the pre-roll limit (DESIGN.md: pre-roll limit, approved); the first frame then gets a moment more before the run is dropped.
+        var picturesAt = run0.startedAtMs
         val pictures = scope.launch {
-            val pic = if (run0.picturesReady) null else kotlinx.coroutines.withTimeoutOrNull(PICTURE_WAIT_MS) { ops.pictures() }
-            if (!run0.picturesReady) sequence.setPictures(id, pic?.card, pic?.art)
+            val pic = if (run0.picturesReady) null else kotlinx.coroutines.withTimeoutOrNull(k.prerollMs.toLong()) { ops.pictures() }
+            if (!run0.picturesReady) { sequence.setPictures(id, pic?.card, pic?.art); picturesAt = now() }
         }
         var resultHandled = false
         var heldSince = Double.NaN
@@ -133,22 +140,30 @@ class LaunchDirector(
             if (resultHandled) return
             resultHandled = true
             scope.launch {
-                val res = try { s.await() } catch (e: kotlinx.coroutines.CancellationException) { return@launch } catch (e: Exception) { return@launch }
+                val res = try { s.await() } catch (e: kotlinx.coroutines.CancellationException) { startInFlight = false; return@launch } catch (e: Exception) { startInFlight = false; return@launch }
+                startInFlight = false
                 if (res is LaunchResult.Launched) ops.started(res) else ops.refused(res)
             }
+        }
+        // A failure still waiting for the card to be home is shown when the run ends first, once.
+        fun flushMessage() {
+            val m = pendingMessage ?: return
+            pendingMessage = null
+            ops.refused(m)
         }
         try {
             while (true) {
                 val r = sequence.current
                 if (r == null || r.id != id) {
                     if (r == null && fellBack != id) ops.finished()
+                    flushMessage()
                     handOff()
                     return
                 }
                 val tNow = now()
                 when (r.phase) {
                     LaunchPhase.Preroll -> {
-                        if (tNow - r.startedAtMs >= k.prerollMs) {
+                        if (tNow - r.startedAtMs >= k.prerollMs && r.picturesReady && tNow - picturesAt >= (if (picturesAt == r.startedAtMs) 0L else FIRST_FRAME_GRACE_MS)) {
                             if (r.topReady) {
                                 // The bottom screen did not draw in time: the world is the top screen alone.
                                 sequence.playSingleScreen(singleWorld(r), tNow)
@@ -194,11 +209,11 @@ class LaunchDirector(
                                 if (!r.seated && t >= r.marks.click && prepared(prep) != null) {
                                     val p = prepared(prep)!!
                                     if (p is EmulatorLauncher.Prepared.Go) {
-                                        if (sequence.commitSeat()) start = scope.async(io) {
+                                        if (sequence.commitSeat()) { startInFlight = true; start = scope.async(io) {
                                             try { ops.start(p.ready) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                                                 LaunchResult.Failed(p.ready.emulator, "Couldn't open it")
                                             }
-                                        }
+                                        } }
                                     } else if (p is EmulatorLauncher.Prepared.Refused) {
                                         when (sequence.fail(tNow, k.reverseSpeed.toDouble(), k.lateFailFadeMs.toDouble())) {
                                             LaunchSequence.Fail.Reversed -> { ops.cue(UiEvent.Bump); pendingMessage = p.result }
@@ -211,6 +226,7 @@ class LaunchDirector(
                                 val s = start
                                 if (s != null && s.isCompleted && !resultHandled) {
                                     resultHandled = true
+                                    startInFlight = false
                                     val res = s.await()
                                     if (res is LaunchResult.Launched) {
                                         sequence.started(tNow)
@@ -253,10 +269,13 @@ class LaunchDirector(
                         }
                     }
                     LaunchPhase.Releasing -> {
-                        if (sequence.finishRelease(tNow)) { ops.finished(); handOff(); return }
+                        if (sequence.finishRelease(tNow)) { ops.finished(); flushMessage(); handOff(); return }
                     }
                 }
-                delay(pollMs)
+                // At the black, waiting out the hold: nothing moves, so look at about 50 ms (and exactly at the deadline), not every frame.
+                val c = r.clock
+                val waiting = r.phase == LaunchPhase.Playing && c != null && !c.isHeld && c.timeAt(tNow) >= r.marks.total
+                delay(if (waiting) (r.startedAtMs + k.holdMs - tNow).toLong().coerceIn(pollMs, IDLE_POLL_MS) else pollMs)
             }
         } finally {
             if (prep.isActive) prep.cancel()
@@ -285,8 +304,10 @@ class LaunchDirector(
         /** A top view gone this long before the click skips to it. */
         const val LOST_LIMIT_MS = 300.0
         const val MIN_RELEASE_MS = 300.0
-        /** How long A waits for the tile's picture before the stand-in is drawn. */
-        const val PICTURE_WAIT_MS = 120L
+        /** How often a run that has reached black looks for its end. */
+        const val IDLE_POLL_MS = 50L
+        /** After a late picture is given up on at the pre-roll limit, the first frame has this long before the run is dropped. */
+        const val FIRST_FRAME_GRACE_MS = 100L
 
         /** The world with one screen, for the same run. */
         fun singleWorld(r: LaunchRun): SceneParams {

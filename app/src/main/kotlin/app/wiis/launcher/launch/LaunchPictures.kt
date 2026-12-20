@@ -61,8 +61,6 @@ class LaunchPictures {
     /** Counts [clear]s, so the focused tile takes its picture again after one. */
     val epoch: kotlinx.coroutines.flow.StateFlow<Int> get() = _epoch
 
-    fun hasFace(key: String): Boolean = faces[key]?.isNotEmpty() == true
-
     /** The tile for [key] in world dp, or null when it is not on screen. */
     fun start(key: String): Start? {
         val list = faces[key] ?: return null

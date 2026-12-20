@@ -101,7 +101,7 @@ class BreakerLaunchR2bHomeTest {
         on()
         val v = vm()
         v.launchGame(game())
-        advance(400)
+        advance(600) // the picture is waited for up to 350 ms; the card is then in flight
         assertTrue("B turns the sequence back", v.cancelLaunch())
         advance(40)
         assertEquals(LaunchPhase.Reversing, graph.shared.launch.current?.phase)

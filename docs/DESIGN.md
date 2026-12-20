@@ -307,7 +307,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Detail panes | No heading; sentences that only restate the title are cut; a line stays only when it says something the row's name and the controls do not. The drawing is 96 × 72 dp in the card's colour | Proposed |
 | Big value | Status panes lead with one value, 32 sp bold (26 on the bottom screen), a 14 sp muted caption beside it; Wi-Fi shows the network's name with 32 dp signal bars | Proposed |
 | Row values | Shown whole or not at all, never cut with "…"; "Not signed in" becomes "Signed out" | Proposed |
-| Choice cards | The picture or icon centred in the middle, title and a two-line grey caption under it, the current option's check at the top right; plain icons 40 dp (were 30 dp in the corner) | Proposed |
+| Choice cards | The picture or icon in a 50 dp band at the top, the title right under it and a grey caption of up to 4 lines below; the current option's check at the top right in a fixed 22 dp circle; plain icons 40 dp (were 30 dp in the corner) | Proposed |
 | Appearance previews | A 76 × 50 dp mini Home in the theme's light colours, in its dark colours, or both split in half (As the theme says, Follow Android) | Proposed |
 | Motion previews | 76 × 50 dp still frames: Off the end state only; Calm one panel at three fade strengths; Normal a pill growing into a panel from the top right corner | Proposed |
 | Motion subtitle | Normal: "Grows out of the status pill, pages slide" (was "Panels fold out and pages flip") | Proposed |
@@ -531,5 +531,11 @@ Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in r
 | Off | Instant, as before | **Approved** 2026-12-19 |
 | Note | Separate from Motion. Short skips the unboxing. | **Approved** 2026-12-19 |
 | Row value | "On", "Short", "Off", shown in the Clock row's value only when not On | **Approved** 2026-12-19 |
-| Choice card text lines | The option cards show up to 4 lines of the option text (was 2) so the approved On and Short texts are not cut off. Other choices still use 2 | **Approved** by the user 2026-12-20 |
-| Choice card alignment | On every option card the icon or picture sits in a fixed 50dp band at the top and the title right under it, so icons and titles are at the same height on all cards. Cards are 172dp tall (was 156) so 4 lines fit. The grey text hangs below at its own length (no 2-line minimum any more) | **Proposed** |
+| Choice card text lines | Every option-card popup (Launch animation, Appearance, Motion, Bottom screen and the rest) shows up to 4 lines of the option text (was 2) so no approved text is cut off | **Approved** by the user 2026-12-20 (4 lines, for every popup) |
+| Choice card alignment | On every option card the icon or picture sits in a fixed 50 dp band at the top and the title right under it, so icons and titles are at the same height on all cards. The grey text hangs below at its own length (no 2-line minimum) | **Proposed** (chosen by the user 2026-12-20, values Proposed) |
+| Choice card height | Every card in a popup is as tall as the tallest card's content (not a fixed 172 dp): cards stay even, grow with the font size, never clip text at 1.3x or 2x; a popup of short texts has shorter cards. With a larger font size the cards widen (176 dp times the font scale, as far as the screen allows) and the 4-line limit lifts, so no text is cut off | **Proposed** (chosen by the user 2026-12-20, values Proposed) |
+| Choice card dimming | A card that is not focused dims its fill only (fill 4.5% of the text colour, 12% when focused); the icon, title and caption stay at full strength so the caption passes 4.5:1 in light and dark (was the whole card at 75%) | **Proposed** (chosen by the user 2026-12-20, values Proposed) |
+| Choice card check mark | The current option's check is a fixed-size mark in a 22 dp circle: it does not grow with the system font size | **Proposed** (chosen by the user 2026-12-20, values Proposed) |
+| Launch timing: tile picture delay | The tile takes its picture for the launch 100 ms after it is shown (so the first draw is done) | **Proposed** (was a code constant) |
+| Launch timing: lost view limit | A top 3D view lost for more than 300 ms before the click skips to the click | **Proposed** (was a code constant) |
+| Launch timing: first frame grace | A picture given up on at the pre-roll limit (350 ms, approved) gives the first frame 100 ms more before the run is dropped to the plain launch | **Proposed** |

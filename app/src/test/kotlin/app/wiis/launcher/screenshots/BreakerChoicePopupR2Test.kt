@@ -114,9 +114,11 @@ class BreakerChoicePopupR2Test {
      */
     @Test fun `the check mark stays inside its circle at font scale 2`() {
         open(SettingsPopup.Choice("launch.anim", "on"), SettingsRoute("wiis", "clock"), 2f)
-        val tick = compose.onAllNodes(hasText("\u2713"), useUnmergedTree = true).fetchSemanticsNodes().last()
-        val l = layoutOf(tick)
-        assertTrue("the check mark's glyph overflows its 22 dp circle (the node is ${tick.boundsInRoot.width} x ${tick.boundsInRoot.height} px; its text needs more)", l == null || (!l.didOverflowHeight && !l.didOverflowWidth))
+        // The mark is a drawn check of a fixed size in dp (the user's choice): it is the node described "Current", and it fills no more than its 22 dp circle (44 px at xhdpi).
+        val circle = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Current"), useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
+        assertTrue("the check mark's circle is ${circle.width} x ${circle.height} px, not 44 x 44", circle.width in 43f..45f && circle.height in 43f..45f)
+        val tick = compose.onAllNodes(hasText("\u2713"), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("no glyph is left to outgrow the circle", tick.isEmpty())
     }
 
     /** Control: the focused card's grow (ring included) does not reach the next card at the default theme. */
