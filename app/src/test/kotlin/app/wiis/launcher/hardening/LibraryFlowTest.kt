@@ -14,6 +14,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.wiis.designsystem.ThemeSpec
 import app.wiis.emulator.Game
 import app.wiis.emulator.LibrarySnapshot
+import app.wiis.emulator.LibraryStore
+import app.wiis.emulator.ScanResult
+import app.wiis.launcher.settings.rows.keptGamesLine
 import app.wiis.emulator.RomScanner
 import app.wiis.emulator.SystemDetector
 import app.wiis.launcher.Session
@@ -215,6 +218,51 @@ class LibraryFlowTest {
         assertTrue(r.truncated)
         assertEquals("snes was never reached", listOf("root/nes/a", "root/nes/b"), r.games.map { it.documentId }.sorted())
         assertEquals(listOf("root/nes/a", "root/nes/b", "root/snes/a"), merged(oldSnapshot("root/nes/a", "root/nes/b", "root/snes/a"), r))
+    }
+
+    // ---- games kept from a folder that could not be read: counted, dropped on request, cleared by a clean scan, saved ----
+
+    @Test fun `kept games are counted, saved with the library and cleared by a clean scan`() {
+        val tree = setUp(unreadable = setOf("snes"))
+        val r = RomScanner(context.contentResolver, detector).scan(tree)
+        val kept = app.graph.libraryStore.keepFromIncompleteResult(oldSnapshot("nes/a", "snes/3", "snes/4"), r)
+        assertEquals(listOf("snes/3", "snes/4"), kept.keptIds.sorted())
+        assertEquals("2 games kept from folders that couldn't be read", keptGamesLine(kept.keptIds.size))
+        assertEquals("1 game kept from folders that couldn't be read", keptGamesLine(1))
+        // Saved and loaded again (a restart): the marker is still there.
+        val file = File(app.filesDir, "kept-test-library.json").also { it.delete() }
+        val store = LibraryStore(file)
+        store.save(LibrarySnapshot("t", 1L, kept.games, keptIds = kept.keptIds))
+        assertEquals(listOf("snes/3", "snes/4"), LibraryStore(file).load()!!.keptIds.sorted())
+        // The folder reads in full later: nothing is kept, so the marker is empty.
+        val clean = RomScanner(context.contentResolver, detector).scan(setUp())
+        val after = app.graph.libraryStore.keepFromIncompleteResult(LibrarySnapshot("t", 2L, kept.games, keptIds = kept.keptIds), clean)
+        assertTrue(after.keptIds.isEmpty())
+        assertEquals(listOf("nes/a", "nes/b", "snes/a"), after.games.map { it.documentId }.sorted())
+    }
+
+    @Test fun `Drop them removes the kept games from the library and clears the marker`() {
+        val tree = setUp(unreadable = setOf("snes"))
+        val old = listOf(game(1), game(3, "snes"))
+        app.graph.libraryStore.save(LibrarySnapshot(tree.toString(), 1L, old, keptIds = listOf("snes/3")))
+        app.graph.prefs.edit { putString(HomeViewModel.KEY_ROOT, tree.toString()) }
+        val vm = started(HomeViewModel(app.graph))
+        val watch = kotlinx.coroutines.CoroutineScope(Dispatchers.Main).launch { vm.state.collect {} }
+        assertTrue(pump { vm.state.value.games.size == 2 })
+        app.graph.shared.requestDropKept()
+        assertTrue(pump { vm.state.value.games.size == 1 })
+        val saved = app.graph.libraryStore.load()!!
+        assertEquals(listOf("nes/1"), saved.games.map { it.documentId })
+        assertTrue(saved.keptIds.isEmpty())
+        watch.cancel()
+    }
+
+    @Test fun `kept games are not slow to work out for a big library`() {
+        val games = List(50_000) { Game("u$it", "flow.docs", "gba/Folder${it % 2000}/G$it.gba", "G$it", "G$it.gba", "gba", 1) }
+        val next = ScanResult(listOf(game(1)), emptyMap(), emptyList(), incompleteFolderIds = List(3_000) { "other/F$it" })
+        val t = System.nanoTime()
+        app.graph.libraryStore.keepFromIncompleteResult(LibrarySnapshot("t", 1L, games), next)
+        assertTrue("took ${(System.nanoTime() - t) / 1_000_000} ms", (System.nanoTime() - t) / 1_000_000 < 500)
     }
 
     /** Real titles holding a track word inside a longer word or name stay listed in a cut-off folder; only standalone track names are hidden. */

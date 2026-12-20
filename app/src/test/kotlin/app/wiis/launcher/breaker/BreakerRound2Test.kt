@@ -286,19 +286,26 @@ class BreakerRound2Test {
 
     /** You cleared your own sound for an event; the theme's sound can't be made (full disk): the file you removed keeps playing from the old pool. */
     @Test fun `a custom sound that was cleared stops playing even when the theme's own sound can't be made`() {
-        File(context.filesDir, "sounds").deleteRecursively()
-        File(context.cacheDir, "synth").deleteRecursively()
-        File(context.filesDir, "sounds").mkdirs()
-        val wav = app.wiis.designsystem.Synth.wav(app.wiis.designsystem.Synth.render(app.wiis.designsystem.SoundTokens().events.getValue("select")))
-        File(context.filesDir, "sounds/select.wav").writeBytes(wav)
-        val spec = app.wiis.designsystem.SoundTokens().events.getValue("select")
-        val engine = app.wiis.launcher.sound.SoundEngine(context, scope) { throw java.io.IOException("disk full") }
-        engine.apply(app.wiis.designsystem.SoundTokens(events = mapOf("select" to spec)))
-        assertTrue(waitFor { engine.loadedEvents == setOf("select") })
-        // A render cached by an earlier test's engine (same spec, same cache folder) would be a theme sound to fall back to: start from none.
-        File(context.cacheDir, "synth").listFiles()?.forEach { it.delete() }
-        engine.clearCustom("select")
-        Thread.sleep(800)
-        assertEquals("your sound was cleared and there is no other; the pool still holds ${engine.loadedEvents}", emptySet<String>(), engine.loadedEvents)
+        // Folders of its own: another test's engine writes renders of the same spec into the shared cache, and a cached theme sound
+        // would be a legitimate sound to fall back to.
+        val root = java.nio.file.Files.createTempDirectory("breaker2-sounds").toFile()
+        val ctx = object : android.content.ContextWrapper(context) {
+            override fun getFilesDir(): File = File(root, "files").apply { mkdirs() }
+            override fun getCacheDir(): File = File(root, "cache").apply { mkdirs() }
+            override fun getApplicationContext(): Context = this
+        }
+        try {
+            File(ctx.filesDir, "sounds").mkdirs()
+            val spec = app.wiis.designsystem.SoundTokens().events.getValue("select")
+            File(ctx.filesDir, "sounds/select.wav").writeBytes(app.wiis.designsystem.Synth.wav(app.wiis.designsystem.Synth.render(spec)))
+            val engine = app.wiis.launcher.sound.SoundEngine(ctx, scope) { throw java.io.IOException("disk full") }
+            engine.apply(app.wiis.designsystem.SoundTokens(events = mapOf("select" to spec)))
+            assertTrue(waitFor { engine.loadedEvents == setOf("select") })
+            engine.clearCustom("select")
+            Thread.sleep(800)
+            assertEquals("your sound was cleared and there is no other; the pool still holds ${engine.loadedEvents}", emptySet<String>(), engine.loadedEvents)
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }

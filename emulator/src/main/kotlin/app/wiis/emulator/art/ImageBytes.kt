@@ -69,7 +69,8 @@ private fun jpegEnd(b: ByteArray): Int {
         pos++
         when {
             marker == 0xD9 -> return pos
-            marker == 0x01 || marker in 0xD0..0xD8 || marker == 0 -> continue
+            marker == 0xD8 -> return -1 // a second start of image: not one picture
+            marker == 0x01 || marker in 0xD0..0xD7 || marker == 0 -> continue
         }
         if (pos + 2 > b.size) return -1
         val len = ((b[pos].toInt() and 0xFF) shl 8) or (b[pos + 1].toInt() and 0xFF)

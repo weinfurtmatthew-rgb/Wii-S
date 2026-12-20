@@ -322,6 +322,14 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Large font | The landing card title may take two lines; the header and hint bar grow instead of clipping | Proposed |
 | Landing header | The title "Settings" keeps the tail of its "g" (the line's full height is kept) | Proposed |
 
+### Kept games (2026-12-20)
+
+| Item | Proposal | Status |
+|---|---|---|
+| Games folder, kept line | Under the folder facts, when a rescan kept games from a folder it couldn't finish reading: a muted 13 sp note, "N games kept from folders that couldn't be read" ("1 game kept…" for one) | Proposed |
+| Drop them | A plain (not primary) button under "Look for new games", shown only while games are kept | Proposed |
+| Drop confirm | Title "Drop the kept games?", body "They leave your library, with their pins and collections. A game comes back if a later scan finds it. Your files stay where they are.", confirm "Drop them" | Proposed |
+
 ### Design audit fixes (2026-12-15)
 
 From the whole-app audit; you said to go ahead with all of it. Every value below is a proposal until you approve it.

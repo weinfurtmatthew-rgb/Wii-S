@@ -171,6 +171,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch { graph.shared.openApps.collect { selectSection(Section.Apps) } }
         viewModelScope.launch { graph.pins.collect { pins -> local.update { it.copy(pinned = Pins.resolve(pins, games)) } } }
         viewModelScope.launch { graph.shared.openSystemPage.collect { page -> openSettings(page) } }
+        viewModelScope.launch { graph.shared.dropKept.collect { dropKeptGames() } }
         viewModelScope.launch { graph.shared.rescans.collect { if (rootUri() != null) rescan(silent = false) } }
         viewModelScope.launch { graph.collections.collect { file -> local.update { it.copy(collections = CollectionsModel.resolve(file, series, games)).withCollectionView() } } }
         local.update { it.copy(emulators = graph.emulatorPackageSet) }
@@ -608,7 +609,9 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             result.onSuccess { scanned ->
                 val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
                 // A folder that was unreadable or cut off keeps the games the library already had for it (a later clean scan drops the ones that are gone).
-                val r = scanned.copy(games = graph.libraryStore.keepFromIncomplete(old?.takeIf { it.rootUri == root.toString() }, scanned))
+                // (Worked out off the main thread: it looks at every saved game.)
+                val kept = withContext(Dispatchers.Default) { graph.libraryStore.keepFromIncompleteResult(old?.takeIf { it.rootUri == root.toString() }, scanned) }
+                val r = scanned.copy(games = kept.games)
                 // A scan that finds nothing never wipes a library that had games (a folder that is
                 // briefly unreadable looks like that), nor does a quiet one that couldn't read a
                 // folder, unless you asked for it just now.
@@ -619,7 +622,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 val saved = withContext(Dispatchers.IO) {
                     try {
                         graph.libraryStore.save(
-                            LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated, r.unreadable),
+                            LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated, r.unreadable, kept.keptIds),
                         )
                         true
                     } catch (e: CancellationException) {
@@ -642,6 +645,17 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
             }
         }
+    }
+
+    /** Settings › Games folder › Drop them: the games kept from folders that couldn't be read leave the library. */
+    private suspend fun dropKeptGames() {
+        val snapshot = withContext(Dispatchers.IO) { graph.libraryStore.load() } ?: return
+        if (snapshot.keptIds.isEmpty()) return
+        val gone = snapshot.keptIds.toHashSet()
+        val left = snapshot.games.filter { it.documentId !in gone }
+        val saved = withContext(Dispatchers.IO) { runCatching { graph.libraryStore.save(snapshot.copy(games = left, keptIds = emptyList())) }.isSuccess }
+        setGames(left, focusFirst = false)
+        if (!saved) showMessage("Couldn't save the game list. The storage may be full.", error = true)
     }
 
     /** Tells the bottom screen which game is the Jump back in game now. */

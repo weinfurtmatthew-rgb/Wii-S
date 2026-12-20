@@ -486,7 +486,10 @@ private fun WidgetsDetail() {
     Note("Android widgets: Select › Add a tile here… › Android widgets. Android asks once whether Wii-S may show them.")
 }
 
-private data class GamesInfo(val folder: String?, val games: Int, val systems: Int, val truncated: Boolean, val unreadable: List<String> = emptyList())
+private data class GamesInfo(val folder: String?, val games: Int, val systems: Int, val truncated: Boolean, val unreadable: List<String> = emptyList(), val kept: Int = 0)
+
+/** The line under Games folder when games are kept from folders that couldn't be read (Proposed). */
+internal fun keptGamesLine(n: Int) = "$n game${if (n == 1) "" else "s"} kept from folders that couldn't be read"
 
 /** Settings › Games folder, when the last scan couldn't read some folders (Proposed M2): up to three names, otherwise two and a count. */
 internal fun unreadableNote(folders: List<String>): String {
@@ -508,17 +511,19 @@ private fun GamesDetail() {
         value = withContext(Dispatchers.IO) {
             val lib = runCatching { graph.libraryStore.load() }.getOrNull()
             val root = graph.prefs.getString(HomeViewModel.KEY_ROOT, null)
-            GamesInfo(root?.let { folderName(android.net.Uri.parse(it)) }, lib?.games?.size ?: 0, lib?.games?.map { it.systemId }?.toSet()?.size ?: 0, lib?.truncated == true, lib?.unreadable.orEmpty())
+            GamesInfo(root?.let { folderName(android.net.Uri.parse(it)) }, lib?.games?.size ?: 0, lib?.games?.map { it.systemId }?.toSet()?.size ?: 0, lib?.truncated == true, lib?.unreadable.orEmpty(), lib?.keptIds?.size ?: 0)
         }
     }
-    info?.let { (folder, games, systems, truncated, unreadable) ->
+    info?.let { (folder, games, systems, truncated, unreadable, kept) ->
         SettingFact("Folder", folder ?: "None yet")
         if (folder != null) SettingFact("Found", "$games game${if (games == 1) "" else "s"} for $systems system${if (systems == 1) "" else "s"}")
         if (folder != null && unreadable.isNotEmpty()) Note(unreadableNote(unreadable))
         else if (folder != null && truncated) Note("The folder is very big, so some games may be missing. Pick a folder closer to your games.")
+        if (folder != null && kept > 0) Note(keptGamesLine(kept))
     }
     SettingButton(if (info?.folder == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("roms")) }, primary = info?.folder == null)
     if (info?.folder != null) SettingButton("Look for new games", onClick = { graph.shared.requestRescan(); host.say("games", "Looking for new games…") }, primary = true)
+    if (info?.folder != null && (info?.kept ?: 0) > 0) SettingButton("Drop them", onClick = { host.popup(SettingsPopup.Confirm("games.dropKept")) })
 }
 
 @Composable

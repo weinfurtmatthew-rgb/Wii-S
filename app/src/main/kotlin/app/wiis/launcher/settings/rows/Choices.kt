@@ -137,6 +137,10 @@ fun rememberConfirm(id: String): Confirm? {
             graph.artFolder = null
             host.say("art", "Art folder removed.")
         }
+        "games.dropKept" -> Confirm("Drop the kept games?", "They leave your library, with their pins and collections. A game comes back if a later scan finds it. Your files stay where they are.", "Drop them") {
+            graph.shared.requestDropKept()
+            host.say("games", "Dropped the games that were kept.")
+        }
         "widgets.removeFolder" -> Confirm("Remove the widgets folder?", "HTML widgets on the page below Home stop showing. Your files stay where they are.", "Remove folder") {
             graph.widgetsFolder = null
             host.say("widgets", "Widgets folder removed.")

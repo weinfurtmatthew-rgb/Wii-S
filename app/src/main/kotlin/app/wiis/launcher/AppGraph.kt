@@ -440,6 +440,11 @@ class SharedState(private val sessionStore: SessionStore? = null) {
     val rescans: SharedFlow<Unit> = _rescans.asSharedFlow()
     fun requestRescan() { _rescans.tryEmit(Unit) }
 
+    /** Settings › Games folder › Drop them: the view model removes the games kept from folders that couldn't be read. */
+    private val _dropKept = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val dropKept: SharedFlow<Unit> = _dropKept.asSharedFlow()
+    fun requestDropKept() { _dropKept.tryEmit(Unit) }
+
     /** The bottom screen's Play button: the top screen's view model launches the game the same way its own tiles do. */
     private val _launches = MutableSharedFlow<Game>(extraBufferCapacity = 1)
     val launches: SharedFlow<Game> = _launches.asSharedFlow()

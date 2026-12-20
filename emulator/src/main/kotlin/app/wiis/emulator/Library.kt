@@ -114,6 +114,8 @@ data class LibrarySnapshot(
     val truncated: Boolean = false,
     /** Folders the last scan couldn't read (paths, at most [RomScanner.MAX_UNREADABLE]). Old files without this load as empty. */
     val unreadable: List<String> = emptyList(),
+    /** Document ids of games kept from folders the last scans couldn't read in full (not seen by the latest scan). Old files load as empty. */
+    val keptIds: List<String> = emptyList(),
 )
 
 data class ScanResult(
@@ -147,20 +149,45 @@ class LibraryStore(private val file: File) {
         return next.games.isNotEmpty() || old == null || old.games.isEmpty() || asked
     }
 
+    /** What [keepFromIncomplete] decided: the library to save, and which of its games are only kept (not seen by this scan). */
+    class Kept(val games: List<Game>, val keptIds: List<String>)
+
+    /** [keepFromIncompleteResult]'s games only. */
+    fun keepFromIncomplete(old: LibrarySnapshot?, next: ScanResult): List<Game> = keepFromIncompleteResult(old, next).games
+
     /**
      * [next]'s games plus the saved games under a folder the scan could not finish reading (unreadable, or cut off by an error or
-     * the file limit) that this scan did not see: they stay in the library, so a hiccup never removes them. A game belongs to the
-     * nearest folder around it that the scan visited; a folder read in full replaces what was saved for it as always, and so does a
-     * later clean scan of the incomplete one. A game is taken to be in a folder when its document id starts with the folder's id and a "/".
+     * the file limit) that this scan did not see: they stay in the library, so a hiccup never removes them, and they are listed in
+     * [Kept.keptIds] so Settings can say so. Each saved game is decided by the nearest folder around it that the scan visited: kept when
+     * that folder is incomplete, replaced when it was read in full (and so is everything by a later clean scan). The folder around a game is
+     * found from its document id: the part before the last "/", or for a root such as "primary:" the id up to its colon. A provider whose
+     * ids don't name their folders keeps nothing, as before. Kept games are merged into the scan's order (system, then title).
+     * Cheap: one set lookup per ancestor of a game, so a big library and many incomplete folders stay fast.
      */
-    fun keepFromIncomplete(old: LibrarySnapshot?, next: ScanResult): List<Game> {
-        if (old == null || next.incompleteFolderIds.isEmpty() || old.games.isEmpty()) return next.games
+    fun keepFromIncompleteResult(old: LibrarySnapshot?, next: ScanResult): Kept {
+        if (old == null || next.incompleteFolderIds.isEmpty() || old.games.isEmpty()) return Kept(next.games, emptyList())
+        val incomplete = next.incompleteFolderIds.toHashSet()
+        val complete = next.completeInsideIncomplete.toHashSet()
         val seen = next.games.mapTo(HashSet()) { it.documentId }
-        fun under(g: Game, folder: String) = g.documentId.startsWith("$folder/")
         val kept = old.games.filter { g ->
-            g.documentId !in seen && next.incompleteFolderIds.any { under(g, it) } && next.completeInsideIncomplete.none { under(g, it) }
+            if (g.documentId in seen) return@filter false
+            var folder = parentOf(g.documentId)
+            while (folder != null) {
+                if (folder in incomplete) return@filter true
+                if (folder in complete) return@filter false
+                folder = parentOf(folder)
+            }
+            false
         }
-        return if (kept.isEmpty()) next.games else next.games + kept
+        if (kept.isEmpty()) return Kept(next.games, emptyList())
+        val order = compareBy<Game>({ it.systemId }, { it.title.lowercase() })
+        return Kept((next.games + kept).sortedWith(order), kept.map { it.documentId })
+    }
+
+    private fun parentOf(id: String): String? = when {
+        '/' in id -> id.substringBeforeLast('/')
+        ':' in id && !id.endsWith(':') -> id.substringBefore(':') + ":"
+        else -> null
     }
 
     fun save(snapshot: LibrarySnapshot) {
@@ -192,8 +219,8 @@ class RomScanner(
         val complete = ArrayList<String>()
 
         fun walk(docId: String, folders: List<String>, depth: Int) {
-            if (visited >= maxFiles) { truncated = true; return }
-            if (depth > maxDepth) { truncated = true; return }
+            if (visited >= maxFiles) { truncated = true; incomplete += docId; return }
+            if (depth > maxDepth) { truncated = true; incomplete += docId; return }
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
             val here = ArrayList<Game>()
             val cursor = try {
@@ -313,7 +340,9 @@ class RomScanner(
 
         /** A .bin/.img named like a disc's track ("Disc (Track 1).bin", "Track02.bin"): in a folder read only in part its sheet may not have been reached. */
         private fun looksLikeTrackFile(g: Game): Boolean =
-            SystemDetector.extensionOf(g.fileName) in TRACK_EXTENSIONS && TRACK_NAME.containsMatchIn(g.fileName)
+            SystemDetector.extensionOf(g.fileName) in TRACK_EXTENSIONS &&
+                // Full-width digits and brackets and the ideographic space are written as plain ones first.
+                TRACK_NAME.containsMatchIn(java.text.Normalizer.normalize(g.fileName, java.text.Normalizer.Form.NFKC))
 
         // "track" and its common translations, standing alone: at the start of the name, or after "(", "[", "_" or "-" (the "(Track 1)" of cue rips,
         // "Disc - Track 01"); not inside a longer word or title ("Racetrack 2", "Dirt Track 3", "Spurious 2").
