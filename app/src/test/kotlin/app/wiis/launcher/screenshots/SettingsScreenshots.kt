@@ -318,6 +318,45 @@ class SettingsScreenshots {
         println("CAPTION $name contrast=$ratio")
         check(ratio >= 4.5) { "$name: the caption on an unfocused card is only $ratio:1 (needs 4.5:1)" }
     }
+
+    /**
+     * An unfocused card dims only its fill (4.5 percent against the focused card's 12): the fill differs between the focused card and the others, and
+     * the words stay at full strength (the title of an unfocused card is as far from its fill as the focused card's is from its own).
+     */
+    @Test fun choiceUnfocusedCardDimsOnlyItsFillLight() = unfocusedDimsFillOnly(false)
+    @Test fun choiceUnfocusedCardDimsOnlyItsFillDark() = unfocusedDimsFillOnly(true)
+
+    private fun unfocusedDimsFillOnly(dark: Boolean) {
+        val name = "dim-fill-${if (dark) "dark" else "light"}"
+        open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), dark = dark)
+        shot(name)
+        val bmp = android.graphics.BitmapFactory.decodeFile(File(outDir, "$name.png").path)
+        fun lum(c: Int): Double {
+            fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+            return 0.2126 * ch((c shr 16) and 255) + 0.7152 * ch((c shr 8) and 255) + 0.0722 * ch(c and 255)
+        }
+        val cards = compose.onAllNodes(androidx.compose.ui.test.isFocusable(), useUnmergedTree = true).fetchSemanticsNodes()
+            .filter { it.boundsInRoot.width in 250f..560f && it.boundsInRoot.height > 150f }.sortedBy { it.boundsInRoot.left }
+        check(cards.size == 3) { "expected three cards, found ${cards.size}" }
+        // The fill at the same inner spot of the focused (first) and an unfocused (second) card, clear of the icon and the check mark.
+        fun fillAt(i: Int) = lum(bmp.getPixel((cards[i].boundsInRoot.left + 56f).toInt(), (cards[i].boundsInRoot.top + 40f).toInt()))
+        val focusedFill = fillAt(0); val unfocusedFill = fillAt(1)
+        println("DIMFILL $name focused=$focusedFill unfocused=$unfocusedFill")
+        check(kotlin.math.abs(focusedFill - unfocusedFill) > 0.012) { "$name: the unfocused card's fill ($unfocusedFill) is not dimmed against the focused card's ($focusedFill)" }
+        // The title of the unfocused card is at full strength: its ink against its fill is at least 4.5:1, and about what the focused card's is.
+        fun ink(title: String, i: Int): Pair<Double, Double> {
+            val b = compose.onAllNodes(hasText(title), useUnmergedTree = true).fetchSemanticsNodes().last { it.boundsInRoot.top > 300f && it.boundsInRoot.top < 700f }.boundsInRoot
+            var lo = 2.0; var hi = -1.0
+            for (y in b.top.toInt() until b.bottom.toInt()) for (x in b.left.toInt() until b.right.toInt()) { val l = lum(bmp.getPixel(x, y)); lo = minOf(lo, l); hi = maxOf(hi, l) }
+            val fill = fillAt(i)
+            val far = if (kotlin.math.abs(hi - fill) > kotlin.math.abs(lo - fill)) hi else lo
+            return (maxOf(far, fill) + 0.05) / (minOf(far, fill) + 0.05) to far
+        }
+        val on = ink("On", 0).first; val short = ink("Short", 1).first
+        println("DIMFILL $name titleContrast on=$on short=$short")
+        check(short >= 4.5) { "$name: the unfocused title is only $short:1" }
+        check(short >= on * 0.9) { "$name: the unfocused title ($short:1) is dimmer than the focused one ($on:1)" }
+    }
     @Test fun choiceList() { open(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null))); shot("settings-31-choice-list") }
     @Test fun confirmPopup() { open(SettingsRoute("thor", "storage", popup = SettingsPopup.Confirm("storage.clearArt"))); shot("settings-32-confirm") }
 
