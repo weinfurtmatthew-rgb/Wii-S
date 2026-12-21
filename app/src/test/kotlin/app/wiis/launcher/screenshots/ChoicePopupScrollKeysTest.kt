@@ -22,6 +22,7 @@ import app.wiis.launcher.graph
 import app.wiis.launcher.settings.SettingsPopup
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,10 +47,10 @@ class ChoicePopupScrollKeysTest {
 
     @After fun close() { graph.shared.closeSettings(); RuntimeEnvironment.setFontScale(1f) }
 
-    private fun open(fontScale: Float) {
+    private fun open(fontScale: Float, id: String = "launch.anim", current: String = "on") {
         RuntimeEnvironment.setFontScale(fontScale)
         graph.setAppearance("light")
-        graph.shared.openSettings(SettingsRoute("wiis", "clock").copy(popup = SettingsPopup.Choice("launch.anim", "on")))
+        graph.shared.openSettings(SettingsRoute("wiis", "clock").copy(popup = SettingsPopup.Choice(id, current)))
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val inputMode = LocalInputModeManager.current
@@ -86,6 +87,38 @@ class ChoicePopupScrollKeysTest {
         repeat(8) { press(Key.DirectionDown) }
         assertEquals("Down all the way is the end again", atEnd, cardTop(), 0.5f)
     }
+
+    private fun focusShot(name: String, scale: Float, id: String = "launch.anim", current: String = "on") {
+        open(scale, id, current)
+        val dir = java.io.File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
+        compose.onRoot().captureRoboImage(java.io.File(dir, "$name.png").path)
+        assertTrue("one card has focus", compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+    }
+    @Test fun `focused card shot 1x`() = focusShot("choice-r3-focused-1.0x-light", 1f)
+    @Test fun `focused card shot 2x`() = focusShot("choice-r3-focused-2.0x-light", 2f)
+    @Test fun `focused card shot 2x at the start of the scroll`() {
+        focusShot("choice-r3-focused-2.0x-appearance-light", 2f, "theme.appearance", "light")
+    }
+
+    /** True when a mint pixel (the focus ring) lies within [reach] px of [y] on the column [x]. */
+    private fun ringNear(img: android.graphics.Bitmap, x: Int, y: Int, reach: Int) =
+        (maxOf(0, y - reach)..minOf(img.height - 1, y + reach)).any { yy -> val p = img.getPixel(x, yy); val r = (p shr 16) and 255; val g = (p shr 8) and 255; val b = p and 255; g > r + 80 && g > b + 30 }
+
+    private fun ringIsWhole(scale: Float) {
+        open(scale)
+        val file = java.io.File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots", "choice-r3-ring-${scale}x.png").also { it.parentFile!!.mkdirs() }
+        compose.onRoot().captureRoboImage(file.path)
+        val img = android.graphics.BitmapFactory.decodeFile(file.path)
+        val box = compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
+        val x = ((box.left + box.right) / 2).toInt()
+        // Control: the ring is drawn at all (on the card's left side, half way down).
+        val midY = ((box.top + box.bottom) / 2).toInt()
+        assertTrue("control: the focused card has a ring on its left side", (box.left.toInt() - 30..box.left.toInt() + 30).any { xx -> val p = img.getPixel(xx, midY); ((p shr 8) and 255) > ((p shr 16) and 255) + 80 })
+        // The ring runs round the whole card; the scroll area it sits in must not cut it off at the top or the bottom (30 px either way: the card grows when focused).
+        assertTrue("the focus ring is cut off at the top of the card at ${scale}x (card top ${box.top})", ringNear(img, x, box.top.toInt(), 30))
+        assertTrue("the focus ring is cut off at the bottom of the card at ${scale}x (card bottom ${box.bottom})", ringNear(img, x, box.bottom.toInt(), 30))
+    }
+    @Test fun `the focus ring of the focused card is whole at 1x`() = ringIsWhole(1f)
 
     @Test fun `at 1x nothing scrolls on Up or Down`() {
         open(1f)
