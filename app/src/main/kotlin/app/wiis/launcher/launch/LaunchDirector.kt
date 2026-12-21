@@ -78,6 +78,19 @@ class LaunchDirector(
         flightWatch = null
     }
 
+    /** A start that goes the plain way (no sequence) is held to the same rule: it is in flight until reported or timed out. Returns its number for [endPlainStart]. */
+    fun beginPlainStart(): Long = beginFlight()
+
+    /**
+     * The plain start was reported. True when its report is still current; false when a newer launch has begun since (the start had timed out):
+     * its late report must not replace the newer launch's session or message.
+     */
+    fun endPlainStart(g: Long): Boolean {
+        val current = flightSeq == g
+        endFlight(g)
+        return current
+    }
+
     /**
      * The renderer reported itself unavailable mid-run: nothing draws the card any more, so the run ends at once. Before the click
      * the launch goes the plain way (as when the first frame never comes); after it the game is already starting and only the overlay goes.
@@ -167,7 +180,8 @@ class LaunchDirector(
             resultHandled = true
             scope.launch {
                 val res = try { s.await() } catch (e: kotlinx.coroutines.CancellationException) { endFlight(gen); return@launch } catch (e: Exception) { endFlight(gen); return@launch }
-                endFlight(gen)
+                // A start that timed out and was overtaken by a newer launch is dropped: it never replaces the newer one's session.
+                if (!endPlainStart(gen)) return@launch
                 if (res is LaunchResult.Launched) ops.started(res) else ops.refused(res)
             }
         }

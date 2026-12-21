@@ -38,7 +38,7 @@ const ok = (c, m) => { if (c) console.log("ok   " + m); else { failures++; conso
       await page.evaluate((s) => { const i = focusables.findIndex((e) => e.matches(s)); setFocus(i, false, true); }, sel);
       await page.waitForTimeout(400);
       await shotTop(`px-before-${m}.png`);
-      const rect = await page.evaluate(() => { const el = focusables[focusIdx], r = (el.querySelector(".tile-surface") || el).getBoundingClientRect(), s = document.getElementById("topScreen").getBoundingClientRect(), g = el.querySelector(".tile-ring"); const ring = g ? Math.max(0, r.left - g.getBoundingClientRect().left) : 0; return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height, ring }; });
+      const rect = await page.evaluate(() => { const el = focusables[focusIdx], r = (el.querySelector(".tile-surface") || el).getBoundingClientRect(), s = document.getElementById("topScreen").getBoundingClientRect(); return { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height }; });
       await page.evaluate(() => press("A"));
       await setTime(1000);
       await shotTop(`px-after-${m}.png`);
@@ -54,8 +54,8 @@ const ok = (c, m) => { if (c) console.log("ok   " + m); else { failures++; conso
         for (let y = 0; y < ia.height; y++) for (let x = 0; x < ia.width; x++) { const k = (y * ia.width + x) * 4; if (Math.abs(ia.data[k] - ib.data[k]) + Math.abs(ia.data[k + 1] - ib.data[k + 1]) + Math.abs(ia.data[k + 2] - ib.data[k + 2]) > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
         return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
       }, { a: b64(`px-after-${m}.png`), b: b64(`px-nocard-${m}.png`) });
-      // The tile's focus ring is part of the tile and is in the card's picture, so the card covers the tile grown by the ring on every side.
-      const e = Math.max(Math.abs(box.x - (rect.x - rect.ring)), Math.abs(box.y - (rect.y - rect.ring)), Math.abs(box.w - (rect.w + 2 * rect.ring)), Math.abs(box.h - (rect.h + 2 * rect.ring)));
+      // The card is the tile without its focus ring (the ring stays on the tile and goes with it), so the card covers the tile itself.
+      const e = Math.max(Math.abs(box.x - rect.x), Math.abs(box.y - rect.y), Math.abs(box.w - rect.w), Math.abs(box.h - rect.h));
       ok(e <= 4, `check 3 (geometry, ${m}): the card's pixels cover ${JSON.stringify(box)}, the tile is ${JSON.stringify(rect, (k, v) => (typeof v === "number" ? Math.round(v) : v))} (worst edge ${e.toFixed(1)} px)`);
       const d = await page.evaluate(async ({ a, b, rect }) => {
         const load = (u) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = u; });

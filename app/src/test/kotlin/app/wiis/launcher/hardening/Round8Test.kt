@@ -52,6 +52,10 @@ class Round8Test {
 
     @After fun tearDown() {
         viewModels.forEach { it.viewModelScope.coroutineContext[Job]?.cancel() }
+        // The test's deliberate Error("boom") went through the coroutines' global handler chain, which the coroutines test library also listens to:
+        // let anything still queued run now and take the test library's turn here, so nothing is left to surface in the next test's runTest.
+        shadowOf(Looper.getMainLooper()).idle()
+        runCatching { kotlinx.coroutines.test.runTest { } }
         Thread.setDefaultUncaughtExceptionHandler(oldHandler)
     }
 

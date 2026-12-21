@@ -51,8 +51,19 @@ class LaunchRenderer(
     private var failed = false
     private var width = 0
     private var height = 0
-    private var cleared = true
     private var okReported = false
+    /** Clears the window to nothing. A seam so a test can see that every end of a run clears (the GL calls need a device). */
+    internal var clearer: (Int, Int) -> Unit = { w, h ->
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+    }
+    /** For a test: the window's size without a surface. */
+    internal fun sizeForTest(w: Int, h: Int) { width = w; height = h }
+    /** How many frames of the run being drawn have been checked for errors and for the card and cart really being on the screen. */
+    private var checkedRun = -1L
+    private var checkedFrames = 0
+    private var missed = 0
 
     private val plan = FramePlan()
     /** The palettes of the run being drawn, parsed once when it changes (not every frame). [pal] is the one in use. */
@@ -72,16 +83,29 @@ class LaunchRenderer(
         familyMeshes.clear(); slotMeshes.clear(); quad = null
         uploadedRun = -1L; uploadedCard = null; uploadedArt = null; ambientFor = null
         cardTex = 0; labelTex = 0; emptyTex = 0; standInTex = 0
-        cleared = true
         try {
             glVersion = GLES30.glGetString(GLES30.GL_VERSION).orEmpty()
+            LaunchGlReport.renderer = GLES30.glGetString(GLES30.GL_RENDERER).orEmpty().take(80)
+            LaunchGlReport.version = glVersion.take(80)
+            LaunchGlReport.config = describe(config)
             require(glVersion.startsWith("OpenGL ES 3")) { "OpenGL ES 3 is not available ($glVersion)" }
             build()
             if (!okReported) { okReported = true; report(LaunchRendererStatus.Ok(glVersion.removePrefix("OpenGL ES ").take(24), null)) }
+            // A new surface holds whatever the last one showed, until something is drawn: the first frame clears it.
+            clearer(width, height)
         } catch (t: Throwable) {
             fail(t)
         }
     }
+
+    /** The chosen EGL config as "r8 g8 b8 a8 depth16 samples4" (numbers only). */
+    private fun describe(config: EGLConfig?): String = try {
+        val egl = javax.microedition.khronos.egl.EGLContext.getEGL() as javax.microedition.khronos.egl.EGL10
+        val d = egl.eglGetCurrentDisplay()
+        val v = IntArray(1)
+        fun a(id: Int, n: String) = n + (if (config != null && egl.eglGetConfigAttrib(d, config, id, v)) v[0] else -1)
+        listOf(a(0x3024, "r"), a(0x3023, "g"), a(0x3022, "b"), a(0x3021, "a"), a(0x3025, "depth"), a(0x3031, "samples")).joinToString(" ")
+    } catch (t: Throwable) { "unknown" }
 
     override fun onSurfaceChanged(unused: GL10?, w: Int, h: Int) {
         width = w; height = h
@@ -94,16 +118,20 @@ class LaunchRenderer(
             val run = sequence.current
             if (run == null) {
                 if (uploadedRun != -1L) freeTextures()
-                if (!cleared) clear()
+                // Every frame with no run clears the window, whatever the last frame was: a buffer that is swapped in without being cleared
+                // can show the dim of an earlier run (after the emulator, after a lost surface). Frames with no run are rare (the view is parked).
+                clear()
                 return
             }
             if (parked) return
             if (run.id != uploadedRun || run.card !== uploadedCard || run.art !== uploadedArt) uploadTextures(run)
             // Nothing is drawn until the pictures are in, so the card never changes under the tile.
-            if (run.phase == LaunchPhase.Preroll && !run.picturesReady) { if (!cleared) clear(); return }
+            if (run.phase == LaunchPhase.Preroll && !run.picturesReady) { clear(); return }
             val t = now()
             LaunchFrame.plan(run, side, t, assets, plan)
+            if (run.id != checkedRun) { checkedRun = run.id; checkedFrames = 0; missed = 0; errorFrames = 0 }
             draw(run)
+            LaunchGlReport.frame(side, run.id)
             if (run.phase == LaunchPhase.Preroll) {
                 if (sequence.frameDrawn(side, run.id, t) && side == LaunchSide.Top) {
                     report(LaunchRendererStatus.Ok(glVersion.removePrefix("OpenGL ES ").take(24), (t - run.startedAtMs).toLong().coerceAtLeast(0)))
@@ -118,9 +146,9 @@ class LaunchRenderer(
 
     private fun build() {
         val s = assets.shaders
-        lit = program(s.getValue("lit.vert"), s.getValue("lit.frag"))
-        card = program(s.getValue("lit.vert"), s.getValue("card.frag"))
-        fx = program(s.getValue("fx.vert"), s.getValue("fx.frag"))
+        lit = program("lit", s.getValue("lit.vert"), s.getValue("lit.frag"))
+        card = program("card", s.getValue("lit.vert"), s.getValue("card.frag"))
+        fx = program("fx", s.getValue("fx.vert"), s.getValue("fx.frag"))
         familyMeshes.clear(); slotMeshes.clear()
         for ((family, mesh) in assets.meshes) familyMeshes[family] = upload(mesh)
         for ((name, mesh) in assets.slots) slotMeshes[name] = upload(mesh)
@@ -130,15 +158,16 @@ class LaunchRenderer(
         uploadedRun = -1L; uploadedCard = null; uploadedArt = null
     }
 
-    private fun program(vs: String, fs: String): Prog {
-        val v = shader(GLES30.GL_VERTEX_SHADER, vs)
-        val f = shader(GLES30.GL_FRAGMENT_SHADER, fs)
+    private fun program(name: String, vs: String, fs: String): Prog {
+        val v = shader("$name.vert", GLES30.GL_VERTEX_SHADER, vs)
+        val f = shader("$name.frag", GLES30.GL_FRAGMENT_SHADER, fs)
         val p = GLES30.glCreateProgram()
         GLES30.glAttachShader(p, v); GLES30.glAttachShader(p, f)
         arrayOf("aPos", "aNormal", "aUV", "aMat").forEachIndexed { i, n -> GLES30.glBindAttribLocation(p, i, n) }
         GLES30.glLinkProgram(p)
         val ok = IntArray(1)
         GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
+        LaunchGlReport.shader("$name link", if (ok[0] == 0) "FAILED " + GLES30.glGetProgramInfoLog(p).take(80) else "ok")
         if (ok[0] == 0) throw IllegalStateException("Program link: " + GLES30.glGetProgramInfoLog(p).take(80))
         GLES30.glDeleteShader(v); GLES30.glDeleteShader(f)
         val count = IntArray(1)
@@ -152,12 +181,13 @@ class LaunchRenderer(
         return Prog(p, map)
     }
 
-    private fun shader(type: Int, src: String): Int {
+    private fun shader(name: String, type: Int, src: String): Int {
         val s = GLES30.glCreateShader(type)
         GLES30.glShaderSource(s, src)
         GLES30.glCompileShader(s)
         val ok = IntArray(1)
         GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0)
+        LaunchGlReport.shader(name, if (ok[0] == 0) "FAILED " + GLES30.glGetShaderInfoLog(s).take(80) else "ok")
         if (ok[0] == 0) throw IllegalStateException("Shader compile: " + GLES30.glGetShaderInfoLog(s).take(80))
         return s
     }
@@ -260,16 +290,14 @@ class LaunchRenderer(
         ambientFor = null
     }
 
-    private fun clear() {
-        GLES30.glViewport(0, 0, width, height)
-        GLES30.glClearColor(0f, 0f, 0f, 0f)
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
-        cleared = true
-    }
+    private fun clear() = clearer(width, height)
 
     private fun fail(t: Throwable) {
         if (failed) return
         failed = true
+        LaunchGlReport.error(t)
+        // What this window showed last (the dim and the shadows of a frame cut short) must not stay on the screen.
+        try { clear() } catch (ignored: Throwable) { }
         // The reason is the error's class and a short text; never a path or a game's name.
         val why = (t.javaClass.simpleName + (t.message?.let { ": " + it.take(80) } ?: "")).take(120)
         report(LaunchRendererStatus.Unavailable(why))
@@ -285,7 +313,6 @@ class LaunchRenderer(
         GLES30.glClearDepthf(1f)
         GLES30.glDepthMask(true)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
-        cleared = false
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         if (ambientFor !== run) {
@@ -316,7 +343,18 @@ class LaunchRenderer(
                 }
                 DrawKind.Slot -> { pal = slotPal; litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false) }
                 DrawKind.Cart -> { pal = cartPal; litDraw(run, c, familyMeshes.getValue(c.mesh), true) }
-                DrawKind.Card -> cardDraw(run, c)
+                DrawKind.Card -> {
+                    // The first few frames the card is opaque: is it really on the screen? (A driver that draws nothing and says nothing would leave a dim screen with no card.)
+                    val watch = side == LaunchSide.Top && c.alpha >= WATCH_ALPHA && checkedFrames < WATCH_FRAMES && centre(c)
+                    if (watch) readSpot(before)
+                    cardDraw(run, c)
+                    if (watch) {
+                        checkedFrames++
+                        readSpot(after)
+                        if (before.contentEquals(after)) missed++ else missed = 0
+                        if (missed >= WATCH_FRAMES) throw IllegalStateException("Card not on the screen")
+                    }
+                }
                 DrawKind.Glow -> {
                     fxPass(2)
                     val f = fx!!
@@ -327,8 +365,44 @@ class LaunchRenderer(
                     fxDraw()
                 }
             }
+            // A driver error from the lit or card passes ends the renderer (the run goes the plain way); one from the effects is only noted.
+            if (errorFrames < ERROR_FRAMES) {
+                val e = GLES30.glGetError()
+                if (e != GLES30.GL_NO_ERROR) {
+                    LaunchGlReport.lastError = "GL error 0x" + Integer.toHexString(e) + " after " + c.kind
+                    if (c.kind == DrawKind.Slot || c.kind == DrawKind.Card || c.kind == DrawKind.Cart) throw IllegalStateException("GL error 0x" + Integer.toHexString(e) + " in " + c.kind)
+                }
+            }
         }
         GLES30.glBindVertexArray(0)
+        if (errorFrames < ERROR_FRAMES) errorFrames++
+    }
+
+    private var errorFrames = 0
+    private val before = ByteArray(4)
+    private val after = ByteArray(4)
+    private val probeBuf = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+    private var spotX = 0
+    private var spotY = 0
+
+    /** Where the middle of [c] lands in the window (pixels, from the bottom left) into [spotX], [spotY]; false when it is off the screen or too near an edge to judge. */
+    private fun readSpot(into: ByteArray) {
+        probeBuf.position(0)
+        GLES30.glReadPixels(spotX, spotY, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, probeBuf)
+        probeBuf.get(into); probeBuf.position(0)
+    }
+
+    private fun centre(c: DrawCall): Boolean {
+        val m = c.model; val v = plan.viewProjection
+        val x = m[12]; val y = m[13]; val z = m[14]
+        val w = v[3] * x + v[7] * y + v[11] * z + v[15]
+        if (w <= 0f) return false
+        val nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w
+        val ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w
+        if (kotlin.math.abs(nx) > 0.9f || kotlin.math.abs(ny) > 0.9f) return false
+        spotX = ((nx + 1f) / 2f * width).toInt().coerceIn(0, width - 1)
+        spotY = ((ny + 1f) / 2f * height).toInt().coerceIn(0, height - 1)
+        return true
     }
 
     private fun fxPass(pass: Int) {
@@ -413,5 +487,10 @@ class LaunchRenderer(
     companion object {
         /** A view smaller than this in either direction is parked (1x1 dp). */
         const val MIN_SIZE = 64
+        /** The card is looked for on the screen while it is at least this opaque, for this many frames of a run. */
+        const val WATCH_ALPHA = 0.95f
+        const val WATCH_FRAMES = 3
+        /** The first frames of the process are checked for driver errors (a call is cheap but not free). */
+        const val ERROR_FRAMES = 240
     }
 }

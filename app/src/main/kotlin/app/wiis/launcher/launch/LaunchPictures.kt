@@ -81,11 +81,12 @@ class LaunchPictures {
 }
 
 /**
- * Runs [block] (a blocking read) on [context] and waits for it. Cancelling the caller (a timeout) ends the wait at once and cancels the read;
+ * Runs [block] (a blocking read) on [context] and waits for it. Cancelling the caller (a timeout) ends the wait at once and interrupts the read;
  * `withContext` would hold the caller until the read returned, so a stalled disk would outlast the limit.
  */
-internal suspend fun <T> awaitBlocking(scope: kotlinx.coroutines.CoroutineScope, context: kotlin.coroutines.CoroutineContext, block: suspend () -> T): T {
-    val job = scope.async(context) { block() }
+internal suspend fun <T> awaitBlocking(scope: kotlinx.coroutines.CoroutineScope, context: kotlin.coroutines.CoroutineContext, block: () -> T): T {
+    // Interruptible, so giving up on the wait also frees the thread that is stuck in the read.
+    val job = scope.async(context) { kotlinx.coroutines.runInterruptible { block() } }
     try {
         return job.await()
     } catch (e: kotlinx.coroutines.CancellationException) {

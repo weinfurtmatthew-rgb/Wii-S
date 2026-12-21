@@ -188,7 +188,11 @@ class AppGraph(val context: Application) {
         prefs.edit { putString("launch_anim", value) }
         _launchAnimation.value = value
         // Nothing is kept while Off.
-        if (LaunchSetting.of(value) == LaunchSetting.Off) launchPictures.clear()
+        if (LaunchSetting.of(value) == LaunchSetting.Off) {
+            launchPictures.clear()
+            // Turning it Off and On again asks the device again: one failed EGL probe is not final for the process.
+            shared.resetLaunchRenderer()
+        }
     }
 
     /** What a launch does now. Read once when A is pressed. */
@@ -568,9 +572,12 @@ class SharedState(private val sessionStore: SessionStore? = null) {
     private val _launchRenderer = MutableStateFlow<LaunchRendererStatus>(LaunchRendererStatus.Unknown)
     val launchRenderer: StateFlow<LaunchRendererStatus> = _launchRenderer.asStateFlow()
     fun setLaunchRenderer(status: LaunchRendererStatus) {
-        // A failure sticks for the process; a success never undoes it.
+        // A failure sticks until the animation is turned Off (see resetLaunchRenderer); a success never undoes it.
         _launchRenderer.update { if (it is LaunchRendererStatus.Unavailable) it else status }
     }
+
+    /** The animation was turned Off: a failure found earlier is forgotten, so the next On looks again. */
+    fun resetLaunchRenderer() { _launchRenderer.value = LaunchRendererStatus.Unknown }
 
     fun setFocus(f: Focus) { _focus.value = f }
     fun startSession(s: Session) { sessionStore?.save(s); _session.value = s }

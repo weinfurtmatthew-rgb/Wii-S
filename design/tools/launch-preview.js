@@ -478,11 +478,11 @@ function launchDraw(g, win, p, s, ctx) {
   // 4. The card (the tile's snapshot).
   if (s.cardA > 0.002 && g.tex.card) {
     const prog = g.progs.card; setCommon(prog);
-    // The snapshot includes the tile's focus ring, which lies [cardPad] dp outside the tile: the plane grows by that much at the card's scale.
-    const kk = s.cardW / p.tileW, pad = (ctx.cardPad || 0) * kk, cw = s.cardW + 2 * pad, ch = s.cardH + 2 * pad;
+    // The snapshot is the tile without its focus ring: the plane is the tile's size at the card's scale.
+    const kk = s.cardW / p.tileW, cw = s.cardW, ch = s.cardH;
     const { m, nm } = LaunchJS.model(s.cardX, s.cardY, s.cardZ, 0, s.cardRotY, 0, cw, ch, 1);
     gl.uniformMatrix4fv(prog.u.uModel, false, m); gl.uniformMatrix3fv(prog.u.uNormalMat, false, nm);
-    g.set("uSize", cw, ch); g.set("uRadius", ctx.cardRadius * kk + pad); g.set("uAlpha", s.cardA);
+    g.set("uSize", cw, ch); g.set("uRadius", ctx.cardRadius * kk); g.set("uAlpha", s.cardA);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, g.tex.card); g.seti("uTex", 0);
     gl.bindVertexArray(g.quadVao.vao); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
   }
@@ -597,7 +597,6 @@ const LaunchPreview = (() => {
     const card = S.snap ? S.snap.canvas : launchCover(S.title, sys, ratio, S.art, tw, th);
     // Layout px of the mock to dp: the tile's rectangle (in dp) over the surface's own width.
     const toDp = S.snap && S.tile ? S.tile.w / S.snap.surfW : 1;
-    S.cardPad = S.snap ? S.snap.pad * toDp : 0;
     S.cardRadiusDp = S.cardRadius * toDp;
     top.setTexture("card", card); bottom.setTexture("card", card);
     // The label: the game's art, or (no art) the same placeholder, in the shape of this shape's label (a disc's is a ring).
@@ -611,7 +610,7 @@ const LaunchPreview = (() => {
     if (!top || !P || S.pending) return;
     const t = currentT();
     LaunchJS.evaluate(t, P, ST);
-    const ctx = { systemColor: theme.systemColors[S.systemId] || theme.colors.accent, cardRadius: S.cardRadiusDp == null ? S.cardRadius : S.cardRadiusDp, cardPad: S.cardPad || 0, artAspect: S.artAspect || 1 };
+    const ctx = { systemColor: theme.systemColors[S.systemId] || theme.colors.accent, cardRadius: S.cardRadiusDp == null ? S.cardRadius : S.cardRadiusDp, artAspect: S.artAspect || 1 };
     launchDraw(top, "top", P, ST, ctx); launchDraw(bottom, "bottom", P, ST, ctx);
     hideTile();
     const lab = document.getElementById("launchT"); if (lab) lab.textContent = `${Math.round(t)} ms · ${phaseName(t)}`;
@@ -731,7 +730,6 @@ const LaunchPreview = (() => {
   const nowReal = () => performance.now();
   async function snapshotEl(el) {
     const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return null;
-    const ring = el.querySelector(".tile-ring"), pad = ring ? Math.round(theme.shape.focusRingGap + theme.shape.focusRingWidth) : 0;
     const root = el.cloneNode(true);
     const faces = new Map();
     const walk = (a, b) => {
@@ -741,14 +739,14 @@ const LaunchPreview = (() => {
       for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]);
     };
     walk(el, root);
-    root.querySelectorAll(".tile-glow, .tile-hard").forEach((n) => n.remove());
+    root.querySelectorAll(".tile-glow, .tile-hard, .tile-ring").forEach((n) => n.remove());
     Object.assign(root.style, { transform: "none", position: "relative", left: "0", top: "0", margin: "0", visibility: "visible", opacity: "1", transition: "none" });
-    const W = w + 2 * pad, H = h + 2 * pad;
+    const W = w, H = h;
     // As many pixels as the tile has on the screen (at least 1 per layout px), so the card at t = 0 is sampled one to one; later, as it grows, it is a little soft.
     const shown = el.getBoundingClientRect().width / Math.max(1, w), scale = Math.min(3, Math.max(2, shown * (window.devicePixelRatio || 1)));
     const css = await Promise.all([...faces.values()].map(([f, wt]) => faceCss(f, wt)));
     const fonts = css.join("\n"), complete = css.every((c) => c);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><style>${fonts}</style><foreignObject x="${pad}" y="${pad}" width="${w}" height="${h}" style="overflow:visible">${new XMLSerializer().serializeToString(root)}</foreignObject></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><style>${fonts}</style><foreignObject x="0" y="0" width="${w}" height="${h}" style="overflow:visible">${new XMLSerializer().serializeToString(root)}</foreignObject></svg>`;
     const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     await img.decode();
     const c = document.createElement("canvas"); c.width = Math.round(W * scale); c.height = Math.round(H * scale);
@@ -756,7 +754,7 @@ const LaunchPreview = (() => {
     // A browser that taints the canvas (foreignObject) cannot upload it: report none and the stand-in is used.
     try { c.getContext("2d").getImageData(0, 0, 1, 1); } catch (e) { return null; }
     const surf = el.querySelector(".tile-surface");
-    return { canvas: c, pad, surfW: (surf && surf.offsetWidth) || w, complete };
+    return { canvas: c, surfW: (surf && surf.offsetWidth) || w, complete };
   }
   /** Takes the picture of a tile (one run per tile and look at a time) and keeps it as the focused tile's; null when it cannot be had. */
   function take(el) {

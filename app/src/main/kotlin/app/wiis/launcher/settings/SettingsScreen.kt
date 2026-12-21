@@ -304,10 +304,13 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     // The card in play owns the colour: the focused card on the landing page, else the card Settings is in.
     val inCard = SettingsTree.card(route.card ?: route.row) ?: SettingsTree.cards.first()
     val colour = style.systemColor(inCard.colour)
+    val top = remember { mutableIntStateOf(0) }
     CompositionLocalProvider(LocalSettingsHost provides host, LocalTouchScreen provides false, LocalCardColour provides colour) {
         Box(
             Modifier
                 .fillMaxSize()
+                // Where this screen starts in the window: the hint bar's place is told to a popup in this screen's own space.
+                .onGloballyPositioned { top.intValue = it.positionInRoot().y.toInt() }
                 .onPreviewKeyEvent { onKey(it) },
         ) {
             if (!embedded) {
@@ -371,7 +374,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
             val lastText = remember { arrayOfNulls<TextEntry>(1) }
             if (text != null) lastText[0] = text
             BalloonHost(visible = route.popup != null, origin = { pill.bounds }) { balloon, closing ->
-                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { hintTop.intValue }) } }
+                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { if (hintTop.intValue == Int.MAX_VALUE) Int.MAX_VALUE else hintTop.intValue - top.intValue }) } }
             }
         }
     }

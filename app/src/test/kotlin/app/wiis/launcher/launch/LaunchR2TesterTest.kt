@@ -122,6 +122,10 @@ class LaunchR2TesterTest {
         val v = HomeViewModel(graph).also { vms += it; it.viewModelScope.launch { it.state.collect { } } }
         val game = Game("content://$authority/doc/Game.steam", authority, "Game.steam", "Game", "Game.steam", "steam", 1)
         v.launchGame(game)
+        // Wait in real time until the preflight is inside the stalled read, then advance the clock past the limit (on a loaded machine the thread starts late).
+        val started = System.currentTimeMillis() + 10_000
+        while (!Stalled.entered.get() && System.currentTimeMillis() < started) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(8)); Thread.sleep(5) }
+        assertTrue("the preflight reached the stalled provider", Stalled.entered.get())
         var left = 5_200L
         while (left > 0) {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(8)); left -= 8

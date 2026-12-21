@@ -786,7 +786,13 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun launchPlain(game: Game, choice: EmulatorChoice?) {
         viewModelScope.launch {
             // Off the main thread: some emulators read the ROM file's first line while the launch is built.
-            val r = withContext(Dispatchers.IO) { graph.launcher.launch(game, choice, displayId = graph.shared.topDisplayId) }
+            // In flight until reported, with the same 15 s watchdog as the animated path: a second A in the meantime does nothing.
+            val flight = director.beginPlainStart()
+            val r = try {
+                withContext(Dispatchers.IO) { graph.launcher.launch(game, choice, displayId = graph.shared.topDisplayId) }
+            } catch (e: Throwable) { director.endPlainStart(flight); throw e }
+            // A start that timed out and was overtaken by a newer launch reports late: dropped.
+            if (!director.endPlainStart(flight)) return@launch
             // A launch that failed frees the card at once; one that worked keeps it dimmed while the emulator opens.
             if (r !is LaunchResult.Launched) { launchClear?.cancel(); local.update { it.copy(launching = null) } }
             onLaunchResult(game, r)
@@ -828,8 +834,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             override suspend fun pictures(): LaunchPictures.Picture? {
                 if (fromPlay) {
                     // A blocking read, awaited so that the director's limit ends the wait at once.
-                    val art = try { awaitBlocking(viewModelScope, Dispatchers.IO) { if (graph.artEnabled) graph.art.load(game, LAUNCH_PICTURE_MAX_PX) else null } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-                    return LaunchPictures.Picture(key, null, launchBitmap(art))
+                    // Anything that goes wrong (even running out of memory in a decode) gives the stand-in card, never a crash.
+                    val art = try {
+                        awaitBlocking(viewModelScope, Dispatchers.IO) { if (graph.artEnabled) kotlinx.coroutines.runBlocking { graph.art.load(game, LAUNCH_PICTURE_MAX_PX) } else null }
+                            ?.let { withContext(Dispatchers.Default) { launchBitmap(it) } }
+                    } catch (e: CancellationException) { throw e } catch (e: Throwable) { null }
+                    return LaunchPictures.Picture(key, null, art)
                 }
                 // The tile's own picture, a moment: it is taken when the tile is focused.
                 while (true) { pictures.pictureFor(key)?.let { return it }; delay(10) }

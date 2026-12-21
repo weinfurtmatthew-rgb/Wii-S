@@ -33,6 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.relocation.bringIntoViewResponder
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import app.wiis.launcher.settings.rows.scrollFade
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -136,18 +147,35 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             // 36 dp of popup padding and 8 dp of row padding: each card is cardWidth less 4 dp, as it always was.
             val wanted = (cardWidth - 4.dp) * n + 12.dp * (n - 1) + 44.dp
             val popupWidth = minOf(wanted, maxWidth - SCREEN_RESERVE)
-            // Centred, so the popup's bottom is at (height + popup height) / 2; it stops 8 dp short of the hint bar.
-            val clearPx = 2 * (hintTop() - with(density) { 8.dp.roundToPx() }) - constraints.maxHeight
-            val maxHeight = if (hintTop() >= constraints.maxHeight) Dp.Unspecified else with(density) { clearPx.toDp() }.coerceAtLeast(MIN_POPUP_HEIGHT)
-            PopupLayer(onDismiss, popupWidth, balloon = balloon) {
+            // Centred, so the popup's bottom is at (height + popup height) / 2; it stops 8 dp short of the hint bar. [hintTop] and
+            // the layer are in the same space (the Settings screen's own), so a screen under a header works out the same.
+            val layerHeight = constraints.maxHeight
+            val hint = hintTop()
+            var popupCap = Dp.Unspecified
+            var liftPx = 0
+            if (hint < layerHeight) {
+                val limit = hint - with(density) { 8.dp.roundToPx() }
+                val floor = with(density) { MIN_POPUP_HEIGHT.roundToPx() }
+                val clear = 2 * limit - layerHeight
+                if (clear >= floor) popupCap = with(density) { clear.toDp() }
+                else {
+                    // The floor applies only when there is room above the bar: the popup is then lifted off the centre so it still ends clear of the bar.
+                    // With less room than that, the bar wins and the popup is as tall as the room.
+                    val h = minOf(floor, limit).coerceAtLeast(0)
+                    popupCap = with(density) { h.toDp() }
+                    liftPx = ((layerHeight + h) / 2 - limit).coerceAtLeast(0)
+                }
+            }
+            PopupLayer(onDismiss, popupWidth, modifier = if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier, balloon = balloon) {
                 val scroll = rememberScrollState()
                 val scope = rememberCoroutineScope()
+                val step = with(density) { SCROLL_STEP.toPx() }
                 // The row of cards scrolls when the popup is capped (the controller's Up and Down move it: the cards are side by side, so focus cannot).
                 Column(
-                    Modifier.then(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = maxHeight - 36.dp)).onPreviewKeyEvent { e ->
+                    Modifier.then(if (popupCap == Dp.Unspecified) Modifier else Modifier.heightIn(max = (popupCap - 36.dp).coerceAtLeast(0.dp))).onPreviewKeyEvent { e ->
                         val down = e.key == Key.DirectionDown
                         if (e.type == KeyEventType.KeyDown && (down || e.key == Key.DirectionUp) && (if (down) scroll.canScrollForward else scroll.canScrollBackward)) {
-                            scope.launch { scroll.animateScrollBy(if (down) 120f else -120f) }; true
+                            scope.launch { scroll.animateScrollBy(if (down) step else -step) }; true
                         } else false
                     },
                 ) {
@@ -155,8 +183,10 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                     // Every card is as tall as the tallest card's content (so they stay even, and grow with the font size): each reports
                     // how tall its own content is and all take the largest.
                     var tallest by remember(density.density, density.fontScale, choice.options) { mutableIntStateOf(0) }
-                    Box(Modifier.weight(1f, fill = false).verticalScroll(scroll)) {
-                        Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // The scrolling area is itself clipped, so the content keeps room above and below for a focused card's ring, growth, lift and bob; a soft fade
+                    // shows on each edge that has more beyond it.
+                    Box(Modifier.weight(1f, fill = false).bleed(CARD_ROW_ROOM - 4.dp).scrollFade(scroll).verticalScroll(scroll)) {
+                        Row(Modifier.fillMaxWidth().keepRoomInView(CARD_ROW_ROOM).padding(CARD_ROW_ROOM), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             choice.options.forEachIndexed { i, o ->
                                 ChoiceCard(o, o.id == choice.current, enlarged, tallest, { tallest = maxOf(tallest, it) }, Modifier.weight(1f).focusRequester(requesters[i])) { pick(o.id) }
                             }
@@ -203,9 +233,19 @@ private fun ChoiceCard(
             Column(Modifier.fillMaxWidth().onSizeChanged { report(it.height) }.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // A picture of what the option does (Appearance, Motion), else its icon, centred and large.
                 // A fixed height, so the icon and the title sit at the same height on every card.
-                Box(Modifier.fillMaxWidth().height(CHOICE_ART_HEIGHT), contentAlignment = Alignment.Center) {
-                    if (o.preview != null) ChoicePreviewArt(o.preview, Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT))
-                    else TileIcon(o.icon ?: "settings", 40.dp, style.glassText)
+                // On a narrow card the picture or icon shrinks (about its centre; nothing else moves) so the check mark sits clear of it.
+                var band by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
+                Box(Modifier.fillMaxWidth().height(CHOICE_ART_HEIGHT).onSizeChanged { band = it.width }, contentAlignment = Alignment.Center) {
+                    val cardWidth = with(density) { band.toDp() } + 24.dp
+                    fun fit(size: Dp): Float = if (band == 0) 1f else choicePictureFit(cardWidth, size)
+                    if (o.preview != null) {
+                        val k = fit(PREVIEW_WIDTH)
+                        ChoicePreviewArt(o.preview, Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT).graphicsLayer { scaleX = k; scaleY = k })
+                    } else {
+                        val k = fit(ICON_SIZE)
+                        Box(Modifier.graphicsLayer { scaleX = k; scaleY = k }) { TileIcon(o.icon ?: "settings", ICON_SIZE, style.glassText) }
+                    }
                 }
                 Text(o.title, style = strong(15), textAlign = TextAlign.Center)
                 if (o.line.isNotEmpty()) Text(o.line, style = muted(12), maxLines = if (enlarged) Int.MAX_VALUE else 4, textAlign = TextAlign.Center)
@@ -222,10 +262,47 @@ private fun ChoiceCard(
     }
 }
 
+/**
+ * How much a card's picture or icon of [size] shrinks on a card [cardWidth] wide, so the 22 dp check mark (12 dp in, 34 dp across) sits clear of it:
+ * 1 on a card wide enough, else the width less the clearance over its size (never under 0.4).
+ */
+internal fun choicePictureFit(cardWidth: Dp, size: Dp): Float = ((cardWidth - CHECK_CLEARANCE) / size).coerceIn(0.4f, 1f)
+
+/**
+ * A card brought into view by focus brings [room] below it with it, so a card taller than the row shows its bottom with the focus ring's room: the row starts at its end, where Down does nothing.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.keepRoomInView(room: Dp): Modifier = composed {
+    val px = with(LocalDensity.current) { room.toPx() }
+    bringIntoViewResponder(remember(px) {
+        object : BringIntoViewResponder {
+            override fun calculateRectForParent(localRect: Rect): Rect = Rect(localRect.left, localRect.top, localRect.right, localRect.bottom + px)
+            override suspend fun bringChildIntoView(localRect: () -> Rect?) {}
+        }
+    })
+}
+
+/**
+ * Makes the area [by] larger on every side while taking the layout room it had: what is inside it (and what clips there) reaches [by] beyond the
+ * bounds this modifier reports, so the scrolling card row has room for a focused card's ring without the cards moving.
+ */
+private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+    val b = by.roundToPx()
+    val p = measurable.measure(constraints.offset(horizontal = 2 * b, vertical = 2 * b))
+    layout((p.width - 2 * b).coerceAtLeast(0), (p.height - 2 * b).coerceAtLeast(0)) { p.place(-b, -b) }
+}
+
 /** The popup is at least this far from each side of the screen (width), Proposed in DESIGN.md. */
 private val SCREEN_RESERVE = 64.dp
 /** A popup never shrinks below this to clear the hint bar (its card row scrolls instead). */
 private val MIN_POPUP_HEIGHT = 140.dp
+/** Room on every side of the cards inside the scrolling area: the focus ring, the card's growth, lift and bob (Proposed). Only 4 dp of it takes any layout room (see [bleed]). */
+private val CARD_ROW_ROOM = 16.dp
+/** One press of Up or Down moves the card row this far (was 120 px). */
+private val SCROLL_STEP = 60.dp
+/** A card's picture or icon keeps this clear of the card's side for the check mark: the check's 22 dp, its 12 dp inset, and 34 dp on the other side (Proposed). */
+private val CHECK_CLEARANCE = 68.dp
+private val ICON_SIZE = 40.dp
 private val CHECK_CIRCLE = 22.dp
 private val CHECK_MARK = 14.dp
 private const val CHECK_STROKE_UNITS = 2.6f

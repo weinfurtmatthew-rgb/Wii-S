@@ -243,7 +243,8 @@ class LaunchSmokeTest {
         val (first, second) = games[0] to games[5]
         vm.togglePin(first, fromRow = false)
         vm.togglePin(second, fromRow = false)
-        run(200)
+        // The row is rebuilt off the main thread: wait for it (a fixed stretch is not enough on a busy machine). What is asserted is unchanged.
+        runUntil("both pins in the row") { vm.state.value.pinned.size == 2 }
         org.junit.Assert.assertEquals(listOf(second.stableKey, first.stableKey), graph.pins.value)
         org.junit.Assert.assertEquals(listOf(second.uri, first.uri), vm.state.value.pinned.map { it.uri })
         org.junit.Assert.assertEquals(

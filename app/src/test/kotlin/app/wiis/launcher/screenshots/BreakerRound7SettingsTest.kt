@@ -125,8 +125,8 @@ class BreakerRound7SettingsTest {
         compose.onAllNodesWithText("Look for new games")[0].performClick()
         assertTrue("it says it is looking", waitFor { shown("Looking for new games") })
         assertTrue("the scan ended and saved", waitFor { graph.libraryStore.saves.value >= 2 })
-        waitFor(2_000) { false }
-        assertTrue("the page still says it is looking after the scan ended", !shown("Looking for new games"))
+        // The words go in the scan's finally, a moment after the save: wait for them to go (a fixed 2 s is not enough on a busy machine).
+        assertTrue("the page still says it is looking after the scan ended", waitFor(20_000) { !shown("Looking for new games") })
         watch.cancel()
     }
 }
