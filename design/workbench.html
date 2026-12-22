@@ -160,7 +160,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .m-tab { position: relative; padding: 8px 16px; font-family: var(--t-display); white-space: nowrap; display: flex; flex-direction: column; align-items: center; }
 .m-tab .ul { width: 28px; height: 3px; border-radius: 2px; margin-top: 4px; }
 .m-clock { margin-left: auto; white-space: nowrap; }
-.m-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.m-body { position: relative; flex: 1; min-height: 0; overflow: visible; clip-path: inset(-14px -28px); }
 .m-scroll { position: absolute; left: 0; right: 0; top: 0; transition: transform .26s cubic-bezier(.2,.7,.2,1); }
 .m-shelf-title { display: flex; align-items: center; white-space: nowrap; }
 .m-row { overflow: visible; position: relative; }
@@ -2171,7 +2171,14 @@ function hintsHtml(list) {
   }).join("")}</div>`;
 }
 
+/** The error screen (CrashScreen.kt draws it with plain Android views, so it works when Wii-S doesn't). */
+function crashHtml() {
+  const f = "font-family:Roboto,system-ui,sans-serif", pill = (label, primary, h = 48, w = "100%") => `<div style="${f};height:${h}px;width:${w};min-width:0;box-sizing:border-box;border-radius:${h / 2}px;display:flex;align-items:center;justify-content:center;font-size:${h > 40 ? 16 : 14}px;font-weight:600;${primary ? "background:#F4F2FA;color:#23212D" : "background:#34323F;color:#F4F2FA"};flex:${h > 40 ? "none" : "1"}">${label}</div>`;
+  const log = `Wii-S 0.8.3 on AYN Thor, Android 13\n2026-12-22 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
+  return `<div class="mock" style="background:#17151F;color:#F4F2FA;${f};padding:32px;box-sizing:border-box;display:flex;gap:28px;width:833px;height:468px"><div style="flex:1;display:flex;flex-direction:column"><div style="font-size:32px;font-weight:700;line-height:1.15">Wii-S stopped</div><div style="font-size:16px;line-height:1.5;color:#B9B6C6;margin-top:10px">Something went wrong last time. Start it again, and share the report if it keeps happening.</div><div style="flex:1"></div>${pill("Start Wii-S", true, 56)}<div style="height:12px"></div>${pill("Start with the top screen only")}<div style="font-size:13px;line-height:1.4;color:#B9B6C6;margin-top:10px;text-align:center">Leaves the bottom screen off until the next update.</div></div><div style="width:400px;flex:none;background:#211F2B;border-radius:24px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600;padding:0 4px">Report</div><pre style="flex:1;min-height:0;margin:0;overflow:hidden;font:12px/1.55 monospace;color:#B9B6C6;white-space:pre-wrap;padding:0 4px">${log}</pre><div style="display:flex;gap:8px">${pill("Share", false, 40)}${pill("Copy", false, 40)}${pill("Save", false, 40)}</div></div></div>`;
+}
 function renderTopInner() {
+  if (mock.crash) { $("#topScreen").innerHTML = crashHtml(); return; }
   if (mock.settings) return renderSettingsTop();
   if (theme.layout.games === "hero") return renderHeroTop();
   const t = theme, pad = t.spacing.screenPadding;
@@ -3049,20 +3056,25 @@ function collectionCardHtml(c, idx, w, h) {
 }
 function collectionsHtml(next, room, innerW) {
   const t = theme, gap = t.spacing.tileGap, list = collections();
-  if (!list.length) return `<div style="${glassCss(`border-radius:${t.glass.radius}px;`)}padding:20px 24px;max-width:520px;margin-top:8px"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${t.type.tileTitleSize}px">No collections yet</div><div style="${labelStyle()};margin-top:6px">Wii-S looks for series in your games' titles, like Sonic or Pokémon, and offers them here. To make your own, press Select on a game and choose Add to collection.</div></div>`;
-  const rC = room(160), w = Math.floor((innerW - 2 * rC - 3 * gap) / 4), h = 136;
-  return `<div class="m-grid" style="gap:${gap}px;padding:${rC}px">${list.map((c) => collectionCardHtml(c, next(), w, h)).join("")}</div>`;
+  if (!list.length || mock.noCollections) {
+    // One full-width card: what a collection looks like, one line, one thing to press.
+    const H = 262, W = innerW, slot = (x, y, r, col) => `<div style="position:absolute;left:${x}px;top:${y}px;width:104px;height:138px;border-radius:14px;transform:rotate(${r}deg);background:linear-gradient(135deg, ${mix(sysColor(col), "#ffffff", 0.25)}, ${mix(sysColor(col), "#000000", 0.12)});box-shadow:0 4px 12px rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center">${consoleGlyph(col, 60, "#FFFFFF")}</div>`;
+    const inner = `<div style="position:absolute;inset:0;z-index:3;display:flex;align-items:center;padding:0 36px;gap:24px"><div style="flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:10px"><span style="font-family:${fontStack(t.type.displayFont)};font-weight:700;font-size:28px;line-height:1.15;color:${css(t.glass.text)}">Make your first collection</span><span style="font-size:15px;font-weight:500;line-height:1.45;color:${css(t.glass.textMuted)};max-width:330px">Keep games together, from any console. On a game, press Select, then Add to collection.</span><span style="margin-top:8px;display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 20px 0 12px;border-radius:22px;background:${css(t.colors.tabActiveFill || t.glass.text)};color:${css(t.colors.tabActiveText)};font-weight:700;font-size:15px"><span style="width:24px;height:24px;border-radius:12px;background:${css(t.colors.tabActiveText)};color:${css(t.colors.tabActiveFill || t.glass.text)};display:inline-flex;align-items:center;justify-content:center;font-size:13px">A</span>See all games</span></div><div style="position:relative;width:300px;height:200px;flex:none">${slot(18, 36, -9, "n64")}${slot(178, 36, 9, "gc")}${slot(98, 22, 0, "nds")}</div></div>`;
+    return `<div style="padding:12px 0">${focusableHtml({ w: W, h: H, rad: t.glass.radius, idx: next(), data: `data-newcol="1"`, inner, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() })}</div>`;
+  }
+  const rC = room(160), w = Math.floor((innerW - 3 * gap) / 4), h = 136;
+  return `<div class="m-grid" style="gap:${gap}px;padding:${rC}px 0">${list.map((c) => collectionCardHtml(c, next(), w, h)).join("")}</div>`;
 }
 function systemViewHtml(next, room) {
   const t = theme, L = t.layout, gap = t.spacing.tileGap, col = mock.view.startsWith("col:") ? collections().find((c) => `col:${c.id}` === mock.view) : null, id = col ? "all" : mock.view;
   const games = col ? col.games : id === "all" ? allGames() : (libById(id)?.games || []).map((g) => mkGame(id, g));
-  const size = mock.coverSize || L.gridTileSize, rS = room(size), color = sysColor(id);
+  const innerW = 833 - 2 * t.spacing.screenPadding, size = Math.floor((innerW - 5 * gap) / 6), rS = room(size), color = sysColor(id);
   const back = `<span class="lb" style="background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">B</span>`;
   const title = `<div style="display:flex;align-items:center;gap:10px;height:36px;flex:none">${back}
       ${col ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;")}">${tabIcon("collections", 20, css(t.glass.text))}</span>` : id !== "all" ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;")}">${consoleIcon(id, 20, lum(theme.glass.fill) < 0.3 ? mix(color, "#000000", 0.15) : clearOn(mixHex(color, "#000000", 0.15), theme.glass.fill))}</span>` : ""}
       <span style="font-family:${fontStack(t.type.displayFont)};font-size:${Math.round(t.type.wordmarkSize * 0.8)}px;font-weight:${t.type.wordmarkWeight};color:${css(t.colors.text)}">${esc(col ? col.name : id === "all" ? "All games" : SYSTEMS[id])}</span>
       <span style="${labelStyle()}">${games.length} games</span></div>`;
-  return `<div id="sysView" style="display:flex;flex-direction:column;height:100%">${title}<div style="position:relative;flex:1;min-height:0;overflow:hidden"><div class="m-scroll" id="vscroll" data-whole="1" data-room="${rS}" style="padding:${rS}px"><div class="m-grid" style="gap:${gap}px">${games.map((g) => artTileHtml(g, size, next())).join("")}</div></div></div></div>`;
+  return `<div id="sysView" style="display:flex;flex-direction:column;height:100%">${title}<div style="position:relative;flex:1;min-height:0;overflow:hidden;margin:0 -${rS}px"><div class="m-scroll" id="vscroll" data-whole="1" data-room="${rS}" style="padding:${rS}px"><div class="m-grid" style="gap:${gap}px">${games.map((g) => artTileHtml(g, size, next())).join("")}</div></div></div></div>`;
 }
 // ---- The page below Home (0.6.1): the same board as home/Board.kt ----
 const BOARD = (() => {
@@ -3201,6 +3213,8 @@ const TILE_ICONS = {
   week: "M5.5 19.5v-5M10 19.5v-9M14.5 19.5v-7M19 19.5V6",
   trophy: "M8 4.5h8v5a4 4 0 0 1-8 0zM8 6.5H5.5a2.5 2.5 0 0 0 2.6 4M16 6.5h2.5a2.5 2.5 0 0 1-2.6 4M12 13.5v3.5M8.5 19.5h7",
   dice: "M8 4.5h8a3.5 3.5 0 0 1 3.5 3.5v8a3.5 3.5 0 0 1-3.5 3.5H8A3.5 3.5 0 0 1 4.5 16V8A3.5 3.5 0 0 1 8 4.5zM9 9h.01M12 12h.01M15 15h.01",
+  plane: "M12 3c1 0 1.6.9 1.6 2v4.6l6.9 4v2.1l-6.9-2.1v4.2l2.1 1.6V21L12 20l-3.7 1v-1.6l2.1-1.6v-4.2l-6.9 2.1v-2.1l6.9-4V5c0-1.1.6-2 1.6-2z",
+  phone: "M8.5 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10.8 17.8h2.4",
   play: "M8.5 5.8v12.4a1 1 0 0 0 1.5.9l9.6-6.2a1 1 0 0 0 0-1.7L10 4.9a1 1 0 0 0-1.5.9z",
   plus: "M12 6v12M6 12h12",
   code: "M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13",
@@ -3377,8 +3391,10 @@ function boardHtml(next, W, H) {
   const X = (c) => c * (cw + gap), Y = (r) => r * (ch + gap), Wd = (n) => n * cw + (n - 1) * gap, Ht = (n) => n * ch + (n - 1) * gap;
   const dashed = (alpha) => `<div style="position:absolute;inset:2px;border:1.6px dashed rgba(${rgb(T.glass.text)},${alpha});border-radius:${Math.max(0, rad - 2)}px;z-index:5;pointer-events:none"></div>`;
   if (!placed.length && !(e && e.sticky)) {
-    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 20px;z-index:3"><span style="width:40px;height:40px;border-radius:99px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:${css(T.colors.hintBadge)}">${tileIcon("plus", 22, css(T.colors.hintBadgeText), 2.4)}</span><span style="display:flex;flex-direction:column;gap:3px"><span style="font-family:${fontStack(T.type.displayFont)};font-weight:${T.type.tabWeight};font-size:${T.type.tileTitleSize}px;color:${css(T.glass.text)}">Add tiles to this page</span><span style="${labelStyle()};color:${css(T.glass.textMuted)}">Apps, games, collections, widgets and shortcuts. Press A.</span></span></div>${edgeOverlay(rad)}`;
-    return focusableHtml({ w: Math.round(Wd(Math.min(3, cols))), h: Math.round(Ht(1)), rad, idx: next(), data: `data-cell="-1,-1" data-c="0" data-r="0" data-w="1" data-h="1"`, inner, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
+    // The page as it will be: every slot drawn faintly, the first one ready to fill.
+    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:16px;padding:0 22px;z-index:3"><span style="width:44px;height:44px;border-radius:99px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:${css(T.colors.hintBadge)}">${tileIcon("plus", 24, css(T.colors.hintBadgeText), 2.4)}</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-family:${fontStack(T.type.displayFont)};font-weight:700;font-size:20px;color:${css(T.glass.text)}">Add a tile</span><span style="${labelStyle()};color:${css(T.glass.textMuted)};white-space:nowrap">Game, app or widget</span></span></div>${edgeOverlay(rad)}`;
+    const slots = []; for (let r = 0; r < rows; r++) for (let c = r ? 0 : 2; c < cols; c++) slots.push(`<div style="position:absolute;left:${X(c)}px;top:${Y(r)}px;width:${cw}px;height:${ch}px">${dashed(0.32)}</div>`);
+    return `<div style="position:relative;width:${W}px;height:${H}px">${slots.join("")}<div style="position:absolute;left:0;top:0">${focusableHtml({ w: Math.round(Wd(Math.min(2, cols))), h: Math.round(Ht(1)), rad, idx: next(), data: `data-cell="-1,-1" data-c="0" data-r="0" data-w="1" data-h="1"`, inner, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() })}</div></div>`;
   }
   let out = "";
   const plus = e && e.sticky ? BOARD.freeCells(tiles, cols, rows) : [];
@@ -3476,7 +3492,7 @@ function removeTile(id) {
   mock.focus = mock.boardEdit?.sticky ? `cell:${gone.col},${gone.row}` : near ? `board:${near.tile.id}` : "hero";
   mock.savedFocus = mock.focus; playSound("back"); renderAll();
 }
-const ADD_CATS = [["apps", "Apps"], ["games", "Games"], ["collections", "Collections"], ["widgets", "Widgets"], ["html", "Your own widgets"], ["android", "Android widgets"], ["shortcuts", "Shortcuts"]];
+const ADD_CATS = [["games", "Games", "gamepad"], ["apps", "Apps", "apps"], ["collections", "Collections", "collections"], ["widgets", "Widgets", "widget"], ["html", "Your own widgets", "code"], ["android", "Android widgets", "phone"], ["shortcuts", "Shortcuts", "settings"]];
 function addEntries(cat) {
   if (cat === "apps") return APPS.map(([n]) => ({ kind: "app", ref: n, label: n }));
   if (cat === "games") return allGames().sort((a, b) => a.title.localeCompare(b.title)).map((g) => ({ kind: "game", ref: g.key, label: g.title, detail: SYSTEMS[g.sys] }));
@@ -3486,7 +3502,7 @@ function addEntries(cat) {
   if (cat === "android") return SAMPLE_ANDROID.map(([ref, label, app]) => ({ kind: "android", ref, label, detail: app, icon: "widget" }));
   return Object.keys(SHORTCUT_NAMES).map((r) => ({ kind: "shortcut", ref: r, label: SHORTCUT_NAMES[r], detail: r === "settings" ? null : "Android settings", icon: r }));
 }
-function openAddPicker(target) { mock.menu = null; mock.addPicker = { target, category: null }; mock.focus = "addcat:apps"; playSound("select"); renderAll(); }
+function openAddPicker(target) { mock.menu = null; mock.addPicker = { target, category: null }; mock.focus = "addcat:games"; playSound("select"); renderAll(); }
 function addTile(entry) {
   const b = boardState(), tg = mock.addPicker.target;
   const next = BOARD.add(boardTiles(), b.nextId, entry.kind, entry.ref, boardCols(), boardRows(), tg.before ?? null, tg.at || null);
@@ -3619,7 +3635,7 @@ function popupHtml() {
   if (mock.htmlOpen) return htmlViewerHtml();
   if (mock.addPicker) {
     const ap = mock.addPicker, pop = (title, sub, rows) => `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:440px">${titleHtml(title, sub)}${rows}</div></div>`;
-    if (!ap.category) return pop("Add a tile", "Below Home", ADD_CATS.map(([id, label]) => popupRowHtml(n++, `data-addcat="${id}"`, `${label}…`, null, 404, false, id === "widgets" || id === "shortcuts" ? null : String(addEntries(id).length))).join(""));
+    if (!ap.category) return pop("Add a tile", "Below Home", ADD_CATS.map(([id, label, ic]) => popupRowHtml(n++, `data-addcat="${id}"`, label, null, 404, false, String(addEntries(id).length), ic === "apps" || ic === "collections" ? tabIcon(ic, 20, css(theme.glass.text)) : tileIcon(ic, 20, css(theme.glass.text)))).join(""));
     // On the Thor, Android first asks once whether Wii-S may show widgets, then the widget's own setup (if any) opens.
     const list = addEntries(ap.category), gt = css(t.glass.text);
     const icon = (e) => e.kind === "app" ? `<span style="width:26px;height:26px;border-radius:8px;background:${(APPS.find((a) => a[0] === e.ref) || [])[1]}"></span>` : e.icon ? tileIcon(e.icon, 22, gt) : "";
@@ -3996,6 +4012,7 @@ function activate() {
   if (mock.settings || mock.quick || mock.sheet) { stClickTop(); return; }
   const el = focusables[focusIdx]; if (!el) return;
   if (el.dataset.menu) { mock.menu.items[Number(el.dataset.menu)].run(); return; }
+  if (el.dataset.newcol) { playSound("select"); mock.section = "games"; mock.view = "all"; mock.focus = null; renderAll(); return; }
   if (el.dataset.addcat) { playSound("select"); mock.addPicker.category = el.dataset.addcat; mock.focus = "additem:0"; renderAll(); return; }
   if (el.dataset.additem) { addTile(addEntries(mock.addPicker.category)[Number(el.dataset.additem)]); return; }
   if (el.dataset.cell) { const [c, r] = el.dataset.cell.split(",").map(Number); mock.savedFocus = keyOf(el); openAddPicker(c < 0 ? {} : { at: [c, r] }); return; }
@@ -4272,7 +4289,7 @@ const DEV = {
   controllers: [{ id: "c1", name: "Thor controls", kind: "Built in" }, { id: "c7", name: "8BitDo Ultimate 2", kind: "Bluetooth · 80%" }],
   access: { nearby: true, write: true }, denied: 0,
 };
-const PREF = { kept: 3, found: 22, scanned: true, unreadable: [], appearance: "theme", hints: true, motion: null, launch: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {}, homeButton: "off", homeButtonMode: "hold" };
+const PREF = { kept: 3, found: 22, scanned: true, unreadable: [], appearance: "theme", hints: true, motion: null, launch: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "12", ra: null, sounds: {}, homeButton: "off", homeButtonMode: "hold" };
 const ST_CARDS = [
   { id: "thor", title: "My Thor", colour: "recent", rows: [["wifi", "Wi-Fi", "wifi", "wifi"], ["bluetooth", "Bluetooth", "bluetooth", "bluetooth"], ["controllers", "Controllers", "gamepad", "controllers"], ["screen", "Screen", "display", "screen"], ["sound", "Sound", "sound", "sound"], ["battery", "Battery", "battery", "battery"], ["storage", "Storage", "storage", "storage"], ["time", "Date & time", "clock", "time", true]] },
   { id: "wiis", title: "Wii-S", colour: "snes", rows: [["theme", "Theme", "palette", "theme"], ["clock", "Clock, hints & motion", "clock", "hints"], ["sounds", "Menu sounds", "music", "sounds"], ["art", "Box art", "image", "art"], ["widgets", "Widgets", "widget", "widgets"], ["games", "Games folder", "folder", "games"], ["bottom", "Bottom screen", "screens", "bottom"], ["homeapp", "Home app", "home", "home"]] },
@@ -5352,6 +5369,13 @@ function twSlider(tw, value, c, h = 30) {
   return `<span data-twslider="${esc(tw)}" style="position:relative;flex:1;min-width:60px;height:${h}px;display:flex;align-items:center;cursor:pointer;touch-action:none"><span style="position:absolute;left:0;right:0;height:8px;border-radius:4px;background:rgba(${rgb(theme.glass.text)},0.16)"></span><span style="position:absolute;left:0;width:${value}%;height:8px;border-radius:4px;background:${css(c.pill)}"></span><span style="position:absolute;left:calc(${value}% - 12px);width:24px;height:24px;border-radius:12px;background:${css(theme.glass.fill)};border:2px solid ${css(c.pill)};box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.2)"></span></span>`;
 }
 /** A detail's controls drawn for fingers: tap the switches, drag the sliders, chips for short choices. */
+/** What each card and row is for: said here, on the bottom screen, so the top screen can stay short. */
+const ST_HELP = {
+  thor: "Wi-Fi, Bluetooth, controllers, screen, sound, battery and storage.", wiis: "How Wii-S looks, sounds and finds your games.", help: "RetroAchievements, problem reports and Android's own settings.",
+  wifi: "Join a network. You can type passwords down here.", bluetooth: "Pair controllers, headphones and speakers.", controllers: "See what's connected, test buttons and set up the Home button.", screen: "Brightness, and how long before the screens turn off.", sound: "Volume for games, music and videos.", battery: "How it's doing, and Android's battery saver.", storage: "Space left, and the box art Wii-S has saved.", time: "Opens Android's date and time page.",
+  theme: "Bring in a theme file, or switch between light and dark.", clock: "The clock, button hints and how much things move.", sounds: "Turn menu sounds off, or use your own files.", art: "Covers are found by game name and saved on the Thor.", widgets: "Pick the folder that holds your own widgets.", games: "Pick the folder that holds your games, or look for new ones.", bottom: "Choose what draws this screen, or turn it off.", homeapp: "Choose what opens when you press Home.",
+  ra: "Sign in to see your achievements down here.", report: "Makes a file you can read before you share it.", about: "Versions, and Android's system update.", android: "Everything Wii-S doesn't cover.",
+};
 /** What the controller does where Settings is now: the one line the bottom screen shows (as controllerLine in the app). */
 /** The bottom screen while Settings is open on top: the card Settings is in, large and in its colour (drawing, title, the page or row under it), the buttons the controller has now, and a large Back (and Done). */
 function renderSettingsBottom() {
@@ -5362,31 +5386,33 @@ function renderSettingsBottom() {
   if (r.page) { const p = stPage(r.page); hints = p.hints; under = p.title; }
   if (r.popup) hints = [["A", "OK"], ["B", r.popup.kind === "choice" ? "Back" : "Cancel"]];
   const atLanding = !r.card && !r.popup;
-  const done = atLanding ? "" : twBtn("done", "Done", c, { primary: true, h: 56 }).replace("width:100%", "width:100%;flex:.6");
-  const back = twBtn("back", atLanding ? "Close Settings" : "‹ Back", c, { h: 56 }).replace("width:100%", "width:100%;flex:1");
+  const done = atLanding ? "" : twBtn("done", "Done", c, { primary: true, h: 56 }).replace("width:100%", "min-width:0").replace("flex:none", "flex:.6");
+  const back = twBtn("back", atLanding ? "Close Settings" : "‹ Back", c, { h: 56 }).replace("width:100%", "min-width:0").replace("flex:none", "flex:1");
   const rad = Math.max(10, t.shape.cardRadius - 4);
   $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:16px 20px;gap:14px;justify-content:flex-end">
-    <div style="${glassCss(`border-radius:${rad}px;`)}flex:none;box-sizing:border-box;padding:16px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative">
-      ${illustration(card.id, 160, 140, tint, c.text)}
-      <span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:34px;color:${c.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(card.title)}</span>
-      ${under ? `<span style="${txt(15, 500, c.muted, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%")}">${esc(under)}</span>` : ""}
+    <div style="${glassCss(`border-radius:${rad}px;`)}flex:1;min-height:0;box-sizing:border-box;padding:16px 20px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative">
+      <div style="flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
+      ${illustration(row && !r.popup ? row.art : card.id, 176, 132, tint, c.text)}
+      <span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:34px;color:${c.text};text-align:center;margin-top:8px">${esc(under || card.title)}</span>
+      <span style="${txt(17, 500, c.muted, "line-height:1.4;text-align:center;max-width:400px;text-wrap:balance")}">${esc(ST_HELP[row ? row.id : card.id] || "")}</span></div>
       <div style="display:flex;gap:18px;align-items:center;padding-top:6px">${hintsHtml(hints)}</div>
       <div style="position:absolute;inset:0;border:${t.shape.cardEdgeWidth ?? 2}px solid ${tint};border-radius:${rad}px;pointer-events:none;box-sizing:border-box"></div></div>
     <div style="display:flex;gap:12px;flex:none;height:56px">${back}${done}</div></div></div>`;
 }
 const KB_LETTERS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
-const KB_SYMBOLS = ["1234567890", "@#$%&-+()/", "*\"':;!?,_", "=\\.<>[]"];
+const KB_SYMBOLS = ["1234567890", "!@#$%^&*()", "-_=+[]{}\\|", "~`;:'\",./"];
 function renderKeyboard() {
   const e = mock.text, c = stc(), t = theme, rows = e.symbols ? KB_SYMBOLS : KB_LETTERS;
-  const key = (k, label, w, extra = "") => `<button type="button" data-kb="${esc(k)}" style="${glassCss("border-radius:10px;")}height:46px;${w ? `width:${w}px;flex:none;` : "flex:1;min-width:0;"}padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;${txt(18, 500, c.text)}${extra}">${label}</button>`;
+  const key = (k, label, w, extra = "") => `<button type="button" data-kb="${esc(k)}" style="${glassCss("border-radius:12px;")}height:60px;${w ? `width:${w}px;flex:none;` : "flex:1;min-width:0;"}padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;${txt(21, 500, c.text)}${extra}">${label}</button>`;
+  const fn = `background:${css(c.soft2)};border-color:transparent;`;
   const up = e.shift || e.caps;
   const letter = (ch) => key(ch, esc(up && !e.symbols ? ch.toUpperCase() : ch), 0);
   const shown = e.masked && !e.show ? "•".repeat(e.text.length) : esc(e.text);
   const shiftOn = e.caps ? `background:${css(c.pill)};color:${c.pillText};` : e.shift ? `background:${css(c.hl)};` : "";
   const kb = `<div style="display:flex;flex-direction:column;gap:4px">
     ${rows.slice(0, 3).map((r, i) => `<div style="display:flex;gap:4px;${i === 2 && !e.symbols ? "padding:0 24px" : ""}">${[...r].map(letter).join("")}</div>`).join("")}
-    <div style="display:flex;gap:4px">${e.symbols ? key("sym", "ABC", 74, txt(14, 600, c.text)) : key("shift", tileIcon("chevron", 20, e.caps ? c.pillText : c.text, 2.2).replace("<svg", '<svg style="transform:rotate(-90deg)"'), 74, shiftOn)}${[...rows[3]].map(letter).join("")}${key("bksp", "⌫", 74)}</div>
-    <div style="display:flex;gap:4px">${key("sym", e.symbols ? "abc" : "?123", 74, txt(14, 600, c.text))}${key("space", `<span style="${txt(13, 500, c.muted)}">space</span>`, 0)}${key("action", esc(e.action), 122, `background:${css(c.pill)};border-color:transparent;${txt(15, 600, c.pillText)}`)}</div></div>`;
+    <div style="display:flex;gap:4px">${e.symbols ? "" : key("shift", lineSvg(`<path d="M12 4.500l7 7.500h-4v6.500H9V12H5z"/>`, 24, e.caps ? c.pillText : c.text, 2), 74, shiftOn || fn)}${[...rows[3]].map(letter).join("")}${key("bksp", lineSvg(`<path d="M9 5.500h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-6-6.500zM11.800 9.300l5.400 5.400M17.200 9.300l-5.400 5.400"/>`, 24, c.text, 2), e.symbols ? 48 : 74, fn)}</div>
+    <div style="display:flex;gap:4px">${key("sym", e.symbols ? "ABC" : "?123", 74, fn + txt(15, 600, c.text))}${e.symbols ? key("<", "&lt;", 48) : ""}${key("space", `<span style="${txt(14, 500, c.muted)}">space</span>`, 0)}${e.symbols ? key(">", "&gt;", 48) + key("?", "?", 48) : ""}${key("action", esc(e.action), 122, `background:${css(c.pill)};border-color:transparent;${txt(16, 600, c.pillText)}`)}</div></div>`;
   const top = `<div style="display:flex;align-items:center;gap:10px;height:40px">${`<button type="button" data-kb="cancel" style="${glassCss("border-radius:20px;")}height:38px;padding:0 16px;cursor:pointer;${txt(14, 600, c.text)}">Cancel</button>`}<span style="flex:1;text-align:center;${txt(14, 600, css(t.colors.text))}">${esc(e.label)}</span>${e.masked ? `<button type="button" data-kb="show" style="${glassCss("border-radius:20px;")}height:38px;padding:0 14px;cursor:pointer;${txt(13, 600, c.text)};${e.show ? `background:${css(c.hl)}` : ""}">${e.show ? "Hide" : "Show"}</button>` : `<span style="width:76px"></span>`}</div>`;
   const field = `<div style="${glassCss("border-radius:14px;")}height:56px;display:flex;align-items:center;padding:0 16px;${txt(20, 500, c.text, "letter-spacing:.03em;white-space:nowrap;overflow:hidden")}">${shown}<span style="display:inline-block;width:2px;height:24px;background:${c.text};margin-left:1px;animation:stBlink 1s steps(1) infinite"></span>${e.text ? "" : `<span style="${txt(15, 500, c.muted, "margin-left:8px")}">Type here</span>`}</div>`;
   $("#bottomScreen").innerHTML = `<div class="mock" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:14px 12px 12px;gap:10px">${top}${field}<div style="flex:1"></div>${kb}</div>${frameGlowHtml()}</div>`;
@@ -5416,7 +5442,7 @@ function quickPageHtml(withClose) {
   const close = withClose ? `<div style="display:flex;align-items:center"><span style="font-family:${c.display};font-weight:700;font-size:18px;color:${css(theme.colors.text)}">Quick settings</span><span style="margin-left:auto">${twBtn("qp:close", "Close", c, { w: 84, h: 38 })}</span></div>` : "";
   return `<div style="display:flex;flex-direction:column;gap:10px;height:100%">${close}
     <div style="display:flex;gap:10px">${tile("qp:wifi", "wifi", "Wi-Fi", d.access.nearby ? stValue("wifi") : "Allow on the top screen", d.wifi.on && !d.wifi.airplane)}${tile("qp:bt", "bluetooth", "Bluetooth", stValue("bluetooth"), d.bt.on)}</div>
-    <div style="display:flex;gap:10px">${tile("qp:airplane", "external", "Airplane mode", d.wifi.airplane ? "On · Android's panel" : "Off · Android's panel", d.wifi.airplane)}${tile("qp:sounds", "music", "Menu sounds", soundsOn() ? "On" : "Off", soundsOn())}</div>
+    <div style="display:flex;gap:10px">${tile("qp:airplane", "plane", "Airplane mode", d.wifi.airplane ? "On · Android's panel" : "Off · Android's panel", d.wifi.airplane)}${tile("qp:sounds", "music", "Menu sounds", soundsOn() ? "On" : "Off", soundsOn())}</div>
     ${d.access.write ? slider("qp:bright", "display", "Brightness", d.screen.brightness) : allow("Brightness")}${slider("qp:vol", "sound", "Volume", d.volume)}
     ${battery}<div style="flex:1;min-height:0"></div>${twBtn("qp:all", "All settings", c, { primary: true, h: 46 })}</div>`;
 }

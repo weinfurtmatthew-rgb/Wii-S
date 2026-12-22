@@ -603,9 +603,17 @@ From the review of every screen for anything that looks generated or unfinished.
 
 ### Production polish, round 2 (2026-12-22)
 
-From the second review (quick panel, Quick page, grids, empty pages, keyboard, bottom screen in Settings, Add a tile, error screen). Not built yet.
+From the second review (quick panel, Quick page, grids, empty pages, keyboard, bottom screen in Settings, Add a tile, error screen). Mocked up in the workbench; not built yet.
 
 | Detail | Value | Status |
 |---|---|---|
 | Quick page and quick panel | The app takes the workbench's look: white cards where only the icon turns dark when something is on, visible slider cards, long sliders in the panel. The app's plane icon and 12-hour clock stay | **Your answer** |
 | Game grids | Six games a row, lined up with the title and the right edge (tiles about 114 dp, were 116) | **Your answer** |
+| Collections grid | Four cards a row on the same edges as the title and the status pill | **Proposed** |
+| Collections, none yet | One card, full width and 262 dp tall: "Make your first collection" (28 sp), "Keep games together, from any console. On a game, press Select, then Add to collection.", a pill "See all games" (A) that opens All games, and three original console cards | **Proposed** |
+| Page below Home, empty | All 18 places drawn as dashed outlines (32%), the first two holding "Add a tile", "Game, app or widget" | **Proposed** |
+| Keyboard | Keys 60 dp tall (were 46), letters 21 sp, corners 12; Shift, Delete, ?123 and ABC in the soft button grey so they stand out; the characters stay as in the app | **Proposed** |
+| Bottom screen in Settings | The card fills the space above the buttons: the highlighted row's own drawing (176 x 132), its name (28 sp) and one line on what it is for (17 sp); the card's drawing and line on the landing page | **Proposed** |
+| Bottom screen in Settings: the lines | One for each of the 3 cards and 20 rows (`ST_HELP` in the workbench) | **Proposed** |
+| Add a tile | An icon and a count on every line, Games first, no "..." (nothing leaves Wii-S) | **Proposed** |
+| Error screen | "Start Wii-S" is the one light button, "Start with the top screen only" under it with "Leaves the bottom screen off until the next update."; the report in its own card with Share, Copy and Save. Text: "Something went wrong last time. Start it again, and share the report if it keeps happening." | **Proposed** |
