@@ -4734,6 +4734,8 @@ function stDiscover() {
   stDiscover.t2 = setTimeout(() => { b.searching = false; if (mock.settings) stGo(); }, 12000);
 }
 function stChoice(id, title, options, selected, pick) {
+  // A new popup is placed afresh, also when the one before it is still closing (its card row is still in the page).
+  mock.chScroll = undefined;
   const r = mock.settings; r.popup = { kind: "choice", id, title, options, selected, pick, focus: String(selected) }; playSound("select"); stGo();
 }
 function stConfirm(id, title, line, action, run) { mock.settings.popup = { kind: "confirm", id, title, line, action, run, focus: "cancel" }; playSound("select"); stGo(); }
