@@ -580,7 +580,7 @@ class SharedState(private val sessionStore: SessionStore? = null) {
     }
 
     /** The animation was turned Off: a failure found earlier is forgotten, so the next On looks again. */
-    fun resetLaunchRenderer() { _launchRenderer.value = LaunchRendererStatus.Unknown }
+    fun resetLaunchRenderer() { _launchRenderer.value = LaunchRendererStatus.Unknown; launch.resetVerdicts() }
 
     fun setFocus(f: Focus) { _focus.value = f }
     fun startSession(s: Session) { sessionStore?.save(s); _session.value = s }

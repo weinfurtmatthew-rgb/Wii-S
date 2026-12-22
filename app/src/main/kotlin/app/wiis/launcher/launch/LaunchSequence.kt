@@ -231,6 +231,9 @@ class LaunchSequence {
         verdictRun = runId; runPassed = false; runVerdict = false
     }
 
+    /** Launch animation was turned Off: what the draw checks found is forgotten (the next On is a fresh start). */
+    @Synchronized fun resetVerdicts() { verdictRun = -1L; runPassed = false; runVerdict = false; inARow = 0 }
+
     /** A window's draw check passed on run [runId]. */
     @Synchronized fun passedOn(runId: Long) { accountFor(runId); runPassed = true }
 
