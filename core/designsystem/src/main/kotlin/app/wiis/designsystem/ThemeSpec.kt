@@ -309,6 +309,8 @@ data class ShapeTokens(
     val tileBorderWidth: Int = 0,
     val tileBorderColor: String = "#3A3552",
     val focusRingWidth: Int = 3,
+    /** The console-colour edge of the Settings cards (the landing card and the bottom screen's card): its own value, not the focus ring's. */
+    val cardEdgeWidth: Int = 2,
     val focusRingGap: Int = 1,
     /** "none", "soft" (blurred drop shadow) or "hard" (solid offset block, retro). */
     val shadow: String = "soft",
@@ -386,7 +388,7 @@ data class TileTokens(
     /** Size of the console drawing; the corner tab is 10 dp larger. */
     val consoleIconSize: Int = 18,
     /** Always-on frame in the console's colour, in dp (0 = none). */
-    val systemRing: Int = 5,
+    val systemRing: Int = 2,
 )
 
 /** The "Jump back in" card for the last-played game. */

@@ -87,7 +87,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 **Landing page**
 - Three glass cards (the glass radius, 18 dp, as the radius scale says; the colour edge below instead of the 1 dp border), about 250 × 300 dp with 24 dp gaps, centred.
 - Each card has its drawing (about 120 dp tall, in the card's colour) in the top half, the title (18 sp SemiBold), and a strip of the card's real row icons (`TILE_ICON_PATHS`, 20 dp, 8 dp apart, in the card's colour; two even lines when a card has more than six rows). Nothing is cut off, and there is no grey list.
-- Each card has a colour edge as wide as the focus ring (3 dp). The focus ring is still the one mint ring around it.
+- Each card has a colour edge of its own width, 2 dp (`shape.cardEdgeWidth`; not the focus ring's). The focus ring is still the one mint ring around it.
 - Focus: the usual `WiisTile` ring, grow and lift.
 - Left/Right moves between cards and A opens one.
 
@@ -173,7 +173,7 @@ All of this is touch only: the window never takes focus.
 
 **While Settings is open on top (`SettingsBottom`): the card, large (2026-12-16)**
 - No copy of the lists, rows or switches: the top screen is the one place Settings is drawn, and `SharedState.settings` stays the shared route.
-- One glass card (radius `shape.cardRadius` less 4 dp) with the card's colour edge (3 dp): the card's drawing (120 dp tall, in its colour), its title (28 sp bold) and, under it, the page or the row (15 sp muted). On the landing page it shows the focused card. No label and no sentence: the label "On the top screen" and the controller line are gone.
+- One glass card (radius `shape.cardRadius` less 4 dp) with the card's colour edge (2 dp): the card's drawing (120 dp tall, in its colour), its title (28 sp bold) and, under it, the page or the row (15 sp muted). On the landing page it shows the focused card. No label and no sentence: the label "On the top screen" and the controller line are gone.
 - The same button hints as the top screen's footer, in a row under the title.
 - **‹ Back**, 56 dp tall: moves the shared route back one step, like B (a text popup also clears its field). On the landing page it says "Close Settings" and closes.
 - **Done**, 56 dp tall, 0.6 times the width of Back: closes Settings. Shown wherever Back would not already close it.

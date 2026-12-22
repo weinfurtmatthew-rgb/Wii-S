@@ -543,7 +543,7 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
         val hold = (motion.focusLift - textCentre * grow) * p
         Column(
             // The card's colour edge, at the focus ring's width; the focused card shows only the one ring.
-            Modifier.fillMaxSize().border(style.spec.shape.focusRingWidth.dp, if (focused) Color.Transparent else colour, shape).padding(20.dp),
+            Modifier.fillMaxSize().border(style.spec.shape.cardEdgeWidth.dp, if (focused) Color.Transparent else colour, shape).padding(20.dp),
             horizontalAlignment = Alignment.Start,
         ) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {

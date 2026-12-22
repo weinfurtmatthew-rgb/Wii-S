@@ -124,7 +124,7 @@ New settings the launcher draws from 0.5.0: `companion.sparklines`, `companion.c
 
 | Detail | Value | Status |
 |---|---|---|
-| Bottom-screen cover | No panel around it: the cover at its own shape with the console-colour outline and corner tab, and the tiles' resting shadow. Without art, a card in the console's colour with the title | **Your answer** (outline + corner tab) |
+| Bottom-screen cover | No panel around it: the cover at its own shape with the console-colour outline (2 dp, `tile.systemRing`, approved 2026-12-22; it was 5 dp) and corner tab, and the tiles' resting shadow. Without art, a card in the console's colour with the title | **Your answer** (outline + corner tab) |
 | Dock pill | Glides and stretches between Home, Apps and System while the labels fold and unfold (`nav.pillMotion`) | **Your answer** |
 | Dock motion | Smooth, no bounce, 250 ms (`nav.motionMs`) | **Your answer**; the duration is proposed |
 | L1/R1 badges | Dip like keys when pressed: 84% size, 1.5 dp down, 220 ms (`nav.badgePress`) | **Your answer**; the values are proposed |
@@ -301,7 +301,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Card colour: Wii-S | `systemColors.snes`, #8C6CF0 (violet). The launcher's own look; the most distinct from the other two. Contrast: 3.8:1 on light glass, 4.1:1 on dark glass | Proposed |
 | Card colour: Accounts & help | `systemColors.nes`, #E4483C (coral red). Warm, for the one card about you and about asking for help. Contrast: 4.0:1 on light glass, 3.9:1 on dark glass | Proposed |
 | Where the colour shows | The backdrop glow (the focused card's colour on the landing page, the card's own inside it), the drawings (lines in the colour, the second stroke in the text colour), the landing card's edge and icon strip, a 4 × 20 dp bar at the left of the open row, and the "on" side of switches and sliders. The mint focus ring, hint badges, focused text and the primary buttons keep their colours (white on these colours is only 3.8 to 4.0:1, under the 4.5:1 text rule) | Proposed |
-| Landing card edge | 3 dp (the focus ring's width, `shape.focusRingWidth`) in the card's colour, instead of the 1 dp glass border | Proposed |
+| Landing card edge | 2 dp (its own value, `shape.cardEdgeWidth`; it no longer follows the focus ring's width) in the card's colour, instead of the 1 dp glass border | **Approved** by the user 2026-12-22 (2 dp) |
 | Landing card radius | The glass radius, 18 dp (the radius scale's "cards and glass tiles"), instead of 24 | Proposed |
 | Landing icon strip | The card's real row icons, 20 dp, 8 dp apart, in the card's colour; two even lines when a card has more than six rows; 48 dp tall for every card, 8 dp under the title. Replaces the grey list ending ", …" | Proposed |
 | Detail panes | No heading; sentences that only restate the title are cut; a line stays only when it says something the row's name and the controls do not. The drawing is 96 × 72 dp in the card's colour | Proposed |
@@ -311,7 +311,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Appearance previews | A 76 × 50 dp mini Home in the theme's light colours, in its dark colours, or both split in half (As the theme says, Follow Android) | Proposed |
 | Motion previews | 76 × 50 dp still frames: Off the end state only; Calm one panel at three fade strengths; Normal a pill growing into a panel from the top right corner | Proposed |
 | Motion subtitle | Normal: "Grows out of the status pill, pages slide" (was "Panels fold out and pages flip") | Proposed |
-| Bottom card | The card hugs its content and sits right above Back and Done (the room left over is above it, not inside it); the card's drawing 140 dp tall (64 dp at the largest font) in its colour, its title 28 sp bold, the page or row under it 15 sp muted, the button hints, a 3 dp colour edge, radius `shape.cardRadius` less 4 dp (the scale's bottom-screen cards); the label and the sentence are gone. Back and Done unchanged (56 dp) | Proposed |
+| Bottom card | The card hugs its content and sits right above Back and Done (the room left over is above it, not inside it); the card's drawing 140 dp tall (64 dp at the largest font) in its colour, its title 28 sp bold, the page or row under it 15 sp muted, the button hints, a 2 dp colour edge (`shape.cardEdgeWidth`, approved 2026-12-22), radius `shape.cardRadius` less 4 dp (the scale's bottom-screen cards); the label and the sentence are gone. Back and Done unchanged (56 dp) | Proposed |
 | Card colour guard | A card's colour keeps 3:1 against the theme's glass over its background in light and dark, for every theme: when it would not, the same hue is darkened or lightened until it does (the default theme's three colours are unchanged) | Proposed |
 | Focused landing card | The colour edge is hidden while a card is focused, so only the one mint ring shows (as Home's tiles hide the console colour) | Proposed |
 | Long names | A big value never ends in "…" and is never cut: over 14 characters it drops to 22 sp (and stops growing with the font past 1.3x), wraps as many lines as it needs (at hyphens first, mid-word only inside one unbreakable token), and its caption goes under it | Proposed |
@@ -548,3 +548,4 @@ Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in r
 | Choice popup: edge fade | A card row that scrolls fades 28 dp at each edge that has more beyond it (top when scrolled down, bottom when more is below), the same 28 dp fade as the Settings detail pane's bottom fade | **Proposed** (chosen by the user 2026-12-21; reuses the 28 dp fade, now on both edges) |
 | Choice card check mark: drawing | The check inside the 22 dp circle is a 14 dp mark drawn with a 2.6 stroke | **Proposed** |
 | Launch card corner: Play | A launch from the bottom screen's Play button has no tile to copy a corner from: the stand-in card's corner is 18 dp | **Proposed** (was a code constant) |
+| Console-colour edge on game cards | The edge in the console's colour on every game card is 2 dp: the Home tiles and the bottom-screen cover (`tile.systemRing`, was 5 dp), the Settings landing card and the bottom screen's Settings card (`shape.cardEdgeWidth`, new, was the focus ring's 3 dp). The mint focus ring stays 3 dp with its 1 dp gap | **Approved** by the user 2026-12-22 (2 dp) |

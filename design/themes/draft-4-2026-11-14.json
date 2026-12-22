@@ -129,6 +129,7 @@
     "tileBorderWidth": 0,
     "tileBorderColor": "#3A3552",
     "focusRingWidth": 3,
+    "cardEdgeWidth": 2,
     "focusRingGap": 1,
     "shadow": "soft",
     "shadowColor": "#4A4766",
@@ -180,7 +181,7 @@
     "placeholder": "system",
     "consoleIcon": "tab",
     "consoleIconSize": 18,
-    "systemRing": 5
+    "systemRing": 2
   },
   "hero": {
     "prompt": "Jump back in",
