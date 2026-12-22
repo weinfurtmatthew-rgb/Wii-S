@@ -134,6 +134,28 @@ class ChoicePopupR4FixTest {
         graph.setLaunchAnimation("on")
     }
 
+    @Test fun `the fade is 28 dp deep`() {
+        lateinit var scroll: androidx.compose.foundation.ScrollState
+        compose.setContent {
+            scroll = rememberScrollState()
+            Box(Modifier.size(100.dp, 120.dp).background(Color.White).scrollFade(scroll).verticalScroll(scroll)) { Box(Modifier.fillMaxWidth().height(400.dp).background(Color.Red)) }
+        }
+        compose.waitForIdle()
+        val f = File.createTempFile("fade28", ".png")
+        compose.onRoot().captureRoboImage(f.path)
+        val img = android.graphics.BitmapFactory.decodeFile(f.path); f.delete()
+        fun g(fromBottom: Int) = (img.getPixel(img.width / 2, 240 - 1 - fromBottom) shr 8) and 255
+        assertTrue("solid above the 28 dp band: ${g(60)}", g(60) < 10)
+        assertEquals("half way at 14 dp", 128f, g(28).toFloat(), 20f)
+        assertTrue("gone at the edge: ${g(0)}", g(0) > 240)
+    }
+
+    @Test fun `shot launch narrow 1x light`() = one("launch-narrow-1.0x", "launch.anim", "on", 1f, false, "w641dp-h468dp")
+    @Test fun `shot launch narrow 1_3x light`() = one("launch-narrow-1.3x", "launch.anim", "on", 1.3f, false, "w641dp-h468dp")
+    @Test fun `shot launch narrow 1_3x dark`() = one("launch-narrow-1.3x", "launch.anim", "on", 1.3f, true, "w641dp-h468dp")
+    @Test fun `shot launch narrow 2x dark`() = one("launch-narrow-2.0x", "launch.anim", "on", 2f, true, "w641dp-h468dp")
+    @Test fun `shot appearance narrow 1_3x light`() = one("appearance-narrow-1.3x", "theme.appearance", "light", 1.3f, false, "w641dp-h468dp")
+
     private fun one(name: String, id: String, current: String, scale: Float, dark: Boolean, screen: String = "w833dp-h468dp") {
         open(id, current, scale, screen, dark); shot("choice-r4-$name-${if (dark) "dark" else "light"}")
     }

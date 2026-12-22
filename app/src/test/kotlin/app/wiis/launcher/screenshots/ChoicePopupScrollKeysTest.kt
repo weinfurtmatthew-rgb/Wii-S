@@ -45,7 +45,7 @@ class ChoicePopupScrollKeysTest {
     @get:Rule val compose = createComposeRule()
     private val graph get() = ApplicationProvider.getApplicationContext<WiisApplication>().graph
 
-    @After fun close() { graph.shared.closeSettings(); RuntimeEnvironment.setFontScale(1f) }
+    @After fun close() { graph.shared.closeSettings(); RuntimeEnvironment.setFontScale(1f); RuntimeEnvironment.setQualifiers("+w833dp-h468dp-land-xhdpi") }
 
     private fun open(fontScale: Float, id: String = "launch.anim", current: String = "on") {
         RuntimeEnvironment.setFontScale(fontScale)
@@ -87,6 +87,58 @@ class ChoicePopupScrollKeysTest {
         repeat(8) { press(Key.DirectionDown) }
         assertEquals("Down all the way is the end again", atEnd, cardTop(), 0.5f)
     }
+
+    private fun range() = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true)
+        .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange] }.filter { it.maxValue() > 0f }
+
+    @Config(qualifiers = "w833dp-h320dp-land-xhdpi") @Test fun `one press of Down or Up moves the card row 60 dp`() {
+        open(2f, "theme.appearance", "light")
+        fun at() = range().last().value()
+        repeat(8) { press(Key.DirectionUp) }
+        assertEquals("at the start", 0f, at(), 0.5f)
+        press(Key.DirectionDown)
+        assertEquals("Down: 60 dp at 2 px a dp", 120f, at(), 2f)
+        press(Key.DirectionDown)
+        assertEquals("again", 240f, at(), 2f)
+        press(Key.DirectionUp)
+        assertEquals("Up", 120f, at(), 2f)
+    }
+
+    /**
+     * The focused card bobs while it idles, so one picture is not enough: the ring is measured every 100 ms over 4 s. Returns the thinnest the ring
+     * gets at the top (pixels, on the column through the card's middle), the thickness of its side, and when that was.
+     */
+    private fun thinnestTop(scale: Float, screen: String, id: String, current: String): Triple<Int, Int, Int> {
+        RuntimeEnvironment.setQualifiers("+$screen-land-xhdpi")
+        open(scale, id, current)
+        val file = java.io.File.createTempFile("ring", ".png")
+        var worst = Triple(Int.MAX_VALUE, 0, 0)
+        for (t in 0 until 4_000 step 100) {
+            compose.mainClock.advanceTimeBy(100); compose.waitForIdle()
+            compose.onRoot().captureRoboImage(file.path)
+            val img = android.graphics.BitmapFactory.decodeFile(file.path)
+            fun mint(x: Int, y: Int): Boolean { val p = img.getPixel(x, y); val r = (p shr 16) and 255; val g = (p shr 8) and 255; val b = p and 255; return g > r + 80 && g > b + 30 }
+            val box = compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
+            val cx = ((box.left + box.right) / 2).toInt(); val cy = ((box.top + box.bottom) / 2).toInt()
+            val top = (maxOf(0, box.top.toInt() - 45)..box.top.toInt() + 20).count { mint(cx, it) }
+            val left = (maxOf(0, box.left.toInt() - 45)..box.left.toInt() + 20).count { mint(it, cy) }
+            if (top < worst.first) worst = Triple(top, left, t)
+        }
+        file.delete()
+        return worst
+    }
+
+    private fun ringNotCut(scale: Float, screen: String = "w833dp-h468dp", id: String = "theme.appearance", current: String = "light") {
+        val (top, left, at) = thinnestTop(scale, screen, id, current)
+        println("RING $id $screen $scale thinnest top $top px, side $left px, at +$at ms")
+        assertTrue("$id at ${scale}x on $screen: the focus ring is only $top px at the top ($left px at the side), $at ms into the bob", top >= left - 1)
+    }
+
+    @Test fun `the ring's top is never cut while the card bobs, appearance 1x`() = ringNotCut(1f)
+    @Test fun `the ring's top is never cut while the card bobs, launch 1x`() = ringNotCut(1f, id = "launch.anim", current = "on")
+    @Test fun `the ring's top is never cut while the card bobs, appearance 1_3x`() = ringNotCut(1.3f)
+    @Test fun `the ring's top is never cut while the card bobs, appearance 1_3x on a narrow screen`() = ringNotCut(1.3f, "w641dp-h468dp")
+    @Test fun `the ring's top is never cut while the card bobs, launch 1_3x on a narrow screen`() = ringNotCut(1.3f, "w641dp-h468dp", "launch.anim", "on")
 
     private fun focusShot(name: String, scale: Float, id: String = "launch.anim", current: String = "on") {
         open(scale, id, current)
