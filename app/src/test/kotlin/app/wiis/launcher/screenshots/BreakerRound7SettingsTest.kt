@@ -120,10 +120,14 @@ class BreakerRound7SettingsTest {
         seed()
         vm = HomeViewModel(graph)
         val watch = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).also { it.launch { vm!!.state.collect {} } }
+        // A quick scan can be over between two looks at the screen: the words are watched as they change, not only looked for.
+        val said = java.util.concurrent.CopyOnWriteArrayList<String?>()
+        val sayings = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { graph.settingsSession.messages.collect { said += it["games"] } }
         show()
         assertTrue(waitFor { shown("Look for new games") })
         compose.onAllNodesWithText("Look for new games")[0].performClick()
-        assertTrue("it says it is looking", waitFor { shown("Looking for new games") })
+        assertTrue("it says it is looking", waitFor { shown("Looking for new games") || said.any { it?.contains("Looking for new games") == true } })
+        sayings.cancel()
         assertTrue("the scan ended and saved", waitFor { graph.libraryStore.saves.value >= 2 })
         // The words go in the scan's finally, a moment after the save: wait for them to go (a fixed 2 s is not enough on a busy machine).
         assertTrue("the page still says it is looking after the scan ended", waitFor(20_000) { !shown("Looking for new games") })
