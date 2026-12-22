@@ -491,7 +491,6 @@ class LaunchRenderer(
         if (!slotBoxValid) return false
         val g = 0.02f
         val r = cardBox[0] < slotBox[0] - g || cardBox[2] > slotBox[2] + g || cardBox[1] < slotBox[1] - g || cardBox[3] > slotBox[3] + g
-        System.err.println("DBGSLOT t=${plan.t.toInt()} judged=$r card=${cardBox.toList()} slot=${slotBox.toList()}")
         return r
     }
 

@@ -4379,6 +4379,8 @@ function renderTop() {
   const homeHtml = open ? snap(RV.home || face) : face, setHtml = open ? face : snap(RV.set || face);
   host.innerHTML = `<div class="rv ${lvl}" style="--rv-under:${css(theme.colors.background)}"><div class="rv-layer rv-home${open ? "" : " rv-live"}"${open ? " data-snap" : ""}>${homeHtml}</div><div class="rv-dim"></div><div class="rv-layer rv-set${open ? " rv-live" : ""}"${open ? "" : " data-snap"}>${setHtml}</div></div>`;
   rvApply();
+  // The reveal writes the face in again as text, which loses a choice popup's row scroll: it is put back (each copy of the row, the live one included).
+  if (mock.chScroll !== undefined) for (const row of host.querySelectorAll(".ch-row")) { row.scrollTop = mock.chScroll; chFade(row); }
 }
 /** Where each balloon grows from: the status pill's centre, in the popup's own pixels (its top right corner if there is no pill). */
 function placeBalloons() {
@@ -4879,20 +4881,36 @@ function chRowSettle() {
   if (mock.chScroll === undefined && card) {
     // The first look: the focused card is brought into view, 20 px of room kept for its ring. Layout sizes (offsets), which the popup's scale-in does not change.
     chPlace(row, card);
-    // Again once the popup has finished scaling in and its fonts have laid out, unless a key has scrolled it since (the popup may have been drawn again meanwhile).
+    // Placed again on the next frames and once the popup has finished scaling in and its fonts have laid out, unless the user has scrolled it since (keys,
+    // wheel or touch). chPlace gives the same answer each time, so a later placement never moves a row that is already in place.
     mock.chMoved = false;
-    setTimeout(() => {
+    const again = () => {
       const cur = document.querySelector("#topScreen .ch-row"); if (!cur || mock.chMoved) return;
-      const cc = cur.querySelector(`[data-sk="pop:${CSS.escape(cur.dataset.focus || "")}"]`); if (cc) { chPlace(cur, cc); }
-    }, 800);
+      const cc = cur.querySelector(`[data-sk="pop:${CSS.escape(cur.dataset.focus || "")}"]`); if (cc) chPlace(cur, cc);
+    };
+    requestAnimationFrame(() => { again(); requestAnimationFrame(again); });
+    setTimeout(again, 800);
   }
-  else if (mock.chScroll !== undefined) row.scrollTop = mock.chScroll;
+  else if (mock.chScroll !== undefined) {
+    // A redraw (the popup's scale-in ending draws it again) keeps the scroll. A row just written into the page may not take a scroll until it is laid out,
+    // so it is set again on the next frame; the saved value is kept until then.
+    const keep = mock.chScroll; row.scrollTop = keep; chFade(row);
+    requestAnimationFrame(() => { if (row.isConnected && mock.chScroll === keep) { row.scrollTop = keep; chFade(row); } });
+    row.onscroll = () => { if (!row.isConnected) return; mock.chScroll = row.scrollTop; chFade(row); };
+    row.onwheel = row.ontouchstart = row.onpointerdown = () => { mock.chMoved = true; };
+    return;
+  }
   mock.chScroll = row.scrollTop; chFade(row);
-  row.onscroll = () => { mock.chScroll = row.scrollTop; chFade(row); };
+  row.onscroll = () => { if (!row.isConnected) return; mock.chScroll = row.scrollTop; chFade(row); };
+  // A scroll of the user's own (wheel or touch) is kept: no later placement overrides it.
+  row.onwheel = row.ontouchstart = row.onpointerdown = () => { mock.chMoved = true; };
 }
 function chPlace(row, card) {
   const top = chOffsetTop(card, row), bottom = top + card.offsetHeight;
-  if (bottom + 20 > row.scrollTop + row.clientHeight) row.scrollTop = bottom + 20 - row.clientHeight; else if (top - 20 < row.scrollTop) row.scrollTop = Math.max(0, top - 20);
+  // A card taller than the row (with 20 px of room each side for its ring) always opens at its end, as the app does: the same answer on every call.
+  if (card.offsetHeight + 40 > row.clientHeight) row.scrollTop = Math.max(0, bottom + 20 - row.clientHeight);
+  else if (bottom + 20 > row.scrollTop + row.clientHeight) row.scrollTop = bottom + 20 - row.clientHeight;
+  else if (top - 20 < row.scrollTop) row.scrollTop = Math.max(0, top - 20);
   mock.chScroll = row.scrollTop; chFade(row);
 }
 function chOffsetTop(el, row) { let t = 0; while (el && el !== row) { t += el.offsetTop; el = el.offsetParent; } return t; }
