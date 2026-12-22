@@ -576,3 +576,23 @@ A "Home button" section at the bottom of Settings › Controllers. It uses the e
 | Android service label | "Wii-S Home button" | **Proposed** |
 | Android summary | "Home/Guide button goes to Wii-S" | **Proposed** |
 | Android description | "Press or hold a controller's Home or Guide button to go to Wii-S. Android shows Wii-S every button press. Wii-S only looks for that one button. Nothing is kept or sent." | **Proposed** |
+
+### Production polish, round 1 (2026-12-22)
+
+From the review of every screen for anything that looks generated or unfinished. The user chose what to mock up; the values below are in the workbench only, not in the app.
+
+| Detail | Value | Status |
+|---|---|---|
+| Console drawings | One original line drawing for each of the 18 consoles, used on Home's tiles, the corner tabs and the bottom screen; a 24-unit grid, line 2 (was four shared shapes for eleven consoles, line 2.2) | **Your answer** (a drawing for each); the drawings are **Proposed** |
+| Stats: lead | The total in 36 sp bold with "Played in total", its trend line beside it (44 dp tall), never under the words; replaces the four equal boxes | **Your answer** (one lead); the values are **Proposed** |
+| Stats: other facts | Three plain lines in one card, 12 sp names and 14 sp values: Sessions, Time per session, Time per week (a game); Games played, Sessions per week, Time per week (a console) | **Proposed** |
+| Stats: colour | Everything in the console's colour, kept at 3:1 on the card; replaces blue, green, purple and orange | **Your answer** |
+| Stats: titles and rows | No icons beside the card titles; up to 6 recent sessions (was 4) | **Proposed** |
+| Achievements: facts | Their icons in the muted text colour | **Proposed** |
+| Achievements: list | Whole rows only, stops on a row, and "9 more" under it (12 sp, muted) | **Your answer** (whole rows); the line is **Proposed** |
+| Bottom Details: Pin | Glass fill with a 1.5 dp line in the muted text colour (was a fill with 1.05:1 against the page) | **Proposed** |
+| Settings: drawings | Every row has its own (Menu sounds, Clock, Home app and Android settings used another row's); the battery has a bolt only while charging | **Proposed** |
+| Settings: big values | Menu sounds "10 sounds, from the theme"; Box art "20 of 22, games have art"; Widgets "2 widgets, of your own"; Games folder "22 games, on 6 consoles"; Bottom screen "Showing"; Home app "Wii-S, is the home app"; Theme "Wii-S, built in" | **Proposed** |
+| Settings: said once | A slider has no number of its own when the big value shows it; About leads with "Wii-S 0.8.3, on AYN Thor" and lists only Android, Security patch, Chip and Memory. The list on the left keeps its short values | **Proposed** |
+| Dates | Follow the device's region everywhere ("Dec 14" or "14 Dec") | **Your answer** |
+| Plain words | "HTML widgets" is "Your own widgets"; "Method: Window / App" is "Drawn by: Wii-S / A separate app"; the theme's name "Draft 4" is "Wii-S"; "13 (API 33)" is "13" | **Proposed** |

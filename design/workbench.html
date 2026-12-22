@@ -4446,7 +4446,7 @@ function slideTrack(r, body) {
   clearTimeout(MOT.slideT); MOT.slideT = setTimeout(() => { if (mock.settings) stGo(); }, ms - el + 30);
   return `<div class="st-stage moving"><div class="st-layer old ${lvl} ${dir}" style="${st}">${f.old}</div><div class="st-layer new ${lvl} ${dir}" style="${st}">${body}</div></div>`;
 }
-/** A row's value shows whole or not at all (as the app does): measured with the row's real fonts (title 15/600 with " ↗" when hands-off, value 13/500) against the 300 px a 324 px row leaves inside its 12 px side padding (icon 20, one 10 px gap, 8 px value padding, as in the app). */
+/** A row's value shows whole or not at all (as the app does): measured with the row's real fonts (title 15/600 with " ↗" when hands-off, value 13/500) against the 284 px a row leaves inside its 12 px side padding (308 px in the 324 px card) (icon 20, one 10 px gap, 8 px value padding, as in the app). */
 const ROW_MEASURE = document.createElement("canvas").getContext("2d");
 // Fonts that load late change the widths: measure again (and redraw) when they have.
 if (document.fonts) { document.fonts.ready.then(() => renderAll()); document.fonts.addEventListener?.("loadingdone", () => renderAll()); }
@@ -4454,7 +4454,7 @@ function rowTextWidth(text, size, weight) { ROW_MEASURE.font = `${weight} ${size
 function rowValueFits(row) {
   const v = String(stValue(row.id) || "");
   const used = 20 + 10 + rowTextWidth(row.title + (row.handsOff ? " ↗" : ""), 15, 600) + 8;
-  return used + rowTextWidth(v, 13, 500) <= 300 + 0.5;
+  return used + rowTextWidth(v, 13, 500) <= 308 - 2 * theme.glass.borderWidth - 24 + 0.5;
 }
 /** The detail pane changing rows: a quick cross-fade (not a flip). */
 function detailFade(row) {
@@ -4616,7 +4616,7 @@ function stDetail(id) {
         controls: [Sw("show", "Show the bottom screen", PREF.bottom, (v) => (PREF.bottom = v)), Ch("method", "Drawn by", PREF.method === "app" ? "A separate app" : "Wii-S", pickFrom("bottom.method", "Drawn by", [{ id: "window", title: "Wii-S", sub: "Recommended", icon: "screens" }, { id: "app", title: "A separate app", sub: "Try this if the bottom screen stays empty", icon: "external" }], PREF.method, (v) => (PREF.method = v))),
           ...(PREF.method === "app" ? [Btn("replace", "Re-place it", () => { playSound("select"); })] : [])] };
     case "homeapp":
-      return { title: "Home app", lead: { value: PREF.homeApp ? "Wii-S" : "Another app", caption: "opens on Home" }, text: PREF.homeApp ? "" : "Wii-S opens when you press Home once it is Android's home app.",
+      return { title: "Home app", lead: { value: PREF.homeApp ? "Wii-S" : "Another app", caption: PREF.homeApp ? "is the home app" : "is the home app now" }, text: PREF.homeApp ? "" : "Wii-S opens when you press Home once it is Android's home app.",
         controls: PREF.homeApp ? [Note("To use another home app, choose it in Android's settings.")] : [Btn("make", "Make Wii-S the home app", () => stAndroid("home"), { ext: true })] };
     case "ra":
       return PREF.ra ? { title: "RetroAchievements", lead: { value: PREF.ra.user, caption: "signed in" }, text: "Achievements for the highlighted game on the bottom screen.", facts: [["Points", "1,240"]],
@@ -5089,11 +5089,12 @@ function renderSettingsTop() {
       const rows = card.rows.map((row) => {
         const active = r.pane === "detail" && row.id === r.row, fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted;
         const inner = `${active ? `<span style="position:absolute;left:4px;top:12px;width:4px;height:20px;border-radius:2px;background:${css(stTint(card.id))};z-index:4"></span>` : ""}<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 12px;z-index:3"><span style="display:inline-flex;flex:none">${tileIcon(row.icon, 20, fg)}</span><span style="${txt(15, 600, fg, "white-space:nowrap;flex:none;margin-right:-10px")}">${esc(row.title + (row.handsOff ? " ↗" : ""))}</span><span style="margin-left:auto;padding-left:8px;${txt(13, 500, mu, "white-space:nowrap;min-width:0")}">${rowValueFits(row) ? esc(stValue(row.id)) : ""}</span></div>`;
-        return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 324, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
+        return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 308 - 2 * theme.glass.borderWidth, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
       }).join("");
-      const rowsCol = `<div style="width:324px;height:${H}px;flex:none;position:relative">${scrollBox(`rows:${card.id}`, rows, 4)}</div>`;
+      // As in the app: a glass card of whole rows only (7 of 44 px, 4 px apart).
+      const rowsCol = `<div style="${glassCss("border-radius:24px;")}width:324px;height:${H}px;padding:8px;box-sizing:border-box;flex:none;position:relative"><div style="height:332px">${scrollBox(`rows:${card.id}`, rows, 4)}</div></div>`;
       const [, row] = stRowOf(r.row);
-      body = `<div style="display:flex;gap:16px;height:100%">${rowsCol}${detailTopHtml(stDetail(r.row), row.art, stTint(card.id), `detail:${r.row}`, "ctl:", W - 316, H, c, idx)}</div>`;
+      body = `<div style="display:flex;gap:16px;height:100%">${rowsCol}${detailTopHtml(stDetail(r.row), row.art, stTint(card.id), `detail:${r.row}`, "ctl:", W - 340, H, c, idx)}</div>`;
     } else {
       const p = stPage(r.page), [, row] = stRowOf(r.row);
       crumb = `Settings › ${esc(card.title)} › ${esc(row.title)}`; title = p.title; hints = p.hints;
