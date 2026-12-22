@@ -579,11 +579,11 @@ A "Home button" section at the bottom of Settings › Controllers. It uses the e
 
 ### Production polish, round 1 (2026-12-22)
 
-From the review of every screen for anything that looks generated or unfinished. The user chose what to mock up, then approved the bottom screen and Settings as shown. The console drawings are being redrawn.
+From the review of every screen for anything that looks generated or unfinished. The user chose what to mock up, then approved the bottom screen and Settings as shown. The redrawn consoles were approved the same day. Any colour change to make a drawing clearer on its tile goes to the user first.
 
 | Detail | Value | Status |
 |---|---|---|
-| Console drawings | One original line drawing for each of the 18 consoles, on a 24-unit grid. From 28 dp up (Home's tiles, the bottom screen): outline 1.6, details 1.05 (screens, D-pads, sticks, buttons). Smaller (the corner tabs): a simple version, line 2 to 2.2. Was four shared shapes for eleven consoles | **Your answer** (a drawing for each, then "not recognisable" for DS, 3DS, both Game Boys, PSP, Switch, N64, Wii and Wii U, which were redrawn; the other nine got the same line weights); the second set is **Proposed** |
+| Console drawings | One original line drawing for each of the 18 consoles, on a 24-unit grid. From 28 dp up (Home's tiles, the bottom screen): outline 1.6, details 1.05 (screens, D-pads, sticks, buttons). Smaller (the corner tabs): a simple version, line 2 to 2.2. Was four shared shapes for eleven consoles | **Your answer** (a drawing for each, then "not recognisable" for DS, 3DS, both Game Boys, PSP, Switch, N64, Wii and Wii U, which were redrawn; the other nine got the same line weights); the second set is **Approved** by the user 2026-12-22, as shown |
 | Stats: lead | The total in 36 sp bold with "Played in total", its trend line beside it (44 dp tall), never under the words; replaces the four equal boxes | **Your answer** (one lead); the values are **Approved** by the user 2026-12-22, as shown |
 | Stats: other facts | Three plain lines in one card, 12 sp names and 14 sp values: Sessions, Time per session, Time per week (a game); Games played, Sessions per week, Time per week (a console) | **Approved** by the user 2026-12-22, as shown |
 | Stats: colour | Everything in the console's colour, kept at 3:1 on the card; replaces blue, green, purple and orange | **Your answer** |
@@ -593,7 +593,7 @@ From the review of every screen for anything that looks generated or unfinished.
 | Bottom Details: Pin | Glass fill with a 1.5 dp line in the muted text colour (was a fill with 1.05:1 against the page) | **Approved** by the user 2026-12-22, as shown |
 | Settings: drawings | Every row has its own (Menu sounds, Clock, Home app and Android settings used another row's); the battery has a bolt only while charging | **Approved** by the user 2026-12-22, as shown |
 | Settings: big values, shown in the pictures | Menu sounds "10 sounds, from the theme"; Games folder "22 games, on 6 consoles"; a big value leads every page that has one | **Approved** by the user 2026-12-22, as shown |
-| Settings: big values, not in the pictures | Box art "20 of 22, games have art"; Widgets "2 widgets, of your own"; Bottom screen "Showing"; Home app "Wii-S, is the home app"; Theme "Wii-S, built in" | **Proposed** (the approach is approved) |
+| Settings: big values, not in the pictures | Box art "20 of 22, games have art"; Widgets "2 widgets, of your own"; Bottom screen "Showing"; Home app "Wii-S, is the home app"; Theme "Wii-S, built in" | **Approved** by the user 2026-12-22, as shown |
 | Settings: said once | A slider has no number of its own when the big value shows it; About leads with "Wii-S 0.8.3, on AYN Thor" and lists only Android, Security patch, Chip and Memory. The list on the left keeps its short values | **Approved** by the user 2026-12-22, as shown |
 | Dates | Follow the device's region everywhere ("Dec 14" or "14 Dec") | **Your answer** |
 | Plain words | "HTML widgets" is "Your own widgets"; "Method: Window / App" is "Drawn by: Wii-S / A separate app"; the theme's name "Draft 4" is "Wii-S"; "13 (API 33)" is "13" | **Approved** by the user 2026-12-22, as shown |
