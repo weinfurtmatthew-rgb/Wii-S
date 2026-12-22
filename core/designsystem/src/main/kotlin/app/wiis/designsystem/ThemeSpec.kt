@@ -531,7 +531,6 @@ data class CompanionTokens(
     /** Achievements page: total time, sessions and last played beside the list. */
     val achievementsPlaytime: Boolean = true,
     /** One colour per number on the Stats page; the first is also the chart's. */
-    val statColors: List<String> = listOf("#2F86F6", "#1FA968", "#8A5CF6", "#F28C28"),
     /** RetroAchievements rarity: gold under 1 in 10 players, silver under 1 in 3, bronze the rest. */
     val trophyGold: String = "#E9AE25",
     val trophySilver: String = "#A3AEBE",

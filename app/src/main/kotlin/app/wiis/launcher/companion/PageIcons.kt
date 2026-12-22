@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.Dp
  * The bottom-screen pages' icons: original line drawings on a 24-unit grid, the same as uiIcon()
  * and trophySvg() in design/workbench.html.
  */
-enum class PageIcon { Details, Stats, Trophy, Clock, Play, Calendar, Repeat, Games, Trend, History, Lock, Check, Star, Flag, Chevron, Quick }
+enum class PageIcon { Details, Stats, Trophy, Clock, Play, Calendar, Games, Trend, Lock, Check, Star, Flag, Chevron, Quick }
 
 private class Drawing(val strokes: List<Path> = emptyList(), val fills: List<Path> = emptyList(), val dots: List<Triple<Float, Float, Float>> = emptyList())
 
@@ -38,10 +38,8 @@ private val DRAWINGS: Map<PageIcon, Drawing> by lazy {
         PageIcon.Clock to Drawing(listOf(p("M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17z"), p("M12 7.6V12l3 1.9"))),
         PageIcon.Play to Drawing(fills = listOf(p("M8.5 5.8v12.4a.7.7 0 0 0 1.05.6l9.9-6.2a.7.7 0 0 0 0-1.2l-9.9-6.2a.7.7 0 0 0-1.05.6z"))),
         PageIcon.Calendar to Drawing(listOf(p("M7 5.5h10a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8.5a3 3 0 0 1 3-3z"), p("M4 10.2h16M8.5 3.5v4M15.5 3.5v4"))),
-        PageIcon.Repeat to Drawing(listOf(p("M16.5 3.8 19.6 7l-3.1 3.2"), p("M19.4 7H9.2A5.2 5.2 0 0 0 4 12.2"), p("M7.5 20.2 4.4 17l3.1-3.2"), p("M4.6 17h10.2a5.2 5.2 0 0 0 5.2-5.2"))),
         PageIcon.Games to Drawing(listOf(p("M7.75 7h8.5a5.25 5.25 0 0 1 0 10.5h-8.5a5.25 5.25 0 0 1 0-10.5z"), p("M7.3 10.6v3.6M5.5 12.4h3.6")), dots = listOf(Triple(15.4f, 11.2f, 1f), Triple(17.6f, 13.6f, 1f))),
         PageIcon.Trend to Drawing(listOf(p("M4 17.5 9.2 12l3.8 3 7-8"), p("M15.2 7H20v4.8"))),
-        PageIcon.History to Drawing(listOf(p("M4.6 12a7.6 7.6 0 1 0 2.2-5.4"), p("M4.4 4.6v3.9h3.9"), p("M12 8.2V12l2.8 1.7"))),
         PageIcon.Lock to Drawing(listOf(p("M7.9 10.8h8.2a2.4 2.4 0 0 1 2.4 2.4v4.4a2.4 2.4 0 0 1-2.4 2.4H7.9a2.4 2.4 0 0 1-2.4-2.4v-4.4a2.4 2.4 0 0 1 2.4-2.4z"), p("M8.5 10.8V8.3a3.5 3.5 0 0 1 7 0v2.5"))),
         PageIcon.Check to Drawing(listOf(p("M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17z"), p("M8.6 12.3l2.3 2.3 4.6-4.9"))),
         PageIcon.Star to Drawing(listOf(p("M12 3.8l2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.6l-5 2.65.95-5.6L3.9 9.7l5.6-.8z"))),

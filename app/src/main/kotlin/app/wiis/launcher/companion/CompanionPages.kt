@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,14 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +59,9 @@ import app.wiis.emulator.Game
 import app.wiis.emulator.ra.RaResult
 import app.wiis.launcher.Session
 import app.wiis.launcher.stats.GameStats
+import app.wiis.launcher.theme.MotionLevel
+import app.wiis.launcher.ui.WholeRowsColumn
+import app.wiis.launcher.ui.WholeRowsList
 import app.wiis.launcher.stats.SystemStats
 import app.wiis.launcher.stats.Week
 import app.wiis.launcher.ui.ClockText
@@ -198,9 +196,9 @@ private fun PageDots(pages: List<CompanionPage>, state: PagerState) {
 // ---- Details for a system ----------------------------------------------------------------------
 
 @Composable
-fun SystemDetailsPage(id: String, name: String, games: Int, played: Int, emulator: String?) {
+fun SystemDetailsPage(id: String, name: String, games: Int, played: Int, emulator: String?, allColor: Color = LocalWiis.current.accent) {
     val style = LocalWiis.current
-    val color = if (id == "all") style.accent else style.systemColor(id)
+    val color = if (id == "all") allColor else style.systemColor(id)
     val glyph = if (style.glassIsDark) listOf(mix(color, Color.White, 0.45f), mix(color, Color.White, 0.08f)) else listOf(mix(color, Color.White, 0.15f), mix(color, Color.Black, 0.2f))
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         Box(
@@ -251,11 +249,12 @@ fun Fact(label: String, value: String, style: WiisStyle) {
 
 // ---- Stats -------------------------------------------------------------------------------------
 
-/** One of the four numbers across the top of the Stats page, with its 12-week line. */
-private data class StatNumber(val icon: PageIcon, val value: String, val label: String, val series: List<Float>)
+/** One of the three plain facts beside the total. */
+private data class StatFact(val name: String, val value: String)
 
+/** The console's colour (the accent for all of them), already readable on the glass: the trend, chart and recent bars. */
 @Composable
-fun GameStatsPage(stats: GameStats, @Suppress("UNUSED_PARAMETER") color: Color) {
+fun GameStatsPage(stats: GameStats, color: Color) {
     if (stats.totalMillis <= 0) {
         EmptyPage("Not played yet", "Time played, sessions and charts appear after the first session.")
         return
@@ -263,20 +262,21 @@ fun GameStatsPage(stats: GameStats, @Suppress("UNUSED_PARAMETER") color: Color) 
     val h = stats.history
     val none = stats.sessions == 0
     StatsLayout(
-        numbers = listOf(
-            StatNumber(PageIcon.Clock, hours(stats.totalMillis), "Total time", cumulative(h.weeks, stats.totalMillis - h.weeks.sum())),
-            StatNumber(PageIcon.Play, if (none) "–" else "${stats.sessions}", "Sessions", h.weekSessions.map(Int::toFloat)),
-            StatNumber(PageIcon.History, if (none) "–" else hours(stats.averageMillis), "Avg. session", h.weeks.indices.map { i -> if (h.weekSessions[i] > 0) h.weeks[i].toFloat() / h.weekSessions[i] else 0f }),
-            StatNumber(PageIcon.Calendar, if (none) "–" else hours(h.perWeekMillis), "Avg. per week", h.weeks.map(Long::toFloat)),
+        total = stats.totalMillis,
+        history = h,
+        color = color,
+        facts = listOf(
+            StatFact("Sessions", if (none) "–" else "${stats.sessions}"),
+            StatFact("Time per session", if (none) "–" else hours(stats.averageMillis)),
+            StatFact("Time per week", if (none) "–" else hours(h.perWeekMillis)),
         ),
         week = stats.week,
-        history = h,
-        side = { RecentSessions(stats.recent, it) },
+        side = { RecentSessions(stats.recent, color, it) },
     )
 }
 
 @Composable
-fun SystemStatsPage(stats: SystemStats, name: String, @Suppress("UNUSED_PARAMETER") color: Color) {
+fun SystemStatsPage(stats: SystemStats, name: String, color: Color) {
     if (stats.totalMillis <= 0) {
         EmptyPage("Nothing played on $name yet", "Time played and your most played games appear here.")
         return
@@ -284,42 +284,63 @@ fun SystemStatsPage(stats: SystemStats, name: String, @Suppress("UNUSED_PARAMETE
     val h = stats.history
     val none = stats.sessions == 0
     StatsLayout(
-        numbers = listOf(
-            StatNumber(PageIcon.Clock, hours(stats.totalMillis), "Total time", cumulative(h.weeks, stats.totalMillis - h.weeks.sum())),
-            StatNumber(PageIcon.Games, "${stats.gamesPlayed}", "Games played", h.weekGames.map(Int::toFloat)),
-            StatNumber(PageIcon.Calendar, if (none) "–" else hours(h.perWeekMillis), "Avg. per week", h.weeks.map(Long::toFloat)),
-            StatNumber(PageIcon.Repeat, if (none) "–" else String.format(Locale.getDefault(), "%.1f", h.sessionsPerWeek), "Plays per week", h.weekSessions.map(Int::toFloat)),
+        total = stats.totalMillis,
+        history = h,
+        color = color,
+        facts = listOf(
+            StatFact("Games played", "${stats.gamesPlayed}"),
+            StatFact("Sessions per week", if (none) "–" else String.format(Locale.getDefault(), "%.1f", h.sessionsPerWeek)),
+            StatFact("Time per week", if (none) "–" else hours(h.perWeekMillis)),
         ),
         week = stats.week,
-        history = h,
         side = { TopGames(stats.top, it) },
     )
 }
 
 @Composable
-private fun StatsLayout(numbers: List<StatNumber>, week: Week, history: History, side: @Composable (Modifier) -> Unit) {
+private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: @Composable (Modifier) -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            numbers.forEachIndexed { i, n -> StatCard(n, statColor(i), Modifier.weight(1f)) }
+        // Both cards as tall as the taller one (at least 88 dp): large text grows the row rather than cutting a value.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatLead(total, history, color, Modifier.weight(1.55f).fillMaxHeight().heightIn(min = 88.dp))
+            StatFacts(facts, Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp))
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PlayChart(week, history, Modifier.weight(1.55f).fillMaxHeight())
+            PlayChart(week, history, color, Modifier.weight(1.55f).fillMaxHeight())
             side(Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
 
+/** The one big total, and its trend line beside it (never under the words). */
 @Composable
-private fun StatCard(n: StatNumber, color: Color, modifier: Modifier) {
+private fun StatLead(total: Long, history: History, color: Color, modifier: Modifier) {
     val style = LocalWiis.current
-    val shape = cardShape(style)
-    Box(modifier.height(104.dp).clip(shape).glassBox(style, shape)) {
-        if (style.spec.companion.sparklines) Sparkline(n.series, color, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp))
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            PageIconView(n.icon, 18.dp, color)
-            Spacer(Modifier.height(5.dp))
-            Text(n.value, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 25.sp, color = style.glassText), maxLines = 1, softWrap = false)
-            Text(n.label, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.glassTextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // As a long big value in Settings: the total stops growing with the font past 1.3x.
+    val fontScale = LocalDensity.current.fontScale
+    val size = 36f * (if (fontScale > 1.3f) 1.3f / fontScale else 1f)
+    Row(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column {
+            Text(hours(total), style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.1f).sp, color = style.glassText), maxLines = 1, softWrap = false)
+            Text("Played in total", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = style.glassTextMuted))
+        }
+        if (style.spec.companion.sparklines) {
+            Sparkline(cumulative(history.weeks, total - history.weeks.sum()), color, Modifier.weight(1f).height(44.dp).align(Alignment.Bottom))
+        }
+    }
+}
+
+/** Three plain lines: name and value on one line, the value under a name too long for that. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StatFacts(facts: List<StatFact>, modifier: Modifier) {
+    val style = LocalWiis.current
+    Column(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+        facts.forEach { f ->
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(f.name, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.glassTextMuted), modifier = Modifier.padding(end = 8.dp).alignByBaseline())
+                Text(f.value, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = style.glassText), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+            }
         }
     }
 }
@@ -353,12 +374,12 @@ private fun Sparkline(values: List<Float>, color: Color, modifier: Modifier) {
 private val RANGES = listOf("week" to "This week", "12w" to "Last 12 weeks", "year" to "Last 12 months")
 
 /** Play time as bars: this week by day, the last 12 weeks, or the last 12 months, picked from a menu. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlayChart(week: Week, history: History, modifier: Modifier) {
+private fun PlayChart(week: Week, history: History, color: Color, modifier: Modifier) {
     val style = LocalWiis.current
     var range by rememberSaveable { mutableStateOf(style.spec.companion.chartRange) }
     var menu by remember { mutableStateOf(false) }
-    val color = statColor(0)
     val today = remember { LocalDate.now() }
     val locale = Locale.getDefault()
     val (values, labels, current) = remember(range, week, history) {
@@ -375,13 +396,10 @@ private fun PlayChart(week: Week, history: History, modifier: Modifier) {
     val shape = cardShape(style)
     Box(modifier.glassBox(style, shape)) {
         Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PageIconView(PageIcon.Trend, 18.dp, color)
-                Spacer(Modifier.width(8.dp))
-                Text("Play time", style = cardTitle(style), maxLines = 1, softWrap = false)
-                Spacer(Modifier.weight(1f))
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                CardTitle("Play time", Modifier.align(Alignment.CenterVertically))
                 Row(
-                    Modifier.height(44.dp).clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp)).clickable { menu = !menu }.padding(start = 12.dp, end = 8.dp),
+                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp)).clickable { menu = !menu }.padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -486,19 +504,20 @@ private fun axisLabel(minutes: Float): String {
     }
 }
 
+/** Up to six, whole rows only: with large text the older ones are left out. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RecentSessions(recent: List<Played>, modifier: Modifier) {
+private fun RecentSessions(recent: List<Played>, color: Color, modifier: Modifier) {
     val style = LocalWiis.current
-    val color = statColor(2)
-    Column(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        CardTitle(PageIcon.History, color, "Recent sessions")
+    WholeRowsColumn(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), spacing = 11.dp) {
+        CardTitle("Recent sessions")
         if (recent.isEmpty()) Text("Sessions are counted from Wii-S 0.4.0 on.", style = style.label.copy(color = style.glassTextMuted))
         val max = recent.maxOfOrNull { it.millis }?.coerceAtLeast(1) ?: 1
         recent.forEach { s ->
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.Bottom) {
+                // Day, time and length on one line; with large text they take more lines instead of being cut.
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(dayLabel(s.start), style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = style.glassText), maxLines = 1, modifier = Modifier.alignByBaseline())
-                    Spacer(Modifier.width(6.dp))
                     Text(timeLabel(s.start, style), style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1, modifier = Modifier.weight(1f).alignByBaseline())
                     Text(hours(s.millis), style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = style.glassText), maxLines = 1, modifier = Modifier.alignByBaseline())
                 }
@@ -512,18 +531,15 @@ private fun RecentSessions(recent: List<Played>, modifier: Modifier) {
 private fun TopGames(top: List<Pair<Game, Long>>, modifier: Modifier) {
     val style = LocalWiis.current
     val max = top.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
-    Column(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TrophyIcon(18.dp, trophyColor(Tier.Gold))
-            Text("Top games", style = cardTitle(style), maxLines = 1, softWrap = false)
-        }
+    WholeRowsColumn(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), spacing = 14.dp) {
+        CardTitle("Top games")
         top.forEach { (game, ms) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MiniArt(game, 40.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(game.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = style.glassText), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { ProgressBar(ms.toFloat() / max, style.systemColor(game.systemId)) }
+                        Box(Modifier.weight(1f)) { ProgressBar(ms.toFloat() / max, style.spec.readableOnGlass(style.systemColor(game.systemId))) }
                         Text(hours(ms), style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = style.glassText), maxLines = 1)
                     }
                 }
@@ -533,12 +549,8 @@ private fun TopGames(top: List<Pair<Game, Long>>, modifier: Modifier) {
 }
 
 @Composable
-private fun CardTitle(icon: PageIcon, color: Color, text: String) {
-    val style = LocalWiis.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PageIconView(icon, 18.dp, color)
-        Text(text, style = cardTitle(style), maxLines = 1, softWrap = false)
-    }
+private fun CardTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = cardTitle(LocalWiis.current), modifier = modifier)
 }
 
 private fun cumulative(weeks: List<Long>, start: Long): List<Float> {
@@ -566,13 +578,6 @@ private fun dayLabel(ms: Long): String {
 private fun timeLabel(ms: Long, style: WiisStyle): String =
     SimpleDateFormat(if (style.spec.header.clock24h) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(ms))
 
-@Composable
-private fun statColor(i: Int): Color {
-    val c = LocalWiis.current.spec.companion.statColors
-    val fallback = listOf(Color(0xFF2F86F6), Color(0xFF1FA968), Color(0xFF8A5CF6), Color(0xFFF28C28))[i % 4]
-    return c.getOrNull(i).toColorOr(fallback)
-}
-
 // ---- RetroAchievements ------------------------------------------------------------------------
 
 /** Rarity on RetroAchievements: gold if fewer than 1 in 10 players have it, silver under 1 in 3. */
@@ -596,8 +601,8 @@ private fun trophyColor(tier: Tier?): Color {
     }
 }
 
-/** A line in the play-time box beside the achievements. [colorIndex] picks one of the Stats colours. */
-data class PlayFact(val icon: PageIcon, val colorIndex: Int, val label: String, val value: String)
+/** A line in the play-time box beside the achievements. */
+data class PlayFact(val icon: PageIcon, val label: String, val value: String)
 
 /** [result] null means loading. [game] or [systemId] give the header its art; [facts] the play-time box. */
 @Composable
@@ -673,10 +678,7 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
                 }
             }
             FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("locked", "Locked", PageIcon.Lock), Triple("unlocked", "Unlocked", PageIcon.Check)), filter) { filter = it }
-            val listState = rememberLazyListState()
-            LazyColumn(Modifier.weight(1f).bottomFade(listState), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(shown, key = { it.id }) { a -> AchievementRow(a, players) }
-            }
+            AchievementList(shown, { it.id }, p.id to filter, Modifier.weight(1f)) { a -> AchievementRow(a, players) }
         },
         side = sideColumn(facts, fraction, "$earned of ${p.achievements.size}", "unlocked", color),
     )
@@ -738,36 +740,60 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
                 }
             }
             FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("progress", "In progress", PageIcon.Trend), Triple("finished", "Finished", PageIcon.Check)), filter) { filter = it }
-            val listState = rememberLazyListState()
-            LazyColumn(Modifier.weight(1f).bottomFade(listState), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(shown, key = { it.gameId }) { g ->
-                    Row(
-                        Modifier.fillMaxWidth().glassBox(style, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        RemoteImage(g.iconUrl, 40.dp, RoundedCornerShape(9.dp))
-                        val f = if (g.maxPossible > 0) g.unlocked.toFloat() / g.maxPossible else 0f
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(g.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = style.glassText), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            ProgressBar(f, color, 5.dp)
-                            Text("${g.unlocked} of ${g.maxPossible} · ${(f * 100).roundToInt()}%", style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1)
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            when (g.award()) {
-                                Award.Mastered -> AwardCount(PageIcon.Star, trophyColor(Tier.Gold), "Mastered", small = true)
-                                Award.Completed -> AwardCount(PageIcon.Star, trophyColor(Tier.Gold), "Completed", small = true)
-                                Award.Beaten -> AwardCount(PageIcon.Flag, trophyColor(Tier.Silver), "Beaten", small = true)
-                                null -> Unit
-                            }
-                            g.mostRecentAwardedDate?.let { raDate(it) }?.let { Text(it, style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1) }
-                        }
-                    }
-                }
-            }
+            AchievementList(shown, { it.gameId }, result.consoleName to filter, Modifier.weight(1f)) { g -> SystemAchievementRow(g, color) }
         },
         side = sideColumn(facts, if (max > 0) got.toFloat() / max else 0f, "$got of $max", "in ${games.size} games", color),
     )
+}
+
+@Composable
+private fun SystemAchievementRow(g: RaCompletionEntry, color: Color) {
+    val style = LocalWiis.current
+    Row(
+        Modifier.fillMaxWidth().glassBox(style, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        RemoteImage(g.iconUrl, 40.dp, RoundedCornerShape(9.dp))
+        val f = if (g.maxPossible > 0) g.unlocked.toFloat() / g.maxPossible else 0f
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(g.title, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = style.glassText), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ProgressBar(f, color, 5.dp)
+            Text("${g.unlocked} of ${g.maxPossible} · ${(f * 100).roundToInt()}%", style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1)
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            when (g.award()) {
+                Award.Mastered -> AwardCount(PageIcon.Star, trophyColor(Tier.Gold), "Mastered", small = true)
+                Award.Completed -> AwardCount(PageIcon.Star, trophyColor(Tier.Gold), "Completed", small = true)
+                Award.Beaten -> AwardCount(PageIcon.Flag, trophyColor(Tier.Silver), "Beaten", small = true)
+                null -> Unit
+            }
+            g.mostRecentAwardedDate?.let { raDate(it) }?.let { Text(it, style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1) }
+        }
+    }
+}
+
+/**
+ * The achievements list, in whole rows with "N more" under them. [subject] (the game or console and
+ * the filter) starts it from the top again.
+ */
+@Composable
+private fun <T> AchievementList(rows: List<T>, key: (T) -> Any, subject: Any, modifier: Modifier, row: @Composable (T) -> Unit) {
+    val style = LocalWiis.current
+    if (rows.isEmpty()) {
+        Box(modifier.fillMaxWidth()) { Text("Nothing here", style = style.label) }
+        return
+    }
+    val jump = app.wiis.launcher.settings.rememberMotionLevel() == MotionLevel.Off
+    androidx.compose.runtime.key(subject) {
+        WholeRowsList(
+            rows, key, jump,
+            moreText = { "$it more" },
+            moreStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted),
+            modifier = modifier,
+            row = row,
+        )
+    }
 }
 
 private enum class Award { Mastered, Completed, Beaten }
@@ -855,7 +881,7 @@ private fun FactsCard(facts: List<PlayFact>) {
     Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         facts.forEach { f ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PageIconView(f.icon, 20.dp, statColor(f.colorIndex), strokeUnits = 2.1f)
+                PageIconView(f.icon, 20.dp, style.glassTextMuted, strokeUnits = 2.1f)
                 Column {
                     Text(f.label, style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1)
                     Text(f.value, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp, color = style.glassText), maxLines = 1, softWrap = false)
@@ -914,20 +940,6 @@ private fun raDate(text: String): String? = raInstant(text)?.let { shortDate(it.
 private fun raDateTime(text: String, style: WiisStyle): String? = raInstant(text)?.let { "${shortDate(it.toEpochMilli())} · ${timeLabel(it.toEpochMilli(), style)}" }
 
 // ---- Shared pieces ------------------------------------------------------------------------------
-
-/** Fades the last 28 dp of a list out while more is below it, as Settings does: a cut-off row reads as "scrolls". */
-private fun Modifier.bottomFade(state: LazyListState, fade: Dp = 28.dp): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        if (state.canScrollForward) {
-            val h = fade.toPx().coerceAtMost(size.height)
-            drawRect(
-                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
-                blendMode = BlendMode.DstIn,
-            )
-        }
-    }
 
 @Composable
 fun EmptyPage(title: String, text: String, action: String? = null, onAction: () -> Unit = {}, note: String? = null) {

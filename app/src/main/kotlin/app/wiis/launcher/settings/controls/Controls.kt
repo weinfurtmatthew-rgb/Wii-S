@@ -3,6 +3,7 @@ package app.wiis.launcher.settings.controls
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -312,6 +313,8 @@ fun SettingButton(
     enabled: Boolean = true,
     /** False: as wide as its label (an inline button in a page row), the same pill otherwise. */
     fullWidth: Boolean = true,
+    /** Touch screen, on the page itself: the glass fill with a line round it, so it shows on any background. */
+    outlined: Boolean = false,
 ) {
     val style = LocalWiis.current
     val fg = if (primary) style.tabActiveText else style.glassText
@@ -320,8 +323,9 @@ fun SettingButton(
         modifier = modifier,
         enabled = enabled,
         radius = 24,
-        fill = if (primary) style.accent else null,
+        fill = if (primary) style.accent else if (outlined) style.glassFill else null,
         fillFocused = if (primary) style.accent else null,
+        outline = if (outlined) BorderStroke(1.5.dp, style.glassTextMuted) else null,
         height = 48.dp,
         center = true,
         fullWidth = fullWidth,
@@ -462,6 +466,8 @@ private fun ControlRow(
     center: Boolean = false,
     fullWidth: Boolean = true,
     clickSound: UiEvent? = UiEvent.Select,
+    /** A line round the row (touch only). */
+    outline: BorderStroke? = null,
     content: @Composable RowScope.(focused: Boolean) -> Unit,
 ) {
     val style = LocalWiis.current
@@ -481,6 +487,7 @@ private fun ControlRow(
                 .height(h)
                 .clip(shape)
                 .background(if (pressed) fillFocused ?: style.tileFocused else base)
+                .then(if (outline != null) Modifier.border(outline, shape) else Modifier)
                 .clickable(interactionSource = interaction, indication = null, enabled = enabled) {
                     clickSound?.let(feedback::emit)
                     onClick()
