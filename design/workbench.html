@@ -370,7 +370,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
     <div id="groups"></div>
     <div class="export maker" id="maker">
       <h2 style="margin:0 0 6px;font-size:15px">Make an HTML widget</h2>
-      <p class="group-desc">Write a widget and see it at a tile's size. Download the .html file and put it in your widgets folder on the Thor (Wii-S settings → Widgets), then add it below Home: Select → Add a tile here… → HTML widgets. It runs offline, as on the Thor: no internet, no access to anything else. Full screen, it gets the arrow keys and Enter (A).</p>
+      <p class="group-desc">Write a widget and see it at a tile's size. Download the .html file and put it in your widgets folder on the Thor (Wii-S settings → Widgets), then add it below Home: Select → Add a tile here → Your own widgets. It runs offline, as on the Thor: no internet, no access to anything else. Full screen, it gets the arrow keys and Enter (A).</p>
       <div class="group-tools" role="group" aria-label="Tile size">
         <button class="btn" type="button" data-maker-size="1x1">1 × 1</button><button class="btn" type="button" data-maker-size="2x1">2 × 1</button><button class="btn primary" type="button" data-maker-size="2x2">2 × 2</button>
         <span style="flex:1"></span>
@@ -3617,9 +3617,23 @@ function renderHeroTop() {
 }
 // ---- Popups: the Select menu and the settings (0.6.0) ----
 const SETTINGS_PAGES = [["theme", "Theme"], ["sounds", "Sounds"], ["art", "Box art"], ["widgets", "Widgets"], ["ra", "RetroAchievements"], ["report", "Report"]];
+/** Every menu line has an icon, chosen by what it does. */
+const MENU_ICONS = [
+  [/^(Pin|Unpin)/, "M9 3.5h6l-1 6 3.5 3.5v2h-11v-2L10 9.5zM12 15v5.5"],
+  [/^Add to collection/, "M8.5 4H18a2 2 0 0 1 2 2v9.5M4 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM10 11.5v5M7.5 14h5"],
+  [/^Emulator/, "gamepad"], [/^Another game/, "dice"], [/^(Open|Press)/, "M5 12h13M12.5 6l6 6-6 6"], [/achievements/i, "trophy"],
+  [/^Move/, "M12 3.5v17M3.5 12h17M9.5 6L12 3.5 14.5 6M9.5 18l2.5 2.5 2.5-2.5M6 9.5L3.5 12 6 14.5M18 9.5l2.5 2.5-2.5 2.5"],
+  [/^Size/, "M4.5 4.5h15v15h-15zM4.5 12H12v7.5M12.5 11.5l4-4M13.5 7.5h3v3"], [/^(Remove|Delete)/, "M5 7h14M10 7V4.5h4V7M6.5 7l1 13h9l1-13M10.5 10.5v6M13.5 10.5v6"],
+  [/^Add a tile/, "plus"], [/^Keep/, "M5 12.5l4.5 4.5L19 7.5"], [/^Rename/, "M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5"],
+  [/^Hide/, "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM5 19L19 5"], [/settings$/, "settings"],
+];
+function menuIcon(label) {
+  const c = css(theme.glass.text), hit = (MENU_ICONS.find(([re]) => re.test(label)) || [])[1];
+  return !hit ? "" : TILE_ICONS[hit] ? tileIcon(hit, 20, c) : lineSvg(`<path d="${hit}"/>`, 20, c, 1.8);
+}
 function popupRowHtml(idx, data, label, button, w, selected, detail, icon) {
   const t = theme, text = String(t.glass.text).replace("#", "").slice(-6);
-  const badge = button ? `<i style="margin-left:auto;font-style:normal;height:22px;min-width:22px;padding:0 7px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:${button.length === 1 ? 11 : 7}px;background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)};${labelStyle()}">${esc(button)}</i>` : "";
+  const badge = button ? `<i style="margin-left:auto;font-style:normal;height:22px;min-width:22px;padding:0 7px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:${button.length === 1 ? 11 : 7}px;background:${css(t.colors.hintBadge)};${labelStyle()}color:${css(t.colors.hintBadgeText)}">${esc(button)}</i>` : "";
   const more = detail ? `<span style="margin-left:auto;padding-left:10px;${labelStyle()};color:${css(t.glass.textMuted)};white-space:nowrap">${esc(detail)}</span>` : "";
   const lead = icon ? `<span style="display:inline-flex;margin-right:10px">${icon}</span>` : "";
   const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;font-family:${fontStack(t.type.bodyFont)};font-weight:${selected ? 700 : 600};font-size:15px;color:${css(t.glass.text)};z-index:3">${lead}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(label)}</span>${more}${badge}</div>`;
@@ -3639,10 +3653,10 @@ function popupHtml() {
     // On the Thor, Android first asks once whether Wii-S may show widgets, then the widget's own setup (if any) opens.
     const list = addEntries(ap.category), gt = css(t.glass.text);
     const icon = (e) => e.kind === "app" ? `<span style="width:26px;height:26px;border-radius:8px;background:${(APPS.find((a) => a[0] === e.ref) || [])[1]}"></span>` : e.icon ? tileIcon(e.icon, 22, gt) : "";
-    return pop(ADD_CATS.find((c) => c[0] === ap.category)[1], "B to go back", `<div class="m-popup-list" style="display:flex;flex-direction:column;gap:4px;max-height:272px;overflow:hidden">${list.map((e, i) => popupRowHtml(n++, `data-additem="${i}"`, e.label, null, 404, false, e.detail, icon(e))).join("")}</div>`);
+    return pop(ADD_CATS.find((c) => c[0] === ap.category)[1], "Add a tile", `<div class="m-popup-list" style="display:flex;flex-direction:column;gap:4px;max-height:272px;overflow:hidden">${list.map((e, i) => popupRowHtml(n++, `data-additem="${i}"`, e.label, null, 404, false, e.detail, icon(e))).join("")}</div>`);
   }
   if (mock.menu) {
-    const m = mock.menu, rows = m.items.map((it, i) => (it.line ? `<div class="m-line" style="background:rgba(${rgb(t.glass.text)},.12)"></div>` : "") + popupRowHtml(n++, `data-menu="${i}"`, it.label, it.button, 344, false)).join("");
+    const m = mock.menu, rows = m.items.map((it, i) => (it.line ? `<div class="m-line" style="background:rgba(${rgb(t.glass.text)},.12)"></div>` : "") + popupRowHtml(n++, `data-menu="${i}"`, it.label, it.button, 344, false, it.detail, menuIcon(it.label))).join("");
     return `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:380px">${titleHtml(m.title, m.sub)}${rows}</div></div>`;
   }
   return "";
@@ -3660,36 +3674,36 @@ function openMenu() {
     const t = tile, g = tileGame(t), info = tileInfo(t);
     if (g) {
       items.push({ label: isPinned(g.key) ? "Unpin from Home" : "Pin to Home", button: "X", run: () => { closePopups(); togglePin(); } });
-      items.push({ label: "Add to collection…", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection…"); } });
-      items.push({ label: "Emulator…", button: t.kind === "random" ? null : "Y", run: () => { closePopups(); toast("Play with: melonDS · RetroArch (on the Thor this opens the emulator picker)"); } });
+      items.push({ label: "Add to collection", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection…"); } });
+      items.push({ label: "Emulator", button: t.kind === "random" ? null : "Y", run: () => { closePopups(); toast("Play with: melonDS · RetroArch (on the Thor this opens the emulator picker)"); } });
       if (t.kind === "random") items.push({ label: "Another game", button: "Y", run: () => { shuffleRandom(); mock.menu.title = tileInfo(t).title; renderAll(); } });
     } else if (["app", "collection", "shortcut"].includes(t.kind)) items.push({ label: "Open", button: "A", run: () => { closePopups(); activate(); } });
     else if (t.kind === "achievements") items.push({ label: "RetroAchievements settings", run: () => { mock.menu = null; mock.settings = "ra"; openSettings(true); } });
     else if (t.kind === "html") items.push({ label: "Open full screen", button: "A", run: () => { mock.menu = null; mock.htmlOpen = t.ref; renderAll(); } });
     else if (t.kind === "android") items.push({ label: "Press", button: "A", run: () => { closePopups(); activate(); } });
     items.push({ label: "Move", line: items.length > 0, run: () => { mock.menu = null; mock.settings = null; pickUp(t.id, false); } });
-    if (BOARD.sizesFor(t.kind).length > 1) { const it = { label: `Size: ${sizeLabel(t.size)}`, run: () => { resizeTile(t.id); it.label = `Size: ${sizeLabel(boardTile(t.id).size)}`; mock.menu.sub = `Tile below Home · ${sizeLabel(boardTile(t.id).size)}`; renderAll(); } }; items.push(it); }
+    if (BOARD.sizesFor(t.kind).length > 1) { const it = { label: "Size", detail: sizeLabel(t.size), run: () => { resizeTile(t.id); it.detail = sizeLabel(boardTile(t.id).size); renderAll(); } }; items.push(it); }
     items.push({ label: "Remove", run: () => { mock.menu = null; removeTile(t.id); } });
-    items.push({ label: "Add a tile here…", run: () => openAddPicker({ before: t.id }) });
+    items.push({ label: "Add a tile here", run: () => openAddPicker({ before: t.id }) });
     items.push({ label: "Wii-S settings", button: "Start", line: true, run: () => { mock.menu = null; openSettings(true); } });
-    mock.savedFocus = key; mock.menu = { title: info.title, sub: `Tile below Home · ${sizeLabel(t.size)}`, items }; mock.focus = "menu:0";
+    mock.savedFocus = key; mock.menu = { title: info.title, sub: "Below Home", items }; mock.focus = "menu:0";
     playSound("select"); renderAll(); return;
   }
   if (el?.dataset.cell) {
     const [c, r] = el.dataset.cell.split(",").map(Number);
-    items.push({ label: "Add a tile here…", button: "A", run: () => openAddPicker(c < 0 ? {} : { at: [c, r] }) });
+    items.push({ label: "Add a tile here", button: "A", run: () => openAddPicker(c < 0 ? {} : { at: [c, r] }) });
     items.push({ label: "Wii-S settings", button: "Start", line: true, run: () => { mock.menu = null; openSettings(true); } });
     mock.savedFocus = key; mock.menu = { title: "Empty space", sub: "Below Home", items }; mock.focus = "menu:0";
     playSound("select"); renderAll(); return;
   }
   if (game) {
     items.push({ label: isPinned(game.key) ? "Unpin from Home" : "Pin to Home", button: "X", run: () => { closePopups(); togglePin(); } });
-    items.push({ label: "Add to collection…", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection…"); } });
-    items.push({ label: "Emulator…", button: "Y", run: () => { closePopups(); press("Y"); } });
+    items.push({ label: "Add to collection", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection…"); } });
+    items.push({ label: "Emulator", button: "Y", run: () => { closePopups(); press("Y"); } });
   } else if (col) {
     items.push({ label: "Open", button: "A", run: () => { closePopups(); activate(); } });
     if (col.suggested) items.push({ label: "Keep", run: () => { col.suggested = false; closePopups(); } });
-    items.push({ label: "Rename…", run: () => { closePopups(); toast("On the Thor the keyboard opens to rename it"); } });
+    items.push({ label: "Rename", run: () => { closePopups(); toast("On the Thor the keyboard opens to rename it"); } });
     items.push({ label: col.id.startsWith("s:") ? "Hide" : "Delete", run: () => { COLLECTIONS = collections().filter((c) => c !== col); mock.savedFocus = null; closePopups(); } });
   } else if (el?.dataset.system) {
     items.push({ label: "Open", button: "A", run: () => { closePopups(); activate(); } });
@@ -4647,7 +4661,7 @@ function stDetail(id) {
       return { title: "Widgets", lead: PREF.widgets ? { value: "2 widgets", caption: "of your own" } : { value: "No folder yet" },
         facts: PREF.widgets ? [["Folder", PREF.widgets], ["Widgets", "Night Sky, Pomodoro"]] : [],
         controls: [Btn("choose", "Choose a folder…", () => stAndroid("folder:widgets")), ...(PREF.widgets ? [Btn("remove", "Remove folder", () => stConfirm("widgets.remove", "Remove the widgets folder?", "Its widgets leave the page below Home. The files stay.", "Remove", () => (PREF.widgets = null)))] : []),
-          Note("Your own widgets are web pages: each .html file, or folder with an index.html, is one."), Note("Add any widget below Home: Select › Add a tile here…")] };
+          Note("Your own widgets are web pages: each .html file, or folder with an index.html, is one."), Note("Add any widget below Home: Select › Add a tile here")] };
     case "games":
       // Games kept from a folder a scan couldn't read, a library saved for another folder, and unreadable folders: the Proposed rows in docs/DESIGN.md.
       // The "Games folder page" picker under the preview shows each state.

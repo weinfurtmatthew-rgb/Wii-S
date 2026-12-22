@@ -617,3 +617,16 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Bottom screen in Settings: the lines | One for each of the 3 cards and 20 rows (`ST_HELP` in the workbench) | **Approved** by the user 2026-12-22, from the full list |
 | Add a tile | An icon and a count on every line, Games first, no "..." (nothing leaves Wii-S) | **Approved** by the user 2026-12-22, as shown |
 | Error screen | "Start Wii-S" is the one light button, "Start with the top screen only" under it with "Leaves the bottom screen off until the next update."; the report in its own card with Share, Copy and Save. Text: "Something went wrong last time. Start it again, and share the report if it keeps happening." | **Approved** by the user 2026-12-22, as shown |
+
+### Production polish, round 3 (2026-12-22)
+
+From looking at the menus and the pages inside Settings. Mocked up in the workbench; not built yet.
+
+| Detail | Value | Status |
+|---|---|---|
+| Menus (Select) | A 20 dp line icon before every line, chosen by what the line does; a tile's size sits at the right ("1 x 1") instead of in the label; no "..." on lines that stay in Wii-S; under a tile's name only "Below Home" | **Proposed** |
+| Add a tile, inside a kind | "Add a tile" under the title instead of "B to go back" | **Proposed** |
+| Choose sounds | The workbench's page: the sounds in a list, the highlighted one's buttons (Play, Use my file, Use the theme's sound) in a pane beside it, instead of a button floating beside every row | **Proposed** |
+| Box art sources | The workbench's page: full-width rows with the value, switch or arrow inside the row | **Proposed** |
+| Wi-Fi networks | The workbench's page: the mint ring on the focused row, "Connected" in the card's colour and a tick | **Proposed** |
+| Report | The workbench's page: the report first, Share and Save to Downloads as two equal buttons under it | **Proposed** |
