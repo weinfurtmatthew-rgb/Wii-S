@@ -561,17 +561,17 @@ A "Home button" section at the bottom of Settings › Controllers. It uses the e
 | Default mode | Hold | **Approved** by the user 2026-12-22 |
 | Hold time | 500 ms (the existing `motion.holdMs`) | **Approved** by the user 2026-12-22 |
 | Hold time limits | A theme's `motion.holdMs` is kept to 200 to 3000 ms here | **Proposed** |
-| Section heading | "Home button" | **Proposed** |
-| Values | "Off", "On", "Not running"; options "Hold", "Press" | **Proposed** |
-| Captions | "hold to go Home", "press to go Home" | **Proposed** |
-| Explanation | "Takes you to Wii-S from a game or app with a controller's Home or Guide button." | **Proposed** |
-| Privacy note | "Android sends Wii-S every button press to do this. Wii-S only looks for that one button, and keeps and sends nothing." | **Proposed** |
-| Buttons | "Turn on in Android…", "App info…", "Accessibility settings…" (none emphasised; each with the hand-off arrow) | **Proposed** |
-| Restricted note | "If Android says Restricted setting: open App info, choose ⋮, then Allow restricted settings, and try again." | **Proposed** |
-| Choice title | "Go Home on" | **Proposed** |
-| Hold option | "Hold": "A quick tap still reaches the game. Holding goes Home", the `clock` icon | **Proposed** |
-| Press option | "Press": "Goes Home at once. The game never sees the button", the `gamepad` icon | **Proposed** |
-| Pad note | "Some controllers, such as Switch pads, already go Home on their own." | **Proposed** |
+| Section heading | "Home button" | **Approved** by the user 2026-12-22 |
+| Values | "Off", "On", "Not running"; options "Hold", "Press" | **Approved** by the user 2026-12-22 |
+| Captions | "hold to go Home", "press to go Home" | **Approved** by the user 2026-12-22 |
+| Explanation | "Takes you to Wii-S from a game or app with a controller's Home or Guide button." | **Approved** by the user 2026-12-22 |
+| Privacy note | "Android sends Wii-S every button press to do this. Wii-S only looks for that one button, and keeps and sends nothing." | **Approved** by the user 2026-12-22 |
+| Buttons | "Turn on in Android…", "App info…", "Accessibility settings…" (none emphasised; each with the hand-off arrow) | **Approved** by the user 2026-12-22 |
+| Restricted note | "If Android says Restricted setting: open App info, choose ⋮, then Allow restricted settings, and try again." | **Approved** by the user 2026-12-22 |
+| Choice title | "Go Home on" | **Approved** by the user 2026-12-22 |
+| Hold option | "Hold": "A quick tap still reaches the game. Holding goes Home", the `clock` icon | **Approved** by the user 2026-12-22 |
+| Press option | "Press": "Goes Home at once. The game never sees the button", the `gamepad` icon | **Approved** by the user 2026-12-22 |
+| Pad note | "Some controllers, such as Switch pads, already go Home on their own." | **Approved** by the user 2026-12-22 |
 | Not-running note | "Switch it off and on again in Android's Accessibility settings." | **Proposed** |
 | Android service label | "Wii-S Home button" | **Proposed** |
 | Android summary | "Home/Guide button goes to Wii-S" | **Proposed** |
