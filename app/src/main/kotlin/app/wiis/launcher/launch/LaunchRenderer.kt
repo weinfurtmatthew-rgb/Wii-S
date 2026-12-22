@@ -123,6 +123,7 @@ class LaunchRenderer(
         if (failed) return
         try {
             val run = sequence.current
+            if (run != null && run.id == softEnded) { clear(); return }
             if (run == null) {
                 if (uploadedRun != -1L) { freeTextures(); LaunchGlReport.fact(side, "stop", "the run ended (the overlay was cleared)") }
                 // Every frame with no run clears the window, whatever the last frame was: a buffer that is swapped in without being cleared
@@ -308,8 +309,21 @@ class LaunchRenderer(
 
     private fun clear() = clearer(width, height)
 
+    /** The run a draw check gave up on (its launch goes plain; the renderer stays), and how many runs in a row have had a verdict. */
+    private var softEnded = -1L
+    private var verdictRuns = 0
+
     private fun fail(t: Throwable) {
         if (failed) return
+        if (t is DrawVerdict && verdictRuns < 1) {
+            // The first verdict: this launch goes the plain way and the renderer is kept (a wrong verdict must not switch the animation off for good).
+            verdictRuns++
+            softEnded = checkedRun
+            LaunchGlReport.error(t)
+            try { clear() } catch (ignored: Throwable) { }
+            report(LaunchRendererStatus.Rejected((t.message ?: "nothing drawn").take(80), verdictRuns))
+            return
+        }
         failed = true
         LaunchGlReport.error(t)
         // What this window showed last (the dim and the shadows of a frame cut short) must not stay on the screen.
@@ -345,6 +359,8 @@ class LaunchRenderer(
             LaunchPalette.glow(k, run.systemColor, glow)
             ambientFor = run
         }
+        var cardInFrame = false
+        for (i in 0 until plan.count) if (plan.calls[i].kind == DrawKind.Card) cardInFrame = true
         for (i in 0 until plan.count) {
             val c = plan.calls[i]
             val needDepth = c.kind == DrawKind.Slot || c.kind == DrawKind.Card || c.kind == DrawKind.Cart
@@ -366,8 +382,9 @@ class LaunchRenderer(
                 DrawKind.Slot -> { pal = slotPal; litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false) }
                 DrawKind.Cart -> {
                     pal = cartPal
-                    // A cartridge in or near the slot is hidden by its clip line on purpose, so it is judged only once it is a whole cartridge's height clear of the line.
-                    val q = beginQuery(Q_CART, c.alpha >= WATCH_ALPHA && c.model[13] <= c.clipY - run.params.cartH && centre(c))
+                    // Not judged while the card is in the frame (the card writes depth, so a cartridge behind it has no samples on a correct driver), nor near the slot (its clip
+                    // line hides it on purpose): only once it is a whole cartridge's height clear of the line.
+                    val q = beginQuery(Q_CART, !cardInFrame && c.alpha >= WATCH_ALPHA && c.model[13] <= c.clipY - run.params.cartH && centre(c))
                     try { litDraw(run, c, familyMeshes.getValue(c.mesh), true) } finally { endQuery(q) }
                     // Where the cartridge lands in this window at a few moments of the run (for the Report).
                     if (side == LaunchSide.Top && c.alpha > 0.5f && cartNotes < 4 && frameNo % 20 == 0 && centre(c)) {
@@ -479,12 +496,12 @@ class LaunchRenderer(
             LaunchGlReport.readback = "ok"
             val what = if (k == Q_CARD) "card" else "cartridge"
             if (passed[k] == 1) {
-                missedQ[k] = 0
+                missedQ[k] = 0; verdictRuns = 0
                 if (!verdictSeen[k]) { verdictSeen[k] = true; LaunchGlReport.note(side, "$what query: drawn") }
             } else {
                 if (missedQ[k] == 0) LaunchGlReport.note(side, "$what query: NOT drawn")
                 missedQ[k]++
-                if (missedQ[k] >= WATCH_FRAMES) throw IllegalStateException(if (k == Q_CARD) "Card not on the screen" else "Cartridge not on the screen")
+                if (missedQ[k] >= WATCH_FRAMES) throw DrawVerdict(if (k == Q_CARD) "Card not on the screen" else "Cartridge not on the screen")
             }
         }
     }
@@ -592,3 +609,6 @@ internal class DepthState(private val apply: (Boolean) -> Unit) {
     fun want(value: Boolean) { if (value != on) { apply(value); on = value } }
     fun reset() { apply(false); on = false }
 }
+
+/** A draw check found the card or cartridge not drawn for several frames in a row. */
+internal class DrawVerdict(message: String) : IllegalStateException(message)

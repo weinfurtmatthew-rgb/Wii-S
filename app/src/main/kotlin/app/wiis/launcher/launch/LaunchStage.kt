@@ -93,7 +93,7 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
                 }
                 // A paused window (the emulator is opening over Home) keeps drawing: the glow, the fade and the black hold run until the window is covered.
                 Lifecycle.Event.ON_PAUSE -> LaunchGlReport.fact(side, "stop", "the window paused")
-                // A stopped window is no longer drawn to and its recomposition is paused, so the run ending would never reach the view: hide it, then stop its thread.
+                // A stopped window is no longer drawn to and its lifecycle-aware collection of the run (and its frame clock) has stopped, so the run ending would never reach the view: hide it, then stop its thread.
                 Lifecycle.Event.ON_STOP -> { view.setActive(false); view.setShown(false); view.onPause(); view.goneCold() }
                 else -> Unit
             }

@@ -20,7 +20,7 @@ class LaunchR6Test {
 
     @Before fun setUp() { BreakerShadowGles30.reset(); LaunchGlReport.reset(); reports.clear() }
 
-    private val unavailable get() = reports.any { it is LaunchRendererStatus.Unavailable }
+    private val unavailable get() = reports.any { it is LaunchRendererStatus.Unavailable || it is LaunchRendererStatus.Rejected }
 
     private fun play(run: LaunchRun, step: Double = 16.0): LaunchRenderer {
         var now = 0.0
@@ -46,9 +46,9 @@ class LaunchR6Test {
         assertTrue(LaunchGlReport.lines(), unavailable)
     }
 
-    @Test fun `every mode - a cartridge whose draws are rejected is found`() {
+    @Test fun `every mode - the depth bug (every mesh rejected) is found`() {
         for (mode in LaunchMode.entries) {
-            setUp(); BreakerShadowGles30.cartRejected = true
+            setUp(); BreakerShadowGles30.cardRejected = true; BreakerShadowGles30.cartRejected = true
             play(testRun(1, mode))
             assertTrue("$mode: ${LaunchGlReport.lines()}", unavailable)
         }
@@ -76,5 +76,29 @@ class LaunchR6Test {
         assertTrue(seq.begin(testRun(1)))
         r.onDrawFrame(null)
         assertEquals(1, clears.size)
+    }
+
+    @Test fun `a verdict takes one launch plain and keeps the renderer, a second in a row switches it off`() {
+        BreakerShadowGles30.cardRejected = true
+        play(testRun(1, LaunchMode.On))
+        assertTrue("first verdict: only this launch", reports.last() is LaunchRendererStatus.Rejected)
+        assertTrue(reports.none { it is LaunchRendererStatus.Unavailable })
+    }
+
+    @Test fun `a second verdict in a row switches the renderer off`() {
+        BreakerShadowGles30.cardRejected = true
+        var now = 0.0
+        val seq = LaunchSequence()
+        val r = LaunchRenderer(LaunchSide.Top, LaunchAssets(app.assets), seq, { now }, { reports += it })
+        r.onSurfaceCreated(null, null); r.onSurfaceChanged(null, 1920, 1080)
+        for (id in 1L..2L) {
+            val run = testRun(id, LaunchMode.On)
+            assertTrue(seq.begin(run))
+            now = 0.0
+            while (now < 600) { r.onDrawFrame(null); now += 16.0 }
+            seq.end()
+        }
+        assertTrue(reports.toString(), reports.any { it is LaunchRendererStatus.Rejected })
+        assertTrue(reports.toString(), reports.last() is LaunchRendererStatus.Unavailable)
     }
 }

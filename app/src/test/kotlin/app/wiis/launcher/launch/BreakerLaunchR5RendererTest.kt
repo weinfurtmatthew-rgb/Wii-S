@@ -114,7 +114,7 @@ class BreakerLaunchR5RendererTest {
         while (now < run.marks.total) { r.onDrawFrame(null); now += step }
     }
 
-    private val unavailable get() = reports.any { it is LaunchRendererStatus.Unavailable }
+    private val unavailable get() = reports.any { it is LaunchRendererStatus.Unavailable || it is LaunchRendererStatus.Rejected }
 
     private fun tileRun(mode: LaunchMode) = testRun(1, mode)
 

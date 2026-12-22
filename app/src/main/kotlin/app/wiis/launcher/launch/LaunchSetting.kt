@@ -31,11 +31,17 @@ sealed interface LaunchRendererStatus {
     data class Ok(val glVersion: String, val firstFrameMs: Long?) : LaunchRendererStatus
     /** The renderer could not start (no GL 3.0, a shader or EGL error, out of memory, a missing library): launches use the Off path. */
     data class Unavailable(val reason: String) : LaunchRendererStatus
+    /**
+     * A draw check found nothing drawn in one run: that launch goes the plain way, the renderer stays available (the next launch tries again; a second verdict
+     * in a row makes it [Unavailable]). [count] makes each verdict a new value, so it is seen every time.
+     */
+    data class Rejected(val reason: String, val count: Int) : LaunchRendererStatus
 
     /** The one line the Report shows. */
     fun line(): String = when (this) {
         Unknown -> "Launch renderer: not started yet"
         is Ok -> "Launch renderer: OK ($glVersion" + (firstFrameMs?.let { ", first frame $it ms" } ?: "") + ")"
         is Unavailable -> "Launch renderer: off ($reason)"
+        is Rejected -> "Launch renderer: one launch went plain ($reason); it tries again next time"
     }
 }

@@ -207,7 +207,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             }
         }
         // The renderer died mid-run: nothing draws the card, so the tile comes back and the launch goes the plain way.
-        viewModelScope.launch { graph.shared.launchRenderer.collect { if (it is LaunchRendererStatus.Unavailable) director.rendererLost() } }
+        viewModelScope.launch { graph.shared.launchRenderer.collect { if (it is LaunchRendererStatus.Unavailable || it is LaunchRendererStatus.Rejected) director.rendererLost() } }
         viewModelScope.launch { graph.shared.messages.collect { (text, error) -> showMessage(text, error) } }
         viewModelScope.launch { graph.shared.pinToggles.collect { togglePin(it, fromRow = false) } }
         viewModelScope.launch { graph.shared.openApps.collect { selectSection(Section.Apps) } }
