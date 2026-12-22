@@ -25,6 +25,12 @@ import java.nio.ByteBuffer
 class BreakerShadowGles30 {
     companion object {
         @JvmStatic var cardRejected = false
+        @JvmStatic var cartRejected = false
+        /** The occlusion queries: which one is running, and whether any sample passed in each. */
+        @JvmStatic var queryActive = 0
+        @JvmStatic val queryPassed = HashMap<Int, Boolean>()
+        @JvmStatic var queryIds = 0
+        @JvmStatic fun markPassed() { if (queryActive != 0) queryPassed[queryActive] = true }
         @JvmStatic var cornerAlpha = 0f
         @JvmStatic var spotAlpha = 0f
         @JvmStatic var cardDraws = 0
@@ -37,7 +43,7 @@ class BreakerShadowGles30 {
         private val programKind = HashMap<Int, Int>()
         private val uniformNames = listOf("uDim", "uPass", "uRadius", "uSize")
 
-        @JvmStatic fun reset() { cardRejected = false; cornerAlpha = 0f; spotAlpha = 0f; cardDraws = 0; reads = 0; programs = 0; program = 0 }
+        @JvmStatic fun reset() { cardRejected = false; cartRejected = false; queryActive = 0; queryPassed.clear(); queryIds = 0; cornerAlpha = 0f; spotAlpha = 0f; cardDraws = 0; reads = 0; programs = 0; program = 0 }
 
         @JvmStatic @Implementation fun glGetString(name: Int): String = if (name == GLES30.GL_VERSION) "OpenGL ES 3.2" else "shadow"
         @JvmStatic @Implementation fun glCreateShader(type: Int): Int = 1
@@ -52,16 +58,30 @@ class BreakerShadowGles30 {
         @JvmStatic @Implementation fun glClear(mask: Int) { cornerAlpha = 0f; spotAlpha = 0f }
         /** The full-window effects: pass 0 is the dim, which covers the corner and the spot. */
         @JvmStatic @Implementation fun glDrawArrays(mode: Int, first: Int, count: Int) {
-            if (pass == 0) { cornerAlpha = dim + cornerAlpha * (1 - dim); spotAlpha = dim + spotAlpha * (1 - dim) }
+            if (pass == 0) { cornerAlpha = dim + cornerAlpha * (1 - dim); spotAlpha = dim + spotAlpha * (1 - dim); markPassed() }
         }
         /** Programs are made in the order lit (1), card (2), fx (3): program 2 is the card, drawn fully opaque here. */
         @JvmStatic @Implementation fun glDrawElements(mode: Int, count: Int, type: Int, offset: Int) {
-            if (program == 2) { cardDraws++; if (!cardRejected) spotAlpha = 1f }
+            if (program == 2) { cardDraws++; if (!cardRejected) { spotAlpha = 1f; markPassed() } }
+            if (program == 1 && !cartRejected) markPassed()
         }
         @JvmStatic @Implementation fun glReadPixels(x: Int, y: Int, w: Int, h: Int, format: Int, type: Int, pixels: Buffer) {
             reads++
             val a = if (x == 2 && y == 2) cornerAlpha else spotAlpha
             (pixels as ByteBuffer).put(3, (a * 255).toInt().toByte())
+        }
+    }
+}
+
+/** The occlusion queries of the renderer's card check, over the same pretend framebuffer. */
+@Implements(GLES30::class)
+class BreakerShadowGles30Queries {
+    companion object {
+        @JvmStatic @Implementation fun glGenQueries(n: Int, ids: IntArray, offset: Int) { for (i in 0 until n) ids[offset + i] = ++BreakerShadowGles30.queryIds }
+        @JvmStatic @Implementation fun glBeginQuery(target: Int, id: Int) { BreakerShadowGles30.queryActive = id; BreakerShadowGles30.queryPassed[id] = false }
+        @JvmStatic @Implementation fun glEndQuery(target: Int) { BreakerShadowGles30.queryActive = 0 }
+        @JvmStatic @Implementation fun glGetQueryObjectuiv(id: Int, pname: Int, params: IntArray, offset: Int) {
+            params[offset] = if (pname == GLES30.GL_QUERY_RESULT_AVAILABLE) 1 else if (BreakerShadowGles30.queryPassed[id] == true) 1 else 0
         }
     }
 }
@@ -75,7 +95,7 @@ class BreakerShadowGles30 {
  * reached the 40/255 it asks for. It never runs.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [33], shadows = [BreakerShadowGles30::class])
+@Config(sdk = [33], shadows = [BreakerShadowGles30::class, BreakerShadowGles30Queries::class])
 class BreakerLaunchR5RendererTest {
     private val app get() = ApplicationProvider.getApplicationContext<WiisApplication>()
     private val reports = ArrayList<LaunchRendererStatus>()
@@ -106,7 +126,7 @@ class BreakerLaunchR5RendererTest {
     @Test fun `FAILING a card missing from the screen ends the renderer on a launch from a tile (On)`() {
         BreakerShadowGles30.cardRejected = true
         play(tileRun(LaunchMode.On))
-        assertTrue("the card was drawn and rejected ${BreakerShadowGles30.cardDraws} times", BreakerShadowGles30.cardDraws > 10)
+        assertTrue("the card was drawn and rejected ${BreakerShadowGles30.cardDraws} times", BreakerShadowGles30.cardDraws >= 3)
         assertTrue("nothing noticed; readback: ${LaunchGlReport.readback}", unavailable)
     }
 

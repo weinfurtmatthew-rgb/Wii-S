@@ -163,7 +163,7 @@ class LaunchViewRelaunchTest {
         assertFalse("note 0" in LaunchGlReport.lines())
         LaunchGlReport.reset()
         val blank = LaunchGlReport.lines()
-        assertTrue(blank, "GL renderer: -" in blank && "readback: not tried" in blank && "top 0, bottom 0" in blank && "GL view now: not composed" in blank)
+        assertTrue(blank, "GL renderer: -" in blank && "draw check (occlusion query): not tried" in blank && "top 0, bottom 0" in blank && "GL view now: not composed" in blank)
     }
 
     @Test fun `Settings Report holds the launch lines and the GL block, with no game name or path`() {
@@ -174,7 +174,7 @@ class LaunchViewRelaunchTest {
         ))); frame()
         seq.end(); frame(); pass(400)
         val report = buildReport(app, app.graph)
-        for (want in listOf("Launch animation: On", "Launch renderer:", "GL renderer:", "GL version:", "EGL config:", "Shaders:", "Last renderer error:", "pixel readback:", "Top window:", "Bottom window:", "GL view now: hidden", "Frames in the last run:")) {
+        for (want in listOf("Launch animation: On", "Launch renderer:", "GL renderer:", "GL version:", "EGL config:", "Shaders:", "Last renderer error:", "draw check (occlusion query):", "Top window:", "Bottom window:", "GL view now: hidden", "Frames in the last run:")) {
             assertTrue("$want missing:\n$report", want in report)
         }
         assertFalse(report, "Very Secret Game" in report || "secret/path" in report)

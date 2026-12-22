@@ -2,7 +2,7 @@
 
 Written by the decoder, 2026-12-16. Code read at branch `worktree-agent-aa3fc0b4e29d139c2`, tip 2c25e76 (the backend-fix branch). All file:line references are on that branch, so the builder must start from it, not from ab8c876. That branch already has `Game.stableKey`, the `SoundEngine` pool rebuild and the `Synth` limits, and it heavily changes `HomeViewModel.kt`.
 
-**BLOCKED ON QUESTIONS.** There are five, in section 8, each with a recommended answer. The plan below assumes every recommended answer.
+The five questions in section 8 are answered (section 9); the plan below follows those answers.
 
 ---
 
@@ -587,7 +587,7 @@ The 2026-12-15 "Launching" row (DESIGN.md:354) says the card dims and shows "Lau
 
 ## 8. Questions for the user
 
-BLOCKED ON QUESTIONS. Each has a recommended answer.
+The questions below were asked and answered (section 9). Each had a recommended answer.
 
 1. **Build in two rounds?** First the workbench preview, the shapes and all values for you to review, then the Android renderer after you approve the look.
    - Recommended: yes. There are about 60 visual values, and the real renderer is the expensive part to redo.
@@ -603,16 +603,16 @@ BLOCKED ON QUESTIONS. Each has a recommended answer.
 
 Assumptions made without asking (all Proposed): Switch and Steam use the generic family; bump (not the error sound) plays on a failed launch; the launch chime is replaced by the hum; the bottom screen is centred under the top.
 
-Relevant paths (all absolute):
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/app/src/main/kotlin/app/wiis/launcher/home/HomeViewModel.kt
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/app/src/main/kotlin/app/wiis/launcher/home/HeroHome.kt
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/emulator/src/main/kotlin/app/wiis/emulator/EmulatorLauncher.kt
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/app/src/main/kotlin/app/wiis/launcher/AppGraph.kt
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/app/src/main/kotlin/app/wiis/launcher/sound/SoundEngine.kt
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/core/designsystem/src/main/kotlin/app/wiis/designsystem/ThemeSpec.kt
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/core/designsystem/src/main/kotlin/app/wiis/designsystem/Synth.kt
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/design/workbench.html
-- /home/user/Wii-S/.claude/worktrees/agent-aa3fc0b4e29d139c2/docs/DESIGN.md
+Relevant paths (from the repository root):
+- app/src/main/kotlin/app/wiis/launcher/home/HomeViewModel.kt
+- app/src/main/kotlin/app/wiis/launcher/home/HeroHome.kt
+- emulator/src/main/kotlin/app/wiis/emulator/EmulatorLauncher.kt
+- app/src/main/kotlin/app/wiis/launcher/AppGraph.kt
+- app/src/main/kotlin/app/wiis/launcher/sound/SoundEngine.kt
+- core/designsystem/src/main/kotlin/app/wiis/designsystem/ThemeSpec.kt
+- core/designsystem/src/main/kotlin/app/wiis/designsystem/Synth.kt
+- design/workbench.html
+- docs/DESIGN.md
 ---
 
 ## 9. User answers (2026-12-16)
@@ -682,7 +682,7 @@ The Android renderer and everything around it. Code is in `app/.../launch` (plus
 - **Choice popups.** The hint bar's place is measured in the Settings screen's own space (right under a header too). With too little room the bar wins: the 140 dp floor applies only when there is room above the bar. The scrolling row has 16 dp above and below the cards so the focus ring is never cut; the scroll step is 60 dp; a scrolling row fades 28 dp at each edge with more beyond it; on a card narrower than 144 dp the picture or icon shrinks so the check clears it; above 1x the caption has no line limit (approved 2026-12-21).
 - **Workbench.** The flying card is the tile without its ring (no `cardPad`); the choice popup has top-aligned content, 16 px of room for the ring, a row that scrolls at 2x (Up and Down scroll it, edge fades), narrow-card shrink, and a font size and narrow-screen switch in the toggles.
 - **Device report (2026-12-21).** On the Thor the top screen dimmed with only the shadows drawn, and the bottom screen stayed dim. Changes: a window with no run clears itself on every frame it is asked for, and a new surface clears at once (before, a surface made after the emulator was never cleared, so the old dim could be swapped in again); a failing renderer clears its window; a driver error after a lit, card or cartridge draw, or a card that is not on the screen for its first 3 opaque frames (its middle pixel does not change when it is drawn), ends the renderer so the run goes the plain way instead of leaving a dim screen. Settings › Report has a "GL" block: GL_RENDERER, GL_VERSION, the EGL config (r g b a depth samples), each shader's result, the last renderer error and the frames each window drew in its last run. `scripts/check-launch-shaders.js` compiles and links the three programs under Chromium's ANGLE (a strict ESSL 3.00 translator) and checks every uniform the renderer sets is active: it passes, so the shaders themselves are not the fault. The root cause of the missing cartridge is not proven without the device: the Report block and the self-checks are there to name it on the next test.
-- **Device report 2 (0.8.3-preview2, Adreno 740, OpenGL ES 3.2): root cause found.** The renderer's own "depth test on" flag started each frame as off while the driver kept the test ON from the previous frame's card and cartridge. The dim and the shadows are full-window quads at clip depth 0 (window depth 0.5), in front of every mesh (the z = 0 plane is at about 0.95 with the approved eye, near and far), so with the test on they wrote their depth and the card and cartridge drawn after them were rejected: only the dim and the shadows showed (the workbench always disables the test at the start of the effects, which is why it never showed). Fix: `DepthState` turns the test off at the start and end of every frame (`DepthStateTest`). The top window's 85 frames were a normal run (about 1.4 s at 60 frames per second, until the emulator took the screen at the click), not a stop. The Report's GL block now also gives per side the surface size and viewport, the display's rotation and density, the world rectangle, the last phase and why drawing stopped, the cartridge's and card's middle in pixels at a few moments, the EGL probe's time on the main thread, and a readback check that is only believed when a dimmed corner reads back as dimmed. The card check ends the renderer (plain launch) if the card's middle is not opaque for its first 3 opaque frames. MSAA 4 is unchanged (not implicated).
+- **Device report 2 (0.8.3-preview2, Adreno 740, OpenGL ES 3.2): root cause found.** The renderer's own "depth test on" flag started each frame as off while the driver kept the test ON from the previous frame's card and cartridge. The dim and the shadows are full-window quads at clip depth 0 (window depth 0.5), in front of every mesh (the z = 0 plane is at about 0.95 with the approved eye, near and far), so with the test on they wrote their depth and the card and cartridge drawn after them were rejected: only the dim and the shadows showed (the workbench always disables the test at the start of the effects, which is why it never showed). Fix: `DepthState` turns the test off at the start and end of every frame (`DepthStateTest`). The top window's 85 frames were a normal run (about 1.4 s at 60 frames per second, until the emulator took the screen at the click), not a stop. The Report's GL block now also gives per side the surface size and viewport, the display's rotation and density, the world rectangle, the last phase and why drawing stopped, the cartridge's and card's middle in pixels at a few moments, the EGL probe's time on the main thread, and a draw check. (Round 5 had a pixel readback of the card's middle; it never ran in Short mode, so round 6 replaced it with occlusion queries, below.) MSAA 4 is unchanged (not implicated).
 - **Device report 3 (0.8.3-preview3): the bottom screen stayed on the last frame.** The 3D now drew, but a surface on top keeps showing its last buffer until it is hidden, and a 1x1 parked view kept it. `LaunchGlView.setShown` takes the view out of the window (`GONE`, after one more clearing frame is requested) once the run and the 120 ms park are over, on both sides, and shows it when a run begins. It starts hidden. The Report says `GL view now: visible/hidden` per window. Tested for every end path in `LaunchViewHiddenTest`.
 - **Fix round 5.** (1) A window that stops (Home stopped mid-run) hides its view and stops swallowing touches from its own lifecycle observer (recomposition is paused then); on resume it follows the sequence again. (2) The card pixel check counts a frame only when the corner control reads as dimmed (the dim is at least 0.2) and there is room above the dim; a card counts as drawn when it adds at least a tenth of what the dim left at its middle (a see-through face passes, a rejected card adds nothing), for any card alpha of 0.5 or more, so it also runs in Short mode. (3) The stage registry counts stages per side. (4) Hiding the view no longer overwrites the Report's stop reason. (5) Warm-up: on resume the view stays in the window at 1 dp, drawing only a cleared frame, until its programs are built (at most 1.5 s with a surface, 0.3 s without), then is hidden; the context outlives the hidden surface. (6) The choice popup's row room is 20 dp (was 16): the ring's top was cut by 1 dp in the bob.
-
+- **Fix round 6.** (1) The card check is now an occlusion query (`GL_ANY_SAMPLES_PASSED`, ES 3.0 core) around the card's and the cartridge's draws, with one around the dim (which covers the window, so it always has samples) as the control. Results are read a frame or two later and never waited for; 3 frames in a row with no samples on a judged draw end the renderer (the launch goes the plain way). It reads no pixels, so a see-through picture cannot fail it, and it works in Short mode (the card is opaque for under 6 ms there, but the cartridge is judged for the whole fly-in). The cartridge is judged only once it is a whole cartridge's height clear of the slot's clip line, where hiding it is on purpose. (2) The 3D view keeps rendering at ON_PAUSE and stops (and is hidden) at ON_STOP: a window the emulator is opening over keeps drawing the glow, the fade and the black hold until it is covered. User-facing limit, accepted by the user 2026-12-22: an emulator that shows its window at once covers the glow and fade, and the game still starts at the click (no delay added). (3) A parked window with a run up clears its frame. (4) The Report lists counts of skipped files, not their paths.

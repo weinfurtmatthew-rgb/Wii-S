@@ -485,13 +485,14 @@ sequenceDiagram
   participant C as CompanionActivity (bottom)
 
   U->>H: Press A on game
-  opt Launch animation On or Short, and the renderer works
-    H->>H: LaunchSequence plays the unboxing (350 ms pre-roll, cartridge flies to the slot), keys locked, B cancels before the click
-  end
-  H->>L: prepare(gameId), then start(ready, animated) at the click moment
+  H->>L: prepare(gameId)
   L->>R: resolve(system, overrides)
   R-->>L: EmulatorProfile
   L->>L: Pre-flight: installed? version ok? ROM readable?
+  opt Launch animation On or Short, and the renderer works, and pre-flight passed
+    H->>H: LaunchSequence plays the unboxing (350 ms pre-roll, cartridge flies to the slot), keys locked, B cancels before the click
+  end
+  H->>L: start(ready, animated) at the click moment
   alt pre-flight fails
     L-->>H: Effect: show fix-it dialog (install / pick emulator / re-grant folder)
   else ok

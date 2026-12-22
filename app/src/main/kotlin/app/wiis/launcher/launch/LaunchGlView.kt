@@ -63,6 +63,13 @@ class LaunchGlView(
 
     val isSwallowingTouches: Boolean get() = swallowing
 
+    /** True between [onPause] and [onResume]: the render thread is stopped. */
+    @Volatile var isPaused = false
+        private set
+
+    override fun onPause() { isPaused = true; super.onPause() }
+    override fun onResume() { isPaused = false; super.onResume() }
+
     /** The window paused: its context goes (see preserveEGLContextOnPause), so the programs will be built again on resume. */
     fun goneCold() = renderer.cold()
 

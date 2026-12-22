@@ -89,16 +89,16 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
                     warming = true
                     // Back from a stop: the view follows the sequence again (a run that ended while this window was stopped left it hidden).
                     val running = graph.shared.launch.current != null
-                    view.setActive(running); view.setShown(running || warming)
+                    view.setActive(running); view.setShown(true) // a run, or the warm-up
                 }
-                // The window is no longer drawn to and its recomposition is paused, so the run ending would never reach the view: hide it here.
-                Lifecycle.Event.ON_STOP -> { view.setActive(false); view.setShown(false) }
-                Lifecycle.Event.ON_PAUSE -> { LaunchGlReport.fact(side, "stop", "the window paused"); view.onPause(); view.goneCold() }
+                // A paused window (the emulator is opening over Home) keeps drawing: the glow, the fade and the black hold run until the window is covered.
+                Lifecycle.Event.ON_PAUSE -> LaunchGlReport.fact(side, "stop", "the window paused")
+                // A stopped window is no longer drawn to and its recomposition is paused, so the run ending would never reach the view: hide it, then stop its thread.
+                Lifecycle.Event.ON_STOP -> { view.setActive(false); view.setShown(false); view.onPause(); view.goneCold() }
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onResume()
         onDispose {
             lifecycle.removeObserver(observer)
             graph.shared.setStage(side, false)

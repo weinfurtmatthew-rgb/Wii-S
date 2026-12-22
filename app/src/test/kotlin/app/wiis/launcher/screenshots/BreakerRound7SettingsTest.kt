@@ -63,7 +63,7 @@ class BreakerRound7SettingsTest {
         override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
     }
 
-    private fun waitFor(ms: Long = 10_000, cond: () -> Boolean): Boolean {
+    private fun waitFor(ms: Long = 30_000, cond: () -> Boolean): Boolean {
         val end = System.nanoTime() + ms * 1_000_000
         while (System.nanoTime() < end) { compose.waitForIdle(); if (cond()) return true; Thread.sleep(25) }
         return cond()

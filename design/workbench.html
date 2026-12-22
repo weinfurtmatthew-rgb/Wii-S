@@ -177,8 +177,8 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .ch-card { flex: 1 1 0; min-width: 0; }
 /* A choice popup never reaches down onto the hint bar (the bar's height plus a gap each side, since the popup is centred): if its cards are still taller, the row of cards scrolls. */
 .m-popup.ch-pop { max-height: calc(100% - 112px); display: flex; flex-direction: column; box-sizing: border-box; }
-/* The row clips what scrolls, so its padding gives a focused card's ring, growth, lift and shadow room (16 px, as the app); the negative margin keeps the cards where they were. A soft 28 px fade shows on each edge that has more beyond it. */
-.ch-row { overflow-y: auto; min-height: 0; scrollbar-width: none; padding: 20px; margin: -12px; --ft: 0px; --fb: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); }
+/* The row clips what scrolls, so its padding gives a focused card's ring, growth, lift and shadow room (20 px, as the app, which reaches 16 px beyond the room it takes); the negative margin keeps the cards where they were. A soft 28 px fade shows on each edge that has more beyond it. */
+.ch-row { overflow-y: auto; min-height: 0; scrollbar-width: none; padding: 20px; margin: -16px; --ft: 0px; --fb: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); }
 .ch-cards { display: flex; align-items: stretch; gap: 12px; }
 .ch-row::-webkit-scrollbar { display: none; }
 .tile-surface { position: absolute; inset: 0; overflow: hidden; }
@@ -4877,7 +4877,7 @@ function chRowSettle() {
   const row = document.querySelector("#topScreen .ch-row"); if (!row) { mock.chScroll = undefined; return; }
   const card = row.querySelector(`[data-sk="pop:${CSS.escape(row.dataset.focus || "")}"]`);
   if (mock.chScroll === undefined && card) {
-    // The first look: the focused card is brought into view, 16 px of room kept for its ring.
+    // The first look: the focused card is brought into view, 20 px of room kept for its ring.
     const rr = row.getBoundingClientRect(), cr = card.getBoundingClientRect(), k = rr.height / row.offsetHeight || 1;
     if (cr.bottom > rr.bottom) row.scrollTop += (cr.bottom - rr.bottom) / k + 16; else if (cr.top < rr.top) row.scrollTop -= (rr.top - cr.top) / k + 16;
   }
@@ -5094,15 +5094,16 @@ function choicePreviewHtml(kind, c) {
 function stPopupTopHtml(c) {
   const r = mock.settings, p = r && r.popup; if (!p) return "";
   const t = theme, scrim = `background:rgba(0,0,0,${isDark() ? 0.55 : 0.4})`;
-  const head = (title, sub) => `<div style="padding:0 4px 12px"><div style="font-family:${c.display};font-weight:600;font-size:19px;color:${c.text}">${esc(title)}</div>${sub ? `<div style="${txt(13, 500, c.muted, "margin-top:3px")}">${esc(sub)}</div>` : ""}</div>`;
-  const box = (w, inner, extra = "") => `<div class="m-scrim" style="${scrim}"><div class="m-popup${extra}" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:${w}px;padding:22px">${inner}</div></div>`;
+  const head = (title, sub) => `<div style="padding:0 6px 10px"><div style="font-family:${c.display};font-weight:600;font-size:19px;color:${c.text}">${esc(title)}</div>${sub ? `<div style="${txt(13, 500, c.muted, "margin-top:3px")}">${esc(sub)}</div>` : ""}</div>`;
+  const box = (w, inner, extra = "") => `<div class="m-scrim" style="${scrim}"><div class="m-popup${extra}" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:${w}px;padding:18px;gap:0">${inner}</div></div>`;
   let n = 2000; const idx = () => n++;
   if (p.kind === "choice" && p.options.length <= 4) {
     // The font size and screen width of the preview (the app reads the system's): above 1x the cards widen and the caption keeps no line limit.
     const fs = Number($("#popFont")?.value || 1), narrow = !!$("#popNarrow")?.checked, n = p.options.length, gap = 12;
-    const cw = fs > 1 ? 176 * fs : n === 2 ? 200 : n === 3 ? 176 : 172;
-    const boxW = Math.min(n * cw + (n - 1) * gap + 44 + 16, (narrow ? 641 : 833) - 64);
-    const cardW = (boxW - 60 - (n - 1) * gap) / n;
+    const cw = 176 * fs;
+    // The app's width: each card is the nominal width less 4 dp, 12 dp between them, 44 dp of padding; never wider than the screen less 64.
+    const boxW = Math.min((cw - 4) * n + (n - 1) * gap + 44, (narrow ? 641 : 833) - 64);
+    const cardW = (boxW - 44 - (n - 1) * gap) / n;
     // On a narrow card the picture or icon shrinks about its centre so the 22 px check clears it (the card's width less 68 over its own width, at least 0.4).
     const fit = (size) => Math.max(0.4, Math.min(1, (cardW - 68) / size));
     const cards = p.options.map((o) => {
@@ -5112,9 +5113,9 @@ function stPopupTopHtml(c) {
       // Flow layout, so the card is as tall as its content and the row stretches every card to the tallest one (the app does the same). The check mark is a fixed 22px circle.
       const inner = `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;width:100%;box-sizing:border-box;text-align:center"><div style="flex:none;height:50px;width:100%;display:flex;align-items:center;justify-content:center">${mid}</div><div style="${txt(15 * fs, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div>${o.sub ? `<div style="${txt(12 * fs, 500, c.muted, "line-height:1.35;" + (fs > 1 ? "" : "display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden"))}">${esc(o.sub)}</div>` : ""}</div>${sel ? `<span style="position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:11px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center;z-index:4">${tileIcon("check", 14, c.pillText, 2.6)}</span>` : ""}${edgeOverlay(20)}`;
       // Only the card's fill dims when it is not focused; its icon, title and caption stay at full strength.
-      return `<div class="ch-card">${focusableHtml({ w: 0, h: 0, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: true, ring: true, grow: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() + `opacity:${foc ? 1 : 0.75};` })}</div>`;
+      return `<div class="ch-card">${focusableHtml({ w: 0, h: 0, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: false, ring: true, grow: true, fill: `#0B${String(c.text).replace("#", "").slice(-6)}`, fillFocused: `#1F${String(c.text).replace("#", "").slice(-6)}`, surface: "" })}</div>`;
     }).join("");
-    return box(boxW, `${head(p.title, "The current one is marked.")}<div class="ch-row" data-focus="${esc(String(p.focus))}"><div class="ch-cards">${cards}</div></div>`, " ch-pop");
+    return box(boxW, `${head(p.title, "")}<div class="ch-row" data-focus="${esc(String(p.focus))}"><div class="ch-cards">${cards}</div></div>`, " ch-pop");
   }
   if (p.kind === "choice") {
     const rows = p.options.map((o) => stFocusHtml({ key: `pop:${o.id}`, w: 336, h: 44, rad: 14, idx: idx(), ring: false, fill: "#00000000", fillFocused: c.hl, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;z-index:3"><span style="${txt(15, String(o.id) === String(p.selected) ? 700 : 600, c.text)}">${esc(o.title)}</span><span style="margin-left:auto">${String(o.id) === String(p.selected) ? tileIcon("check", 20, c.text, 2.2) : ""}</span></div>` })).join("");

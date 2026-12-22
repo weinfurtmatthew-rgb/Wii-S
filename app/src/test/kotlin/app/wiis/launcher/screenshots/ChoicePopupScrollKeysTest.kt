@@ -104,6 +104,16 @@ class ChoicePopupScrollKeysTest {
         assertEquals("Up", 120f, at(), 2f)
     }
 
+    /** Accepted by the user 2026-12-22: at 2x the focused card is taller than the row, which opens at the card's end; the top fade covers the card's top until Up. */
+    @Test fun `at 2x the row opens at the card's end and Up brings its top back`() {
+        open(2f, "theme.appearance", "dark")
+        val before = range().last()
+        assertTrue("the row scrolls at 2x", before.maxValue() > 0f)
+        assertTrue("it opens scrolled towards the card's end (its bottom and ring in view), so the top fade is on: ${before.value()} of ${before.maxValue()}", before.value() > 0f)
+        press(Key.DirectionUp)
+        assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, before.value() - 120f), range().last().value(), 2f)
+    }
+
     /**
      * The focused card bobs while it idles, so one picture is not enough: the ring is measured every 100 ms over 4 s. Returns the thinnest the ring
      * gets at the top (pixels, on the column through the card's middle), the thickness of its side, and when that was.

@@ -73,7 +73,6 @@ fun buildReport(context: Context, g: AppGraph): String = buildString {
         lib.games.groupingBy { it.systemId }.eachCount().forEach { (s, n) -> appendLine("  $s: $n") }
         if (lib.unrecognized.isNotEmpty()) {
             appendLine("Skipped (not recognised): " + lib.unrecognized.entries.sortedByDescending { it.value }.joinToString { "${it.key}: ${it.value}" })
-            lib.unrecognizedExamples.forEach { appendLine("    $it") }
         }
     }
 }

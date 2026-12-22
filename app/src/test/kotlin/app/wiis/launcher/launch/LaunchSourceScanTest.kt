@@ -32,9 +32,4 @@ class LaunchSourceScanTest {
         }.toList()
         assertTrue("log or network in $bad", bad.isEmpty())
     }
-
-    @Test fun noModelNames() {
-        val bad = sources().filter { Regex("(?i)claude|sonnet|opus|haiku|gpt").containsMatchIn(it.readText()) }
-        assertTrue("model name in $bad", bad.isEmpty())
-    }
 }

@@ -60,12 +60,7 @@ class LaunchRenderer(
     }
     /** For a test: the window's size without a surface. */
     internal fun sizeForTest(w: Int, h: Int) { width = w; height = h }
-    /** How many frames of the run being drawn have been checked for errors and for the card and cart really being on the screen. */
     private var checkedRun = -1L
-    private var checkedFrames = 0
-    /** The dim drawn so far in this frame (0 before the dim call). */
-    private var curDim = 0f
-    private var missed = 0
 
     private val plan = FramePlan()
     /** The palettes of the run being drawn, parsed once when it changes (not every frame). [pal] is the one in use. */
@@ -135,14 +130,14 @@ class LaunchRenderer(
                 clear()
                 return
             }
-            if (parked) return
+            if (parked) { clear(); return }
             if (run.id != uploadedRun || run.card !== uploadedCard || run.art !== uploadedArt) uploadTextures(run)
             // Nothing is drawn until the pictures are in, so the card never changes under the tile.
             if (run.phase == LaunchPhase.Preroll && !run.picturesReady) { clear(); return }
             val t = now()
             LaunchFrame.plan(run, side, t, assets, plan)
             if (run.id != checkedRun) {
-                checkedRun = run.id; checkedFrames = 0; missed = 0; errorFrames = 0; cartNotes = 0; frameNo = 0
+                checkedRun = run.id; resetQueries(); errorFrames = 0; cartNotes = 0; frameNo = 0
                 LaunchGlReport.newRun(side)
                 val win = if (side == LaunchSide.Top) app.wiis.designsystem.launch.LaunchWindow.Top else app.wiis.designsystem.launch.LaunchWindow.Bottom
                 val r = run.params.layout.rect(win)
@@ -166,6 +161,7 @@ class LaunchRenderer(
 
     private fun build() {
         val s = assets.shaders
+        makeQueries()
         lit = program("lit", s.getValue("lit.vert"), s.getValue("lit.frag"))
         card = program("card", s.getValue("lit.vert"), s.getValue("card.frag"))
         fx = program("fx", s.getValue("fx.vert"), s.getValue("fx.frag"))
@@ -338,7 +334,8 @@ class LaunchRenderer(
         // The depth test is left on by the last frame's cartridge: the full-window effects (the dim, the shadows) are drawn at depth 0, in front of every
         // mesh, so with the test on they would write that depth and every card and cartridge after them would be rejected. Every frame starts with it off.
         depthState.reset()
-        curDim = 0f
+        pollQueries()
+        takeBatch = !batchOpen && queries[0] != 0
         if (ambientFor !== run) {
             LaunchPalette.rgb(k.ambientTint, ambient, 0)
             val mx = maxOf(ambient[0], ambient[1], ambient[2]).let { if (it <= 0f) 1f else it }
@@ -353,7 +350,12 @@ class LaunchRenderer(
             val needDepth = c.kind == DrawKind.Slot || c.kind == DrawKind.Card || c.kind == DrawKind.Cart
             depthState.want(needDepth)
             when (c.kind) {
-                DrawKind.Dim -> { curDim = c.v[0]; fxPass(0); GLES30.glUniform1f(fx!!.loc("uDim"), c.v[0]); fxDraw() }
+                DrawKind.Dim -> {
+                    fxPass(0); GLES30.glUniform1f(fx!!.loc("uDim"), c.v[0])
+                    // The dim covers the whole window, so it always has samples: the control for the card's and cartridge's queries.
+                    val q = beginQuery(Q_DIM, true)
+                    try { fxDraw() } finally { endQuery(q) }
+                }
                 DrawKind.Shadow -> {
                     fxPass(1)
                     val f = fx!!
@@ -363,7 +365,10 @@ class LaunchRenderer(
                 }
                 DrawKind.Slot -> { pal = slotPal; litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false) }
                 DrawKind.Cart -> {
-                    pal = cartPal; litDraw(run, c, familyMeshes.getValue(c.mesh), true)
+                    pal = cartPal
+                    // A cartridge in or near the slot is hidden by its clip line on purpose, so it is judged only once it is a whole cartridge's height clear of the line.
+                    val q = beginQuery(Q_CART, c.alpha >= WATCH_ALPHA && c.model[13] <= c.clipY - run.params.cartH && centre(c))
+                    try { litDraw(run, c, familyMeshes.getValue(c.mesh), true) } finally { endQuery(q) }
                     // Where the cartridge lands in this window at a few moments of the run (for the Report).
                     if (side == LaunchSide.Top && c.alpha > 0.5f && cartNotes < 4 && frameNo % 20 == 0 && centre(c)) {
                         cartNotes++
@@ -371,32 +376,8 @@ class LaunchRenderer(
                     }
                 }
                 DrawKind.Card -> {
-                    // The first few frames the card is opaque: is it really on the screen? A reading of the window is only believed when a corner,
-                    // which the dim has darkened by now, reads as dimmed too (a driver that cannot be read back would otherwise fail every launch).
-                    val watch = side == LaunchSide.Top && c.alpha >= WATCH_ALPHA && checkedFrames < WATCH_FRAMES && curDim >= WATCH_DIM && centre(c)
-                    var control = false
-                    var before = 0
-                    if (watch) {
-                        readAt(2, 2, after); control = (after[3].toInt() and 255) >= 40
-                        // What is on the screen at the card's middle before the card is drawn (the dim and the shadows); a card that lands adds to it.
-                        if (control) { readAt(spotX, spotY, after); before = after[3].toInt() and 255 }
-                    }
-                    cardDraw(run, c)
-                    if (watch) {
-                        // A frame counts only when the reading can be trusted: a dimmed corner reads as dimmed, and there is room above the dim to see the card.
-                        if (!control) { if (LaunchGlReport.readback != "ok") LaunchGlReport.readback = "unusable (a dimmed corner read back as clear)" }
-                        else if (before < 245) {
-                            checkedFrames++
-                            readAt(spotX, spotY, after)
-                            val now = after[3].toInt() and 255
-                            // The card adds at least a tenth of what the dim left (a see-through tile face or art still does); a rejected card adds nothing.
-                            val hit = now >= before + maxOf(8f, 0.1f * (255 - before) * c.alpha)
-                            LaunchGlReport.readback = "ok"
-                            LaunchGlReport.note(side, "card middle at $spotX,$spotY of ${width}x$height: " + (if (hit) "drawn" else "NOT drawn") + " ($before to $now)")
-                            if (hit) missed = 0 else missed++
-                            if (missed >= WATCH_FRAMES) throw IllegalStateException("Card not on the screen")
-                        }
-                    }
+                    val q = beginQuery(Q_CARD, c.alpha >= WATCH_ALPHA && centre(c))
+                    try { cardDraw(run, c) } finally { endQuery(q) }
                 }
                 DrawKind.Glow -> {
                     fxPass(2)
@@ -428,18 +409,10 @@ class LaunchRenderer(
     private var errorFrames = 0
     private var cartNotes = 0
     private var frameNo = 0
-    private val after = ByteArray(4)
-    private val probeBuf = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
     private var spotX = 0
     private var spotY = 0
 
     /** Where the middle of [c] lands in the window (pixels, from the bottom left) into [spotX], [spotY]; false when it is off the screen or too near an edge to judge. */
-    private fun readAt(x: Int, y: Int, into: ByteArray) {
-        probeBuf.position(0)
-        GLES30.glReadPixels(x, y, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, probeBuf)
-        probeBuf.get(into); probeBuf.position(0)
-    }
-
     private fun centre(c: DrawCall): Boolean {
         val m = c.model; val v = plan.viewProjection
         val x = m[12]; val y = m[13]; val z = m[14]
@@ -451,6 +424,69 @@ class LaunchRenderer(
         spotX = ((nx + 1f) / 2f * width).toInt().coerceIn(0, width - 1)
         spotY = ((ny + 1f) / 2f * height).toInt().coerceIn(0, height - 1)
         return true
+    }
+
+    // ---- is the card (and the cartridge) really drawn? ------------------------------------------------
+
+    /**
+     * An occlusion query (any samples passed, OpenGL ES 3.0 core) around the card's and the cartridge's draw calls, and one around the dim, which covers the
+     * whole window and so always has samples: the control. A driver that rejects the card (the Thor's depth bug) gives the dim samples and the card none. This
+     * does not depend on what the picture holds (a see-through middle still has samples) or on how long the card is opaque (Short mode). The answers are
+     * read a frame or two later, never waited for; [WATCH_FRAMES] frames in a row of nothing end the renderer (the launch goes the plain way).
+     */
+    private val queries = IntArray(3)
+    private val pending = BooleanArray(3)
+    private val verdictSeen = BooleanArray(3)
+    private val missedQ = IntArray(3)
+    private val answer = IntArray(1)
+    private var batchOpen = false
+    private var takeBatch = false
+
+    private fun makeQueries() {
+        queries.fill(0); pending.fill(false); batchOpen = false
+        GLES30.glGenQueries(3, queries, 0)
+    }
+
+    private fun resetQueries() { pending.fill(false); batchOpen = false; verdictSeen.fill(false); missedQ.fill(0); }
+
+    /** Starts the query [kind] when this frame takes a batch and [judged]; true when one is running. */
+    private fun beginQuery(kind: Int, judged: Boolean): Int {
+        if (!takeBatch || !judged || queries[kind] == 0) return -1
+        GLES30.glBeginQuery(GLES30.GL_ANY_SAMPLES_PASSED, queries[kind])
+        pending[kind] = true
+        return kind
+    }
+
+    private fun endQuery(q: Int) { if (q >= 0) { GLES30.glEndQuery(GLES30.GL_ANY_SAMPLES_PASSED); batchOpen = true } }
+
+    private fun pollQueries() {
+        if (!batchOpen || queries[0] == 0) return
+        for (k in 0 until 3) if (pending[k]) {
+            GLES30.glGetQueryObjectuiv(queries[k], GLES30.GL_QUERY_RESULT_AVAILABLE, answer, 0)
+            if (answer[0] == 0) return
+        }
+        batchOpen = false
+        val passed = IntArray(3) { -1 }
+        for (k in 0 until 3) if (pending[k]) {
+            GLES30.glGetQueryObjectuiv(queries[k], GLES30.GL_QUERY_RESULT, answer, 0)
+            passed[k] = if (answer[0] != 0) 1 else 0
+            pending[k] = false
+        }
+        if (passed[Q_DIM] == 0) { LaunchGlReport.readback = "unusable (the dim's own query read as nothing)"; return }
+        if (passed[Q_DIM] < 0) return
+        for (k in Q_CARD..Q_CART) {
+            if (passed[k] < 0) continue
+            LaunchGlReport.readback = "ok"
+            val what = if (k == Q_CARD) "card" else "cartridge"
+            if (passed[k] == 1) {
+                missedQ[k] = 0
+                if (!verdictSeen[k]) { verdictSeen[k] = true; LaunchGlReport.note(side, "$what query: drawn") }
+            } else {
+                if (missedQ[k] == 0) LaunchGlReport.note(side, "$what query: NOT drawn")
+                missedQ[k]++
+                if (missedQ[k] >= WATCH_FRAMES) throw IllegalStateException(if (k == Q_CARD) "Card not on the screen" else "Cartridge not on the screen")
+            }
+        }
     }
 
     private fun fxPass(pass: Int) {
@@ -535,12 +571,13 @@ class LaunchRenderer(
     companion object {
         /** A view smaller than this in either direction is parked (1x1 dp). */
         const val MIN_SIZE = 64
-        /** The card is looked for on the screen while it is at least this opaque, for this many frames of a run. */
+        /** The card and cartridge are judged while at least this opaque; this many frames in a row of nothing drawn end the renderer. */
         const val WATCH_ALPHA = 0.5f
-        /** The dim must be this strong for the corner to serve as a control reading. */
-        const val WATCH_DIM = 0.2f
+        const val Q_DIM = 0
+        const val Q_CARD = 1
+        const val Q_CART = 2
         const val WATCH_FRAMES = 3
-        /** The first frames of the process are checked for driver errors (a call is cheap but not free). */
+        /** The first frames of a run are checked for driver errors (a call is cheap but not free). */
         const val ERROR_FRAMES = 240
     }
 }

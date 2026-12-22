@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The renderer builds its programs when its surface is first made; a hidden view has none, so a stage keeps its view in the window for a moment on resume. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w833dp-h468dp-land-xhdpi", shadows = [BreakerShadowGles30::class])
+@Config(sdk = [33], qualifiers = "w833dp-h468dp-land-xhdpi", shadows = [BreakerShadowGles30::class, BreakerShadowGles30Queries::class])
 class LaunchWarmUpTest {
     @get:Rule val compose = createComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<WiisApplication>()
