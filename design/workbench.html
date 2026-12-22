@@ -2311,7 +2311,7 @@ function pageDotsHtml(pages, cur) {
 function cardCss(extra = "") { return glassCss(`border-radius:${Math.max(10, theme.glass.radius - 4)}px;${extra}`); }
 function cardTitleHtml(icon, color, text, extra = "") {
   const t = theme;
-  const mark = icon === "trophy" ? trophySvg(18, css(color)) : uiIcon(icon, 18, css(color), 2.2);
+  const mark = !icon ? "" : icon === "trophy" ? trophySvg(18, css(color)) : uiIcon(icon, 18, css(color), 2.2);
   return `<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:none">${mark}<span style="font-family:${fontStack(t.type.displayFont)};font-weight:600;font-size:15px;color:${css(t.glass.text)};white-space:nowrap">${esc(text)}</span>${extra}</div>`;
 }
 function systemGames(id) { return id === "all" ? allGames() : (libById(id)?.games || []).map((gm) => mkGame(id, gm)); }
@@ -2319,7 +2319,7 @@ function systemGames(id) { return id === "all" ? allGames() : (libById(id)?.game
 // ---- Sample play history ----
 function todayIdx() { return (new Date().getDay() + 6) % 7; }
 function mondayOf(weeksAgo) { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - todayIdx() - 7 * weeksAgo); return d; }
-function shortDate(d) { return `${d.getDate()} ${MONTHS[d.getMonth()]}`; }
+function shortDate(d) { return d.toLocaleDateString([], { month: "short", day: "numeric" }); }
 const SAMPLES = {};
 /** 12 weeks (oldest first), this week's days, 12 months, totals and recent sessions for a game. */
 function gameSample(g) {
@@ -2345,8 +2345,8 @@ function gameSample(g) {
   const total = sum(weeks) + older, nSessions = sum(sessions) + Math.round(older / 30);
   const recent = [], names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const time = (a, b) => `${7 + Math.floor(a * 4)}:${String(Math.floor(b * 60)).padStart(2, "0")} PM`;
-  for (let i = today; i >= 0 && recent.length < 4; i--) if (days[i]) recent.push([i === today ? "Today" : i === today - 1 ? "Yesterday" : names[i], time(r[60 + i], r[70 + i]), days[i]]);
-  for (let w = 10; w >= 0 && recent.length < 4; w--) if (weeks[w]) recent.push([shortDate(mondayOf(11 - w)), time(r[80 + (w % 10)], r[20 + w]), Math.round(weeks[w] / Math.max(1, sessions[w]))]);
+  for (let i = today; i >= 0 && recent.length < 6; i--) if (days[i]) recent.push([i === today ? "Today" : i === today - 1 ? "Yesterday" : names[i], time(r[60 + i], r[70 + i]), days[i]]);
+  for (let w = 10; w >= 0 && recent.length < 6; w--) if (weeks[w]) recent.push([shortDate(mondayOf(11 - w)), time(r[80 + (w % 10)], r[20 + w]), Math.round(weeks[w] / Math.max(1, sessions[w]))]);
   return (SAMPLES[g.key] = { weeks, sessions, days, months, total, nSessions, recent });
 }
 function systemSample(id) {
@@ -2385,8 +2385,8 @@ function statCardHtml(icon, color, value, label, series) {
 const RANGES = [["week", "This week"], ["12w", "Last 12 weeks"], ["year", "Last 12 months"]];
 function niceTop(max) { for (const c of [10, 15, 30, 60, 120, 180, 240, 300, 600, 900, 1200, 1800, 3000, 6000, 12000]) if (2 * c >= max) return 2 * c; return Math.ceil(max / 6000) * 6000; }
 function axisLabel(m) { return m < 60 ? `${m}m` : m % 60 === 0 ? `${m / 60}h` : `${(m / 60).toFixed(1)}h`; }
-function chartCardHtml(s) {
-  const t = theme, range = mock.chartRange || t.companion.chartRange || "12w", color = statColor(0), e = glowOf("edgeGlow");
+function chartCardHtml(s, color) {
+  const t = theme, range = mock.chartRange || t.companion.chartRange || "12w", e = glowOf("edgeGlow");
   let vals, labels, cur;
   if (range === "week") { vals = s.days; labels = ["M", "T", "W", "T", "F", "S", "S"]; cur = todayIdx(); }
   else if (range === "year") { const m = new Date().getMonth(); vals = s.months; labels = s.months.map((_, i) => MONTHS[(m + 1 + i) % 12][0]); cur = 11; }
@@ -2402,7 +2402,7 @@ function chartCardHtml(s) {
     <button type="button" data-range-menu style="${cardCss("border-radius:10px;")}display:flex;align-items:center;gap:3px;padding:3px 6px 3px 10px;font-family:${fontStack(t.type.bodyFont)};font-weight:500;font-size:12px;color:${css(t.glass.textMuted)};cursor:pointer">${esc(name)}${uiIcon("chevron", 14, css(t.glass.textMuted), 2.2)}</button>
     ${mock.rangeMenu ? `<div style="position:absolute;right:0;top:calc(100% + 4px);z-index:5;${cardCss("border-radius:12px;padding:4px;")}background:${css(t.glass.fill)};display:flex;flex-direction:column;min-width:140px;box-shadow:0 8px 24px rgba(0,0,0,0.25)">${RANGES.map(([k, l]) => `<button type="button" data-range="${k}" style="text-align:left;border:0;border-radius:8px;padding:7px 10px;font-family:${fontStack(t.type.bodyFont)};font-weight:500;font-size:13px;cursor:pointer;background:${k === range ? activeFill(t.colors.tabActiveFill) : "transparent"};color:${css(k === range ? t.colors.tabActiveText : t.glass.text)}">${esc(l)}</button>`).join("")}</div>` : ""}</div>`;
   return `<div style="${cardCss("padding:12px 14px 10px;")}display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0">
-    ${cardTitleHtml("trend", color, "Play time", chip)}
+    ${cardTitleHtml(null, color, "Play time", chip)}
     <div style="position:relative;flex:1;min-height:0;margin:8px 0 0 30px">${grid}<div style="position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;gap:${gap}px">${bars}</div></div>
     <div style="display:flex;justify-content:space-between;gap:${gap}px;margin-left:30px;flex:none">${labels.map((l, i) => `<span style="flex:1;max-width:28px;text-align:center;font-size:10.5px;color:${css(i === cur ? t.glass.text : t.glass.textMuted)};font-weight:${i === cur ? 600 : 400};white-space:nowrap;overflow:visible">${esc(l)}</span>`).join("")}</div></div>`;
 }
@@ -2417,42 +2417,41 @@ function topGamesHtml(top) {
     <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
       <span style="font-weight:600;font-size:13px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.title)}</span>
       <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${progressBarHtml(m / max, sysColor(g.sys))}</div><span style="font-weight:600;font-size:12px;color:${css(t.glass.text)};white-space:nowrap">${fmtHours(m)}</span></div></div></div>`).join("");
-  return `<div style="${cardCss("padding:12px 14px;")}display:flex;flex-direction:column;gap:14px;min-width:0">${cardTitleHtml("trophy", trophyColor("gold"), "Top games")}${rows || `<span style="${labelStyle()}">Nothing played yet</span>`}</div>`;
+  return `<div style="${cardCss("padding:12px 14px;")}display:flex;flex-direction:column;gap:14px;min-width:0">${cardTitleHtml(null, null, "Top games")}${rows || `<span style="${labelStyle()}">Nothing played yet</span>`}</div>`;
 }
-function recentSessionsHtml(s) {
+function recentSessionsHtml(s, color) {
   const t = theme, max = Math.max(1, ...s.recent.map((r) => r[2]));
   const rows = s.recent.map(([day, time, m]) => `<div style="display:flex;flex-direction:column;gap:5px">
     <div style="display:flex;align-items:baseline;gap:6px;min-width:0"><span style="font-weight:600;font-size:13px;color:${css(t.glass.text)};white-space:nowrap">${esc(day)}</span><span style="flex:1;min-width:0;font-size:11px;color:${css(t.glass.textMuted)};white-space:nowrap;overflow:hidden">${esc(time)}</span><span style="font-weight:600;font-size:12px;color:${css(t.glass.text)};white-space:nowrap">${fmtHours(m)}</span></div>
-    ${progressBarHtml(m / max, statColor(2), 4)}</div>`).join("");
-  return `<div style="${cardCss("padding:12px 14px;")}display:flex;flex-direction:column;gap:11px;min-width:0">${cardTitleHtml("history", statColor(2), "Recent sessions")}${rows || `<span style="${labelStyle()}">No sessions yet</span>`}</div>`;
+    ${progressBarHtml(m / max, color, 4)}</div>`).join("");
+  return `<div style="${cardCss("padding:12px 14px;")}display:flex;flex-direction:column;gap:11px;min-width:0">${cardTitleHtml(null, color, "Recent sessions")}${rows || `<span style="${labelStyle()}">No sessions yet</span>`}</div>`;
+}
+/** The Stats page's lead: one big total, and the three smaller facts beside it, both in line with the two cards below. */
+function statsLeadHtml(value, label, series, color, facts) {
+  const t = theme, line = t.companion.sparklines ? `<div style="flex:1;min-width:0;height:44px;align-self:flex-end">${sparkHtml(series, color)}</div>` : "";
+  return `<div style="${cardCss("padding:12px 14px;")}display:flex;align-items:center;gap:18px;min-width:0">
+      <div style="flex:none"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:700;font-size:36px;line-height:1.1;color:${css(t.glass.text)};white-space:nowrap">${esc(value)}</div>
+      <div style="font-size:13px;font-weight:500;color:${css(t.glass.textMuted)};white-space:nowrap">${esc(label)}</div></div>${line}</div>
+    <div style="${cardCss("padding:10px 14px;")}display:flex;flex-direction:column;justify-content:space-between;min-width:0">${facts.map(([l, v]) => `<div style="display:flex;align-items:baseline;gap:8px;min-width:0"><span style="flex:1;min-width:0;font-size:12px;font-weight:500;color:${css(t.glass.textMuted)};white-space:nowrap">${esc(l)}</span><span style="font-weight:600;font-size:14px;color:${css(t.glass.text)};white-space:nowrap">${esc(v)}</span></div>`).join("")}</div>`;
 }
 function statsPageHtml(sub) {
-  let cards, side, s;
+  let lead, side, s;
+  const color = stReadable(sysColor(sub.kind === "game" ? sub.game.sys : sub.id));
   if (sub.kind === "game") {
     const g = sub.game;
     if (g.ratio == null) return emptyPageHtml("Not played yet", "Time played, sessions and charts appear after the first session.");
     s = gameSample(g);
-    cards = [
-      statCardHtml("clock", statColor(0), fmtHours(s.total), "Total time", cumulative(s.weeks, s.total - sum(s.weeks))),
-      statCardHtml("play", statColor(1), String(s.nSessions), "Sessions", s.sessions),
-      statCardHtml("history", statColor(2), fmtHours(Math.round(s.total / Math.max(1, s.nSessions))), "Avg. session", s.weeks.map((m, i) => (s.sessions[i] ? m / s.sessions[i] : 0))),
-      statCardHtml("calendar", statColor(3), fmtHours(Math.round(sum(s.weeks) / 12)), "Avg. per week", s.weeks),
-    ];
-    side = recentSessionsHtml(s);
+    lead = statsLeadHtml(fmtHours(s.total), "Played in total", cumulative(s.weeks, s.total - sum(s.weeks)), color, [["Sessions", String(s.nSessions)], ["Time per session", fmtHours(Math.round(s.total / Math.max(1, s.nSessions)))], ["Time per week", fmtHours(Math.round(sum(s.weeks) / 12))]]);
+    side = recentSessionsHtml(s, color);
   } else {
     s = systemSample(sub.id);
     if (!s.played) return emptyPageHtml(`Nothing played on ${sub.id === "all" ? "Wii-S" : SYSTEMS[sub.id]} yet`, "Time played and your most played games appear here.");
-    cards = [
-      statCardHtml("clock", statColor(0), fmtHours(s.total), "Total time", cumulative(s.weeks, s.total - sum(s.weeks))),
-      statCardHtml("games", statColor(1), String(s.played), "Games played", s.gamesPerWeek),
-      statCardHtml("calendar", statColor(2), fmtHours(Math.round(sum(s.weeks) / 12)), "Avg. per week", s.weeks),
-      statCardHtml("repeat", statColor(3), (sum(s.sessions) / 12).toFixed(1), "Plays per week", s.sessions),
-    ];
+    lead = statsLeadHtml(fmtHours(s.total), "Played in total", cumulative(s.weeks, s.total - sum(s.weeks)), color, [["Games played", String(s.played)], ["Sessions per week", (sum(s.sessions) / 12).toFixed(1)], ["Time per week", fmtHours(Math.round(sum(s.weeks) / 12))]]);
     side = topGamesHtml(s.top);
   }
   return `<div style="display:flex;flex-direction:column;gap:10px;height:100%">
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:none">${cards.join("")}</div>
-    <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px">${chartCardHtml(s)}${side}</div></div>`;
+    <div style="display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px;flex:none;height:88px">${lead}</div>
+    <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px">${chartCardHtml(s, color)}${side}</div></div>`;
 }
 
 // ---- RetroAchievements ----
@@ -2524,7 +2523,7 @@ function achievementsPageHtml(sub) {
     const main = `<div style="display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0">${header(art, g.title, counts + bar)}
       ${filterChipsHtml([["all", "All", "star"], ["locked", "Locked", "lock"], ["unlocked", "Unlocked", "check"]], filter)}
       <div class="ach-list2">${rows || `<span style="${labelStyle()}">Nothing here</span>`}</div></div>`;
-    const facts = playFactsHtml([["clock", statColor(0), "Total time", s ? fmtHours(s.total) : "0 min"], ["play", statColor(1), "Sessions", s ? String(s.nSessions) : "0"], ["calendar", statColor(3), "Last played", s?.recent[0]?.[0] || "Never"]]);
+    const facts = playFactsHtml([["clock", theme.glass.textMuted, "Total time", s ? fmtHours(s.total) : "0 min"], ["play", theme.glass.textMuted, "Sessions", s ? String(s.nSessions) : "0"], ["calendar", theme.glass.textMuted, "Last played", s?.recent[0]?.[0] || "Never"]]);
     return twoCols(main, rightCol(facts, ringCardHtml(got / list.length, `${got} of ${list.length}`, "unlocked", color)));
   }
   const id = sub.id, color = sysColor(id === "all" ? lastPlayed().sys : id), name = id === "all" ? "All systems" : SYSTEMS[id];
@@ -2548,7 +2547,7 @@ function achievementsPageHtml(sub) {
     ${filterChipsHtml([["all", "All", "star"], ["progress", "In progress", "trend"], ["finished", "Finished", "check"]], filter)}
     <div class="ach-list2">${rows || `<span style="${labelStyle()}">Nothing here</span>`}</div></div>`;
   const ss = systemSample(id);
-  const facts = playFactsHtml([["clock", statColor(0), "Total time", fmtHours(ss.total)], ["games", statColor(1), "Games played", `${ss.played} of ${ss.of}`], ["calendar", statColor(3), "Last played", "Today"]]);
+  const facts = playFactsHtml([["clock", theme.glass.textMuted, "Total time", fmtHours(ss.total)], ["games", theme.glass.textMuted, "Games played", `${ss.played} of ${ss.of}`], ["calendar", theme.glass.textMuted, "Last played", "Today"]]);
   return twoCols(main, rightCol(facts, ringCardHtml(max ? got / max : 0, `${got} of ${max}`, `in ${games.length} games`, color)));
 }
 function emptyPageHtml(title, text) {
@@ -2564,7 +2563,29 @@ function systemDetailsHtml(id) {
     <div style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;min-width:0"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;color:${css(t.colors.text)};line-height:1.15">${esc(name)}</div>
       ${fact("Games", games.length)}${fact("Played", Math.max(1, games.filter((g) => g.ratio != null).length - 1))}${id !== "all" ? fact("Emulator", EMULATOR[id] || "RetroArch") : ""}</div></div>`;
 }
+/** Play (filled) and Pin side by side under the facts. Pin has the glass fill and a line around it, so it shows on any background. */
+function detailButtonsHtml(g) {
+  const t = theme, b = (label, on) => `<span role="button" style="flex:1;height:48px;border-radius:99px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-family:${fontStack(t.type.bodyFont)};font-size:15px;font-weight:600;${on ? `background:${css(t.colors.tabActiveFill)};color:${css(t.colors.tabActiveText)}` : `background:${css(t.glass.fill)};border:1.5px solid ${css(t.glass.textMuted)};color:${css(t.glass.text)}`}">${label}</span>`;
+  return `<div style="display:flex;gap:8px;width:266px;margin-top:8px">${b("Play", true)}${b(isPinned(g.key) ? "Unpin" : "Pin", false)}</div>`;
+}
+/** A scrolling list shows whole rows only: it is cut to the rows that fit, stops on a row, and says how many are left. */
+function wholeRowsList() {
+  const list = document.querySelector("#bottomScreen .ach-list2"); if (!list || !list.firstElementChild) return;
+  const rows = [...list.children], room = list.clientHeight, gap = 6, last = rows[rows.length - 1];
+  if (last.offsetTop + last.offsetHeight - rows[0].offsetTop <= room + 1) return;
+  const more = document.createElement("div");
+  more.style.cssText = `flex:none;height:18px;font-size:12px;font-weight:500;text-align:center;color:${css(theme.colors.textMuted)}`;
+  let h = 0, n = 0;
+  for (const r of rows) { const e = r.offsetTop + r.offsetHeight - rows[0].offsetTop; if (e > room - 18 - gap) break; h = e; n++; }
+  if (!n) return;
+  list.style.flex = "none"; list.style.height = `${h}px`; list.style.scrollSnapType = "y mandatory"; rows.forEach((r) => (r.style.scrollSnapAlign = "start"));
+  const say = () => { const left = rows.filter((r) => r.offsetTop + r.offsetHeight - rows[0].offsetTop > list.scrollTop + h + 2).length; more.textContent = left ? `${left} more` : ""; };
+  list.after(more); list.addEventListener("scroll", say); say();
+}
 function renderBottom() {
+  renderBottomPage(); wholeRowsList();
+}
+function renderBottomPage() {
   if (mock.text) return renderKeyboard();
   if (mock.settings) return renderSettingsBottom();
   if (theme.companion.layout === "artDock" && mock.dockQuick) return renderQuickOver();
@@ -2594,7 +2615,7 @@ function renderBottom() {
   } else if (focused) {
     if (c.layout === "minimal") main = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center"><div style="${heading}">${esc(focused.title)}</div>${badgeHtml(focused.sys)}</div>`;
     else if (c.layout === "info") main = `<div style="background:${css(t.colors.surface)};border-radius:${t.shape.cardRadius}px;padding:20px;display:flex;flex-direction:column;gap:6px"><div style="${heading}">${esc(focused.title)}</div>${facts(focused)}</div>`;
-    else main = `<div style="display:flex;gap:20px;height:100%">${coverPanel(focused)}<div style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;min-width:0">${badgeHtml(focused.sys)}<div style="${heading}">${esc(focused.title)}</div>${facts(focused)}</div></div>`;
+    else main = `<div style="display:flex;gap:20px;height:100%">${coverPanel(focused)}<div style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;min-width:0">${badgeHtml(focused.sys)}<div style="${heading}">${esc(focused.title)}</div>${facts(focused)}${detailButtonsHtml(focused)}</div></div>`;
   } else if (mock.focusSystem) {
     main = systemDetailsHtml(mock.focusSystem);
   } else if (mock.focusApp) {
@@ -2669,43 +2690,36 @@ function ringOverlay(color, rad) {
 }
 
 // Original line drawings of console shapes (no makers' logos), drawn on a 24-unit grid.
-const ICON_KIND = { nds: "clamshell", n3ds: "clamshell", gb: "portrait", gbc: "portrait", gba: "landscape", psp: "landscape", switch: "tablet",
-  nes: "cartridge", snes: "cartridge", n64: "cartridge", genesis: "cartridge", gc: "cube", wii: "slim", wiiu: "slim", ps2: "slim", xbox360: "slim",
-  psx: "lid", steam: "pad", all: "stack" };
-function consoleIcon(sys, size, color, sw = 1.7) {
-  const S = (inner) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
-  switch (ICON_KIND[sys] || "pad") {
-    case "clamshell": return S(`<rect x="4" y="2.5" width="16" height="9" rx="2"/><rect x="7" y="4.5" width="10" height="5" rx="0.8"/><rect x="4" y="13" width="16" height="8.5" rx="2"/><rect x="8" y="14.8" width="8" height="4.6" rx="0.8"/>`);
-    case "portrait": return S(`<rect x="6" y="2" width="12" height="20" rx="2.2"/><rect x="8" y="4" width="8" height="7" rx="0.8"/><path d="M9.5 14.5v3M8 16h3"/><circle cx="15" cy="15.2" r="0.9"/><circle cx="16.6" cy="17.2" r="0.9"/>`);
-    case "landscape": return S(`<rect x="2" y="7" width="20" height="11" rx="4"/><rect x="8" y="9" width="8" height="7" rx="0.8"/><path d="M4.8 12.5h2.4M6 11.3v2.4"/><circle cx="18.2" cy="11.6" r="0.9"/><circle cx="19.6" cy="13.8" r="0.9"/>`);
-    case "tablet": return S(`<rect x="5.5" y="6" width="13" height="12" rx="1.2"/><rect x="2" y="6" width="3.5" height="12" rx="1.75"/><rect x="18.5" y="6" width="3.5" height="12" rx="1.75"/><circle cx="3.75" cy="9" r="0.7"/><circle cx="20.25" cy="13.5" r="0.7"/>`);
-    case "cartridge": return S(`<rect x="3" y="11" width="18" height="8.5" rx="2"/><rect x="8" y="5" width="8" height="6" rx="1"/><path d="M6 15.5h3M15 15.5h3"/>`);
-    case "cube": return S(`<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><circle cx="12" cy="12" r="3.6"/>`);
-    case "slim": return S(`<rect x="8" y="2" width="8" height="20" rx="2"/><path d="M10 6h4"/><circle cx="12" cy="17.5" r="1.2"/>`);
-    case "lid": return S(`<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="10" cy="13" r="3.6"/><path d="M15.5 11h2.5M15.5 14h2.5"/>`);
-    case "stack": return S(`<rect x="2.5" y="4.5" width="4.5" height="15" rx="1.2"/><rect x="8.5" y="4.5" width="4.5" height="15" rx="1.2"/><path d="M15.2 6.3l3.8-1.2 3.3 12.4-3.8 1z"/>`);
-    default: return S(`<rect x="2.5" y="8" width="19" height="9" rx="4.5"/><path d="M6.5 12.5h3M8 11v3"/><circle cx="15.5" cy="11.6" r="0.9"/><circle cx="17.6" cy="13.6" r="0.9"/>`);
-  }
-}
-// Bold, simplified console shapes for XMB icons and corner tabs: original drawings, no makers' logos.
+// Every console has its own (home consoles by their controller or their body), so it can be told apart without its colour or name.
+const CONSOLE_ART = {
+  "nds": `<rect x="4.6" y="2.3" width="14.8" height="8" rx="1.6"/><rect x="3" y="12.8" width="18" height="8.9" rx="2"/><path d="M9.6 15.8h4.8v2.9H9.6zM6.3 17.2h.01M17.7 17.2h.01"/>`,
+  "n3ds": `<path d="M3.8 2.5h16.4a1.6 1.6 0 0 1 1.6 1.6v6H2.2v-6a1.6 1.6 0 0 1 1.6-1.6z"/><path d="M2.2 13.2h19.6v5.1a3.2 3.2 0 0 1-3.2 3.2H5.4a3.2 3.2 0 0 1-3.2-3.2z"/><circle cx="7.4" cy="17.3" r="1.5"/><path d="M16.8 17.3h.01"/>`,
+  "gb": `<path d="M7 2.5h10a1.3 1.3 0 0 1 1.3 1.3v12.9a4.8 4.8 0 0 1-4.8 4.8H7a1.3 1.3 0 0 1-1.3-1.3V3.8A1.3 1.3 0 0 1 7 2.5z"/><path d="M9.2 6h5.6v4.8H9.2zM9.4 16h.01M14.4 14.8h.01"/>`,
+  "gbc": `<path d="M8.2 2.5h7.6a2.2 2.2 0 0 1 2.2 2.2v11.6c0 3-2.6 5.2-6 5.2s-6-2.2-6-5.2V4.7a2.2 2.2 0 0 1 2.2-2.2z"/><path d="M6.2 11.6h11.6M10 15.6h.01M14.2 15.6h.01"/>`,
+  "gba": `<path d="M6.2 6.5h11.6c2.4 0 4 1.9 4 4.3 0 3.6-1.5 6.7-4.3 6.7h-11c-2.8 0-4.3-3.1-4.3-6.7 0-2.4 1.6-4.3 4-4.3z"/><path d="M9 10.2h6v3.9H9z"/>`,
+  "psp": `<rect x="1.8" y="7" width="20.4" height="10" rx="5"/><path d="M7 7v10M17 7v10"/>`,
+  "switch": `<path d="M7 5.5h10v13H7zM7 5.5H5.3a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3H7M17 5.5h1.7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H17"/>`,
+  "nes": `<rect x="1.8" y="7" width="20.4" height="10" rx="1.2"/><path d="M4.9 12h3.6M6.7 10.2v3.6M14.2 13h.01M18.2 13h.01"/>`,
+  "snes": `<path d="M7 7h10a5 5 0 1 1-3.6 8.5h-2.8A5 5 0 1 1 7 7z"/><path d="M5.4 12h3.2M7 10.4v3.2M15.5 12h.01M18.5 12h.01"/>`,
+  "n64": `<path d="M8.2 9.2V5.4A1.4 1.4 0 0 1 9.6 4h4.8a1.4 1.4 0 0 1 1.4 1.4v3.8M5.4 9.2h13.2a3.4 3.4 0 0 1 3.4 3.4v5.9a1.5 1.5 0 0 1-1.5 1.5h-2.2l-1.1-1.6H6.8L5.7 20H3.5A1.5 1.5 0 0 1 2 18.5v-5.9a3.4 3.4 0 0 1 3.4-3.4z"/><path d="M6.6 13.8h.01M10.2 13.8h.01M13.8 13.8h.01M17.4 13.8h.01"/>`,
+  "genesis": `<path d="M7.4 5.8c3 .9 6.2.9 9.2 0 3.2-.9 5.6 1.5 5.6 4.7 0 4.2-1.7 8-4.4 8-2.3 0-2.9-2.8-5.8-2.8s-3.5 2.8-5.8 2.8c-2.7 0-4.4-3.8-4.4-8 0-3.2 2.4-5.6 5.6-4.7z"/><path d="M6.6 10.6h.01M13.2 12h.01M15.9 10.9h.01M18.4 9.6h.01"/>`,
+  "gc": `<path d="M8 5V3.9A1.4 1.4 0 0 1 9.4 2.5h5.2A1.4 1.4 0 0 1 16 3.9V5"/><rect x="3.8" y="5" width="16.4" height="16.5" rx="2.2"/><circle cx="12" cy="12" r="3.7"/><path d="M8.4 18.4h7.2"/>`,
+  "wii": `<path d="M9.2 2.5h6.3v15.8H9.2z"/><path d="M12.3 6.4v4.4M5.5 21.5h13l-1.7-3.2H7.2z"/>`,
+  "wiiu": `<rect x="1.8" y="5.3" width="20.4" height="13.4" rx="3"/><path d="M7.2 8.6h9.6v6.8H7.2zM4.6 9h.01M19.4 9h.01"/>`,
+  "psx": `<rect x="2.4" y="5" width="19.2" height="14" rx="1.8"/><circle cx="12" cy="10.8" r="3.3"/><path d="M5.8 15.9h.01M18.2 15.9h.01"/>`,
+  "ps2": `<path d="M7.3 2.5h5v19h-5zM12.3 5.2h4.4v16.3h-4.4M14.5 9v5"/>`,
+  "xbox360": `<path d="M7.2 2.5h9.6c-1.5 6-1.5 13 0 19H7.2c1.5-6 1.5-13 0-19z"/><path d="M12 6v4.6M12 16.6h.01"/>`,
+  "steam": `<path d="M7.3 6h9.4c2.6 0 4 1.7 4.5 4.3l1 5.2c.4 2.4-2.6 3.9-4.2 1.9l-1.9-2.4H7.9L6 17.4c-1.6 2-4.6.5-4.2-1.9l1-5.2C3.3 7.7 4.7 6 7.3 6z"/><path d="M6.4 10.4h2.8M7.8 9v2.8M15 10.4h.01M17.8 10.4h.01"/>`,
+  "all": `<rect x="2.5" y="4.5" width="4.5" height="15" rx="1.2"/><rect x="8.5" y="4.5" width="4.5" height="15" rx="1.2"/><path d="M15.2 6.3l3.8-1.2 3.3 12.4-3.8 1z"/>`,
+  "pad": `<rect x="2.5" y="8" width="19" height="9.5" rx="4.75"/><path d="M7.5 10.75v4M5.5 12.75h4M15.5 11.5h.01M18 13.75h.01"/>`,
+};
 let gradSeq = 0;
-function consoleGlyph(sys, size, color, sw = 2.2, gradient = null) {
+function consoleGlyph(sys, size, color, sw = 2, gradient = null) {
   let defs = "", stroke = color;
-  if (gradient) { const id = `cg${++gradSeq}`; defs = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${gradient[0]}"/><stop offset="1" stop-color="${gradient[1]}"/></linearGradient></defs>`; stroke = `url(#${id})`; }
-  const S = (inner) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${defs}${inner}</svg>`;
-  switch (ICON_KIND[sys] || "pad") {
-    case "clamshell": return S(`<rect x="4.5" y="3" width="15" height="8" rx="2.2"/><rect x="5.5" y="13.5" width="13" height="7.5" rx="2.2"/>`);
-    case "portrait": return S(`<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><rect x="9" y="5.5" width="6" height="5.5" rx="1"/>`);
-    case "landscape": return S(`<rect x="2.5" y="7" width="19" height="10.5" rx="4"/><rect x="8.5" y="9.5" width="7" height="5.5" rx="1"/>`);
-    case "tablet": return S(`<rect x="6.5" y="5.5" width="11" height="13" rx="1.5"/><path d="M6.5 5.5H5A2.5 2.5 0 0 0 2.5 8v8A2.5 2.5 0 0 0 5 18.5h1.5M17.5 5.5H19A2.5 2.5 0 0 1 21.5 8v8a2.5 2.5 0 0 1-2.5 2.5h-1.5"/>`);
-    case "cartridge": return S(`<path d="M6.5 4.5h11v6h3v9h-17v-9h3z"/><path d="M9.5 7.5h5"/>`);
-    case "cube": return S(`<rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="12" cy="12" r="3.8"/>`);
-    case "slim": return S(`<rect x="8" y="2.5" width="8" height="19" rx="2.2"/><path d="M10.5 6.5h3"/>`);
-    case "lid": return S(`<rect x="3" y="6.5" width="18" height="12.5" rx="2.2"/><circle cx="12" cy="12.75" r="3.6"/>`);
-    case "stack": return S(`<rect x="2.5" y="4.5" width="4.5" height="15" rx="1.2"/><rect x="8.5" y="4.5" width="4.5" height="15" rx="1.2"/><path d="M15.2 6.3l3.8-1.2 3.3 12.4-3.8 1z"/>`);
-    default: return S(`<rect x="2.5" y="8" width="19" height="9.5" rx="4.75"/><path d="M7.5 10.75v4M5.5 12.75h4M15.5 11.5h.01M18 13.75h.01"/>`);
-  }
+  if (gradient) { const id = `cg${++gradSeq}`; defs = `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="${gradient[0]}"/><stop offset="1" stop-color="${gradient[1]}"/></linearGradient></defs>`; stroke = `url(#${id})`; }
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${defs}${CONSOLE_ART[sys] || CONSOLE_ART.pad}</svg>`;
 }
+function consoleIcon(sys, size, color, sw = 1.7) { return consoleGlyph(sys, size, color, sw); }
 function lineSvg(inner, size, color, sw = 1.8) { return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`; }
 function tabIcon(id, size, color) {
   if (id === "games") return lineSvg(`<path d="M4 11.5 12 4.5l8 7V20h-5.5v-5.5h-5V20H4z"/>`, size, color);
@@ -3420,7 +3434,7 @@ function removeTile(id) {
   mock.focus = mock.boardEdit?.sticky ? `cell:${gone.col},${gone.row}` : near ? `board:${near.tile.id}` : "hero";
   mock.savedFocus = mock.focus; playSound("back"); renderAll();
 }
-const ADD_CATS = [["apps", "Apps"], ["games", "Games"], ["collections", "Collections"], ["widgets", "Widgets"], ["html", "HTML widgets"], ["android", "Android widgets"], ["shortcuts", "Shortcuts"]];
+const ADD_CATS = [["apps", "Apps"], ["games", "Games"], ["collections", "Collections"], ["widgets", "Widgets"], ["html", "Your own widgets"], ["android", "Android widgets"], ["shortcuts", "Shortcuts"]];
 function addEntries(cat) {
   if (cat === "apps") return APPS.map(([n]) => ({ kind: "app", ref: n, label: n }));
   if (cat === "games") return allGames().sort((a, b) => a.title.localeCompare(b.title)).map((g) => ({ kind: "game", ref: g.key, label: g.title, detail: SYSTEMS[g.sys] }));
@@ -4253,8 +4267,10 @@ function stc() {
     pill: t.colors.tabActiveFill, pillText: css(t.colors.tabActiveText), body: fontStack(t.type.bodyFont), display: fontStack(t.type.displayFont) };
 }
 const txt = (size, weight, color, extra = "") => `font-family:${fontStack(theme.type.bodyFont)};font-size:${size}px;font-weight:${weight};color:${color};${extra}`;
+/** Not charging: no bolt, and the charge drawn as bars. */
+const BATTERY_ART = { lines: "M33 38h82a11 11 0 0 1 11 11v26a11 11 0 0 1-11 11h-82a11 11 0 0 1-11-11v-26a11 11 0 0 1 11-11zM126 52h3a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5h-3", accent: "M40 52v20M56 52v20M72 52v20M88 52v20" };
 function illustration(id, w, h, color, accent, sw = 2.2) {
-  const a = ILLUSTRATIONS[id] || ILLUSTRATIONS.help;
+  const a = id === "battery" && !DEV.power.charging ? BATTERY_ART : ILLUSTRATIONS[id] || ILLUSTRATIONS.help;
   return `<svg viewBox="0 0 160 120" width="${w}" height="${h}" fill="none" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block">${a.accent ? `<path d="${a.accent}" stroke="${accent}"/>` : ""}<path d="${a.lines}" stroke="${color}"/></svg>`;
 }
 function statusPillHtml() {
@@ -4457,7 +4473,7 @@ function stValue(id) {
     case "battery": return `${d.power.percent}%${d.power.charging ? " · Charging" : ""}`;
     case "storage": return `${d.storage[0].free} GB free`;
     case "time": return `${stTime()} · ${clock12() ? "12-hour" : "24-hour"}`;
-    case "theme": return `${theme.name} · ${isDark() ? "Dark" : "Light"}`;
+    case "theme": return `${themeTitle()} · ${isDark() ? "Dark" : "Light"}`;
     case "clock": return `Hints ${PREF.hints ? "on" : "off"} · Motion ${motionTitle()}${launchLevel() === "on" ? "" : " · Launch " + launchTitle()}`;
     case "sounds": return soundsOn() ? "On" : "Off";
     case "art": return PREF.art ? `On · ${[PREF.artFolder, PREF.libretro, PREF.sgdb].filter(Boolean).length} sources` : "Off";
@@ -4466,7 +4482,7 @@ function stValue(id) {
     case "bottom": return PREF.bottom ? "On" : "Off";
     case "homeapp": return PREF.homeApp ? "Wii-S" : "Another app";
     case "ra": return PREF.ra ? PREF.ra.user : "Signed out";
-    case "about": return "Wii-S 0.7.0";
+    case "about": return "Wii-S 0.8.3";
     default: return "";
   }
 }
@@ -4493,6 +4509,8 @@ function homeButtonControls() {
     Note("If Android says Restricted setting: open App info, choose ⋮, then Allow restricted settings, and try again."),
     Btn("hbInfo", "App info…", () => stAndroid("appInfo"), { ext: true, primary: false })];
 }
+/** The built-in theme goes by the launcher's name, not its draft number. */
+const themeTitle = () => (/^Draft \d/.test(theme.name) ? "Wii-S" : theme.name);
 function stDetail(id) {
   const d = DEV, c = stc();
   switch (id) {
@@ -4528,7 +4546,7 @@ function stDetail(id) {
       const p = d.power;
       return { title: "Battery", lead: { value: `${p.percent}%`, caption: p.charging ? "Charging" : "On battery" },
         extra: `<div style="height:12px;border-radius:6px;background:rgba(${rgb(theme.glass.text)},0.12);overflow:hidden"><div style="height:100%;width:${p.percent}%;border-radius:6px;background:${c.text}"></div></div>`,
-        facts: [["Charging", p.charging ? p.source : "No"], ["Temperature", `${p.temp} °C`], ["Health", p.health]],
+        facts: [...(p.charging ? [["Charging from", p.source]] : []), ["Temperature", `${p.temp} °C`], ["Health", p.health]],
         controls: [Btn("saver", "Battery saver…", () => stAndroid("saver"), { ext: true }), Btn("perf", "Performance & fan…", () => stAndroid("perf"), { ext: true })] };
     }
     case "storage":
@@ -4545,9 +4563,9 @@ function stDetail(id) {
           Btn("android", "Date, time & time zone…", () => stAndroid("time"), { ext: true })] };
     }
     case "theme":
-      return { title: "Theme", text: "Colours, fonts and sounds come from the theme. Make one in the Design Workbench.",
-        facts: [["Active theme", `${theme.name} (built in)`], ["Fonts", `${theme.type.displayFont} · ${theme.type.bodyFont}`]],
-        controls: [Ch("appearance", "Appearance", appearanceLabel(), pickFrom("theme.appearance", "Appearance", [{ id: "theme", title: "As the theme says", sub: `${theme.name}: Follow Android`, icon: "palette", preview: "both" }, { id: "android", title: "Follow Android", sub: "Now " + (isDark() ? "Dark" : "Light"), icon: "settings", preview: "both" }, { id: "light", title: "Light", sub: "Always light", icon: "display", preview: "light" }, { id: "dark", title: "Dark", sub: "Always dark", icon: "moon", preview: "dark" }], PREF.appearance, setAppearance)),
+      return { title: "Theme", lead: { value: themeTitle(), caption: "built in" }, text: "Colours, fonts and sounds come from the theme.",
+        facts: [["Font", [...new Set([theme.type.displayFont, theme.type.bodyFont])].join(" and ")]],
+        controls: [Ch("appearance", "Appearance", appearanceLabel(), pickFrom("theme.appearance", "Appearance", [{ id: "theme", title: "As the theme says", sub: "Follows Android", icon: "palette", preview: "both" }, { id: "android", title: "Follow Android", sub: "Now " + (isDark() ? "Dark" : "Light"), icon: "settings", preview: "both" }, { id: "light", title: "Light", sub: "Always light", icon: "display", preview: "light" }, { id: "dark", title: "Dark", sub: "Always dark", icon: "moon", preview: "dark" }], PREF.appearance, setAppearance)),
           Btn("import", "Import a theme file…", () => stAndroid("themeFile")), Btn("builtin", "Use the built-in theme", () => stConfirm("theme.builtin", "Use the built-in theme?", "Your imported theme is removed from this Thor.", "Use built-in", () => {}))] };
     case "clock": {
       const det = { title: "Clock, hints & motion", text: "These win over the theme on this Thor; the theme itself stays as it is.",
@@ -4560,25 +4578,25 @@ function stDetail(id) {
       return det;
     }
     case "sounds":
-      return { title: "Menu sounds",
+      return { title: "Menu sounds", lead: { value: `${SOUND_EVENTS.length} sounds`, caption: "from the theme" },
         controls: [Sw("on", "Menu sounds", soundsOn(), setSoundsOn), Btn("choose", "Choose sounds", () => stOpenPage("events"))] };
     case "art":
       return { title: "Box art", text: PREF.art ? "" : "Off: covers already fetched are hidden too.",
-        facts: [["Status", mock.stFetch || "20 of 22 games have art"]],
+        lead: mock.stFetch && mock.stFetch.startsWith("Fetching") ? { value: "Fetching…", caption: "1 of 2" } : { value: mock.stFetch ? "22 of 22" : "20 of 22", caption: "games have art" },
         controls: [Sw("on", "Box art", PREF.art, (v) => (PREF.art = v)), Btn("fetch", "Fetch missing art now", () => { mock.stFetch = "Fetching… 1 of 2"; stGo(); setTimeout(() => { mock.stFetch = "22 of 22 games have art"; stGo(); }, 1400); }), Btn("sources", "Sources", () => stOpenPage("sources"))] };
     case "widgets":
-      return { title: "Widgets",
+      return { title: "Widgets", lead: PREF.widgets ? { value: "2 widgets", caption: "of your own" } : { value: "No folder yet" },
         facts: PREF.widgets ? [["Folder", PREF.widgets], ["Widgets", "Night Sky, Pomodoro"]] : [],
         controls: [Btn("choose", "Choose a folder…", () => stAndroid("folder:widgets")), ...(PREF.widgets ? [Btn("remove", "Remove folder", () => stConfirm("widgets.remove", "Remove the widgets folder?", "Its widgets leave the page below Home. The files stay.", "Remove", () => (PREF.widgets = null)))] : []),
-          Note("HTML widgets: each .html file, or folder with an index.html, is one widget."), Note("Android widgets: below Home, Select › Add a tile here… › Android widgets.")] };
+          Note("Your own widgets are web pages: each .html file, or folder with an index.html, is one."), Note("Add any widget below Home: Select › Add a tile here…")] };
     case "games":
       // Games kept from a folder a scan couldn't read, a library saved for another folder, and unreadable folders: the Proposed rows in docs/DESIGN.md.
       // The "Games folder page" picker under the preview shows each state.
       const names = PREF.unreadable.map((x) => `"${x}"`);
       const shown = names.length <= 1 ? names.join() : names.length <= 3 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
       const kept = PREF.scanned ? PREF.kept : 0;
-      return { title: "Games folder", text: "",
-        facts: [["Folder", PREF.roms], ["Found", !PREF.scanned ? "Not scanned yet" : mock.stScan || `${PREF.found} games · 6 systems`]],
+      return { title: "Games folder", lead: !PREF.scanned ? { value: "Not scanned yet" } : mock.stScan === "Looking…" ? { value: "Looking…" } : { value: `${PREF.found} games`, caption: mock.stScan ? "nothing new" : "on 6 consoles" },
+        facts: [["Folder", PREF.roms]],
         controls: [...(PREF.scanned && PREF.unreadable.length ? [Note(`Couldn't read ${shown}, so some games may be missing. Try Look for new games again.`)] : []),
           ...(kept > 0 ? [Note(`${kept} game${kept === 1 ? "" : "s"} kept from folders that couldn't be read`)] : []),
           Btn("change", "Change folder…", () => stAndroid("folder:roms"), { primary: false }),
@@ -4594,12 +4612,11 @@ function stDetail(id) {
           }, { primary: true }),
           ...(kept > 0 ? [Btn("dropKept", "Drop them", () => stConfirm("games.dropKept", "Drop the kept games?", "They leave your library and its shelves. Their pins and collections stay saved but hidden, and come back if a later scan finds the games. Your files stay where they are.", "Drop them", () => { PREF.found -= PREF.kept; PREF.kept = 0; mock.stScan = null; }), { primary: false })] : [])] };
     case "bottom":
-      return { title: "Bottom screen", text: "Turning it on also undoes the crash screen's “Top screen only”.",
-        controls: [Sw("show", "Show the bottom screen", PREF.bottom, (v) => (PREF.bottom = v)), Ch("method", "Method", PREF.method === "app" ? "App" : "Window", pickFrom("bottom.method", "Method", [{ id: "window", title: "Window", sub: "Wii-S draws it (recommended)", icon: "screens" }, { id: "app", title: "App", sub: "A separate app on the bottom", icon: "external" }], PREF.method, (v) => (PREF.method = v))),
+      return { title: "Bottom screen", lead: { value: PREF.bottom ? "Showing" : "Off" }, text: "Turning it on also undoes the crash screen's “Top screen only”.",
+        controls: [Sw("show", "Show the bottom screen", PREF.bottom, (v) => (PREF.bottom = v)), Ch("method", "Drawn by", PREF.method === "app" ? "A separate app" : "Wii-S", pickFrom("bottom.method", "Drawn by", [{ id: "window", title: "Wii-S", sub: "Recommended", icon: "screens" }, { id: "app", title: "A separate app", sub: "Try this if the bottom screen stays empty", icon: "external" }], PREF.method, (v) => (PREF.method = v))),
           ...(PREF.method === "app" ? [Btn("replace", "Re-place it", () => { playSound("select"); })] : [])] };
     case "homeapp":
-      return { title: "Home app", text: "Wii-S opens when you press Home once it is Android's home app.",
-        facts: [["Home app", PREF.homeApp ? "Wii-S" : "Another app"]],
+      return { title: "Home app", lead: { value: PREF.homeApp ? "Wii-S" : "Another app", caption: "opens on Home" }, text: PREF.homeApp ? "" : "Wii-S opens when you press Home once it is Android's home app.",
         controls: PREF.homeApp ? [Note("To use another home app, choose it in Android's settings.")] : [Btn("make", "Make Wii-S the home app", () => stAndroid("home"), { ext: true })] };
     case "ra":
       return PREF.ra ? { title: "RetroAchievements", lead: { value: PREF.ra.user, caption: "signed in" }, text: "Achievements for the highlighted game on the bottom screen.", facts: [["Points", "1,240"]],
@@ -4607,11 +4624,10 @@ function stDetail(id) {
         : { title: "RetroAchievements", lead: { value: "Signed out" }, text: "Achievements for the highlighted game on the bottom screen. Sign in with your username and Web API key (retroachievements.org › Settings › Keys). The key stays on this Thor and only goes to retroachievements.org.",
           controls: [Btn("signin", "Sign in", () => stText("ra.user", "Username", false, "Next", (u) => stText("ra.key", "Web API key", true, "Save and test", () => { PREF.ra = { user: u || "player1" }; stNote("Signed in"); }))), Btn("key", "Get your key", () => stAndroid("browser:ra"), { ext: true })] };
     case "report":
-      return { title: "Report a problem",
-        extra: `<div style="${txt(13, 500, c.muted, "line-height:1.5")}">It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys.</div>`,
+      return { title: "Report a problem", text: "It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys. Nothing is sent until you share it.",
         controls: [Btn("create", "Create the report", () => stOpenPage("report"))] };
     case "about":
-      return { title: "About", lead: { value: "AYN Thor", caption: "Wii-S 0.7.0" }, facts: [["Device", "AYN Thor"], ["Android", "13"], ["Security patch", "5 September 2025"], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"], ["Wii-S", "0.7.0"], ["Theme", theme.name]],
+      return { title: "About", lead: { value: "Wii-S 0.8.3", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
         controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
     case "android":
       return { title: "Android settings", text: "Language, accounts, apps, security and the rest.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
@@ -4656,7 +4672,7 @@ function stPage(page) {
   return { title: page, items: [] };
 }
 function stSgdbKey() { stText("sources.sgdb.key", "SteamGridDB API key", true, "Save and test", () => { PREF.sgdb = "saved"; stNote("Key works: saved"); }); }
-const REPORT = `Wii-S 0.7.0 report · ${new Date().toISOString().slice(0, 10)}
+const REPORT = `Wii-S 0.8.3 report · ${new Date().toISOString().slice(0, 10)}
 Device: AYN Thor · Android 13 (SDK 33)
 Build: Thor_13.0_20251020 · patch 2025-09-05
 Chip: Snapdragon 8 Gen 2 · 16 GB
@@ -5014,7 +5030,7 @@ function ctlTopHtml(ctl, key, w, c, first, idx) {
   if (ctl.kind === "switch") right = `<span style="margin-left:auto;display:flex;align-items:center;gap:10px"><span style="${txt(13, 500, c.muted)}">${ctl.on ? "On" : "Off"}</span>${switchPill(ctl.on, c)}</span>`;
   if (ctl.kind === "choice") right = `<span style="margin-left:auto;display:flex;align-items:center;gap:4px;${txt(13, 500, c.muted)}">${esc(ctl.value)}${tileIcon("chevron", 16, c.muted, 2)}</span>`;
   if (ctl.kind === "item") right = `<span style="margin-left:auto;${txt(13, 500, ctl.value === "This one" ? css(stTint("thor")) : c.muted, "white-space:nowrap")}">${esc(ctl.value)}</span>`;
-  if (ctl.kind === "slider") return stFocusHtml({ key, w, h, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px;z-index:3">${label}${trackHtml(ctl.value, c)}<span style="${txt(13, 600, c.text, "width:38px;text-align:right")}">${ctl.value}%</span></div>` });
+  if (ctl.kind === "slider") return stFocusHtml({ key, w, h, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px;z-index:3">${label}${trackHtml(ctl.value, c)}</div>` });
   if (ctl.kind === "button") {
     rad = 24; justify = "center";
     if (ctl.primary ?? (first && !ctl.plain)) { fill = c.pill; fg = c.pillText; } else fill = c.soft2;
