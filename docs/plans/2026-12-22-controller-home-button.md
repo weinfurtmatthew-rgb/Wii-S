@@ -124,7 +124,7 @@ Promised: any controller, built in or external; only Home/Guide is acted on; not
 
 **Rules**
 - A consumed down always has its up consumed. A passed down always has its up passed. This holds even if the mode or the foreground changes in between.
-- A second down while one is pending on that controller is ignored. State is kept per controller.
+- A second down on that controller is ignored while it is a repeat or a hold is still timing. Any other new down means the release was lost, and is treated as a new press. State is kept per controller.
 - A canceled up never goes Home. An up with no known down is passed.
 - A down on our key is ignored for the timer if `repeatCount > 0`. The hold uses its own timer, not key repeats.
 - When the hold timer fires, check again:

@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -283,11 +284,18 @@ private fun HomeButtonSection() {
     val notRunning = access.homeButton && !connected
     // The button pressed to go to Android can be gone on return: focus then moves to the section's first control.
     val first = remember { FocusRequester() }
-    var asked by remember { mutableStateOf(false) }
-    LaunchedEffect(access.homeButton) { if (asked) { asked = false; first.requestFocus() } }
+    // Whether the service was on when a button here opened Android; null once dealt with.
+    var askedWhenOn by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(access.homeButton) {
+        if (askedWhenOn != null && askedWhenOn != access.homeButton) { askedWhenOn = null; first.requestFocus() }
+    }
     fun open(screen: AndroidScreen) {
-        asked = true
+        askedWhenOn = access.homeButton
         host.android(screen)
+    }
+    // Focus moving off the button with nothing changed is the user leaving it: a later change must not pull it back.
+    val forgetOnLeave = Modifier.onFocusChanged {
+        if (!it.isFocused && askedWhenOn == host.controls.access.value.homeButton) askedWhenOn = null
     }
     SubHeading("Home button")
     when {
@@ -304,16 +312,16 @@ private fun HomeButtonSection() {
             BigValue("Off")
             Note("Takes you to Wii-S from a game or app with a controller's Home or Guide button.")
             Note("Android sends Wii-S every button press to do this. Wii-S only looks for that one button, and keeps and sends nothing.")
-            SettingButton("Turn on in Android…", onClick = { open(AndroidScreen.Accessibility) }, modifier = Modifier.focusRequester(first), handsOff = true)
+            SettingButton("Turn on in Android…", onClick = { open(AndroidScreen.Accessibility) }, modifier = forgetOnLeave.focusRequester(first), handsOff = true)
             Note("If Android says Restricted setting: open App info, choose ⋮, then Allow restricted settings, and try again.")
-            SettingButton("App info…", onClick = { open(AndroidScreen.AppDetails) }, handsOff = true)
+            SettingButton("App info…", onClick = { open(AndroidScreen.AppDetails) }, modifier = forgetOnLeave, handsOff = true)
         }
     }
     // One place for both states, so focus stays on it between On and Not running.
     if (access.homeButton) SettingButton(
         "Accessibility settings…",
         onClick = { open(AndroidScreen.Accessibility) },
-        modifier = if (notRunning) Modifier.focusRequester(first) else Modifier,
+        modifier = if (notRunning) forgetOnLeave.focusRequester(first) else forgetOnLeave,
         handsOff = true,
     )
 }

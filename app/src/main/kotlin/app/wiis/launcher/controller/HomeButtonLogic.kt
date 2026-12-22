@@ -64,8 +64,9 @@ internal class HomeButtonLogic(private val env: Env) {
 
     private fun down(deviceId: Int, repeatCount: Int): Boolean {
         find(deviceId)?.let {
-            // A second down is ignored. A new one (not a repeat) after a hold that is over means its release was lost.
-            if (it.consumed || it.timer != null || repeatCount > 0) return it.consumed
+            // Repeats, and a second down while a hold is timing, are ignored. Any other new down means the
+            // release was lost (Android keeps some from the service), so this is a press of its own.
+            if (repeatCount > 0 || it.timer != null) return it.consumed
             pending.remove(it)
         }
         if (repeatCount > 0 || env.vendorId(deviceId) == NINTENDO_VENDOR || !env.canGoHome()) return false
