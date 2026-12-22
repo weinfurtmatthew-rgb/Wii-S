@@ -25,6 +25,11 @@ import kotlinx.serialization.json.jsonObject
  *
  * Nothing here is final until approved in the workbench: see docs/DESIGN.md.
  */
+private val DRAFT_NAME = Regex("^Draft \\d")
+
+/** The theme's name as it is shown: the built-in proposal and themes exported from its drafts read "Wii-S". */
+val ThemeSpec.title: String get() = if (DRAFT_NAME.containsMatchIn(name)) "Wii-S" else name
+
 /** The prefix that asks for a system colour kept readable on the glass (see [ThemeSpec.systemColor]). */
 const val CARD_COLOUR_PREFIX = "card:"
 
@@ -32,7 +37,7 @@ const val CARD_COLOUR_PREFIX = "card:"
 @Serializable
 data class ThemeSpec(
     val schema: Int = 4,
-    val name: String = "Draft 4",
+    val name: String = "Wii-S",
     /** "system" follows Android's dark theme; "light" or "dark" fixes one. The Thor can override it. */
     val appearance: String = "system",
     val layout: LayoutTokens = LayoutTokens(),

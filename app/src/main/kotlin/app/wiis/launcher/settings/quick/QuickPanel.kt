@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.glassBox
+import app.wiis.launcher.ui.regionalDate
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.balloonLayer
 import app.wiis.launcher.settings.rememberMotionLevel
@@ -65,9 +66,7 @@ import app.wiis.launcher.settings.controls.rememberSystemControls
 import app.wiis.launcher.ui.rememberClockText
 import app.wiis.system.controls.AndroidScreen
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** The panel's width and its gap to the screen's edges (docs: 320 dp, full height minus 16 dp). */
@@ -196,7 +195,7 @@ private fun PanelHeader(percent: Int?, battery: String, modifier: Modifier = Mod
                 maxLines = 1,
             )
             Text(
-                SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date(now)),
+                regionalDate("EEEEMMMMd", now),
                 style = TextStyle(fontFamily = style.fonts.body, fontSize = 13.sp, color = style.glassTextMuted),
                 maxLines = 1,
             )

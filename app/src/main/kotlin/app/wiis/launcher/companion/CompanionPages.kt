@@ -68,6 +68,7 @@ import app.wiis.launcher.stats.SystemStats
 import app.wiis.launcher.stats.Week
 import app.wiis.launcher.ui.ClockText
 import app.wiis.launcher.ui.LocalImageSource
+import app.wiis.launcher.ui.regionalDate
 import app.wiis.launcher.ui.rememberArt
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -984,4 +985,4 @@ fun duration(ms: Long): String {
     return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
 }
 
-private fun shortDate(ms: Long): String = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(ms))
+private fun shortDate(ms: Long): String = regionalDate("MMMd", ms)

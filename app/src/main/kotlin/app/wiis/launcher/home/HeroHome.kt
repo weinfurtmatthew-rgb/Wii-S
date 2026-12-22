@@ -125,6 +125,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.ConsoleIcon
+import app.wiis.designsystem.clearOn
+import app.wiis.designsystem.tileInk
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.SectionIcon
@@ -1095,7 +1097,7 @@ internal fun tileKindName(t: BoardTile): String = when (t.kind) {
     Board.WEEK -> "This week"
     Board.ACHIEVEMENTS -> "Recent achievements"
     Board.RANDOM -> "Random game"
-    Board.HTML -> "HTML widget"
+    Board.HTML -> "Your own widget"
     Board.ANDROID -> "Android widget"
     else -> "Tile"
 }
@@ -1577,7 +1579,7 @@ private fun XmbTile(entry: SystemEntry, sample: Game?, w: Dp, h: Dp, target: Her
     val tint = style.spec.systemTile.tint.coerceIn(0f, 1f)
     val px = with(LocalDensity.current) { maxOf(w, h).roundToPx() }
     val glyphColors = if (style.glassIsDark) listOf(mix(color, Color.White, 0.45f), mix(color, Color.White, 0.08f))
-    else listOf(mix(color, Color.White, 0.15f), mix(color, Color.Black, 0.2f))
+    else tileInk(color, style.glassFill, tint)
     WiisTile(
         onClick = { actions.openSystem(entry.id) },
         shape = shape,
@@ -1784,7 +1786,8 @@ private fun SystemGames(systemId: String, state: HomeUiState, actions: HeroActio
             ButtonBadge("B")
             if (systemId != HomeModel.ALL) {
                 Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
-                    ConsoleIcon(systemId, 20.dp, mix(style.systemColor(systemId), Color.Black, 0.15f))
+                    val ink = mix(style.systemColor(systemId), Color.Black, 0.15f)
+                    ConsoleIcon(systemId, 20.dp, if (style.glassIsDark) ink else clearOn(ink, style.glassFill.copy(alpha = 1f)))
                 }
             }
             Text(

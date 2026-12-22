@@ -32,6 +32,7 @@ import app.wiis.launcher.BuildConfigInfo
 import app.wiis.launcher.controller.HOME_MODE_PRESS
 import app.wiis.launcher.controller.HomeButtonService
 import app.wiis.launcher.home.HomeViewModel
+import app.wiis.launcher.ui.regionalDay
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.settings.SettingsCommand
 import app.wiis.launcher.settings.SettingsPopup
@@ -666,7 +667,7 @@ private fun AboutDetail() {
     val theme by host.graph.themes.theme.collectAsStateWithLifecycle()
     SettingFact("Device", listOf(d.manufacturer, d.model).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "Unknown" })
     SettingFact("Android", d.android + if (d.sdk > 0) " (API ${d.sdk})" else "")
-    if (d.securityPatch.isNotEmpty()) SettingFact("Security patch", d.securityPatch)
+    if (d.securityPatch.isNotEmpty()) SettingFact("Security patch", regionalDay(d.securityPatch))
     d.chip?.let { SettingFact("Chip", it) }
     if (d.memoryBytes > 0) SettingFact("Memory", formatBytes(d.memoryBytes))
     SettingFact("Wii-S", BuildConfigInfo.versionName(context))

@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -77,6 +78,7 @@ import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
 import app.wiis.emulator.Game
 import app.wiis.emulator.ra.RaRecent
+import app.wiis.launcher.ui.regionalDate
 import app.wiis.launcher.formatPlaytime
 import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ConsoleMark
@@ -627,9 +629,19 @@ private fun ClockFace(p: PlacedTile) {
             if (ampm.isNotEmpty() && p.w > 1) Text(ampm, style = style.label.copy(color = style.glassTextMuted), maxLines = 1, modifier = Modifier.padding(start = 6.dp, bottom = (size * 0.18f).dp))
         }
         if (p.w > 1) {
-            val pattern = if (big) "EEEE, d MMMM" else "EEE, d MMM"
-            Text(SimpleDateFormat(pattern, Locale.getDefault()).format(date), style = style.label.copy(color = style.glassTextMuted), maxLines = 1)
+            val short = regionalDate("EEEMMMd", now)
+            FittingText(if (big) regionalDate("EEEEMMMMd", now) else short, short, style.label.copy(color = style.glassTextMuted))
         }
+    }
+}
+
+/** [long] if it fits on one line here, else [short]; never cut. */
+@Composable
+private fun FittingText(long: String, short: String, textStyle: TextStyle) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val fits = measurer.measure(long, textStyle, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
+        Text(if (fits) long else short, style = textStyle, maxLines = 1, softWrap = false)
     }
 }
 
@@ -786,7 +798,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
     }
     val categories = listOf(
         "apps" to "Apps", "games" to "Games", "collections" to "Collections", "widgets" to "Widgets",
-        "html" to "HTML widgets", "android" to "Android widgets", "shortcuts" to "Shortcuts",
+        "html" to "Your own widgets", "android" to "Android widgets", "shortcuts" to "Shortcuts",
     )
     PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp) {
         Column {
