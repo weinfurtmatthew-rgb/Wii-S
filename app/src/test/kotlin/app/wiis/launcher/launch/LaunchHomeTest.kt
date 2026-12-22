@@ -338,4 +338,25 @@ class LaunchHomeTest {
         graph.shared.setLaunchRenderer(LaunchRendererStatus.Ok("3.2", 10))
         assertTrue("a failure sticks", graph.shared.launchRenderer.value is LaunchRendererStatus.Unavailable)
     }
+
+    @Test fun `a Rejected verdict sends that launch the plain way once and the next one is animated again`() {
+        on("on"); installEmulators()
+        val v = vm()
+        v.launchGame(game())
+        advance(300); settleIo(); advance(100)
+        val first = graph.shared.launch.current!!
+        graph.shared.setLaunchRenderer(LaunchRendererStatus.Rejected("Card not on the screen", 1))
+        repeat(20) { settleIo(); advance(100) }
+        assertNull("the run is dropped", graph.shared.launch.current)
+        assertFalse(v.state.value.launchLocked)
+        assertNull(v.state.value.launchHidden)
+        val started = generateSequence { shadowOf(app).nextStartedActivity }.toList()
+        assertEquals("the game starts once, the plain way: $started $events", 1, started.size)
+        advance(3_000)
+        v.launchGame(game(n = 2))
+        advance(50)
+        val second = graph.shared.launch.current
+        assertNotNull("the next launch is animated", second)
+        assertTrue(second!!.id != first.id && second.mode == LaunchMode.On)
+    }
 }
