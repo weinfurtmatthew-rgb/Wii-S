@@ -30,6 +30,7 @@ Your rule (2026-12-15): every change runs through five agents. Nothing ships unt
 ## Shared facts for every agent
 
 - Wii-S is a dual-screen Android launcher for the AYN Thor: top screen 833 × 468 dp, controller-driven; bottom screen 538 × 468 dp, touch only (its window never takes focus or Android's keyboard). Kotlin 2.2, Compose, minSdk 33, targetSdk 35.
+- Anything the user would see, hear or feel: read `.claude/skills/wiis-design/SKILL.md` first (designing, reviewing and writing the interface).
 - Specs: docs/BLUEPRINT.md (intent), docs/DESIGN.md (tokens and the decision register), docs/SETTINGS.md (Settings). The workbench is design/workbench.html and mirrors the app.
 - Build flags on the shared machine: `-Dorg.gradle.jvmargs=-Xmx2g -Pkotlin.compiler.execution.strategy=in-process --max-workers=2 --console=plain`. If the Gradle daemon is killed for memory, run again.
 - Full check: `./gradlew testDebugUnitTest :app:lintDebug :emulator:lintDebug :core:designsystem:lintDebug :core:system:lintDebug :app:assembleRelease -Pscreenshots -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/ -PwiisFonts=/opt/wiis-fonts` plus the flags. Screenshots land in app/build/screenshots at 2×.
