@@ -3,9 +3,11 @@ package app.wiis.system.controls
 import android.Manifest
 import android.app.ActivityManager
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -124,8 +126,15 @@ class AndroidSystemControls(context: Context, private val scope: CoroutineScope)
             nearby = nearbyPermissions.all { app.has(it) },
             writeSettings = screenControl.canWrite(),
             home = runCatching { app.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) }.getOrNull() ?: false,
+            homeButton = runCatching { ownAccessibilityServiceOn() }.getOrDefault(false),
         )
     }
+
+    /** One of this app's accessibility services is in Android's list of switched-on ones. */
+    private fun ownAccessibilityServiceOn(): Boolean =
+        Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            .orEmpty().split(':')
+            .any { ComponentName.unflattenFromString(it)?.packageName == app.packageName }
 
     override fun scanWifi(): Boolean = wifiControl.startScan()
     override fun joinWifiIntent(network: WifiNetwork, password: String?): Intent? = wifiControl.joinIntent(network, password)

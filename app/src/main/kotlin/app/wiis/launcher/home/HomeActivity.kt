@@ -138,6 +138,7 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (reporting) return
+        graph.shared.homeInFront = true
         hideStatusBar()
         graph.perf.onResume(this)
         graph.sounds.quietMoves(600)
@@ -146,7 +147,10 @@ class HomeActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        if (!reporting) graph.perf.onPause()
+        if (!reporting) {
+            graph.shared.homeInFront = false
+            graph.perf.onPause()
+        }
         super.onPause()
     }
 }

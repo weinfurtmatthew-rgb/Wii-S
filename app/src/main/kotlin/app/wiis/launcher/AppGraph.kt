@@ -19,6 +19,7 @@ import app.wiis.emulator.art.LocalArtFolder
 import app.wiis.emulator.art.SteamGridDb
 import app.wiis.emulator.ra.RaCredentials
 import app.wiis.emulator.ra.RaRepository
+import app.wiis.launcher.controller.HOME_MODE_HOLD
 import app.wiis.launcher.home.AppRef
 import app.wiis.launcher.launch.LaunchPictures
 import app.wiis.launcher.launch.LaunchRendererStatus
@@ -176,6 +177,16 @@ class AppGraph(val context: Application) {
     fun setBottomMethod(value: String) {
         prefs.edit { putString("bottom_method", value) }
         _bottomMethod.value = value
+    }
+
+    // ---- Controller Home button: "hold" or "press" goes Home (see HomeButtonService) ----
+
+    private val _homeButtonMode = MutableStateFlow(prefs.getString("home_button_mode", HOME_MODE_HOLD) ?: HOME_MODE_HOLD)
+    val homeButtonMode: StateFlow<String> = _homeButtonMode.asStateFlow()
+
+    fun setHomeButtonMode(value: String) {
+        prefs.edit { putString("home_button_mode", value) }
+        _homeButtonMode.value = value
     }
 
     // ---- Launch animation: "on", "short", "off"; null until chosen (then Android's "remove animations" counts as Off) ----
@@ -464,6 +475,9 @@ data class CompanionStatus(val displayId: Int, val mode: String, val sinceMillis
 class SharedState(private val sessionStore: SessionStore? = null) {
     /** The display Home (the top screen) is on: games and apps launch there, whichever screen asked. */
     @Volatile var topDisplayId: Int = android.view.Display.DEFAULT_DISPLAY
+
+    /** Home is resumed on the top screen (the controller Home button then does nothing of its own). */
+    @Volatile var homeInFront: Boolean = false
 
     private val _focus = MutableStateFlow<Focus>(Focus.None)
     val focus: StateFlow<Focus> = _focus.asStateFlow()

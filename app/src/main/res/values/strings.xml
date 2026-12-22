@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Wii-S</string>
+    <!-- The controller Home button service, as Android's Accessibility settings show it. -->
+    <string name="home_button_service_label">Wii-S Home button</string>
+    <string name="home_button_service_summary">Home/Guide button goes to Wii-S</string>
+    <string name="home_button_service_description">Press or hold a controller\'s Home or Guide button to go to Wii-S. Android shows Wii-S every button press. Wii-S only looks for that one button. Nothing is kept or sent.</string>
 </resources>

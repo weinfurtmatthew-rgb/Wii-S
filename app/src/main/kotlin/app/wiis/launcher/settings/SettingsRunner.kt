@@ -209,7 +209,9 @@ class SettingsRunner internal constructor(
         AndroidScreen.Storage -> "storage"
         AndroidScreen.DateTime -> "time"
         AndroidScreen.HomeApp, AndroidScreen.HomeRole -> "homeapp"
-        AndroidScreen.Handheld -> "controllers"
+        AndroidScreen.Handheld, AndroidScreen.Accessibility -> "controllers"
+        // App info is opened from several rows: the message goes to the one showing.
+        AndroidScreen.AppDetails -> graph.shared.settings.value?.row ?: "android"
         AndroidScreen.SystemUpdate -> "about"
         else -> "android"
     }

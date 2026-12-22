@@ -52,6 +52,7 @@ internal class AndroidScreens(private val app: Context) {
         AndroidScreen.HomeRole -> app.getSystemService(RoleManager::class.java)
             ?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }
             ?.createRequestRoleIntent(RoleManager.ROLE_HOME)
+        AndroidScreen.Accessibility -> page(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         AndroidScreen.Handheld -> handheldIntent()
         AndroidScreen.SystemUpdate -> page(ACTION_SYSTEM_UPDATE_SETTINGS)
         AndroidScreen.Settings -> page(Settings.ACTION_SETTINGS)

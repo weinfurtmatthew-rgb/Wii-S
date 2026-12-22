@@ -228,6 +228,8 @@ data class Access(
     val writeSettings: Boolean = false,
     /** Wii-S is Android's home app. */
     val home: Boolean = false,
+    /** Wii-S's accessibility service (the controller Home button) is switched on in Android. */
+    val homeButton: Boolean = false,
 )
 
 /** Android screens and panels Settings hands off to. */
@@ -255,6 +257,8 @@ enum class AndroidScreen {
     HomeApp,
     /** The role request: "Set Wii-S as your default home app?". */
     HomeRole,
+    /** Android's Accessibility settings (the list; a service's own page needs a system permission). */
+    Accessibility,
     /** The handheld's own settings (performance, fan, controller style), when installed. */
     Handheld,
     SystemUpdate,

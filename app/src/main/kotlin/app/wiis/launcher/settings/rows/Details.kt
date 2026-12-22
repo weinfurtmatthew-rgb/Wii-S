@@ -29,6 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.TileIcon
 import app.wiis.launcher.BuildConfigInfo
+import app.wiis.launcher.controller.HOME_MODE_PRESS
+import app.wiis.launcher.controller.HomeButtonService
 import app.wiis.launcher.home.HomeViewModel
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.settings.SettingsCommand
@@ -267,6 +269,53 @@ private fun ControllersDetail() {
     SettingButton("Test buttons and sticks", onClick = { host.openPage("test") }, primary = true)
     val ayn = androidx.compose.runtime.remember(host.controls) { host.controls.androidScreen(AndroidScreen.Handheld) != null }
     if (ayn) SettingButton("AYN controller settings…", onClick = { host.android(AndroidScreen.Handheld) }, handsOff = true)
+    HomeButtonSection()
+}
+
+/** The controller Home button: whether it is on, and how it goes Home. Android switches it on and off. */
+@Composable
+private fun HomeButtonSection() {
+    val host = LocalSettingsHost.current
+    val access by host.controls.access.collectAsStateWithLifecycle()
+    val connected by HomeButtonService.connected.collectAsStateWithLifecycle()
+    val mode by host.graph.homeButtonMode.collectAsStateWithLifecycle()
+    val on = access.homeButton && connected
+    val notRunning = access.homeButton && !connected
+    // The button pressed to go to Android can be gone on return: focus then moves to the section's first control.
+    val first = remember { FocusRequester() }
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(access.homeButton) { if (asked) { asked = false; first.requestFocus() } }
+    fun open(screen: AndroidScreen) {
+        asked = true
+        host.android(screen)
+    }
+    SubHeading("Home button")
+    when {
+        on -> {
+            BigValue("On", if (mode == HOME_MODE_PRESS) "press to go Home" else "hold to go Home")
+            ChoiceControl("home.mode", "Go Home on", Modifier.focusRequester(first))
+            Note("Some controllers, such as Switch pads, already go Home on their own.")
+        }
+        notRunning -> {
+            BigValue("Not running")
+            Note("Switch it off and on again in Android's Accessibility settings.")
+        }
+        else -> {
+            BigValue("Off")
+            Note("Takes you to Wii-S from a game or app with a controller's Home or Guide button.")
+            Note("Android sends Wii-S every button press to do this. Wii-S only looks for that one button, and keeps and sends nothing.")
+            SettingButton("Turn on in Android…", onClick = { open(AndroidScreen.Accessibility) }, modifier = Modifier.focusRequester(first), handsOff = true)
+            Note("If Android says Restricted setting: open App info, choose ⋮, then Allow restricted settings, and try again.")
+            SettingButton("App info…", onClick = { open(AndroidScreen.AppDetails) }, handsOff = true)
+        }
+    }
+    // One place for both states, so focus stays on it between On and Not running.
+    if (access.homeButton) SettingButton(
+        "Accessibility settings…",
+        onClick = { open(AndroidScreen.Accessibility) },
+        modifier = if (notRunning) Modifier.focusRequester(first) else Modifier,
+        handsOff = true,
+    )
 }
 
 @Composable

@@ -352,6 +352,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
       <label><input type="checkbox" id="previewDark"> Dark mode</label>
       <label>Option popups, font size: <select id="popFont"><option value="1">1×</option><option value="1.3">1.3×</option><option value="2">2×</option></select></label>
       <label><input type="checkbox" id="popNarrow"> Narrow screen (641 dp)</label>
+      <label>Settings › Controllers, Home button: <select id="homeButtonState"><option value="off">Off</option><option value="on">On</option><option value="notRunning">Not running</option></select></label>
       <label>Settings › Games folder page: <select id="gamesState"><option value="kept">3 games kept</option><option value="clean">Scanned, nothing kept</option><option value="notScanned">Not scanned yet</option><option value="unreadable">Unreadable folders</option></select></label>
     </div>
   </section>
@@ -4215,7 +4216,7 @@ const DEV = {
   controllers: [{ id: "c1", name: "Thor controls", kind: "Built in" }, { id: "c7", name: "8BitDo Ultimate 2", kind: "Bluetooth · 80%" }],
   access: { nearby: true, write: true }, denied: 0,
 };
-const PREF = { kept: 3, found: 22, scanned: true, unreadable: [], appearance: "theme", hints: true, motion: null, launch: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {} };
+const PREF = { kept: 3, found: 22, scanned: true, unreadable: [], appearance: "theme", hints: true, motion: null, launch: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "android", ra: null, sounds: {}, homeButton: "off", homeButtonMode: "hold" };
 const ST_CARDS = [
   { id: "thor", title: "My Thor", colour: "recent", rows: [["wifi", "Wi-Fi", "wifi", "wifi"], ["bluetooth", "Bluetooth", "bluetooth", "bluetooth"], ["controllers", "Controllers", "gamepad", "controllers"], ["screen", "Screen", "display", "screen"], ["sound", "Sound", "sound", "sound"], ["battery", "Battery", "battery", "battery"], ["storage", "Storage", "storage", "storage"], ["time", "Date & time", "clock", "time", true]] },
   { id: "wiis", title: "Wii-S", colour: "snes", rows: [["theme", "Theme", "palette", "theme"], ["clock", "Clock, hints & motion", "clock", "hints"], ["sounds", "Menu sounds", "music", "sounds"], ["art", "Box art", "image", "art"], ["widgets", "Widgets", "widget", "widgets"], ["games", "Games folder", "folder", "games"], ["bottom", "Bottom screen", "screens", "bottom"], ["homeapp", "Home app", "home", "home"]] },
@@ -4478,6 +4479,20 @@ const Note = (text) => ({ kind: "note", text });
 function bigBar(frac, label, sub, c) {
   return `<div style="display:flex;flex-direction:column;gap:5px"><div style="display:flex;align-items:baseline;gap:8px"><span style="${txt(13, 600, c.text)}">${esc(label)}</span><span style="margin-left:auto;${txt(12, 500, c.muted)}">${esc(sub)}</span></div><div style="height:10px;border-radius:5px;background:rgba(${rgb(theme.glass.text)},0.12);overflow:hidden"><div style="height:100%;width:${Math.round(frac * 100)}%;border-radius:5px;background:${css(c.pill)}"></div></div></div>`;
 }
+/** Settings › Controllers, the Home button section: its state, then what that state offers (the app's HomeButtonSection). */
+function homeButtonControls() {
+  const head = (value, caption) => [{ kind: "label", text: "Home button" }, { kind: "big", value, caption }];
+  const access = Btn("hbAccess", "Accessibility settings…", () => stAndroid("accessibility"), { ext: true, primary: false });
+  if (PREF.homeButton === "on") return [...head("On", PREF.homeButtonMode === "press" ? "press to go Home" : "hold to go Home"),
+    Ch("homeMode", "Go Home on", PREF.homeButtonMode === "press" ? "Press" : "Hold", pickFrom("home.mode", "Go Home on", [{ id: "hold", title: "Hold", sub: "A quick tap still reaches the game. Holding goes Home", icon: "clock" }, { id: "press", title: "Press", sub: "Goes Home at once. The game never sees the button", icon: "gamepad" }], PREF.homeButtonMode, (v) => (PREF.homeButtonMode = v))),
+    Note("Some controllers, such as Switch pads, already go Home on their own."), access];
+  if (PREF.homeButton === "notRunning") return [...head("Not running"), Note("Switch it off and on again in Android's Accessibility settings."), access];
+  return [...head("Off"), Note("Takes you to Wii-S from a game or app with a controller's Home or Guide button."),
+    Note("Android sends Wii-S every button press to do this. Wii-S only looks for that one button, and keeps and sends nothing."),
+    Btn("hbOn", "Turn on in Android…", () => stAndroid("accessibility"), { ext: true, primary: false }),
+    Note("If Android says Restricted setting: open App info, choose ⋮, then Allow restricted settings, and try again."),
+    Btn("hbInfo", "App info…", () => stAndroid("appInfo"), { ext: true, primary: false })];
+}
 function stDetail(id) {
   const d = DEV, c = stc();
   switch (id) {
@@ -4498,7 +4513,7 @@ function stDetail(id) {
     case "controllers":
       return { title: "Controllers", lead: { value: `Thor + ${d.controllers.length - 1}`, caption: "controllers" }, text: "A on a controller makes it rumble, to tell which one it is.",
         controls: [...d.controllers.map((k) => Item(`pad:${k.id}`, k.name, mock.stFlash === `pad:${k.id}` ? "This one" : k.kind, () => { mock.stFlash = `pad:${k.id}`; playSound("select"); stGo(); setTimeout(() => { mock.stFlash = null; stGo(); }, 1100); }, { icon: "gamepad" })),
-          Btn("test", "Test buttons and sticks", () => stOpenPage("test")), Btn("ayn", "AYN controller settings…", () => stAndroid("aynPad"), { ext: true })] };
+          Btn("test", "Test buttons and sticks", () => stOpenPage("test")), Btn("ayn", "AYN controller settings…", () => stAndroid("aynPad"), { ext: true }), ...homeButtonControls()] };
     case "screen":
       if (!d.access.write) return { title: "Screen", text: "To change brightness and when the screen turns off, Android needs to let Wii-S “Modify system settings”.",
         controls: [Btn("allow", "Allow", () => stAndroid("write"), { ext: true }), Note("The bottom screen's own brightness is in AYN's menu (the AYN button).")] };
@@ -4604,7 +4619,7 @@ function stDetail(id) {
   return { title: id, text: "", controls: [] };
 }
 function timeoutLabel(s) { return s < 60 ? `${s} s` : `${s / 60} min`; }
-const stFocusables = (list) => (list || []).filter((x) => x.kind !== "note" && x.kind !== "label");
+const stFocusables = (list) => (list || []).filter((x) => x.kind !== "note" && x.kind !== "label" && x.kind !== "big");
 
 // ---- level 3 pages ----
 function stNetworks() { return DEV.networks.slice().sort((a, b) => (b.connected ? 1 : 0) - (a.connected ? 1 : 0) || b.bars - a.bars); }
@@ -4678,6 +4693,7 @@ function stFocusKey() {
   return `card:${r.row || "thor"}`;
 }
 /** After a change: draw both screens, focus where the route says (animated). */
+$("#homeButtonState").addEventListener("change", (e) => { PREF.homeButton = e.target.value; renderAll(); });
 $("#gamesState").addEventListener("change", (e) => {
   const v = e.target.value;
   Object.assign(PREF, { found: 22, kept: v === "kept" ? 3 : 0, scanned: v !== "notScanned", unreadable: v === "unreadable" ? ["snes", "psx", "gba", "n64"] : [] });
@@ -4768,6 +4784,14 @@ function stAndroid(what) {
     update: { title: "System update", text: "AYN's system update.", buttons: [done()] },
     android: { title: "Settings", text: "Android's settings.", buttons: [done()] },
     share: { title: "Share", text: "wii-s-report.txt · Android's share sheet", buttons: [done("Close")] },
+    accessibility: { title: "Accessibility", lines: [["Wii-S Home button", PREF.homeButton === "off" ? "Off" : "On"]], text: "Home/Guide button goes to Wii-S. Press or hold a controller's Home or Guide button to go to Wii-S. Android shows Wii-S every button press. Wii-S only looks for that one button. Nothing is kept or sent.",
+      buttons: [{ label: PREF.homeButton === "off" ? "Turn on" : "Turn off", run: () => {
+        PREF.homeButton = PREF.homeButton === "off" ? "on" : "off";
+        // The pressed button can be gone: focus moves to the section's first control, as in the app.
+        const r = mock.settings;
+        if (!stCtlList().some((x) => x.k === r.ctl)) r.ctl = PREF.homeButton === "on" ? "homeMode" : "hbOn";
+      } }, done("Back")] },
+    appInfo: { title: "App info · Wii-S", text: "⋮ › Allow restricted settings (Android may ask for the screen lock). Android shows it only after it has blocked the switch once.", buttons: [{ label: "Allow restricted settings", run: () => {} }, done("Back")] },
   };
   let s = S[kind];
   if (kind === "join") s = { title: `Save this network?`, dialog: true, text: arg, buttons: [{ label: "Save", run: () => { stConnect(arg); if (mock.settings.page === "networks") mock.settings.item = `net:${arg}`; stNote(`Connected to ${arg}`); } }, done("Not now")] };
@@ -4981,6 +5005,8 @@ function stFocusHtml({ key, w, h, rad = 14, inner, fill = "#00000000", fillFocus
   return focusableHtml({ w, h, rad, idx, data: `data-sk="${esc(key)}" ${extra}`, inner, elevated: false, ring, grow: false, fill, fillFocused: fillFocused || fill });
 }
 function ctlTopHtml(ctl, key, w, c, first, idx) {
+  if (ctl.kind === "label") return `<div style="${txt(13, 600, c.text, "padding-top:4px")}">${esc(ctl.text)}</div>`;
+  if (ctl.kind === "big") return bigValueHtml(ctl, c);
   if (ctl.kind === "note") return `<div style="${txt(13, 500, c.muted, "line-height:1.45;padding:2px 4px")}">${esc(ctl.text)}</div>`;
   const label = `<span style="${txt(15, 600, c.text, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(ctl.label)}</span>`;
   const icon = ctl.icon ? tileIcon(ctl.icon, 20, c.muted) : "";
