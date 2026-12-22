@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
 /**
  * One window's 3D layer, composed over the interface. With Launch animation Off (or a renderer that cannot start) nothing is composed:
  * no view, no context. Otherwise one view is parked at 1x1 dp (drawing nothing, taking no touch) and fills the window while a sequence
- * runs, then is parked again once its last frame has cleared.
+ * runs, then, once its last frame has cleared, is taken out of the window (hidden) until the next run: a surface on top would otherwise keep its last buffer.
  */
 @Composable
 fun LaunchStage(side: LaunchSide, onViewLost: (Boolean) -> Unit = {}) {
@@ -90,7 +90,7 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
     AndroidView(
         factory = { view },
         modifier = if (active || filling) Modifier.fillMaxSize() else Modifier.size(1.dp),
-        update = { it.setActive(active) },
+        update = { it.setActive(active); it.setShown(active || filling) },
     )
 }
 

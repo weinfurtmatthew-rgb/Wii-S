@@ -44,6 +44,9 @@ class LaunchGlView(
         } catch (e: RuntimeException) { LaunchGlReport.fact(side, "display", "unknown") }
         setRenderer(renderer)
         renderMode = RENDERMODE_WHEN_DIRTY
+        // Parked: out of the window until a run begins.
+        visibility = View.GONE
+        LaunchGlReport.fact(side, "view", "hidden")
         // The listener only reports whether the view is swallowing; it takes no click, so there is nothing for performClick to do.
         @android.annotation.SuppressLint("ClickableViewAccessibility")
         val swallow = OnTouchListener { _, _ -> swallowing }
@@ -59,6 +62,22 @@ class LaunchGlView(
     }
 
     val isSwallowingTouches: Boolean get() = swallowing
+
+    /**
+     * Shows the view while a sequence runs (and for the moment after, while its last frame clears) and hides it otherwise. A surface that sits on top
+     * keeps showing its last buffer until a new one is posted, so once a run is over the view is taken out of the window: nothing stale can stay up.
+     * Hiding asks for one more (clearing) frame first.
+     */
+    fun setShown(shown: Boolean) {
+        val wanted = if (shown) View.VISIBLE else View.GONE
+        if (visibility == wanted) return
+        if (!shown) requestRender()
+        visibility = wanted
+        LaunchGlReport.fact(side, "view", if (shown) "visible" else "hidden")
+    }
+
+    /** True while the view is in the window (not hidden). */
+    val isInWindow: Boolean get() = visibility == View.VISIBLE
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean = if (swallowing) { super.dispatchTouchEvent(event); true } else false
 

@@ -54,7 +54,7 @@ object LaunchGlReport {
         for (side in LaunchSide.entries) {
             val f = facts[side].orEmpty()
             appendLine("  ${side.name} window: surface ${f["surface"] ?: "-"}; display ${f["display"] ?: "-"}; world rectangle ${f["rect"] ?: "-"}")
-            appendLine("    last phase ${f["phase"] ?: "-"}; stopped: ${f["stop"] ?: "-"}")
+            appendLine("    last phase ${f["phase"] ?: "-"}; stopped: ${f["stop"] ?: "-"}; GL view now: ${f["view"] ?: "not composed"}")
             notes[side]?.forEach { appendLine("    $it") }
         }
         append("  Frames in the last run: " + LaunchSide.entries.joinToString(", ") { "${it.name.lowercase()} ${frames[it]?.get() ?: 0}" })
