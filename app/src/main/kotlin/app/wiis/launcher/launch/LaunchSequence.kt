@@ -217,6 +217,30 @@ class LaunchSequence {
         if (r.phase != LaunchPhase.Playing) null else r.copy(phase = LaunchPhase.Releasing, releaseAtMs = nowMs, releaseFadeMs = fadeMs)
     }
 
+    // ---- the draw verdicts of the windows, as one count for the launch ----------------------------------
+
+    private var verdictRun = -1L
+    private var runPassed = false
+    private var runVerdict = false
+    private var inARow = 0
+
+    /** Closes the books on the run before [runId] when a new one is named: one that passed and had no verdict (in any window) ends the count of launches in a row with one. */
+    private fun accountFor(runId: Long) {
+        if (runId == verdictRun) return
+        if (runPassed && !runVerdict) inARow = 0
+        verdictRun = runId; runPassed = false; runVerdict = false
+    }
+
+    /** A window's draw check passed on run [runId]. */
+    @Synchronized fun passedOn(runId: Long) { accountFor(runId); runPassed = true }
+
+    /** A window gave run [runId] a verdict; how many launches in a row have had one (a run counts once, however many windows give one). */
+    @Synchronized fun verdictOn(runId: Long): Int {
+        accountFor(runId)
+        if (!runVerdict) { runVerdict = true; inARow++ }
+        return inARow
+    }
+
     /** The top view is gone (NaN: back). */
     fun viewLost(nowMs: Double, lost: Boolean): Boolean = change { r ->
         if (lost == !r.lostAtMs.isNaN()) null else r.copy(lostAtMs = if (lost) nowMs else Double.NaN)

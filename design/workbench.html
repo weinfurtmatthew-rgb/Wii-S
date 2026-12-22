@@ -178,7 +178,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 /* A choice popup never reaches down onto the hint bar (the bar's height plus a gap each side, since the popup is centred): if its cards are still taller, the row of cards scrolls. */
 .m-popup.ch-pop { max-height: calc(100% - 112px); display: flex; flex-direction: column; box-sizing: border-box; }
 /* The row clips what scrolls, so its padding gives a focused card's ring, growth, lift and shadow room (20 px, as the app, which reaches 16 px beyond the room it takes); the negative margin keeps the cards where they were. A soft 28 px fade shows on each edge that has more beyond it. */
-.ch-row { overflow-y: auto; min-height: 0; scrollbar-width: none; padding: 20px; margin: -16px; --ft: 0px; --fb: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); }
+.ch-row { position: relative; overflow-y: auto; min-height: 0; scrollbar-width: none; padding: 20px; margin: -16px; --ft: 0px; --fb: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); }
 .ch-cards { display: flex; align-items: stretch; gap: 12px; }
 .ch-row::-webkit-scrollbar { display: none; }
 .tile-surface { position: absolute; inset: 0; overflow: hidden; }
@@ -4877,14 +4877,25 @@ function chRowSettle() {
   const row = document.querySelector("#topScreen .ch-row"); if (!row) { mock.chScroll = undefined; return; }
   const card = row.querySelector(`[data-sk="pop:${CSS.escape(row.dataset.focus || "")}"]`);
   if (mock.chScroll === undefined && card) {
-    // The first look: the focused card is brought into view, 20 px of room kept for its ring.
-    const rr = row.getBoundingClientRect(), cr = card.getBoundingClientRect(), k = rr.height / row.offsetHeight || 1;
-    if (cr.bottom > rr.bottom) row.scrollTop += (cr.bottom - rr.bottom) / k + 16; else if (cr.top < rr.top) row.scrollTop -= (rr.top - cr.top) / k + 16;
+    // The first look: the focused card is brought into view, 20 px of room kept for its ring. Layout sizes (offsets), which the popup's scale-in does not change.
+    chPlace(row, card);
+    // Again once the popup has finished scaling in and its fonts have laid out, unless a key has scrolled it since (the popup may have been drawn again meanwhile).
+    mock.chMoved = false;
+    setTimeout(() => {
+      const cur = document.querySelector("#topScreen .ch-row"); if (!cur || mock.chMoved) return;
+      const cc = cur.querySelector(`[data-sk="pop:${CSS.escape(cur.dataset.focus || "")}"]`); if (cc) { chPlace(cur, cc); }
+    }, 800);
   }
   else if (mock.chScroll !== undefined) row.scrollTop = mock.chScroll;
   mock.chScroll = row.scrollTop; chFade(row);
   row.onscroll = () => { mock.chScroll = row.scrollTop; chFade(row); };
 }
+function chPlace(row, card) {
+  const top = chOffsetTop(card, row), bottom = top + card.offsetHeight;
+  if (bottom + 20 > row.scrollTop + row.clientHeight) row.scrollTop = bottom + 20 - row.clientHeight; else if (top - 20 < row.scrollTop) row.scrollTop = Math.max(0, top - 20);
+  mock.chScroll = row.scrollTop; chFade(row);
+}
+function chOffsetTop(el, row) { let t = 0; while (el && el !== row) { t += el.offsetTop; el = el.offsetParent; } return t; }
 function chFade(row) { row.style.setProperty("--ft", row.scrollTop > 1 ? "28px" : "0px"); row.style.setProperty("--fb", row.scrollTop + row.clientHeight < row.scrollHeight - 1 ? "28px" : "0px"); }
 function popPress(key) {
   const r = mock.settings, p = r.popup;
@@ -4893,7 +4904,7 @@ function popPress(key) {
   // Up and Down scroll a card row that is taller than its popup (the cards are side by side, so focus cannot move that way); at either end they do nothing more than a bump.
   if (p.kind === "choice" && horiz && (key === "up" || key === "down")) {
     const row = document.querySelector("#topScreen .ch-row");
-    if (row) { const before = row.scrollTop; row.scrollTop = before + (key === "down" ? 60 : -60); if (row.scrollTop !== before) { mock.chScroll = row.scrollTop; chFade(row); return; } }
+    if (row) { const before = row.scrollTop; row.scrollTop = before + (key === "down" ? 60 : -60); if (row.scrollTop !== before) { mock.chMoved = true; mock.chScroll = row.scrollTop; chFade(row); return; } }
   }
   const prev = horiz ? "left" : "up", nextK = horiz ? "right" : "down";
   if (key === prev || key === nextK) { p.focus = stMove(keys.map((k) => ({ k })), p.focus, key === prev ? -1 : 1); stGo(); return; }

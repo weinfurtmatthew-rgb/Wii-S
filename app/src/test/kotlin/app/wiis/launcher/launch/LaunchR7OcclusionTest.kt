@@ -246,6 +246,6 @@ class LaunchR7OcclusionTest {
     }
 
     @Test fun `the Report line for a Rejected launch`() {
-        assertEquals("Launch renderer: one launch went plain (Card not on the screen); it tries again next time", LaunchRendererStatus.Rejected("Card not on the screen", 1).line())
+        assertEquals("Launch renderer: a draw check failed once (Card not on the screen); the animation stays on and is checked again on the next launch", LaunchRendererStatus.Rejected("Card not on the screen", 1).line())
     }
 }

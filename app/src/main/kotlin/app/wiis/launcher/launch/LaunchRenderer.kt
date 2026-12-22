@@ -311,18 +311,20 @@ class LaunchRenderer(
 
     /** The run a draw check gave up on (its launch goes plain; the renderer stays), and how many runs in a row have had a verdict. */
     private var softEnded = -1L
-    private var verdictRuns = 0
 
     private fun fail(t: Throwable) {
         if (failed) return
-        if (t is DrawVerdict && verdictRuns < 1) {
-            // The first verdict: this launch goes the plain way and the renderer is kept (a wrong verdict must not switch the animation off for good).
-            verdictRuns++
-            softEnded = checkedRun
-            LaunchGlReport.error(t)
-            try { clear() } catch (ignored: Throwable) { }
-            report(LaunchRendererStatus.Rejected((t.message ?: "nothing drawn").take(80), verdictRuns))
-            return
+        if (t is DrawVerdict) {
+            // One count for the launch, shared by both windows (a run with a verdict on either counts once). The first verdict: this launch goes the plain way and the
+            // renderer is kept (a wrong verdict must not switch the animation off for good); the second launch in a row with one switches it off.
+            val inARow = sequence.verdictOn(checkedRun)
+            if (inARow < 2) {
+                softEnded = checkedRun
+                LaunchGlReport.error(t)
+                try { clear() } catch (ignored: Throwable) { }
+                report(LaunchRendererStatus.Rejected((t.message ?: "nothing drawn").take(80), inARow))
+                return
+            }
         }
         failed = true
         LaunchGlReport.error(t)
@@ -384,7 +386,7 @@ class LaunchRenderer(
                     // Not judged while the cartridge could be behind the card (the card writes depth, so it has no samples on a correct driver): when the card is in the
                     // frame only once the cartridge's bounds on the screen are clear of the card's. Nor near the slot (its clip line hides it on purpose): only once it is a
                     // whole cartridge's height clear of the line.
-                    val q = beginQuery(Q_CART, c.model[13] <= c.clipY - run.params.cartH && centre(c) && exposed(c))
+                    val q = beginQuery(Q_CART, aboveClip(c) && centre(c) && exposed(c))
                     try { litDraw(run, c, familyMeshes.getValue(c.mesh), true) } finally { endQuery(q) }
                     // Where the cartridge lands in this window at a few moments of the run (for the Report).
                     if (side == LaunchSide.Top && c.alpha > 0.5f && cartNotes < 4 && frameNo % 20 == 0 && centre(c)) {
@@ -434,6 +436,20 @@ class LaunchRenderer(
     private var cardBoxValid = false
     private var cardInFrame = false
 
+    /**
+     * True when part of the cartridge [c] is certainly above the slot's clip line (world y grows downward; what is below the line is discarded): the largest
+     * ball inside its box, centred on it, reaches above the line by [CLIP_MARGIN] dp. The box is closed, so some of its surface is above the line too, and a
+     * query counts any sample, so a half-hidden cartridge still passes on a healthy driver.
+     */
+    private fun aboveClip(c: DrawCall): Boolean {
+        if (c.clipY >= DrawCall.NO_CLIP) return true
+        val sz = assets.size(c.mesh)
+        val m = c.model
+        fun half(col: Int, size: Float) = 0.5f * size * kotlin.math.sqrt(m[col] * m[col] + m[col + 1] * m[col + 1] + m[col + 2] * m[col + 2])
+        val r = minOf(half(0, sz[0]), half(4, sz[1]), half(8, sz[2]))
+        return m[13] + (-r) <= c.clipY - CLIP_MARGIN
+    }
+
     /** True when no card is in this frame, or the cartridge [c]'s bounds on the screen do not touch the card's (so the card cannot cover any of it). */
     private fun exposed(c: DrawCall): Boolean {
         if (!cardInFrame) return true
@@ -474,10 +490,6 @@ class LaunchRenderer(
     private val missedQ = IntArray(3)
     private val answer = IntArray(1)
     private var queriesMade = false
-    /** What this run has shown so far: some judged draw passed, or a verdict was given (a run that passed and had no verdict resets the count of verdicts in a row). */
-    private var runPassed = false
-    private var runVerdict = false
-    private var lastRunPassed = false
 
     private fun makeQueries() {
         val all = IntArray(BATCHES * 3)
@@ -489,13 +501,9 @@ class LaunchRenderer(
 
     /** A new run begins: the previous one is accounted for (the miss counts are kept: they carry over until a draw passes). */
     private fun resetQueries() {
-        endRunAccount()
         for (b in batches) { b.pending.fill(false); b.open = false }
-        verdictSeen.fill(false); runPassed = false; runVerdict = false
+        verdictSeen.fill(false)
     }
-
-    /** A run that passed a judged draw and was never given a verdict ends the count of launches with a verdict in a row. */
-    private fun endRunAccount() { if (runPassed && !runVerdict) verdictRuns = 0 }
 
     /** Starts the query [kind] when this frame has a batch and [judged]; the kind or -1. */
     private fun beginQuery(kind: Int, judged: Boolean): Int {
@@ -537,12 +545,12 @@ class LaunchRenderer(
             LaunchGlReport.readback = "ok"
             val what = if (k == Q_CARD) "card" else "cartridge"
             if (passed[k] == 1) {
-                missedQ[k] = 0; runPassed = true
+                missedQ[k] = 0; sequence.passedOn(checkedRun)
                 if (!verdictSeen[k]) { verdictSeen[k] = true; LaunchGlReport.note(side, "$what query: drawn") }
             } else {
                 if (missedQ[k] == 0) LaunchGlReport.note(side, "$what query: NOT drawn")
                 missedQ[k]++
-                if (missedQ[k] >= WATCH_FRAMES) { runVerdict = true; missedQ[k] = 0; throw DrawVerdict(if (k == Q_CARD) "Card not on the screen" else "Cartridge not on the screen") }
+                if (missedQ[k] >= WATCH_FRAMES) { missedQ[k] = 0; throw DrawVerdict(if (k == Q_CARD) "Card not on the screen" else "Cartridge not on the screen") }
             }
         }
     }
@@ -659,6 +667,8 @@ class LaunchRenderer(
         const val WATCH_FRAMES = 3
         /** Batches of queries that may be in flight at once. */
         const val BATCHES = 4
+        /** The cartridge is judged only when this much of it (dp) is surely above the slot's clip line. */
+        const val CLIP_MARGIN = 1f
         /** The first frames of a run are checked for driver errors (a call is cheap but not free). */
         const val ERROR_FRAMES = 240
     }

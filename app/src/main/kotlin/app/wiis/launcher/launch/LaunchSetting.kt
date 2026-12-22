@@ -43,6 +43,6 @@ sealed interface LaunchRendererStatus {
         Unknown -> "Launch renderer: not started yet"
         is Ok -> "Launch renderer: OK ($glVersion" + (firstFrameMs?.let { ", first frame $it ms" } ?: "") + ")"
         is Unavailable -> "Launch renderer: off ($reason)"
-        is Rejected -> "Launch renderer: one launch went plain ($reason); it tries again next time"
+        is Rejected -> "Launch renderer: a draw check failed once ($reason); the animation stays on and is checked again on the next launch"
     }
 }
