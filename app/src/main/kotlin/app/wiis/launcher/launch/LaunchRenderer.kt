@@ -38,8 +38,8 @@ class LaunchRenderer(
     private var fx: Prog? = null
     private val familyMeshes = HashMap<LaunchFamily, GlMesh>()
     private val slotMeshes = HashMap<String, GlMesh>()
-    /** Each slot plate's box in its own space: min x, y, z, max x, y, z. */
-    private val slotBounds = HashMap<String, FloatArray>()
+    /** Each slot plate's triangles, for telling which part of the card the plate can cover. */
+    private val slotShapes = HashMap<String, SlotShape>()
     private var quad: GlMesh? = null
     private var fxVao = 0
     private var fxVbo = 0
@@ -170,7 +170,7 @@ class LaunchRenderer(
         fx = program("fx", s.getValue("fx.vert"), s.getValue("fx.frag"))
         familyMeshes.clear(); slotMeshes.clear()
         for ((family, mesh) in assets.meshes) familyMeshes[family] = upload(mesh)
-        for ((name, mesh) in assets.slots) { slotMeshes[name] = upload(mesh); slotBounds[name] = boundsOf(mesh) }
+        for ((name, mesh) in assets.slots) { slotMeshes[name] = upload(mesh); slotShapes[name] = SlotShape(mesh) }
         quad = quadMesh()
         buildFx()
         emptyTex = texture(null)
@@ -234,16 +234,6 @@ class LaunchRenderer(
         }
         GLES30.glBindVertexArray(0)
         return GlMesh(ids[0], ids[1], ids[2], index.size)
-    }
-
-    private fun boundsOf(mesh: app.wiis.designsystem.launch.GlbMesh): FloatArray {
-        val b = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
-        for (p in mesh.primitives) for (i in 0 until p.positions.size / 3) for (a in 0 until 3) {
-            val v = p.positions[i * 3 + a]
-            if (v < b[a]) b[a] = v
-            if (v > b[3 + a]) b[3 + a] = v
-        }
-        return b
     }
 
     private fun quadMesh(): GlMesh = glMesh(
@@ -372,7 +362,7 @@ class LaunchRenderer(
             LaunchPalette.glow(k, run.systemColor, glow)
             ambientFor = run
         }
-        cardInFrame = false; cardBoxValid = false; slotInFrame = false; slotBoxValid = false
+        cardInFrame = false; cardBoxValid = false; slotInFrame = false; slotShape = null
         for (i in 0 until plan.count) { val kd = plan.calls[i].kind; if (kd == DrawKind.Card) cardInFrame = true; if (kd == DrawKind.Slot) slotInFrame = true }
         for (i in 0 until plan.count) {
             val c = plan.calls[i]
@@ -395,15 +385,14 @@ class LaunchRenderer(
                 DrawKind.Slot -> {
                     pal = slotPal
                     // Where the plate lands on the screen: the card behind it (the plate writes depth) is not judged there.
-                    val sb = slotBounds[c.mesh.slot]
-                    slotBoxValid = sb != null && projectBox(c.model, sb, slotBox)
+                    slotShape = slotShapes[c.mesh.slot]?.takeIf { projectSlot(c.model, it) }
                     litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false)
                 }
                 DrawKind.Cart -> {
                     pal = cartPal
                     // Not judged while the cartridge could be behind the card (the card writes depth, so it has no samples on a correct driver): when the card is in the
-                    // frame only once the cartridge's bounds on the screen are clear of the card's. Nor near the slot (its clip line hides it on purpose): only once it is a
-                    // whole cartridge's height clear of the line.
+                    // frame only once the cartridge's bounds on the screen are clear of the card's. Nor inside the slot (its clip line hides it on purpose): only while
+                    // some part of it is surely above the line.
                     val q = beginQuery(Q_CART, aboveClip(c) && centre(c) && exposed(c))
                     try { litDraw(run, c, familyMeshes.getValue(c.mesh), true) } finally { endQuery(q) }
                     // Where the cartridge lands in this window at a few moments of the run (for the Report).
@@ -414,7 +403,7 @@ class LaunchRenderer(
                 }
                 DrawKind.Card -> {
                     cardBoxValid = project(c.model, 0.5f, 0.5f, 0f, cardBox)
-                    val q = beginQuery(Q_CARD, cardBoxValid && centre(c) && clearOfSlot())
+                    val q = beginQuery(Q_CARD, cardBoxValid && centre(c) && clearOfSlot(c.model))
                     try { cardDraw(run, c) } finally { endQuery(q) }
                 }
                 DrawKind.Glow -> {
@@ -454,8 +443,8 @@ class LaunchRenderer(
     private var cardBoxValid = false
     private var cardInFrame = false
     private var slotInFrame = false
-    private var slotBoxValid = false
-    private val slotBox = FloatArray(4)
+    /** The slot plate in this frame, its points projected; null when there is none or it could not be projected. */
+    private var slotShape: SlotShape? = null
 
     /**
      * True when part of the cartridge [c] is certainly above the slot's clip line (world y grows downward; what is below the line is discarded): the largest
@@ -483,15 +472,60 @@ class LaunchRenderer(
     }
 
     /**
-     * True when no slot plate is in this frame, or some part of the card's bounds on the screen lies outside the plate's (the plate writes depth, so a card
-     * wholly behind it has no samples on a correct driver; a part outside it is not covered, and a query counts any sample).
+     * True when no slot plate is in this frame, or some spot of the card (under [model]) lies outside the plate's outline on the screen. The plate writes
+     * depth, so a card wholly behind it has no samples on a correct driver; a spot outside the outline is not covered, and a query counts any sample. The
+     * outline is the plate's own triangles: its box would also take in the open space between its raised parts, where the card shows.
      */
-    private fun clearOfSlot(): Boolean {
+    private fun clearOfSlot(model: FloatArray): Boolean {
         if (!slotInFrame) return true
-        if (!slotBoxValid) return false
-        val g = 0.02f
-        val r = cardBox[0] < slotBox[0] - g || cardBox[2] > slotBox[2] + g || cardBox[1] < slotBox[1] - g || cardBox[3] > slotBox[3] + g
-        return r
+        val shape = slotShape ?: return false
+        for (iy in 0 until CARD_SPOTS) for (ix in 0 until CARD_SPOTS) {
+            // Kept off the card's edge, whose corners are rounded.
+            val lx = -0.4f + 0.8f * ix / (CARD_SPOTS - 1); val ly = -0.4f + 0.8f * iy / (CARD_SPOTS - 1)
+            if (!projectPoint(model, lx, ly, 0f, corner)) return false
+            val x = corner[0]; val y = corner[1]
+            if (kotlin.math.abs(x) > 0.98f || kotlin.math.abs(y) > 0.98f) continue
+            val g = 0.01f
+            if (!shape.covers(x, y) && !shape.covers(x - g, y) && !shape.covers(x + g, y) && !shape.covers(x, y - g) && !shape.covers(x, y + g)) return true
+        }
+        return false
+    }
+
+    /** Projects the plate's points under [model]; false when any is behind the eye. */
+    private fun projectSlot(model: FloatArray, shape: SlotShape): Boolean {
+        val p = shape.points
+        for (i in 0 until p.size / 3) {
+            if (!projectPoint(model, p[i * 3], p[i * 3 + 1], p[i * 3 + 2], corner)) return false
+            shape.flat[i * 2] = corner[0]; shape.flat[i * 2 + 1] = corner[1]
+        }
+        return true
+    }
+
+    /** A slot plate's points and triangles; [flat] is where the points land on the screen this frame (normalised x, y). */
+    private class SlotShape(mesh: app.wiis.designsystem.launch.GlbMesh) {
+        val points: FloatArray
+        val flat: FloatArray
+        private val index: IntArray
+
+        init {
+            val ps = ArrayList<Float>(); val ix = ArrayList<Int>()
+            for (p in mesh.primitives) { val base = ps.size / 3; for (v in p.positions) ps += v; for (i in p.indices) ix += base + i }
+            points = ps.toFloatArray(); index = ix.toIntArray(); flat = FloatArray(points.size / 3 * 2)
+        }
+
+        /** True when any triangle, whichever way it faces, contains the screen point. */
+        fun covers(x: Float, y: Float): Boolean {
+            var i = 0
+            while (i + 2 < index.size) {
+                val a = index[i] * 2; val b = index[i + 1] * 2; val c = index[i + 2] * 2
+                val d0 = side(a, b, x, y); val d1 = side(b, c, x, y); val d2 = side(c, a, x, y)
+                if ((d0 >= 0f && d1 >= 0f && d2 >= 0f) || (d0 <= 0f && d1 <= 0f && d2 <= 0f)) return true
+                i += 3
+            }
+            return false
+        }
+
+        private fun side(a: Int, b: Int, x: Float, y: Float) = (flat[b] - flat[a]) * (y - flat[a + 1]) - (flat[b + 1] - flat[a + 1]) * (x - flat[a])
     }
 
     private fun centre(c: DrawCall): Boolean {
@@ -553,11 +587,11 @@ class LaunchRenderer(
 
     private fun endQuery(q: Int) { if (q >= 0) { GLES30.glEndQuery(GLES30.GL_ANY_SAMPLES_PASSED); current?.open = true } }
 
-    /** Reads the batches that have answered (oldest first), then takes a free one for this frame. */
     /** [gap]: a frame passed without this kind being judged since the last one issued: the misses before it are not joined to those after it. */
     private val gap = BooleanArray(3)
     private val judgedNow = BooleanArray(3)
 
+    /** Reads the batches that have answered (oldest first), then takes a free one for this frame. */
     private fun pollQueries() {
         for (k in 0 until 3) { if (!judgedNow[k]) gap[k] = true; judgedNow[k] = false }
         if (!queriesMade) { current = null; return }
@@ -604,25 +638,27 @@ class LaunchRenderer(
     private val corner = FloatArray(3)
 
     /** Projects the box of half sizes [hx], [hy], [hz] under [model] into [out]; false when any corner is behind the eye. */
-    private fun project(model: FloatArray, hx: Float, hy: Float, hz: Float, out: FloatArray): Boolean =
-        projectBox(model, floatArrayOf(-hx, -hy, -hz, hx, hy, hz), out)
-
-    /** Projects the box [box] (min x, y, z, max x, y, z in model space) under [model] into [out]; false when any corner is behind the eye. */
-    private fun projectBox(model: FloatArray, box: FloatArray, out: FloatArray): Boolean {
-        val v = plan.viewProjection
+    private fun project(model: FloatArray, hx: Float, hy: Float, hz: Float, out: FloatArray): Boolean {
         out[0] = Float.MAX_VALUE; out[1] = Float.MAX_VALUE; out[2] = -Float.MAX_VALUE; out[3] = -Float.MAX_VALUE
         for (i in 0 until 8) {
-            val lx = if (i and 1 == 0) box[0] else box[3]; val ly = if (i and 2 == 0) box[1] else box[4]; val lz = if (i and 4 == 0) box[2] else box[5]
-            val x = model[0] * lx + model[4] * ly + model[8] * lz + model[12]
-            val y = model[1] * lx + model[5] * ly + model[9] * lz + model[13]
-            val z = model[2] * lx + model[6] * ly + model[10] * lz + model[14]
-            val w = v[3] * x + v[7] * y + v[11] * z + v[15]
-            if (w <= 0f) return false
-            val nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w
-            val ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w
+            if (!projectPoint(model, if (i and 1 == 0) -hx else hx, if (i and 2 == 0) -hy else hy, if (i and 4 == 0) -hz else hz, corner)) return false
+            val nx = corner[0]; val ny = corner[1]
             if (nx < out[0]) out[0] = nx; if (ny < out[1]) out[1] = ny
             if (nx > out[2]) out[2] = nx; if (ny > out[3]) out[3] = ny
         }
+        return true
+    }
+
+    /** Where the point [lx], [ly], [lz] under [model] lands on the screen (normalised) into [out]; false when it is behind the eye. */
+    private fun projectPoint(model: FloatArray, lx: Float, ly: Float, lz: Float, out: FloatArray): Boolean {
+        val v = plan.viewProjection
+        val x = model[0] * lx + model[4] * ly + model[8] * lz + model[12]
+        val y = model[1] * lx + model[5] * ly + model[9] * lz + model[13]
+        val z = model[2] * lx + model[6] * ly + model[10] * lz + model[14]
+        val w = v[3] * x + v[7] * y + v[11] * z + v[15]
+        if (w <= 0f) return false
+        out[0] = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w
+        out[1] = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w
         return true
     }
 
@@ -712,6 +748,8 @@ class LaunchRenderer(
         const val Q_CARD = 1
         const val Q_CART = 2
         const val WATCH_FRAMES = 3
+        /** Spots checked along each side of the card for one the slot plate leaves open. */
+        const val CARD_SPOTS = 9
         /** Batches of queries that may be in flight at once. */
         const val BATCHES = 4
         /** The cartridge is judged only when this much of it (dp) is surely above the slot's clip line. */
