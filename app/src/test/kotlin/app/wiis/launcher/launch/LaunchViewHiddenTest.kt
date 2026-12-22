@@ -55,7 +55,7 @@ class LaunchViewHiddenTest {
         compose.waitForIdle()
     }
 
-    private fun settle() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(400); compose.waitForIdle() }
+    private fun settle() { compose.waitForIdle(); compose.mainClock.advanceTimeBy(2000); compose.waitForIdle() }
 
     private fun begin() {
         assertTrue(app.graph.shared.launch.begin(testRun(1)))

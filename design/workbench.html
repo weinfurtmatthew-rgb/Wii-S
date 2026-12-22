@@ -168,7 +168,9 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .m-grid { display: flex; flex-wrap: wrap; }
 .focusable { position: relative; flex: none; }
 .ch-card { display: flex; }
-.ch-card > .focusable { flex: 1 1 auto; }
+.ch-card > .focusable { flex: 1 1 auto; min-width: 0; }
+.ch-card > .focusable, .ch-card > .focusable * { overflow-wrap: anywhere; }
+.ch-card > .focusable .tile-inner { min-width: 0; }
 /* The shorter cards of a popup stretch to the tallest: the inner layer too, so the surface and its border are drawn once (no double border). */
 .ch-card > .focusable > .tile-inner { height: auto; min-height: 100%; align-items: flex-start; }
 /* Cards share the popup's width evenly. */
@@ -176,7 +178,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 /* A choice popup never reaches down onto the hint bar (the bar's height plus a gap each side, since the popup is centred): if its cards are still taller, the row of cards scrolls. */
 .m-popup.ch-pop { max-height: calc(100% - 112px); display: flex; flex-direction: column; box-sizing: border-box; }
 /* The row clips what scrolls, so its padding gives a focused card's ring, growth, lift and shadow room (16 px, as the app); the negative margin keeps the cards where they were. A soft 28 px fade shows on each edge that has more beyond it. */
-.ch-row { overflow-y: auto; min-height: 0; scrollbar-width: none; padding: 16px; margin: -8px; --ft: 0px; --fb: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); }
+.ch-row { overflow-y: auto; min-height: 0; scrollbar-width: none; padding: 20px; margin: -12px; --ft: 0px; --fb: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--ft), #000 calc(100% - var(--fb)), transparent 100%); }
 .ch-cards { display: flex; align-items: stretch; gap: 12px; }
 .ch-row::-webkit-scrollbar { display: none; }
 .tile-surface { position: absolute; inset: 0; overflow: hidden; }

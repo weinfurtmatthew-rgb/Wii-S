@@ -297,7 +297,7 @@ private val SCREEN_RESERVE = 64.dp
 /** A popup never shrinks below this to clear the hint bar (its card row scrolls instead). */
 private val MIN_POPUP_HEIGHT = 140.dp
 /** Room on every side of the cards inside the scrolling area: the focus ring, the card's growth, lift and bob (Proposed). Only 4 dp of it takes any layout room (see [bleed]). */
-private val CARD_ROW_ROOM = 16.dp
+private val CARD_ROW_ROOM = 20.dp
 /** One press of Up or Down moves the card row this far (was 120 px). */
 private val SCROLL_STEP = 60.dp
 /** A card's picture or icon keeps this clear of the card's side for the check mark: the check's 22 dp, its 12 dp inset, and 34 dp on the other side (Proposed). */

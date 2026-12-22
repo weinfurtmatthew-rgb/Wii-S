@@ -70,12 +70,30 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
             null
         }
     } ?: return
+    // Warm-up: a view that is out of the window has no surface, so no context, and the shaders would be built inside the run's pre-roll. For a moment
+    // after the window resumes the view is kept in the window at 1 dp (it draws only a cleared frame) until its programs are built, then hidden.
+    var warming by remember(view) { mutableStateOf(true) }
+    LaunchedEffect(view, warming) {
+        if (!warming) return@LaunchedEffect
+        var waited = 0L
+        // Up to 1.5 s while a surface exists (the programs are being built); a window that has no surface after 0.3 s is not coming up soon, so the view is hidden.
+        while (!view.isWarm && waited < (if (view.holder.surface?.isValid == true) WARM_MAX_MS else WARM_NO_SURFACE_MS)) { delay(WARM_POLL_MS); waited += WARM_POLL_MS }
+        warming = false
+    }
     DisposableEffect(view, lifecycle) {
         graph.shared.setStage(side, true)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> view.onResume()
-                Lifecycle.Event.ON_PAUSE -> { LaunchGlReport.fact(side, "stop", "the window paused"); view.onPause() }
+                Lifecycle.Event.ON_RESUME -> {
+                    view.onResume()
+                    warming = true
+                    // Back from a stop: the view follows the sequence again (a run that ended while this window was stopped left it hidden).
+                    val running = graph.shared.launch.current != null
+                    view.setActive(running); view.setShown(running || warming)
+                }
+                // The window is no longer drawn to and its recomposition is paused, so the run ending would never reach the view: hide it here.
+                Lifecycle.Event.ON_STOP -> { view.setActive(false); view.setShown(false) }
+                Lifecycle.Event.ON_PAUSE -> { LaunchGlReport.fact(side, "stop", "the window paused"); view.onPause(); view.goneCold() }
                 else -> Unit
             }
         }
@@ -90,11 +108,14 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
     AndroidView(
         factory = { view },
         modifier = if (active || filling) Modifier.fillMaxSize() else Modifier.size(1.dp),
-        update = { it.setActive(active); it.setShown(active || filling) },
+        update = { it.setActive(active); it.setShown(active || filling || warming) },
     )
 }
 
 private const val PARK_DELAY_MS = 120L
+private const val WARM_POLL_MS = 50L
+private const val WARM_MAX_MS = 1500L
+private const val WARM_NO_SURFACE_MS = 300L
 
 /** One polite announcement for screen readers ("Starting {title}"); nothing is sent when no screen reader is on. */
 internal fun announceStarting(context: android.content.Context, title: String) {

@@ -63,6 +63,8 @@ class LaunchRenderer(
     /** How many frames of the run being drawn have been checked for errors and for the card and cart really being on the screen. */
     private var checkedRun = -1L
     private var checkedFrames = 0
+    /** The dim drawn so far in this frame (0 before the dim call). */
+    private var curDim = 0f
     private var missed = 0
 
     private val plan = FramePlan()
@@ -77,7 +79,15 @@ class LaunchRenderer(
     /** The 3D view is not big enough to be the whole window (it is parked): nothing is drawn and no frame is reported. */
     private val parked: Boolean get() = width < MIN_SIZE || height < MIN_SIZE
 
+    /** The context has been made and the programs built (or the attempt failed): the first run will not wait for the shaders. */
+    @Volatile var warm = false
+        private set
+
+    /** The window paused and its context will go. */
+    fun cold() { warm = false }
+
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {
+        warm = false
         // A new context knows nothing of the old one: every program, buffer and texture is made again.
         lit = null; card = null; fx = null
         familyMeshes.clear(); slotMeshes.clear(); quad = null
@@ -96,6 +106,7 @@ class LaunchRenderer(
         } catch (t: Throwable) {
             fail(t)
         }
+        warm = true
     }
 
     /** The chosen EGL config as "r8 g8 b8 a8 depth16 samples4" (numbers only). */
@@ -327,6 +338,7 @@ class LaunchRenderer(
         // The depth test is left on by the last frame's cartridge: the full-window effects (the dim, the shadows) are drawn at depth 0, in front of every
         // mesh, so with the test on they would write that depth and every card and cartridge after them would be rejected. Every frame starts with it off.
         depthState.reset()
+        curDim = 0f
         if (ambientFor !== run) {
             LaunchPalette.rgb(k.ambientTint, ambient, 0)
             val mx = maxOf(ambient[0], ambient[1], ambient[2]).let { if (it <= 0f) 1f else it }
@@ -341,7 +353,7 @@ class LaunchRenderer(
             val needDepth = c.kind == DrawKind.Slot || c.kind == DrawKind.Card || c.kind == DrawKind.Cart
             depthState.want(needDepth)
             when (c.kind) {
-                DrawKind.Dim -> { fxPass(0); GLES30.glUniform1f(fx!!.loc("uDim"), c.v[0]); fxDraw() }
+                DrawKind.Dim -> { curDim = c.v[0]; fxPass(0); GLES30.glUniform1f(fx!!.loc("uDim"), c.v[0]); fxDraw() }
                 DrawKind.Shadow -> {
                     fxPass(1)
                     val f = fx!!
@@ -361,18 +373,26 @@ class LaunchRenderer(
                 DrawKind.Card -> {
                     // The first few frames the card is opaque: is it really on the screen? A reading of the window is only believed when a corner,
                     // which the dim has darkened by now, reads as dimmed too (a driver that cannot be read back would otherwise fail every launch).
-                    val watch = side == LaunchSide.Top && c.alpha >= WATCH_ALPHA && checkedFrames < WATCH_FRAMES && centre(c)
+                    val watch = side == LaunchSide.Top && c.alpha >= WATCH_ALPHA && checkedFrames < WATCH_FRAMES && curDim >= WATCH_DIM && centre(c)
                     var control = false
-                    if (watch && run.params.tokens.dimLight > 0.3f) { readAt(2, 2, after); control = (after[3].toInt() and 255) >= 40 }
+                    var before = 0
+                    if (watch) {
+                        readAt(2, 2, after); control = (after[3].toInt() and 255) >= 40
+                        // What is on the screen at the card's middle before the card is drawn (the dim and the shadows); a card that lands adds to it.
+                        if (control) { readAt(spotX, spotY, after); before = after[3].toInt() and 255 }
+                    }
                     cardDraw(run, c)
                     if (watch) {
-                        checkedFrames++
-                        if (!control) LaunchGlReport.readback = "unusable (a dimmed corner read back as clear)"
-                        else {
+                        // A frame counts only when the reading can be trusted: a dimmed corner reads as dimmed, and there is room above the dim to see the card.
+                        if (!control) { if (LaunchGlReport.readback != "ok") LaunchGlReport.readback = "unusable (a dimmed corner read back as clear)" }
+                        else if (before < 245) {
+                            checkedFrames++
                             readAt(spotX, spotY, after)
-                            val hit = (after[3].toInt() and 255) >= 225
+                            val now = after[3].toInt() and 255
+                            // The card adds at least a tenth of what the dim left (a see-through tile face or art still does); a rejected card adds nothing.
+                            val hit = now >= before + maxOf(8f, 0.1f * (255 - before) * c.alpha)
                             LaunchGlReport.readback = "ok"
-                            LaunchGlReport.note(side, "card middle at $spotX,$spotY of ${width}x$height: " + (if (hit) "drawn" else "NOT drawn"))
+                            LaunchGlReport.note(side, "card middle at $spotX,$spotY of ${width}x$height: " + (if (hit) "drawn" else "NOT drawn") + " ($before to $now)")
                             if (hit) missed = 0 else missed++
                             if (missed >= WATCH_FRAMES) throw IllegalStateException("Card not on the screen")
                         }
@@ -516,7 +536,9 @@ class LaunchRenderer(
         /** A view smaller than this in either direction is parked (1x1 dp). */
         const val MIN_SIZE = 64
         /** The card is looked for on the screen while it is at least this opaque, for this many frames of a run. */
-        const val WATCH_ALPHA = 0.95f
+        const val WATCH_ALPHA = 0.5f
+        /** The dim must be this strong for the corner to serve as a control reading. */
+        const val WATCH_DIM = 0.2f
         const val WATCH_FRAMES = 3
         /** The first frames of the process are checked for driver errors (a call is cheap but not free). */
         const val ERROR_FRAMES = 240

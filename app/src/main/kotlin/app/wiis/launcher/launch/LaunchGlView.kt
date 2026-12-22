@@ -63,6 +63,12 @@ class LaunchGlView(
 
     val isSwallowingTouches: Boolean get() = swallowing
 
+    /** The window paused: its context goes (see preserveEGLContextOnPause), so the programs will be built again on resume. */
+    fun goneCold() = renderer.cold()
+
+    /** The renderer has its context and programs (see [LaunchRenderer.warm]). */
+    val isWarm: Boolean get() = renderer.warm
+
     /**
      * Shows the view while a sequence runs (and for the moment after, while its last frame clears) and hides it otherwise. A surface that sits on top
      * keeps showing its last buffer until a new one is posted, so once a run is over the view is taken out of the window: nothing stale can stay up.
@@ -87,7 +93,8 @@ class LaunchGlView(
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        LaunchGlReport.fact(side, "stop", "the surface was destroyed")
+        // Hiding the view (after a run) destroys its surface too; that is not why drawing stopped, so the real reason stays.
+        if (visibility == View.VISIBLE) LaunchGlReport.fact(side, "stop", "the surface was destroyed")
         onLost(true)
         super.surfaceDestroyed(holder)
     }

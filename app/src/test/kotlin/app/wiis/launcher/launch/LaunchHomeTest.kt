@@ -190,7 +190,7 @@ class LaunchHomeTest {
     }
 
     @Test fun `check 23 - the bottom screen's Play button starts the sequence with the card in the middle`() {
-        on("on")
+        on("on"); installEmulators()
         val v = vm()
         graph.shared.requestLaunch(game())
         advance(50)

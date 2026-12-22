@@ -562,11 +562,14 @@ class SharedState(private val sessionStore: SessionStore? = null) {
     /** The one launch sequence both windows draw (see [LaunchSequence]); idle most of the time. */
     val launch = LaunchSequence()
 
-    private val stages = MutableStateFlow(emptySet<app.wiis.launcher.launch.LaunchSide>())
+    private val stages = MutableStateFlow(emptyMap<app.wiis.launcher.launch.LaunchSide, Int>())
 
     /** A 3D stage (one per window) is composed and has a view; a sequence needs the top one. */
-    fun stageUp(side: app.wiis.launcher.launch.LaunchSide): Boolean = side in stages.value
-    fun setStage(side: app.wiis.launcher.launch.LaunchSide, up: Boolean) { stages.update { if (up) it + side else it - side } }
+    fun stageUp(side: app.wiis.launcher.launch.LaunchSide): Boolean = (stages.value[side] ?: 0) > 0
+    /** A window can hold two stages at once (the secondary Home and the presentation shown over it): they are counted, so one leaving keeps the side up. */
+    fun setStage(side: app.wiis.launcher.launch.LaunchSide, up: Boolean) {
+        stages.update { m -> val n = maxOf(0, (m[side] ?: 0) + if (up) 1 else -1); if (n == 0) m - side else m + (side to n) }
+    }
 
     /** Whether the 3D renderer works in this process, as the windows found out; Settings › Report says. */
     private val _launchRenderer = MutableStateFlow<LaunchRendererStatus>(LaunchRendererStatus.Unknown)
