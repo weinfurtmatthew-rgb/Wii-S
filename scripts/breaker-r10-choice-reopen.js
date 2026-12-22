@@ -1,6 +1,6 @@
 // Breaker round 10: a choice popup reopened while the one just closed is still deflating (preview motion on) keeps the old popup's scroll instead of
 // opening at the end of its card. Run: NODE_PATH=/opt/node22/lib/node_modules node scripts/breaker-r10-choice-reopen.js
-// Exits 1 when a check fails (it does on 0ca29fa). The 1500 ms case is the control.
+// Exits 1 when a check fails (it did on 0ca29fa; fixed in fix round 11). The 1500 ms case is the control.
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
