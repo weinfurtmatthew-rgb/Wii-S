@@ -639,7 +639,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             return
         }
         scanning = true
-        if (!silent) local.update { it.copy(library = LibraryStatus.Scanning(0)) }
+        if (!silent) {
+            local.update { it.copy(library = LibraryStatus.Scanning(0)) }
+            graph.settingsSession.nothingNew.value = false
+            graph.settingsSession.setBusy("games", true)
+        }
         viewModelScope.launch {
             // Scanning stays on until the scan's keep, save and show are done, so a second ask can't start in the middle.
             try {
@@ -665,6 +669,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 }
             } finally {
                 scanning = false
+                if (!rescanAgain) graph.settingsSession.setBusy("games", false)
                 // "Looking for new games…" under the Games folder row is over.
                 if (!rescanAgain && graph.settingsSession.messages.value["games"] == LOOKING_MESSAGE) graph.settingsSession.say("games", null)
                 if (rescanAgain) { rescanAgain = false; rescan(silent = false) }
@@ -700,6 +705,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         // The games show for this session even when the list couldn't be saved.
         setGames(r.games, focusFirst = !silent)
         local.update { it.copy(library = LibraryStatus.Ready) }
+        // Asked for, the same folder, everything read and no game that wasn't there: Games folder says so.
+        if (!silent && saved && r.unreadable.isEmpty() && old != null && old.rootUri == root.toString()) {
+            val before = old.games.mapTo(HashSet()) { it.stableKey }
+            graph.settingsSession.nothingNew.value = r.games.all { it.stableKey in before }
+        }
         when {
             !saved -> showMessage("Couldn't save the game list. The storage may be full.", error = true)
             !silent && r.unreadable.isNotEmpty() -> showMessage(unreadableMessage(r.unreadable))

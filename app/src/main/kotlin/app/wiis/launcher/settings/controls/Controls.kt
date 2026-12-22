@@ -65,6 +65,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -174,6 +176,8 @@ fun SettingSlider(
     enabled: Boolean = true,
     step: Float = 0.05f,
     icon: String? = null,
+    /** False: no number beside the track (a big value above already shows it); [valueText] is still spoken. */
+    showValue: Boolean = true,
 ) {
     val style = LocalWiis.current
     val touch = LocalTouchScreen.current
@@ -225,7 +229,8 @@ fun SettingSlider(
             }
     }
 
-    ControlRow(onClick = {}, modifier = modifier.then(keys), enabled = enabled, clickSound = null) { focused ->
+    val spoken = if (showValue) Modifier else Modifier.semantics(mergeDescendants = true) { stateDescription = valueText }
+    ControlRow(onClick = {}, modifier = modifier.then(keys).then(spoken), enabled = enabled, clickSound = null) { focused ->
         RowIcon(icon)
         Text(label, style = rowLabel(style), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = if (touch) 92.dp else 82.dp))
         Spacer(Modifier.width(12.dp))
@@ -236,8 +241,10 @@ fun SettingSlider(
             onDrag = if (touch && enabled) ({ v -> if (abs(v - shown) > 1e-4f) { shown = v; change(v) } }) else null,
             modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(12.dp))
-        Text(valueText, style = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.SemiBold), maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(44.dp))
+        if (showValue) {
+            Spacer(Modifier.width(12.dp))
+            Text(valueText, style = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.SemiBold), maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(44.dp))
+        }
     }
 }
 
@@ -409,14 +416,21 @@ fun SettingChips(options: List<Pair<String, String>>, selected: String?, onPick:
     }
 }
 
-/** A label and a value on one line (status facts in a detail pane). */
+/** A label and a value on one line (status facts in a detail pane). [wrap]: a long value takes more lines instead of being cut. */
 @Composable
-fun SettingFact(label: String, value: String, modifier: Modifier = Modifier) {
+fun SettingFact(label: String, value: String, modifier: Modifier = Modifier, wrap: Boolean = false) {
     val style = LocalWiis.current
     Row(modifier.fillMaxWidth().heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = rowValue(style), maxLines = 1, modifier = Modifier.weight(1f))
+        Text(label, style = rowValue(style), maxLines = 1, modifier = if (wrap) Modifier else Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
-        Text(value, style = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+        Text(
+            value,
+            style = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.Medium),
+            maxLines = if (wrap) Int.MAX_VALUE else 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = if (wrap) Modifier.weight(1f) else Modifier,
+        )
     }
 }
 
