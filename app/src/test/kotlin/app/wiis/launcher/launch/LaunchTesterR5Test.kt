@@ -151,19 +151,20 @@ class LaunchViewRelaunchTest {
 
     @Test fun `the Report's GL block carries each side's facts and notes, bounded, and a new run starts the notes again`() {
         LaunchGlReport.fact(LaunchSide.Top, "surface", "1920x1080 px")
-        LaunchGlReport.fact(LaunchSide.Top, "phase", "x".repeat(500))
+        LaunchGlReport.fact(LaunchSide.Top, "rect", "x".repeat(500))
+        LaunchGlReport.drawing(LaunchSide.Top, LaunchPhase.Preroll, 1234)
         LaunchGlReport.fact(LaunchSide.Bottom, "stop", "the run ended")
         repeat(20) { LaunchGlReport.note(LaunchSide.Top, "note $it " + "y".repeat(300)) }
         LaunchGlReport.probeMs = 7
         val text = LaunchGlReport.lines()
-        assertTrue(text, "Top window: surface 1920x1080 px" in text && "stopped: the run ended" in text && "EGL probe on the main thread: 7 ms" in text)
+        assertTrue(text, "Top window: surface 1920x1080 px" in text && "stopped: the run ended" in text && "last phase Preroll at 1234 ms;" in text && "EGL probe on the main thread: 7 ms" in text)
         assertEquals("at most 8 notes", 8, Regex("note \\d").findAll(text).count())
         assertTrue("every line is bounded", text.lines().all { it.length < 260 })
         LaunchGlReport.newRun(LaunchSide.Top)
         assertFalse("note 0" in LaunchGlReport.lines())
         LaunchGlReport.reset()
         val blank = LaunchGlReport.lines()
-        assertTrue(blank, "GL renderer: -" in blank && "draw check (occlusion query): not tried" in blank && "top 0, bottom 0" in blank && "GL view now: not composed" in blank)
+        assertTrue(blank, "GL renderer: -" in blank && "draw check (occlusion query): not tried" in blank && "top 0, bottom 0" in blank && "GL view now: not composed" in blank && "last phase -;" in blank)
     }
 
     @Test fun `Settings Report holds the launch lines and the GL block, with no game name or path`() {

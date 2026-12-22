@@ -4,7 +4,7 @@ import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Checks 39, 40 and 41: the launch code never takes focus, never logs a path or key, never names a model. */
+/** Checks 39 and 40: the launch code never takes focus, never logs a path or key. */
 class LaunchSourceScanTest {
     private fun roots(): List<File> {
         var d: File? = File("").absoluteFile

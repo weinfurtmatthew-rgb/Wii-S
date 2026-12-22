@@ -80,7 +80,7 @@ class LaunchRenderer(
     @Volatile var warm = false
         private set
 
-    /** The window paused and its context will go. */
+    /** The window stopped and its context will go. */
     fun cold() { warm = false }
 
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {
@@ -147,7 +147,7 @@ class LaunchRenderer(
                 LaunchGlReport.fact(side, "rect", "${r.x0.toInt()},${r.y0.toInt()} to ${r.x1.toInt()},${r.y1.toInt()} dp")
             }
             frameNo++
-            LaunchGlReport.fact(side, "phase", "${run.phase} at ${plan.t.toInt()} ms")
+            LaunchGlReport.drawing(side, run.phase, plan.t.toInt())
             draw(run)
             LaunchGlReport.frame(side, run.id)
             if (run.phase == LaunchPhase.Preroll) {
@@ -311,7 +311,7 @@ class LaunchRenderer(
 
     private fun clear() = clearer(width, height)
 
-    /** The run a draw check gave up on (its launch goes plain; the renderer stays), and how many runs in a row have had a verdict. */
+    /** The run a draw check gave up on (its launch goes plain; the renderer stays). */
     private var softEnded = -1L
 
     private fun fail(t: Throwable) {
@@ -439,7 +439,6 @@ class LaunchRenderer(
     private var spotX = 0
     private var spotY = 0
 
-    /** Where the middle of [c] lands in the window (pixels, from the bottom left) into [spotX], [spotY]; false when it is off the screen or too near an edge to judge. */
     private var cardBoxValid = false
     private var cardInFrame = false
     private var slotInFrame = false
@@ -528,6 +527,7 @@ class LaunchRenderer(
         private fun side(a: Int, b: Int, x: Float, y: Float) = (flat[b] - flat[a]) * (y - flat[a + 1]) - (flat[b + 1] - flat[a + 1]) * (x - flat[a])
     }
 
+    /** Where the middle of [c] lands in the window (pixels, from the bottom left) into [spotX], [spotY]; false when it is off the screen or too near an edge to judge. */
     private fun centre(c: DrawCall): Boolean {
         val m = c.model; val v = plan.viewProjection
         val x = m[12]; val y = m[13]; val z = m[14]
@@ -556,6 +556,8 @@ class LaunchRenderer(
     private val verdictSeen = BooleanArray(3)
     private val missedQ = IntArray(3)
     private val answer = IntArray(1)
+    /** Each query's answer in the batch being read: 1 passed, 0 not, -1 not asked. */
+    private val passed = IntArray(3)
     private var queriesMade = false
 
     private fun makeQueries() {
@@ -608,18 +610,18 @@ class LaunchRenderer(
 
     private fun evaluate(b: Batch) {
         b.open = false
-        val passed = IntArray(3) { -1 }
+        passed.fill(-1)
         for (k in 0 until 3) if (b.pending[k]) {
             GLES30.glGetQueryObjectuiv(b.ids[k], GLES30.GL_QUERY_RESULT, answer, 0)
             passed[k] = if (answer[0] != 0) 1 else 0
             b.pending[k] = false
         }
-        if (passed[Q_DIM] == 0) { LaunchGlReport.readback = "unusable (the dim's own query read as nothing)"; return }
+        if (passed[Q_DIM] == 0) { LaunchGlReport.drawCheck = "unusable (the dim's own query read as nothing)"; return }
         if (passed[Q_DIM] < 0) return
         for (k in Q_CARD..Q_CART) {
             if (passed[k] < 0) continue
             if (b.gapBefore[k]) missedQ[k] = 0
-            LaunchGlReport.readback = "ok"
+            LaunchGlReport.drawCheck = "ok"
             val what = if (k == Q_CARD) "card" else "cartridge"
             if (passed[k] == 1) {
                 missedQ[k] = 0; sequence.passedOn(checkedRun)
@@ -744,7 +746,7 @@ class LaunchRenderer(
     companion object {
         /** A view smaller than this in either direction is parked (1x1 dp). */
         const val MIN_SIZE = 64
-                const val Q_DIM = 0
+        const val Q_DIM = 0
         const val Q_CARD = 1
         const val Q_CART = 2
         const val WATCH_FRAMES = 3

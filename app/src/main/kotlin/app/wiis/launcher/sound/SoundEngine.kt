@@ -218,7 +218,6 @@ class SoundEngine(
             }
             val old = pool
             pool = newPool
-            // A clear that came in while this build ran may have been listed before its file was deleted: that event stays silent.
             // An event whose newest action is a clear that came in during this build stays silent (the build may have listed its file
             // before it was deleted); one cleared before the build started is reflected in it, so its mark is dropped.
             val silent = synchronized(actionLock) {

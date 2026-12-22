@@ -74,7 +74,7 @@ class Round5Test {
     private fun old(vararg ids: String, root: String = "t") =
         LibrarySnapshot(root, 1L, ids.map { Game("content://r5.docs/tree/root/document/${it.replace("/", "%2F")}", "r5.docs", it, "T ${it.substringAfterLast('/')}", it.substringAfterLast('/') + ".nes", "nes", 1) })
 
-    private fun merged(old: LibrarySnapshot, r: app.wiis.emulator.ScanResult) = app.graph.libraryStore.keepFromIncomplete(old, r).map { it.documentId }.sorted()
+    private fun merged(old: LibrarySnapshot, r: app.wiis.emulator.ScanResult) = app.graph.libraryStore.keepFromIncompleteResult(old, r).games.map { it.documentId }.sorted()
 
     // ---- rescan keeps ----
 

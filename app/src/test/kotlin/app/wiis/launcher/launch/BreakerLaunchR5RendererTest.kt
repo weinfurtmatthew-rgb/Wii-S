@@ -127,25 +127,25 @@ class BreakerLaunchR5RendererTest {
         BreakerShadowGles30.cardRejected = true
         play(tileRun(LaunchMode.On))
         assertTrue("the card was drawn and rejected ${BreakerShadowGles30.cardDraws} times", BreakerShadowGles30.cardDraws >= 3)
-        assertTrue("nothing noticed; readback: ${LaunchGlReport.readback}", unavailable)
+        assertTrue("nothing noticed; readback: ${LaunchGlReport.drawCheck}", unavailable)
     }
 
     @Test fun `FAILING a healthy launch from a tile reads the card back`() {
         play(tileRun(LaunchMode.On))
-        assertEquals("the Report's readback line after a normal launch", "ok", LaunchGlReport.readback)
+        assertEquals("the Report's readback line after a normal launch", "ok", LaunchGlReport.drawCheck)
     }
 
     /** Control: the same harness, a launch from the bottom Play button (the card fades in after the dim): the check does run. */
     @Test fun `control - a card missing from the screen ends the renderer on a launch from Play`() {
         BreakerShadowGles30.cardRejected = true
         play(playRun())
-        assertTrue("readback: ${LaunchGlReport.readback}, reads ${BreakerShadowGles30.reads}", unavailable)
+        assertTrue("readback: ${LaunchGlReport.drawCheck}, reads ${BreakerShadowGles30.reads}", unavailable)
     }
 
     /** Control: a healthy Play launch reads "ok" and keeps the renderer. */
     @Test fun `control - a healthy launch from Play keeps the renderer`() {
         play(playRun())
-        assertEquals("ok", LaunchGlReport.readback)
+        assertEquals("ok", LaunchGlReport.drawCheck)
         assertTrue(!unavailable)
     }
 }

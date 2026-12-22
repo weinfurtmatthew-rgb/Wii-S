@@ -109,7 +109,7 @@ class ChoicePopupScrollKeysTest {
         open(2f, "theme.appearance", "dark")
         val before = range().last()
         assertTrue("the row scrolls at 2x", before.maxValue() > 0f)
-        assertTrue("it opens scrolled towards the card's end (its bottom and ring in view), so the top fade is on: ${before.value()} of ${before.maxValue()}", before.value() > 0f)
+        assertEquals("it opens at the card's end (its bottom and ring in view), so the top fade is on", before.maxValue(), before.value(), 0.5f)
         press(Key.DirectionUp)
         assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, before.value() - 120f), range().last().value(), 2f)
     }

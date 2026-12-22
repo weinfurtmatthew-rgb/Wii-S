@@ -45,7 +45,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Breaker, round 5 of the audit fixes: a rescan keeps the games of a folder it could not finish (LibraryStore.keepFromIncomplete),
+ * Breaker, round 5 of the audit fixes: a rescan keeps the games of a folder it could not finish (LibraryStore.keepFromIncompleteResult),
  * the JPEG/PNG walkers against real encoders, and the anchored track word. Tests named "control" hold today.
  */
 @RunWith(AndroidJUnit4::class)
@@ -105,7 +105,7 @@ class BreakerRound5Test {
     private fun result(games: List<Game>, incomplete: List<String>, completeInside: List<String> = emptyList()) =
         ScanResult(games, emptyMap(), emptyList(), incompleteFolderIds = incomplete, completeInsideIncomplete = completeInside)
 
-    // ================= 1. keepFromIncomplete =================
+    // ================= 1. keepFromIncompleteResult =================
 
     /**
      * BREAK (medium): a folder that can't be read, inside a folder read in full, inside a folder that was cut off. The scan lists J as
@@ -119,7 +119,7 @@ class BreakerRound5Test {
             limits = mapOf("gba" to 1), dead = setOf("gba/C/J"),
         )
         assertTrue("J is listed incomplete: ${r.incompleteFolderIds}", "gba/C/J" in r.incompleteFolderIds)
-        val kept = store.keepFromIncomplete(snap(game("gba/C/J/Old.gba"), game("gba/C/Other.gba")), r).map { it.documentId }
+        val kept = store.keepFromIncompleteResult(snap(game("gba/C/J/Old.gba"), game("gba/C/Other.gba")), r).games.map { it.documentId }
         assertTrue("the games of the unreadable folder J were dropped: $kept", "gba/C/J/Old.gba" in kept)
         assertFalse("a game directly in the folder read in full is not kept", "gba/C/Other.gba" in kept)
     }
@@ -131,7 +131,7 @@ class BreakerRound5Test {
             dead = setOf("gba/C/J"),
         )
         assertEquals(listOf("gba/C/J"), r.incompleteFolderIds)
-        val kept = store.keepFromIncomplete(snap(game("gba/C/J/Old.gba"), game("gba/C/Other.gba")), r).map { it.documentId }
+        val kept = store.keepFromIncompleteResult(snap(game("gba/C/J/Old.gba"), game("gba/C/Other.gba")), r).games.map { it.documentId }
         assertEquals(listOf("gba/C/J/Old.gba"), kept)
     }
 
@@ -146,7 +146,7 @@ class BreakerRound5Test {
             maxFiles = 3,
         )
         assertTrue("the scan reports a cut", r.truncated)
-        val kept = store.keepFromIncomplete(snap(game("gba/Hacks/H.gba")), r).map { it.documentId }
+        val kept = store.keepFromIncompleteResult(snap(game("gba/Hacks/H.gba")), r).games.map { it.documentId }
         assertTrue("saved games of the folder the limit skipped were dropped (incomplete=${r.incompleteFolderIds}): $kept", "gba/Hacks/H.gba" in kept)
     }
 
@@ -164,7 +164,7 @@ class BreakerRound5Test {
             rootId = "primary:", maxFiles = 2,
         )
         assertTrue("the root is incomplete: ${r.incompleteFolderIds}", "primary:" in r.incompleteFolderIds)
-        val kept = store.keepFromIncomplete(snap(game("primary:other/Old.gba")), r).map { it.documentId }
+        val kept = store.keepFromIncompleteResult(snap(game("primary:other/Old.gba")), r).games.map { it.documentId }
         assertTrue("a game in a folder the cut scan never reached was dropped: $kept", "primary:other/Old.gba" in kept)
     }
 
@@ -175,12 +175,12 @@ class BreakerRound5Test {
      */
     @Test fun `kept games are merged into the sorted order of the library`() {
         val scanned = listOf(game("gba/Alpha.gba", "Alpha"), game("gba/Zulu.gba", "Zulu"))
-        val merged = store.keepFromIncomplete(snap(game("gba/Middle.gba", "Middle")), result(scanned, listOf("gba")))
+        val merged = store.keepFromIncompleteResult(snap(game("gba/Middle.gba", "Middle")), result(scanned, listOf("gba"))).games
         assertEquals(listOf("Alpha", "Middle", "Zulu"), merged.map { it.title })
     }
 
     /**
-     * BREAK (medium, main thread): keepFromIncomplete runs on the main thread in HomeViewModel.rescan (after the withContext that loads the
+     * BREAK (medium, main thread): keepFromIncompleteResult runs on the main thread in HomeViewModel.rescan (after the withContext that loads the
      * file), and tests every saved game against every incomplete folder, building the "$folder/" string each time: 50 000 saved games and
      * 3 000 incomplete folders (a card pulled during a scan makes every later folder unreadable) is 150 million string builds.
      */
@@ -188,7 +188,7 @@ class BreakerRound5Test {
         val old = snap(*Array(50_000) { game("gba/Folder${it % 2000}/Game$it.gba", "Game$it") })
         val next = result(listOf(game("snes/x.gba")), List(3_000) { "unrelated/Folder$it" })
         val t = System.nanoTime()
-        store.keepFromIncomplete(old, next)
+        store.keepFromIncompleteResult(old, next).games
         val ms = (System.nanoTime() - t) / 1_000_000
         assertTrue("took $ms ms on the main thread", ms < 500)
     }
@@ -199,7 +199,7 @@ class BreakerRound5Test {
         val old = snap(
             game("gba/A/x.gba", "x"), game("gba/AB/y.gba", "y"), game("gba/A%2FB/z.gba", "z"), game("gba/A B/w.gba", "w"), game("gba/Ax.gba", "ax"),
         )
-        val merged = store.keepFromIncomplete(old, result(scanned, listOf("gba/A")))
+        val merged = store.keepFromIncompleteResult(old, result(scanned, listOf("gba/A"))).games
         assertEquals(setOf("gba/AB/y.gba", "gba/A/x.gba"), merged.map { it.documentId }.toSet())
         assertEquals("not duplicated", 1, merged.count { it.documentId == "gba/AB/y.gba" })
         assertTrue("the new uri wins", merged.first { it.documentId == "gba/AB/y.gba" }.uri.contains("NEW"))
@@ -210,11 +210,11 @@ class BreakerRound5Test {
     @Test fun `control - complete inside incomplete, deleted folders and no incomplete folder`() {
         val old = snap(game("gba/C/gone.gba"), game("gba/D/kept.gba"), game("gba/Deleted/g.gba"))
         val next = result(listOf(game("gba/C/new.gba")), listOf("gba/D", "gba"), completeInside = listOf("gba/C"))
-        assertEquals(setOf("gba/C/new.gba", "gba/D/kept.gba", "gba/Deleted/g.gba"), store.keepFromIncomplete(old, next).map { it.documentId }.toSet())
+        assertEquals(setOf("gba/C/new.gba", "gba/D/kept.gba", "gba/Deleted/g.gba"), store.keepFromIncompleteResult(old, next).games.map { it.documentId }.toSet())
         val clean = result(listOf(game("gba/C/new.gba")), emptyList())
-        assertEquals(listOf("gba/C/new.gba"), store.keepFromIncomplete(old, clean).map { it.documentId })
+        assertEquals(listOf("gba/C/new.gba"), store.keepFromIncompleteResult(old, clean).games.map { it.documentId })
         // A different root's snapshot is the caller's to drop (HomeViewModel passes null): a null old keeps nothing.
-        assertEquals(clean.games, store.keepFromIncomplete(null, next))
+        assertEquals(clean.games, store.keepFromIncompleteResult(null, next).games)
     }
 
     /** Control: a cursor error partway and an unreadable folder both keep the saved games below them, and the scanned ones are not doubled. */
@@ -223,7 +223,7 @@ class BreakerRound5Test {
             mapOf("root" to listOf(d("gba", "gba")), "gba" to listOf(f("gba/a", "A.gba"), f("gba/b", "B.gba"), f("gba/c", "C.gba"))),
             limits = mapOf("gba" to 1),
         )
-        val kept = store.keepFromIncomplete(snap(game("gba/a", "A"), game("gba/b", "B"), game("gba/c", "C")), r).map { it.documentId }
+        val kept = store.keepFromIncompleteResult(snap(game("gba/a", "A"), game("gba/b", "B"), game("gba/c", "C")), r).games.map { it.documentId }
         assertEquals(listOf("gba/a", "gba/b", "gba/c"), kept.sorted())
     }
 
