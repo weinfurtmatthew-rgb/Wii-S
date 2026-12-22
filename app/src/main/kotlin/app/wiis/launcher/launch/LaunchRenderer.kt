@@ -349,7 +349,6 @@ class LaunchRenderer(
         // mesh, so with the test on they would write that depth and every card and cartridge after them would be rejected. Every frame starts with it off.
         depthState.reset()
         pollQueries()
-        takeBatch = !batchOpen && queries[0] != 0
         if (ambientFor !== run) {
             LaunchPalette.rgb(k.ambientTint, ambient, 0)
             val mx = maxOf(ambient[0], ambient[1], ambient[2]).let { if (it <= 0f) 1f else it }
@@ -359,7 +358,7 @@ class LaunchRenderer(
             LaunchPalette.glow(k, run.systemColor, glow)
             ambientFor = run
         }
-        var cardInFrame = false
+        cardInFrame = false; cardBoxValid = false
         for (i in 0 until plan.count) if (plan.calls[i].kind == DrawKind.Card) cardInFrame = true
         for (i in 0 until plan.count) {
             val c = plan.calls[i]
@@ -382,9 +381,10 @@ class LaunchRenderer(
                 DrawKind.Slot -> { pal = slotPal; litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false) }
                 DrawKind.Cart -> {
                     pal = cartPal
-                    // Not judged while the card is in the frame (the card writes depth, so a cartridge behind it has no samples on a correct driver), nor near the slot (its clip
-                    // line hides it on purpose): only once it is a whole cartridge's height clear of the line.
-                    val q = beginQuery(Q_CART, !cardInFrame && c.alpha >= WATCH_ALPHA && c.model[13] <= c.clipY - run.params.cartH && centre(c))
+                    // Not judged while the cartridge could be behind the card (the card writes depth, so it has no samples on a correct driver): when the card is in the
+                    // frame only once the cartridge's bounds on the screen are clear of the card's. Nor near the slot (its clip line hides it on purpose): only once it is a
+                    // whole cartridge's height clear of the line.
+                    val q = beginQuery(Q_CART, c.model[13] <= c.clipY - run.params.cartH && centre(c) && exposed(c))
                     try { litDraw(run, c, familyMeshes.getValue(c.mesh), true) } finally { endQuery(q) }
                     // Where the cartridge lands in this window at a few moments of the run (for the Report).
                     if (side == LaunchSide.Top && c.alpha > 0.5f && cartNotes < 4 && frameNo % 20 == 0 && centre(c)) {
@@ -393,7 +393,8 @@ class LaunchRenderer(
                     }
                 }
                 DrawKind.Card -> {
-                    val q = beginQuery(Q_CARD, c.alpha >= WATCH_ALPHA && centre(c))
+                    cardBoxValid = project(c.model, 0.5f, 0.5f, 0f, cardBox)
+                    val q = beginQuery(Q_CARD, cardBoxValid && centre(c))
                     try { cardDraw(run, c) } finally { endQuery(q) }
                 }
                 DrawKind.Glow -> {
@@ -430,6 +431,20 @@ class LaunchRenderer(
     private var spotY = 0
 
     /** Where the middle of [c] lands in the window (pixels, from the bottom left) into [spotX], [spotY]; false when it is off the screen or too near an edge to judge. */
+    private var cardBoxValid = false
+    private var cardInFrame = false
+
+    /** True when no card is in this frame, or the cartridge [c]'s bounds on the screen do not touch the card's (so the card cannot cover any of it). */
+    private fun exposed(c: DrawCall): Boolean {
+        if (!cardInFrame) return true
+        if (!cardBoxValid) return false
+        val sz = assets.size(c.mesh)
+        val m = c.model
+        if (!project(m, 0.5f * sz[0], 0.5f * sz[1], 0.5f * sz[2], cartBox)) return false
+        val g = 0.02f
+        return cartBox[0] > cardBox[2] + g || cartBox[2] < cardBox[0] - g || cartBox[1] > cardBox[3] + g || cartBox[3] < cardBox[1] - g
+    }
+
     private fun centre(c: DrawCall): Boolean {
         val m = c.model; val v = plan.viewProjection
         val x = m[12]; val y = m[13]; val z = m[14]
@@ -448,46 +463,72 @@ class LaunchRenderer(
     /**
      * An occlusion query (any samples passed, OpenGL ES 3.0 core) around the card's and the cartridge's draw calls, and one around the dim, which covers the
      * whole window and so always has samples: the control. A driver that rejects the card (the Thor's depth bug) gives the dim samples and the card none. This
-     * does not depend on what the picture holds (a see-through middle still has samples) or on how long the card is opaque (Short mode). The answers are
-     * read a frame or two later, never waited for; [WATCH_FRAMES] frames in a row of nothing end the renderer (the launch goes the plain way).
+     * does not depend on what the picture holds (a see-through middle still has samples), on the card's opacity or on how long the card is up (Short mode).
+     * Answers are read later, never waited for; up to [BATCHES] batches are in flight, so a driver that answers a few frames late loses no judged frame.
+     * [WATCH_FRAMES] judged draws in a row with no samples, counted across launches until one passes, are a verdict: [DrawVerdict] (see [fail]).
      */
-    private val queries = IntArray(3)
-    private val pending = BooleanArray(3)
+    private class Batch { val ids = IntArray(3); val pending = BooleanArray(3); var open = false }
+    private val batches = Array(BATCHES) { Batch() }
+    private var current: Batch? = null
     private val verdictSeen = BooleanArray(3)
     private val missedQ = IntArray(3)
     private val answer = IntArray(1)
-    private var batchOpen = false
-    private var takeBatch = false
+    private var queriesMade = false
+    /** What this run has shown so far: some judged draw passed, or a verdict was given (a run that passed and had no verdict resets the count of verdicts in a row). */
+    private var runPassed = false
+    private var runVerdict = false
+    private var lastRunPassed = false
 
     private fun makeQueries() {
-        queries.fill(0); pending.fill(false); batchOpen = false
-        GLES30.glGenQueries(3, queries, 0)
+        val all = IntArray(BATCHES * 3)
+        GLES30.glGenQueries(all.size, all, 0)
+        for ((i, b) in batches.withIndex()) { for (k in 0 until 3) b.ids[k] = all[i * 3 + k]; b.pending.fill(false); b.open = false }
+        queriesMade = all[0] != 0
+        current = null
     }
 
-    private fun resetQueries() { pending.fill(false); batchOpen = false; verdictSeen.fill(false); missedQ.fill(0); }
+    /** A new run begins: the previous one is accounted for (the miss counts are kept: they carry over until a draw passes). */
+    private fun resetQueries() {
+        endRunAccount()
+        for (b in batches) { b.pending.fill(false); b.open = false }
+        verdictSeen.fill(false); runPassed = false; runVerdict = false
+    }
 
-    /** Starts the query [kind] when this frame takes a batch and [judged]; true when one is running. */
+    /** A run that passed a judged draw and was never given a verdict ends the count of launches with a verdict in a row. */
+    private fun endRunAccount() { if (runPassed && !runVerdict) verdictRuns = 0 }
+
+    /** Starts the query [kind] when this frame has a batch and [judged]; the kind or -1. */
     private fun beginQuery(kind: Int, judged: Boolean): Int {
-        if (!takeBatch || !judged || queries[kind] == 0) return -1
-        GLES30.glBeginQuery(GLES30.GL_ANY_SAMPLES_PASSED, queries[kind])
-        pending[kind] = true
+        val b = current ?: return -1
+        if (!judged) return -1
+        GLES30.glBeginQuery(GLES30.GL_ANY_SAMPLES_PASSED, b.ids[kind])
+        b.pending[kind] = true
         return kind
     }
 
-    private fun endQuery(q: Int) { if (q >= 0) { GLES30.glEndQuery(GLES30.GL_ANY_SAMPLES_PASSED); batchOpen = true } }
+    private fun endQuery(q: Int) { if (q >= 0) { GLES30.glEndQuery(GLES30.GL_ANY_SAMPLES_PASSED); current?.open = true } }
 
+    /** Reads the batches that have answered (oldest first), then takes a free one for this frame. */
     private fun pollQueries() {
-        if (!batchOpen || queries[0] == 0) return
-        for (k in 0 until 3) if (pending[k]) {
-            GLES30.glGetQueryObjectuiv(queries[k], GLES30.GL_QUERY_RESULT_AVAILABLE, answer, 0)
-            if (answer[0] == 0) return
+        if (!queriesMade) { current = null; return }
+        for (b in batches) if (b.open) {
+            var ready = true
+            for (k in 0 until 3) if (b.pending[k]) {
+                GLES30.glGetQueryObjectuiv(b.ids[k], GLES30.GL_QUERY_RESULT_AVAILABLE, answer, 0)
+                if (answer[0] == 0) { ready = false; break }
+            }
+            if (ready) evaluate(b)
         }
-        batchOpen = false
+        current = batches.firstOrNull { !it.open }
+    }
+
+    private fun evaluate(b: Batch) {
+        b.open = false
         val passed = IntArray(3) { -1 }
-        for (k in 0 until 3) if (pending[k]) {
-            GLES30.glGetQueryObjectuiv(queries[k], GLES30.GL_QUERY_RESULT, answer, 0)
+        for (k in 0 until 3) if (b.pending[k]) {
+            GLES30.glGetQueryObjectuiv(b.ids[k], GLES30.GL_QUERY_RESULT, answer, 0)
             passed[k] = if (answer[0] != 0) 1 else 0
-            pending[k] = false
+            b.pending[k] = false
         }
         if (passed[Q_DIM] == 0) { LaunchGlReport.readback = "unusable (the dim's own query read as nothing)"; return }
         if (passed[Q_DIM] < 0) return
@@ -496,14 +537,38 @@ class LaunchRenderer(
             LaunchGlReport.readback = "ok"
             val what = if (k == Q_CARD) "card" else "cartridge"
             if (passed[k] == 1) {
-                missedQ[k] = 0; verdictRuns = 0
+                missedQ[k] = 0; runPassed = true
                 if (!verdictSeen[k]) { verdictSeen[k] = true; LaunchGlReport.note(side, "$what query: drawn") }
             } else {
                 if (missedQ[k] == 0) LaunchGlReport.note(side, "$what query: NOT drawn")
                 missedQ[k]++
-                if (missedQ[k] >= WATCH_FRAMES) throw DrawVerdict(if (k == Q_CARD) "Card not on the screen" else "Cartridge not on the screen")
+                if (missedQ[k] >= WATCH_FRAMES) { runVerdict = true; missedQ[k] = 0; throw DrawVerdict(if (k == Q_CARD) "Card not on the screen" else "Cartridge not on the screen") }
             }
         }
+    }
+
+    // The card's and the cartridge's bounds on the screen (normalised, min x, min y, max x, max y), to tell when the cartridge cannot be behind the card.
+    private val cardBox = FloatArray(4)
+    private val cartBox = FloatArray(4)
+    private val corner = FloatArray(3)
+
+    /** Projects the box of half sizes [hx], [hy], [hz] under [model] into [out]; false when any corner is behind the eye. */
+    private fun project(model: FloatArray, hx: Float, hy: Float, hz: Float, out: FloatArray): Boolean {
+        val v = plan.viewProjection
+        out[0] = Float.MAX_VALUE; out[1] = Float.MAX_VALUE; out[2] = -Float.MAX_VALUE; out[3] = -Float.MAX_VALUE
+        for (i in 0 until 8) {
+            val lx = if (i and 1 == 0) -hx else hx; val ly = if (i and 2 == 0) -hy else hy; val lz = if (i and 4 == 0) -hz else hz
+            val x = model[0] * lx + model[4] * ly + model[8] * lz + model[12]
+            val y = model[1] * lx + model[5] * ly + model[9] * lz + model[13]
+            val z = model[2] * lx + model[6] * ly + model[10] * lz + model[14]
+            val w = v[3] * x + v[7] * y + v[11] * z + v[15]
+            if (w <= 0f) return false
+            val nx = (v[0] * x + v[4] * y + v[8] * z + v[12]) / w
+            val ny = (v[1] * x + v[5] * y + v[9] * z + v[13]) / w
+            if (nx < out[0]) out[0] = nx; if (ny < out[1]) out[1] = ny
+            if (nx > out[2]) out[2] = nx; if (ny > out[3]) out[3] = ny
+        }
+        return true
     }
 
     private fun fxPass(pass: Int) {
@@ -588,12 +653,12 @@ class LaunchRenderer(
     companion object {
         /** A view smaller than this in either direction is parked (1x1 dp). */
         const val MIN_SIZE = 64
-        /** The card and cartridge are judged while at least this opaque; this many frames in a row of nothing drawn end the renderer. */
-        const val WATCH_ALPHA = 0.5f
-        const val Q_DIM = 0
+                const val Q_DIM = 0
         const val Q_CARD = 1
         const val Q_CART = 2
         const val WATCH_FRAMES = 3
+        /** Batches of queries that may be in flight at once. */
+        const val BATCHES = 4
         /** The first frames of a run are checked for driver errors (a call is cheap but not free). */
         const val ERROR_FRAMES = 240
     }

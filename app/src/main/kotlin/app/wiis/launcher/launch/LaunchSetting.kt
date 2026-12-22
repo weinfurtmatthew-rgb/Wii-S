@@ -33,7 +33,8 @@ sealed interface LaunchRendererStatus {
     data class Unavailable(val reason: String) : LaunchRendererStatus
     /**
      * A draw check found nothing drawn in one run: that launch goes the plain way, the renderer stays available (the next launch tries again; a second verdict
-     * in a row makes it [Unavailable]). [count] makes each verdict a new value, so it is seen every time.
+     * in a row makes it [Unavailable]). [count] is how many launches in a row have had a verdict (always 1 here: the second is [Unavailable]); every run's first frame
+     * reports Ok again, so each verdict is a change of value and Home sees it.
      */
     data class Rejected(val reason: String, val count: Int) : LaunchRendererStatus
 
