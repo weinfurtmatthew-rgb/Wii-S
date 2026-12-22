@@ -54,7 +54,9 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
     val view = remember(side) {
         try {
             // Ask EGL first, here on the main thread: a device that cannot give a config or a context would kill the view's own thread.
+            val probeStart = System.nanoTime()
             graph.launchEglProbe()
+            LaunchGlReport.probeMs = (System.nanoTime() - probeStart) / 1_000_000
             val assets = LaunchAssets(context.assets)
             val renderer = LaunchRenderer(side, assets, graph.shared.launch, LaunchTime::now, graph::reportLaunchRenderer)
             LaunchGlView(context, side, renderer, onViewLost)
@@ -73,7 +75,7 @@ private fun StageContent(graph: AppGraph, side: LaunchSide, onViewLost: (Boolean
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> view.onResume()
-                Lifecycle.Event.ON_PAUSE -> view.onPause()
+                Lifecycle.Event.ON_PAUSE -> { LaunchGlReport.fact(side, "stop", "the window paused"); view.onPause() }
                 else -> Unit
             }
         }

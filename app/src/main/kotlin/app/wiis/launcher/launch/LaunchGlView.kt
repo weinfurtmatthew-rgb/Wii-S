@@ -38,6 +38,10 @@ class LaunchGlView(
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         // The context goes with the window: a view that Home stops holds no GPU memory.
         preserveEGLContextOnPause = false
+        try {
+            val m = resources.displayMetrics
+            LaunchGlReport.fact(side, "display", "rotation ${context.display?.rotation ?: -1}, density ${m.density}, ${m.widthPixels}x${m.heightPixels} px")
+        } catch (e: RuntimeException) { LaunchGlReport.fact(side, "display", "unknown") }
         setRenderer(renderer)
         renderMode = RENDERMODE_WHEN_DIRTY
         // The listener only reports whether the view is swallowing; it takes no click, so there is nothing for performClick to do.
@@ -64,6 +68,7 @@ class LaunchGlView(
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
+        LaunchGlReport.fact(side, "stop", "the surface was destroyed")
         onLost(true)
         super.surfaceDestroyed(holder)
     }

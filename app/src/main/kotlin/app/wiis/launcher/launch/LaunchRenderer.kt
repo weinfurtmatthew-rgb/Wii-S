@@ -109,6 +109,7 @@ class LaunchRenderer(
 
     override fun onSurfaceChanged(unused: GL10?, w: Int, h: Int) {
         width = w; height = h
+        LaunchGlReport.fact(side, "surface", "${w}x$h px, viewport 0,0,${w}x$h")
         if (!failed) GLES30.glViewport(0, 0, w, h)
     }
 
@@ -117,7 +118,7 @@ class LaunchRenderer(
         try {
             val run = sequence.current
             if (run == null) {
-                if (uploadedRun != -1L) freeTextures()
+                if (uploadedRun != -1L) { freeTextures(); LaunchGlReport.fact(side, "stop", "the run ended (the overlay was cleared)") }
                 // Every frame with no run clears the window, whatever the last frame was: a buffer that is swapped in without being cleared
                 // can show the dim of an earlier run (after the emulator, after a lost surface). Frames with no run are rare (the view is parked).
                 clear()
@@ -129,7 +130,15 @@ class LaunchRenderer(
             if (run.phase == LaunchPhase.Preroll && !run.picturesReady) { clear(); return }
             val t = now()
             LaunchFrame.plan(run, side, t, assets, plan)
-            if (run.id != checkedRun) { checkedRun = run.id; checkedFrames = 0; missed = 0; errorFrames = 0 }
+            if (run.id != checkedRun) {
+                checkedRun = run.id; checkedFrames = 0; missed = 0; errorFrames = 0; cartNotes = 0; frameNo = 0
+                LaunchGlReport.newRun(side)
+                val win = if (side == LaunchSide.Top) app.wiis.designsystem.launch.LaunchWindow.Top else app.wiis.designsystem.launch.LaunchWindow.Bottom
+                val r = run.params.layout.rect(win)
+                LaunchGlReport.fact(side, "rect", "${r.x0.toInt()},${r.y0.toInt()} to ${r.x1.toInt()},${r.y1.toInt()} dp")
+            }
+            frameNo++
+            LaunchGlReport.fact(side, "phase", "${run.phase} at ${plan.t.toInt()} ms")
             draw(run)
             LaunchGlReport.frame(side, run.id)
             if (run.phase == LaunchPhase.Preroll) {
@@ -315,6 +324,9 @@ class LaunchRenderer(
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        // The depth test is left on by the last frame's cartridge: the full-window effects (the dim, the shadows) are drawn at depth 0, in front of every
+        // mesh, so with the test on they would write that depth and every card and cartridge after them would be rejected. Every frame starts with it off.
+        depthState.reset()
         if (ambientFor !== run) {
             LaunchPalette.rgb(k.ambientTint, ambient, 0)
             val mx = maxOf(ambient[0], ambient[1], ambient[2]).let { if (it <= 0f) 1f else it }
@@ -324,14 +336,10 @@ class LaunchRenderer(
             LaunchPalette.glow(k, run.systemColor, glow)
             ambientFor = run
         }
-        var depth = false
         for (i in 0 until plan.count) {
             val c = plan.calls[i]
             val needDepth = c.kind == DrawKind.Slot || c.kind == DrawKind.Card || c.kind == DrawKind.Cart
-            if (needDepth != depth) {
-                if (needDepth) { GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LEQUAL) } else GLES30.glDisable(GLES30.GL_DEPTH_TEST)
-                depth = needDepth
-            }
+            depthState.want(needDepth)
             when (c.kind) {
                 DrawKind.Dim -> { fxPass(0); GLES30.glUniform1f(fx!!.loc("uDim"), c.v[0]); fxDraw() }
                 DrawKind.Shadow -> {
@@ -342,17 +350,32 @@ class LaunchRenderer(
                     fxDraw()
                 }
                 DrawKind.Slot -> { pal = slotPal; litDraw(run, c, slotMeshes.getValue(c.mesh.slot), false) }
-                DrawKind.Cart -> { pal = cartPal; litDraw(run, c, familyMeshes.getValue(c.mesh), true) }
+                DrawKind.Cart -> {
+                    pal = cartPal; litDraw(run, c, familyMeshes.getValue(c.mesh), true)
+                    // Where the cartridge lands in this window at a few moments of the run (for the Report).
+                    if (side == LaunchSide.Top && c.alpha > 0.5f && cartNotes < 4 && frameNo % 20 == 0 && centre(c)) {
+                        cartNotes++
+                        LaunchGlReport.note(side, "cartridge middle at $spotX,$spotY of ${width}x$height, t ${plan.t.toInt()} ms")
+                    }
+                }
                 DrawKind.Card -> {
-                    // The first few frames the card is opaque: is it really on the screen? (A driver that draws nothing and says nothing would leave a dim screen with no card.)
+                    // The first few frames the card is opaque: is it really on the screen? A reading of the window is only believed when a corner,
+                    // which the dim has darkened by now, reads as dimmed too (a driver that cannot be read back would otherwise fail every launch).
                     val watch = side == LaunchSide.Top && c.alpha >= WATCH_ALPHA && checkedFrames < WATCH_FRAMES && centre(c)
-                    if (watch) readSpot(before)
+                    var control = false
+                    if (watch && run.params.tokens.dimLight > 0.3f) { readAt(2, 2, after); control = (after[3].toInt() and 255) >= 40 }
                     cardDraw(run, c)
                     if (watch) {
                         checkedFrames++
-                        readSpot(after)
-                        if (before.contentEquals(after)) missed++ else missed = 0
-                        if (missed >= WATCH_FRAMES) throw IllegalStateException("Card not on the screen")
+                        if (!control) LaunchGlReport.readback = "unusable (a dimmed corner read back as clear)"
+                        else {
+                            readAt(spotX, spotY, after)
+                            val hit = (after[3].toInt() and 255) >= 225
+                            LaunchGlReport.readback = "ok"
+                            LaunchGlReport.note(side, "card middle at $spotX,$spotY of ${width}x$height: " + (if (hit) "drawn" else "NOT drawn"))
+                            if (hit) missed = 0 else missed++
+                            if (missed >= WATCH_FRAMES) throw IllegalStateException("Card not on the screen")
+                        }
                     }
                 }
                 DrawKind.Glow -> {
@@ -374,21 +397,26 @@ class LaunchRenderer(
                 }
             }
         }
+        depthState.reset()
         GLES30.glBindVertexArray(0)
         if (errorFrames < ERROR_FRAMES) errorFrames++
     }
 
+    private val depthState = DepthState { on ->
+        if (on) { GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glDepthFunc(GLES30.GL_LEQUAL) } else GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+    }
     private var errorFrames = 0
-    private val before = ByteArray(4)
+    private var cartNotes = 0
+    private var frameNo = 0
     private val after = ByteArray(4)
     private val probeBuf = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
     private var spotX = 0
     private var spotY = 0
 
     /** Where the middle of [c] lands in the window (pixels, from the bottom left) into [spotX], [spotY]; false when it is off the screen or too near an edge to judge. */
-    private fun readSpot(into: ByteArray) {
+    private fun readAt(x: Int, y: Int, into: ByteArray) {
         probeBuf.position(0)
-        GLES30.glReadPixels(spotX, spotY, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, probeBuf)
+        GLES30.glReadPixels(x, y, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, probeBuf)
         probeBuf.get(into); probeBuf.position(0)
     }
 
@@ -493,4 +521,15 @@ class LaunchRenderer(
         /** The first frames of the process are checked for driver errors (a call is cheap but not free). */
         const val ERROR_FRAMES = 240
     }
+}
+
+/**
+ * Whether the depth test is on, kept across frames. [reset] turns it off (and says so to GL even if it believes it is off), which every frame
+ * starts with: the dim and the shadows are drawn at depth 0, in front of every mesh, and must never write depth.
+ */
+internal class DepthState(private val apply: (Boolean) -> Unit) {
+    var on = false
+        private set
+    fun want(value: Boolean) { if (value != on) { apply(value); on = value } }
+    fun reset() { apply(false); on = false }
 }
