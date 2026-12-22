@@ -1,6 +1,6 @@
 ---
 name: wiis-design
-description: Front-end design for Wii-S, the dual-screen AYN Thor launcher. Design new screens and mock-ups, review or critique how something looks, and write its Compose or workbench UI code. Use it for any change a person would see, hear or feel in Wii-S - a screen, tile, card, popup, row, icon, colour, font, spacing, wording, focus ring, animation or sound - on the top screen, bottom screen, TV or workbench, even when the request never says "design" ("this looks off", "make the outline thicker", "add a button for X").
+description: Front-end design for Wii-S, the dual-screen AYN Thor launcher. Design new screens and mock-ups, review or critique how something looks, and write its Compose or workbench UI code. Use it for any change a person would see, hear or feel in Wii-S - a screen, tile, card, popup, row, icon, colour, font, spacing, wording, focus ring, animation or sound - on the top screen, bottom screen, TV or workbench, and whenever something should look more polished, production ready or less AI-made, even when the request never says "design" ("this looks off", "looks ai generated", "make the outline thicker", "add a button for X").
 ---
 
 # Wii-S design
@@ -18,6 +18,7 @@ Values change, so look them up each time instead of trusting memory or a number 
 | How Settings behaves | `docs/SETTINGS.md` |
 | What the product is meant to be | `docs/BLUEPRINT.md` |
 | How it looks and moves | `design/workbench.html` |
+| How console interfaces stay polished, in the hand and on a TV | `references/console-polish.md` (in this skill) |
 | How a change gets built and shipped | `docs/WORKFLOW.md`. This skill does not replace that loop |
 
 What the status words mean:
@@ -48,6 +49,31 @@ The owner wants a warm, chunky, playful console feel: glass panels over game art
 
 Wording is plain, short and in sentence case. It says what happens ("Holding goes Home"), and uses "..." plus the hand-off arrow only when a button leaves Wii-S. Reuse the words Wii-S already uses.
 
+## Production ready, not AI-made
+
+The owner's bar: every screen should look like it shipped on a real console. Generated interfaces give themselves away through sameness and filler, so hunt for these before showing anything.
+
+| Gives it away | Do this instead |
+|---|---|
+| Purple-to-blue or neon gradients, glowing edges, hex grids, "gamer" styling | Game art, console colours and the theme's calm surfaces |
+| Rows of identical rounded cards, each with an icon, a heading and a sentence | Let importance set the size: one clear lead, then quieter things |
+| Web habits: top navigation bar, page scrollbar, hover effects, search box in the header | A fixed screen, a visible focus ring and button hints |
+| Slogans and filler ("Elevate your play") | Labels that say what happens |
+| Invented ratings, sizes, studios or controls that do nothing | Only what Wii-S really knows and can do |
+| Emoji or mismatched stock icons | Wii-S's own line icons, with one stroke weight |
+| Everything centred, evenly spaced and equally loud | Alignment to shared edges, and spacing that groups what belongs together |
+| Only the perfect case drawn | Long names, missing art, empty lists, large text and errors, all designed |
+
+Then ask, looking at the picture: could this screen belong to any app? If so, it isn't finished. What makes it Wii-S should be obvious.
+
+Read `references/console-polish.md` when you design or review a whole screen, anything for the TV, or anything about focus and input. It covers handheld against TV, input feel, look and layout, and lists where Wii-S deliberately differs from common console advice.
+
+Before you show it, check:
+1. It works in the hand and, if it can appear on a TV, from across a room inside the safe margin.
+2. Everything on the top screen or a TV works by controller alone, everything on the bottom screen by single taps, and Back returns to the exact item left.
+3. Every detail and control shown is real.
+4. None of the giveaways above are left.
+
 ## Designing something new
 
 1. **Find what exists.** Look for the closest screen and its DESIGN.md rows. Reusing a component beats inventing one.
@@ -70,6 +96,7 @@ Look at real pictures (`app/build/screenshots` or the workbench), never only at 
 - **Touch**: bottom-screen targets of at least 44 dp.
 - **Motion**: right in Off, Calm and Normal, with no flicker, jump, wrong first frame or blocked input.
 - **Match**: the app and the workbench agree, and so do both screens.
+- **Polish**: none of the giveaways in "Production ready, not AI-made". These are findings, not matters of taste.
 
 Report the most serious first. For each finding give where it is, what is wrong, which rule or DESIGN.md row it breaks, and the exact fix. Keep matters of taste in a separate list for the owner to decide, and say what works and should stay.
 
