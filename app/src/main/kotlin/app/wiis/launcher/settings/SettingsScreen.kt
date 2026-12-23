@@ -584,6 +584,10 @@ private fun RowIcons(card: SettingsCard, colour: Color, modifier: Modifier = Mod
 // ---- A card's page ----------------------------------------------------------------------------
 
 private val ROW_HEIGHT = 44.dp
+// A settings row's padding, icon and the space after it: drawn and measured with these.
+private val ROW_SIDE = 12.dp
+private val ROW_ICON = 20.dp
+private val ROW_ICON_GAP = 10.dp
 private val ROW_GAP = 4.dp
 
 @Composable
@@ -667,18 +671,18 @@ internal fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean,
         BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
             // A name is never cut: its longest word has the row, the icon going first and the letters getting smaller last.
             val word = name.split(' ').maxOf { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width }
-            val across = constraints.maxWidth - with(LocalDensity.current) { 24.dp.roundToPx() }
-            val icon = word <= across - with(LocalDensity.current) { 30.dp.roundToPx() }
+            val across = constraints.maxWidth - with(LocalDensity.current) { (ROW_SIDE * 2).roundToPx() }
+            val icon = word <= across - with(LocalDensity.current) { (ROW_ICON + ROW_ICON_GAP).roundToPx() }
             val shrink = if (word > across) across * 0.97f / word else 1f
-            val beside = across - if (icon) with(LocalDensity.current) { 30.dp.roundToPx() } else 0
+            val beside = across - if (icon) with(LocalDensity.current) { (ROW_ICON + ROW_ICON_GAP).roundToPx() } else 0
             // Without its icon the name has no room to share either.
             val wraps = !icon || measurer.measure(name, nameStyle, softWrap = false, maxLines = 1).size.width > beside
             // The row whose controls are open wears its card's colour as a small bar at the left edge.
             if (showing) Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).width(4.dp).height(20.dp).clip(CircleShape).background(cardAccent()))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = ROW_SIDE, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (icon) {
-                    TileIcon(row.icon, 20.dp, fg)
-                    Spacer(Modifier.width(10.dp))
+                    TileIcon(row.icon, ROW_ICON, fg)
+                    Spacer(Modifier.width(ROW_ICON_GAP))
                 }
                 // The title comes first and keeps what it needs; the value is right-aligned in what is
                 // left, and shows whole or not at all (never cut off with "…" mid-word).

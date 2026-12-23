@@ -167,6 +167,13 @@ fun SwitchPill(on: Boolean, modifier: Modifier = Modifier) {
 
 /** The shortest a slider's track gets beside its name. */
 private val MIN_TRACK = 80.dp
+// What rows lay out and measure with: beside a track, around a value and between a fact and its value.
+private val TRACK_GAP = 12.dp
+private val VALUE_GAP = 10.dp
+private val VALUE_MAX = 170.dp
+private val HANDS_OFF_GAP = 6.dp
+private val HANDS_OFF_ICON = 13.dp
+private val FACT_GAP = 12.dp
 
 /**
  * A slider 0..1 with [valueText]; Left/Right move it by [step] (held: repeats every 120 ms), or
@@ -246,7 +253,7 @@ fun SettingSlider(
             val labelMin = if (touch) 92.dp else 82.dp
             // The widest the number gets, so the track doesn't change length while it moves.
             val number = with(density) { maxOf(44.dp.roundToPx(), if (showValue) width("100%", valueStyle) else 0).toDp() }
-            val beside = with(density) { maxOf(width(label, rowLabel(style)).toDp(), labelMin) } + 12.dp + MIN_TRACK + (if (showValue) 12.dp + number else 0.dp) <= maxWidth
+            val beside = with(density) { maxOf(width(label, rowLabel(style)).toDp(), labelMin) } + TRACK_GAP + MIN_TRACK + (if (showValue) TRACK_GAP + number else 0.dp) <= maxWidth
             val track: @Composable RowScope.() -> Unit = {
                 SliderTrack(
                     shown,
@@ -256,14 +263,14 @@ fun SettingSlider(
                     modifier = Modifier.weight(1f),
                 )
                 if (showValue) {
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(TRACK_GAP))
                     Text(valueText, style = valueStyle, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(number))
                 }
             }
             if (beside) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(label, style = rowLabel(style), modifier = Modifier.widthIn(min = labelMin))
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(TRACK_GAP))
                     track()
                 }
             } else {
@@ -394,14 +401,14 @@ fun SettingChoiceRow(
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
             val density = LocalDensity.current
-            val extra = with(density) { (10.dp + if (handsOff) 19.dp else 0.dp).roundToPx() }
-            val beside = width(label, rowLabel(style)) + minOf(width(value, rowValue(style)), with(density) { 170.dp.roundToPx() }) + extra <= constraints.maxWidth
+            val extra = with(density) { (VALUE_GAP + if (handsOff) HANDS_OFF_GAP + HANDS_OFF_ICON else 0.dp).roundToPx() }
+            val beside = width(label, rowLabel(style)) + minOf(width(value, rowValue(style)), with(density) { VALUE_MAX.roundToPx() }) + extra <= constraints.maxWidth
             val name: @Composable (Modifier) -> Unit = { m ->
                 Row(m, verticalAlignment = Alignment.CenterVertically) {
                     Text(label, style = rowLabel(style), modifier = Modifier.weight(1f, fill = false))
                     if (handsOff) {
-                        Spacer(Modifier.width(6.dp))
-                        ControlIcon("handsOff", 13.dp, style.glassTextMuted)
+                        Spacer(Modifier.width(HANDS_OFF_GAP))
+                        ControlIcon("handsOff", HANDS_OFF_ICON, style.glassTextMuted)
                     }
                 }
             }
@@ -409,8 +416,8 @@ fun SettingChoiceRow(
             if (beside) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     name(Modifier.weight(1f))
-                    Spacer(Modifier.width(10.dp))
-                    shown(Modifier.widthIn(max = 170.dp))
+                    Spacer(Modifier.width(VALUE_GAP))
+                    shown(Modifier.widthIn(max = VALUE_MAX))
                 }
             } else {
                 // Large text: the value goes under the name, which then has the row.
@@ -481,10 +488,10 @@ fun SettingFact(label: String, value: String, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 26.dp), contentAlignment = Alignment.CenterStart) {
         fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
-        if (width(label, labelStyle) + width(value, valueStyle) + with(LocalDensity.current) { 12.dp.roundToPx() } <= constraints.maxWidth) {
+        if (width(label, labelStyle) + width(value, valueStyle) + with(LocalDensity.current) { FACT_GAP.roundToPx() } <= constraints.maxWidth) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = labelStyle, modifier = Modifier.weight(1f))
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(FACT_GAP))
                 Text(value, style = valueStyle)
             }
         } else {

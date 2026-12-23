@@ -282,7 +282,7 @@ fun <T> WholeRowsList(
     moreStyle: TextStyle,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
-    spacing: Dp = 6.dp,
+    spacing: Dp = ROW_GAP,
     whole: Boolean = true,
     stepSlow: Boolean = false,
     row: @Composable (T) -> Unit,
@@ -386,8 +386,10 @@ fun IfFits(probe: @Composable () -> Unit, modifier: Modifier = Modifier, fits: @
     }
 }
 
-private val MORE_LINE = 18.dp
-private val MORE_ABOVE = 10.dp
+/** A list's "N more" line, the room above it, and the space between rows. Probes measure with these too. */
+internal val MORE_LINE = 18.dp
+internal val MORE_ABOVE = 10.dp
+internal val ROW_GAP = 6.dp
 private val LONG_ROW = 120.dp
 /** A release faster than this, per second, is a fling. */
 private val FLING = 400.dp

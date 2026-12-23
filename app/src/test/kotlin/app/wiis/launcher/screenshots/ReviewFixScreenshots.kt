@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.view.View
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
@@ -243,6 +245,51 @@ class ReviewFixScreenshots {
         val stats = GameStats(3_600_000L * 20, 123, 3_600_000L, 3_600_000L, 0, 0, week, History.EMPTY, emptyList())
         page(listOf(CompanionPage.Details, CompanionPage.Stats), 1, 1.3f) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
         shot("fix-stats-facts-1.3x")
+    }
+
+    /** The approved picture: both top cards 88 dp; with large text they grow and nothing is cut. */
+    @Test fun statsTopCardsAreEightyEight() = statsCards(1f)
+    @Test fun statsTopCardsGrowAt13x() = statsCards(1.3f)
+    @Test fun statsTopCardsStackAt2x() = statsCards(2f)
+
+    private fun statsCards(scale: Float) {
+        val stats = GameStats(3_600_000L * 3, 9, 21 * min, 32 * min, 0, 0, week, History.EMPTY, emptyList())
+        page(listOf(CompanionPage.Details, CompanionPage.Stats), 1, scale) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
+        shot("fix-stats-cards-${scale}x")
+        val px = compose.density.density
+        // The card's own box: its coordinates are inside its padding, which is the same above and below.
+        fun card(text: String, up: Int): androidx.compose.ui.geometry.Rect {
+            val info = generateSequence(nodes(text).single().layoutInfo) { it.parentInfo }.elementAt(up)
+            val inner = info.coordinates.boundsInRoot()
+            val pad = (info.height - inner.height) / 2
+            return androidx.compose.ui.geometry.Rect(inner.left, inner.top - pad, inner.right, inner.bottom + pad)
+        }
+        val lead = card("Played in total", 2)
+        val factsCard = card("Time per week", 2)
+        println("stats ${scale}x: lead ${lead.height / px}, facts ${factsCard.height / px}, chart starts ${nodes("Last 12 weeks").single().boundsInRoot.top / px}")
+        if (scale == 1f) {
+            assertEquals(88f, lead.height / px, 0.5f)
+            assertEquals(88f, factsCard.height / px, 0.5f)
+        }
+        for (t in listOf("3.0 h", "Played in total", "Sessions", "Time per session", "Time per week", "21 min", "0 min")) {
+            val n = nodes(t).single()
+            val card = if (t in listOf("3.0 h", "Played in total")) lead else factsCard
+            val l = layout(n)
+            // A fact's name may wrap; a value never does.
+            val wide = !t.startsWith("Time per") && t != "Sessions"
+            assertTrue("$t cut: ${n.size} ${l.multiParagraph.height}", n.size.height >= l.multiParagraph.height - 1 && (!wide || n.size.width >= l.multiParagraph.intrinsics.maxIntrinsicWidth - 1))
+            assertTrue("$t outside its card: ${n.boundsInRoot} $card", n.boundsInRoot.top >= card.top && n.boundsInRoot.bottom <= card.bottom)
+        }
+    }
+
+    /** As the approved picture: a label's line 14.3 dp and a value's 18 dp, so three facts take 145 dp. */
+    @Test fun playTimeFactsHaveTheApprovedLineHeights() {
+        page(listOf(CompanionPage.Details, CompanionPage.Achievements), 1) {
+            AchievementsPage(RaResult.OfGame(RaGameProgress(1, "Star Courier", "Nintendo DS", null, listOf(RaAchievement(1, "Row 1", "Deliver a parcel.", 10, "b", 1, null, null, numAwarded = 1)), numDistinctPlayers = 2)), Color.Blue, {}, {}, facts = facts)
+        }
+        val px = compose.density.density
+        assertEquals(18f, nodes("9").single().layoutInfo.height / px, 0.5f)
+        assertEquals(14.3f, nodes("Sessions").single().layoutInfo.height / px, 0.5f)
     }
 
     @Test fun topGamesTitlesTakeTwoLines() {
@@ -606,17 +653,29 @@ class ReviewFixScreenshots {
     }
 
     /** What is hidden is decided by the list as it is now, not as it was when the row first appeared. */
-    @Test fun aRowHiddenByAShorterListTakesNoTap() {
+    @Test fun aRowHiddenByAShorterListTakesNoTapAndIsNotDrawn() {
         var height by mutableStateOf(300.dp)
-        set { WholeRowsList(List(6) { it }, { it }, jump = true, moreText = { "$it more" }, moreStyle = TextStyle(fontSize = 12.sp), modifier = Modifier.width(300.dp).height(height), spacing = 0.dp) { row(it)() } }
+        set { WholeRowsList(List(6) { it }, { it }, jump = true, moreText = { "$it more" }, moreStyle = TextStyle(fontSize = 12.sp), modifier = Modifier.width(300.dp).height(height), spacing = 0.dp) { Box(Modifier.background(Color.Red)) { row(it)() } } }
+        // Inside the second row, clear of its words.
+        fun red(): Boolean {
+            val file = File.createTempFile("rows", ".png")
+            compose.onRoot().captureRoboImage(file.path)
+            val px = compose.density.density
+            val pixel = android.graphics.BitmapFactory.decodeFile(file.path).getPixel((280 * px).toInt(), (150 * px).toInt())
+            file.delete()
+            return pixel == android.graphics.Color.RED
+        }
+        assertTrue("the second row is drawn", red())
         tap(150.dp)
         height = 220.dp
         settle()
         shot("fix-rows-shorter")
+        assertTrue("the second row no longer fits, so it is not drawn", !red())
         tap(150.dp)
         assertEquals("the second row no longer fits", listOf(1), clicks)
         height = 300.dp
         settle()
+        assertTrue("and is drawn again", red())
         tap(150.dp)
         assertEquals("and fits again", listOf(1, 1), clicks)
     }
