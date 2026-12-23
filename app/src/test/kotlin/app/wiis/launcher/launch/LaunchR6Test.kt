@@ -59,7 +59,7 @@ class LaunchR6Test {
             setUp()
             play(testRun(1, mode))
             assertTrue("$mode", !unavailable)
-            assertEquals("$mode", "ok", LaunchGlReport.readback)
+            assertEquals("$mode", "ok", LaunchGlReport.drawCheck)
         }
     }
 

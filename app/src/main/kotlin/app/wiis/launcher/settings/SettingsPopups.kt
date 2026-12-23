@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -75,6 +77,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,6 +91,7 @@ import app.wiis.launcher.home.MenuRow
 import app.wiis.launcher.home.PopupLayer
 import app.wiis.launcher.home.PopupTitle
 import app.wiis.launcher.settings.controls.SettingSwitch
+import app.wiis.launcher.settings.rows.Choice
 import app.wiis.launcher.settings.rows.ChoiceOption
 import app.wiis.launcher.settings.rows.muted
 import app.wiis.launcher.settings.rows.rememberChoice
@@ -110,7 +116,13 @@ fun SettingsPopupView(
 ) {
     Box(Modifier.fillMaxSize().then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier)) {
         when (popup) {
-            is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss, balloon, hintTop)
+            is SettingsPopup.Choice -> {
+                // Opened again while still deflating, the popup starts fresh: at the row's end, with the current card focused.
+                val opening = remember { IntArray(1) }
+                val closed = remember { BooleanArray(1) }
+                if (closing) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
+                key(opening[0]) { ChoicePopup(popup.id, onDismiss, balloon, hintTop) }
+            }
             is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
             is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
         }
@@ -125,7 +137,7 @@ private fun RequestFocusAfterFrame(requester: FocusRequester) {
 /**
  * Pick one: up to four options as big cards side by side (a picture or a large icon at the top, the title right under it
  * and a grey caption of up to four lines; every card as tall as the tallest, the current one marked with a check, the
- * unfocused ones with a fainter fill), more as a list with a check mark. The cards share the popup's width evenly; the popup
+ * unfocused ones with a fainter fill), more, or cards too narrow for their longest word, as a list with a check mark. The cards share the popup's width evenly; the popup
  * is at most the screen less 64 dp wide, and never reaches down onto the hint bar (the row of cards scrolls instead).
  */
 @Composable
@@ -147,6 +159,9 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             // 36 dp of popup padding and 8 dp of row padding: each card is cardWidth less 4 dp, as it always was.
             val wanted = (cardWidth - 4.dp) * n + 12.dp * (n - 1) + 44.dp
             val popupWidth = minOf(wanted, maxWidth - SCREEN_RESERVE)
+            // A word wider than its card would break in the middle: such a popup is shown as the list instead. 44 dp of padding around
+            // the cards, 12 dp between them and 12 dp inside each side of a card.
+            val fits = wordsFit(choice.options, (popupWidth - 44.dp - 12.dp * (n - 1)) / n - 24.dp)
             // Centred, so the popup's bottom is at (height + popup height) / 2; it stops 8 dp short of the hint bar. [hintTop] and
             // the layer are in the same space (the Settings screen's own), so a screen under a header works out the same.
             val layerHeight = constraints.maxHeight
@@ -166,15 +181,20 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                     liftPx = ((layerHeight + h) / 2 - limit).coerceAtLeast(0)
                 }
             }
-            PopupLayer(onDismiss, popupWidth, modifier = if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier, balloon = balloon) {
+            val lifted = if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier
+            if (!fits) ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
+            else PopupLayer(onDismiss, popupWidth, modifier = lifted, balloon = balloon) {
                 val scroll = rememberScrollState()
                 val scope = rememberCoroutineScope()
                 val step = with(density) { SCROLL_STEP.toPx() }
+                // Set once Up or Down has scrolled the row: from then on a newly focused card leaves the row where it is.
+                val moved = remember { BooleanArray(1) }
                 // The row of cards scrolls when the popup is capped (the controller's Up and Down move it: the cards are side by side, so focus cannot).
                 Column(
                     Modifier.then(if (popupCap == Dp.Unspecified) Modifier else Modifier.heightIn(max = (popupCap - 36.dp).coerceAtLeast(0.dp))).onPreviewKeyEvent { e ->
                         val down = e.key == Key.DirectionDown
                         if (e.type == KeyEventType.KeyDown && (down || e.key == Key.DirectionUp) && (if (down) scroll.canScrollForward else scroll.canScrollBackward)) {
+                            moved[0] = true
                             scope.launch { scroll.animateScrollBy(if (down) step else -step) }; true
                         } else false
                     },
@@ -186,7 +206,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                     // The scrolling area is itself clipped, so the content keeps room above and below for a focused card's ring, growth, lift and bob; a soft fade
                     // shows on each edge that has more beyond it.
                     Box(Modifier.weight(1f, fill = false).bleed(CARD_ROW_ROOM - 4.dp).scrollFade(scroll).verticalScroll(scroll)) {
-                        Row(Modifier.fillMaxWidth().keepRoomInView(CARD_ROW_ROOM).padding(CARD_ROW_ROOM), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth().keepRoomInView(CARD_ROW_ROOM, scroll, moved).padding(CARD_ROW_ROOM), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             choice.options.forEachIndexed { i, o ->
                                 ChoiceCard(o, o.id == choice.current, enlarged, tallest, { tallest = maxOf(tallest, it) }, Modifier.weight(1f).focusRequester(requesters[i])) { pick(o.id) }
                             }
@@ -196,17 +216,47 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             }
         }
     } else {
-        PopupLayer(onDismiss, 380.dp, balloon = balloon) {
-            Column {
-                PopupTitle(choice.title, "")
-                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    choice.options.forEachIndexed { i, o ->
-                        MenuRow(
-                            o.title, null, Modifier.focusRequester(requesters[i]),
-                            selected = o.id == choice.current,
-                            detail = if (o.id == choice.current) "✓" else o.line.ifEmpty { null },
-                        ) { pick(o.id) }
-                    }
+        ChoiceList(choice, requesters, pick, onDismiss, balloon)
+    }
+}
+
+/** True when every word of every card's title and caption is no wider than [width] at the current font scale, so none breaks in the middle. */
+@Composable
+private fun wordsFit(options: List<ChoiceOption>, width: Dp): Boolean {
+    val title = strong(15)
+    val caption = muted(12)
+    val measurer = rememberTextMeasurer()
+    val px = with(LocalDensity.current) { width.toPx() }
+    fun fit(text: String, style: TextStyle) = text.split(WORD_BREAK).all { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= px }
+    return options.all { fit(it.title, title) && fit(it.line, caption) }
+}
+
+/**
+ * Pick one from a list with a check mark: more than four options, or cards too narrow for their words. A row's caption is shown only
+ * when it fits whole beside the title. [maxHeight] is how tall the popup may be (the hint bar's limit); the rows scroll within it.
+ */
+@Composable
+private fun ChoiceList(
+    choice: Choice, requesters: List<FocusRequester>, pick: (String) -> Unit, onDismiss: () -> Unit, balloon: Balloon?,
+    modifier: Modifier = Modifier, maxHeight: Dp = Dp.Unspecified,
+) {
+    val style = LocalWiis.current
+    val title = strong(15, FontWeight.SemiBold)
+    val measurer = rememberTextMeasurer()
+    // The popup less its 18 dp and the row's 14 dp of padding on each side, less the 10 dp before the caption.
+    val room = with(LocalDensity.current) { (LIST_WIDTH - 74.dp).toPx() }
+    fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false).size.width +
+        measurer.measure(o.line, style.label, softWrap = false).size.width <= room
+    PopupLayer(onDismiss, LIST_WIDTH, modifier = modifier, balloon = balloon) {
+        Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - 36.dp).coerceAtLeast(0.dp))) {
+            PopupTitle(choice.title, "")
+            Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                choice.options.forEachIndexed { i, o ->
+                    MenuRow(
+                        o.title, null, Modifier.focusRequester(requesters[i]),
+                        selected = o.id == choice.current,
+                        detail = if (o.id == choice.current) "✓" else o.line.takeIf { it.isNotEmpty() && captionFits(o) },
+                    ) { pick(o.id) }
                 }
             }
         }
@@ -269,14 +319,23 @@ private fun ChoiceCard(
 internal fun choicePictureFit(cardWidth: Dp, size: Dp): Float = ((cardWidth - CHECK_CLEARANCE) / size).coerceIn(0.4f, 1f)
 
 /**
- * A card brought into view by focus brings [room] below it with it, so a card taller than the row shows its bottom with the focus ring's room: the row starts at its end, where Down does nothing.
+ * A card brought into view by focus brings [room] below it with it (the ring's room). A card taller than the row ([viewport] px, with [room] on
+ * both sides) is asked for as the row-high strip ending there: the row then goes to its very end, where Down does nothing. Asking for the whole
+ * card would leave the row near the card's top whenever that is the shorter way to scroll. Once the user has [moved] the row, the strip asked
+ * for is the one already showing, so focus moving along the cards does not scroll it.
  */
 @OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.keepRoomInView(room: Dp): Modifier = composed {
+private fun Modifier.keepRoomInView(room: Dp, scroll: ScrollState, moved: BooleanArray): Modifier = composed {
     val px = with(LocalDensity.current) { room.toPx() }
-    bringIntoViewResponder(remember(px) {
+    bringIntoViewResponder(remember(px, scroll, moved) {
         object : BringIntoViewResponder {
-            override fun calculateRectForParent(localRect: Rect): Rect = Rect(localRect.left, localRect.top, localRect.right, localRect.bottom + px)
+            override fun calculateRectForParent(localRect: Rect): Rect {
+                val height = scroll.viewportSize
+                if (moved[0]) return Rect(localRect.left, scroll.value.toFloat(), localRect.right, (scroll.value + height).toFloat())
+                val bottom = localRect.bottom + px
+                val top = if (height > 0 && localRect.height + 2 * px > height) bottom - height else localRect.top
+                return Rect(localRect.left, top, localRect.right, bottom)
+            }
             override suspend fun bringChildIntoView(localRect: () -> Rect?) {}
         }
     })
@@ -292,6 +351,10 @@ private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints 
     layout((p.width - 2 * b).coerceAtLeast(0), (p.height - 2 * b).coerceAtLeast(0)) { p.place(-b, -b) }
 }
 
+/** Where a line may break inside a title or caption: at a space, and after a hyphen. */
+private val WORD_BREAK = Regex("\\s+|(?<=-)")
+/** The list layout's width. */
+private val LIST_WIDTH = 380.dp
 /** The popup is at least this far from each side of the screen (width), Proposed in DESIGN.md. */
 private val SCREEN_RESERVE = 64.dp
 /** A popup never shrinks below this to clear the hint bar (its card row scrolls instead). */

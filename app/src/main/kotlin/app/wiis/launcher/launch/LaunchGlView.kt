@@ -70,7 +70,7 @@ class LaunchGlView(
     override fun onPause() { isPaused = true; super.onPause() }
     override fun onResume() { isPaused = false; super.onResume() }
 
-    /** The window paused: its context goes (see preserveEGLContextOnPause), so the programs will be built again on resume. */
+    /** The window stopped: its context goes (see preserveEGLContextOnPause), so the programs will be built again on resume. */
     fun goneCold() = renderer.cold()
 
     /** The renderer has its context and programs (see [LaunchRenderer.warm]). */

@@ -57,7 +57,7 @@
 
 | Piece | State in 0.2.0-i2 |
 |---|---|
-| Theme as data | Every visual and audio detail is a token in `theme.json` (358 details). The launcher draws only from it |
+| Theme as data | Every visual and audio detail is a token in `theme.json` (359 details). The launcher draws only from it |
 | Design Workbench | Published privately. Live mockup of both screens, every token editable with per-detail approval. Choices save where Claude reads them |
 | Theme import on device | System → Theme → Import theme file. Google Fonts download once and are cached |
 | Sounds | 10 events synthesised from the theme, same samples as the workbench. Per-event custom files: System → Sounds |
@@ -485,18 +485,21 @@ sequenceDiagram
   participant C as CompanionActivity (bottom)
 
   U->>H: Press A on game
-  H->>L: prepare(gameId)
-  L->>R: resolve(system, overrides)
-  R-->>L: EmulatorProfile
-  L->>L: Pre-flight: installed? version ok? ROM readable?
-  opt Launch animation On or Short, and the renderer works, and pre-flight passed
+  par Prepare, in the background
+    H->>L: prepare(gameId)
+    L->>R: resolve(system, overrides)
+    R-->>L: EmulatorProfile
+    L->>L: Pre-flight: installed? version ok? ROM readable?
+    L-->>H: ready, or refused
+  and Launch animation On or Short, and the renderer works
     H->>H: LaunchSequence plays the unboxing (350 ms pre-roll, cartridge flies to the slot), keys locked, B cancels before the click
   end
-  H->>L: start(ready, animated) at the click moment
-  alt pre-flight fails
-    L-->>H: Effect: show fix-it dialog (install / pick emulator / re-grant folder)
-  else ok
-    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0)); animated launches use makeCustomAnimation(0, 0) so the emulator appears under the black hold
+  alt pre-flight refuses
+    H->>H: The animation reverses, start is never called
+    H-->>U: Show fix-it dialog (install / pick emulator / re-grant folder)
+  else ready
+    H->>L: start(ready, animated) at the click (or when prepare finishes, if later, with no animation, at once)
+    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0)), animated launches use makeCustomAnimation(0, 0) so the emulator appears under the black hold
     A->>E: Start on top display
     L->>C: Session(gameId, emulatorId, startedAt)
     C->>C: Show "Now Playing" + controls (T3 if available)

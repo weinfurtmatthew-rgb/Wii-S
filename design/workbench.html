@@ -4944,7 +4944,7 @@ function chFade(row) { row.style.setProperty("--ft", row.scrollTop > 1 ? "28px" 
 function popPress(key) {
   const r = mock.settings, p = r.popup;
   const keys = popKeys(p);
-  const horiz = p.kind === "confirm" || (p.kind === "choice" && p.options.length <= 4);
+  const horiz = p.kind === "confirm" || (p.kind === "choice" && !p.asList);
   // Up and Down scroll a card row that is taller than its popup (the cards are side by side, so focus cannot move that way); at either end they do nothing more than a bump.
   if (p.kind === "choice" && horiz && (key === "up" || key === "down")) {
     const row = document.querySelector("#topScreen .ch-row");
@@ -5148,19 +5148,26 @@ function choicePreviewHtml(kind, c) {
   }
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" style="display:block">${g}</svg>`;
 }
+/** True when every word of every card's title and caption fits [width] px at font scale [fs], so none breaks in the middle (as the app's wordsFit). */
+function chWordsFit(options, width, fs) {
+  const m = document.createElement("canvas").getContext("2d");
+  const fit = (text, size, weight) => { m.font = `${weight} ${size * fs}px ${fontStack(theme.type.bodyFont)}`; return String(text || "").split(/\s+|(?<=-)/).every((word) => m.measureText(word).width <= width); };
+  return options.every((o) => fit(o.title, 15, 600) && fit(o.sub, 12, 500));
+}
 function stPopupTopHtml(c) {
   const r = mock.settings, p = r && r.popup; if (!p) return "";
   const t = theme, scrim = `background:rgba(0,0,0,${isDark() ? 0.55 : 0.4})`;
-  const head = (title, sub) => `<div style="padding:0 6px 10px"><div style="font-family:${c.display};font-weight:600;font-size:19px;color:${c.text}">${esc(title)}</div>${sub ? `<div style="${txt(13, 500, c.muted, "margin-top:3px")}">${esc(sub)}</div>` : ""}</div>`;
+  const head = (title, sub, size = 19) => `<div style="padding:0 6px 10px"><div style="font-family:${c.display};font-weight:600;font-size:${size}px;color:${c.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div>${sub ? `<div style="${txt(13, 500, c.muted, "margin-top:3px")}">${esc(sub)}</div>` : ""}</div>`;
   const box = (w, inner, extra = "") => `<div class="m-scrim" style="${scrim}"><div class="m-popup${extra}" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:${w}px;padding:18px;gap:0">${inner}</div></div>`;
   let n = 2000; const idx = () => n++;
-  if (p.kind === "choice" && p.options.length <= 4) {
-    // The font size and screen width of the preview (the app reads the system's): above 1x the cards widen and the caption keeps no line limit.
-    const fs = Number($("#popFont")?.value || 1), narrow = !!$("#popNarrow")?.checked, n = p.options.length, gap = 12;
-    const cw = 176 * fs;
-    // The app's width: each card is the nominal width less 4 dp, 12 dp between them, 44 dp of padding; never wider than the screen less 64.
-    const boxW = Math.min((cw - 4) * n + (n - 1) * gap + 44, (narrow ? 641 : 833) - 64);
-    const cardW = (boxW - 44 - (n - 1) * gap) / n;
+  // The font size and screen width of the preview (the app reads the system's): above 1x the cards widen and the caption keeps no line limit.
+  const fs = Number($("#popFont")?.value || 1), narrow = !!$("#popNarrow")?.checked, count = p.kind === "choice" ? p.options.length : 0, gap = 12;
+  // The app's width: each card is the nominal width less 4 dp, 12 dp between them, 44 dp of padding; never wider than the screen less 64.
+  const boxW = Math.min((176 * fs - 4) * count + (count - 1) * gap + 44, (narrow ? 641 : 833) - 64);
+  const cardW = (boxW - 44 - (count - 1) * gap) / count;
+  // Cards, unless there are more than four or a word is wider than its card: then the list.
+  if (p.kind === "choice") p.asList = count > 4 || !chWordsFit(p.options, cardW - 24, fs);
+  if (p.kind === "choice" && !p.asList) {
     // On a narrow card the picture or icon shrinks about its centre so the 22 px check clears it (the card's width less 68 over its own width, at least 0.4).
     const fit = (size) => Math.max(0.4, Math.min(1, (cardW - 68) / size));
     const cards = p.options.map((o) => {
@@ -5168,15 +5175,19 @@ function stPopupTopHtml(c) {
       // The top of a card: a picture of what the option does (Appearance, Motion), else its icon, large; a fixed 50 px band, so icons and titles line up on every card.
       const mid = o.preview ? `<div style="transform:scale(${fit(76)})">${choicePreviewHtml(o.preview, c)}</div>` : `<div style="transform:scale(${fit(40)})">${tileIcon(o.icon || "settings", 40, c.text)}</div>`;
       // Flow layout, so the card is as tall as its content and the row stretches every card to the tallest one (the app does the same). The check mark is a fixed 22px circle.
-      const inner = `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;width:100%;box-sizing:border-box;text-align:center"><div style="flex:none;height:50px;width:100%;display:flex;align-items:center;justify-content:center">${mid}</div><div style="${txt(15 * fs, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div>${o.sub ? `<div style="${txt(12 * fs, 500, c.muted, "line-height:1.35;" + (fs > 1 ? "" : "display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden"))}">${esc(o.sub)}</div>` : ""}</div>${sel ? `<span style="position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:11px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center;z-index:4">${tileIcon("check", 14, c.pillText, 2.6)}</span>` : ""}${edgeOverlay(20)}`;
+      const inner = `<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;width:100%;box-sizing:border-box;text-align:center"><div style="flex:none;height:50px;width:100%;display:flex;align-items:center;justify-content:center">${mid}</div><div style="${txt(15 * fs, 600, c.text, "line-height:1.25")}">${esc(o.title)}</div>${o.sub ? `<div style="${txt(12 * fs, 500, c.muted, "line-height:1.35;" + (fs > 1 ? "" : "display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden"))}">${esc(o.sub)}</div>` : ""}</div>${sel ? `<span style="position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:11px;background:${css(c.pill)};display:inline-flex;align-items:center;justify-content:center;z-index:4">${tileIcon("check", 14, c.pillText, 2.6)}</span>` : ""}`;
       // Only the card's fill dims when it is not focused; its icon, title and caption stay at full strength.
       return `<div class="ch-card">${focusableHtml({ w: 0, h: 0, rad: 20, idx: idx(), data: `data-sk="pop:${esc(String(o.id))}"`, inner, elevated: false, ring: true, grow: true, fill: `#0B${String(c.text).replace("#", "").slice(-6)}`, fillFocused: `#1F${String(c.text).replace("#", "").slice(-6)}`, surface: "" })}</div>`;
     }).join("");
-    return box(boxW, `${head(p.title, "")}<div class="ch-row" data-focus="${esc(String(p.focus))}"><div class="ch-cards">${cards}</div></div>`, " ch-pop");
+    return box(boxW, `${head(p.title, "", 19 * fs)}<div class="ch-row" data-focus="${esc(String(p.focus))}"><div class="ch-cards">${cards}</div></div>`, " ch-pop");
   }
   if (p.kind === "choice") {
-    const rows = p.options.map((o) => stFocusHtml({ key: `pop:${o.id}`, w: 336, h: 44, rad: 14, idx: idx(), ring: false, fill: "#00000000", fillFocused: c.hl, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;z-index:3"><span style="${txt(15, String(o.id) === String(p.selected) ? 700 : 600, c.text)}">${esc(o.title)}</span><span style="margin-left:auto">${String(o.id) === String(p.selected) ? tileIcon("check", 20, c.text, 2.2) : ""}</span></div>` })).join("");
-    return box(380, `${head(p.title)}<div style="display:flex;flex-direction:column;gap:2px">${rows}</div>`);
+    // A row's caption shows only when it fits whole beside the title (the row's 306 px: 380 less the padding and the gap before the caption).
+    const m = document.createElement("canvas").getContext("2d"), ty = theme.type;
+    const wide = (text, size, weight) => { m.font = `${weight} ${size * fs}px ${fontStack(ty.bodyFont)}`; return m.measureText(text).width; };
+    const caption = (o) => o.sub && wide(o.title, 15, 600) + wide(o.sub, ty.labelSize, ty.labelWeight) <= 306 ? `<span style="${txt(ty.labelSize * fs, ty.labelWeight, c.muted, "white-space:nowrap")}">${esc(o.sub)}</span>` : "";
+    const rows = p.options.map((o) => stFocusHtml({ key: `pop:${o.id}`, w: 336, h: 44, rad: 14, idx: idx(), ring: false, fill: "#00000000", fillFocused: c.hl, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;z-index:3"><span style="${txt(15 * fs, String(o.id) === String(p.selected) ? 700 : 600, c.text, "white-space:nowrap")}">${esc(o.title)}</span><span style="margin-left:auto">${String(o.id) === String(p.selected) ? tileIcon("check", 20, c.text, 2.2) : caption(o)}</span></div>` })).join("");
+    return box(380, `${head(p.title, "", 19 * fs)}<div style="display:flex;flex-direction:column;gap:2px">${rows}</div>`);
   }
   if (p.kind === "confirm") {
     const b = (k, label, primary) => ctlTopHtml(Btn(k, label), `pop:${k}`, 176, c, primary, idx());
