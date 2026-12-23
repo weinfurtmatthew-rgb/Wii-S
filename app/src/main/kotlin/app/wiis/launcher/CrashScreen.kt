@@ -20,6 +20,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -131,9 +132,13 @@ object CrashScreen {
             id = View.generateViewId()
             isFocusable = true
             addView(trace)
+        }
+        // The report's ring is drawn round a frame about it: the frame keeps the text inside, the ring shows outside.
+        val framed = FrameLayout(activity).apply {
             val ring = Ring(dp, 0, 8)
             foreground = ring
-            setOnFocusChangeListener { _, focused -> ring.on = focused }
+            scroll.setOnFocusChangeListener { _, focused -> ring.on = focused }
+            addView(scroll)
         }
 
         val head = column {
@@ -151,7 +156,7 @@ object CrashScreen {
             background = rounded(CARD, 24)
             setPadding(px(16), px(16), px(16), px(14))
             add(words("Report", 16f, TEXT, 600).apply { setPadding(px(4), 0, px(4), 0) })
-            add(scroll, 0, 1f, top = 12)
+            add(framed, 0, 1f, top = 12)
             val three = LinearLayout(activity).apply { clipChildren = false }
             listOf(share, copy, save).forEachIndexed { i, b ->
                 three.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = if (i == 0) 0 else px(8) })
@@ -201,22 +206,21 @@ object CrashScreen {
             LinearLayout(activity).apply {
                 setBackgroundColor(BACKGROUND)
                 setPadding(px(32), px(32), px(32), px(32))
-                clipChildren = false
-                clipToPadding = false
+                // Each side keeps its scrolled text to itself (clipChildren stays on here).
                 val left = ScrollView(activity).apply {
                     // Only its buttons take focus; with large text it scrolls to the one in use.
                     isFocusable = false
                     isFillViewport = true
                     clipToPadding = false
-                    // Room for the focus ring past the buttons' sides.
-                    setPadding(px(6), 0, px(6), 0)
+                    // Room for the focus ring round the buttons, also at the edges it is scrolled to.
+                    setPadding(px(6), px(6), px(6), px(6))
                     addView(column {
                         add(head)
                         add(View(activity), 0, 1f)
                         add(actions, top = 16)
                     })
                 }
-                addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = -px(6); marginEnd = px(28) - px(6) })
+                addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { marginStart = -px(6); marginEnd = px(28) - px(6); topMargin = -px(6); bottomMargin = -px(6) })
                 addView(card, LinearLayout.LayoutParams(px(minOf(CARD_WIDTH, (width * CARD_SHARE).toInt())), LinearLayout.LayoutParams.MATCH_PARENT))
             }
         }

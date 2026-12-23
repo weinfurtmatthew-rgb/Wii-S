@@ -340,6 +340,75 @@ class LaunchSmokeTest {
         CrashLog.clear(app)
     }
 
+    // ---- The error screen (design polish 2) -----------------------------------------------------
+
+    private fun android.view.View.views(): List<android.view.View> =
+        listOf(this) + if (this is android.view.ViewGroup) (0 until childCount).flatMap { getChildAt(it).views() } else emptyList()
+
+    private fun errorScreen(save: String, fontScale: Float = 1f, check: (android.app.Activity, (String) -> android.widget.Button) -> Unit) {
+        org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
+        val long = (1..80).joinToString("\n") { "at app.wiis.launcher.Line$it(Source.kt:$it)" }
+        CrashLog.record(app, IllegalStateException(long))
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            ActivityScenario.launch(HomeActivity::class.java).use { s ->
+                run(1000)
+                s.onActivity { a ->
+                    draw(a, save = save)
+                    val all = a.window.decorView.views()
+                    check(a) { label -> all.filterIsInstance<android.widget.Button>().single { it.text.toString() == label } }
+                }
+            }
+        } finally {
+            CrashLog.clear(app)
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    private fun checkButtons(a: android.app.Activity, button: (String) -> android.widget.Button) {
+        val d = a.resources.displayMetrics.density
+        listOf("Start Wii-S", "Start with the top screen only", "Share", "Copy", "Save").forEach {
+            val b = button(it)
+            org.junit.Assert.assertTrue("$it is ${b.height / d} dp tall", b.height >= 44 * d - 1)
+            org.junit.Assert.assertTrue("$it is cut", b.layout != null && b.layout.height <= b.height && (0 until b.layout.lineCount).none { l -> b.layout.getEllipsisCount(l) > 0 })
+        }
+    }
+
+    @Test fun `the error screen starts on Start Wii-S and the D-pad reaches everything`() = errorScreen("r2-crash") { a, button ->
+        checkButtons(a, button)
+        val start = button("Start Wii-S")
+        val topOnly = button("Start with the top screen only")
+        val share = button("Share")
+        org.junit.Assert.assertTrue("focus is on Start Wii-S", start.isFocused)
+        org.junit.Assert.assertSame(topOnly, start.focusSearch(android.view.View.FOCUS_DOWN))
+        org.junit.Assert.assertSame(start, topOnly.focusSearch(android.view.View.FOCUS_UP))
+        org.junit.Assert.assertSame(share, start.focusSearch(android.view.View.FOCUS_RIGHT))
+        org.junit.Assert.assertSame(share, topOnly.focusSearch(android.view.View.FOCUS_RIGHT))
+        org.junit.Assert.assertSame(button("Copy"), share.focusSearch(android.view.View.FOCUS_RIGHT))
+        org.junit.Assert.assertSame(button("Save"), button("Copy").focusSearch(android.view.View.FOCUS_RIGHT))
+        org.junit.Assert.assertSame(start, share.focusSearch(android.view.View.FOCUS_LEFT))
+        val report = share.focusSearch(android.view.View.FOCUS_UP) as android.widget.ScrollView
+        // The text stays in the report's own box: its frame clips it, so it never draws over Share, Copy and Save.
+        org.junit.Assert.assertTrue((report.parent as android.view.ViewGroup).clipChildren)
+        org.junit.Assert.assertTrue(report.requestFocus())
+        fun key(code: Int) = report.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+        // Up at the top stays; Down scrolls to the end, then goes on to Share.
+        key(android.view.KeyEvent.KEYCODE_DPAD_UP)
+        org.junit.Assert.assertTrue(report.isFocused)
+        var presses = 0
+        while (report.isFocused && presses < 200) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN); presses++ }
+        org.junit.Assert.assertTrue("scrolled to the end first: ${report.scrollY}", report.scrollY > 0 && !report.canScrollVertically(1))
+        org.junit.Assert.assertTrue("then Share", share.isFocused)
+    }
+
+    @Config(qualifiers = "w686dp-h386dp-land-night-xhdpi")
+    @Test fun `the error screen fits a smaller screen`() = errorScreen("r2-crash-686", check = ::checkButtons)
+
+    @Test fun `the error screen holds large text`() = errorScreen("r2-crash-2x", fontScale = 2f, check = ::checkButtons)
+
+    @Config(qualifiers = "w538dp-h468dp-land-night-xhdpi")
+    @Test fun `the error screen is one column when narrow`() = errorScreen("r2-crash-narrow", check = ::checkButtons)
+
     @Test fun `a report from an older version is dropped after an update`() {
         File(app.filesDir, "last-crash.txt").writeText("Wii-S 0.4.1-i4 on AYN AYN Thor, Android 13 (API 33)\n\njava.lang.ExceptionInInitializerError")
         org.junit.Assert.assertNull(CrashLog.pending(app))
