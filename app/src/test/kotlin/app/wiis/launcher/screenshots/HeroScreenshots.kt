@@ -676,14 +676,35 @@ class HeroScreenshots {
         }
     }
 
-    private fun render(state: () -> HomeUiState, actions: HeroActions) {
+    // ---- Tester, polish round 1: every console's drawing on a Home tile (check 1) ----------------
+
+    private fun allConsoles(dark: Boolean, tag: String) {
+        val ids = spec.systemColors.keys.toList() - "recent"
+        val entries = ids.map { SystemEntry(it, names[it] ?: it, 3) }
+        val games = ids.map { game(it, "Sample $it") }
+        val live = Live(home(focus = HomeViewModel.sysKey(ids.first())).copy(systems = entries, systemSamples = ids.zip(games).toMap()))
+        render({ live.state }, live, dark)
+        compose.onRoot().captureRoboImage(File(outDir, "polish-home-consoles-$tag-0.png").path)
+        // Walk down the grid a page at a time, so that all eighteen are drawn in one of the frames.
+        for ((n, id) in listOf(ids[8], ids[14], ids.last()).withIndex()) {
+            live.state = live.state.copy(heroFocus = HeroFocus(HomeViewModel.sysKey(id), 500L + n))
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "polish-home-consoles-$tag-${n + 1}.png").path)
+        }
+    }
+
+    @Test fun polishAllConsolesLight() = allConsoles(false, "light")
+    @Test fun polishAllConsolesDark() = allConsoles(true, "dark")
+
+    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false) {
+        val theme = spec.resolve(dark)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val inputMode = LocalInputModeManager.current
             var ready by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
             if (ready) {
-                WiisTheme(spec = spec, fonts = fonts(), feedback = UiFeedback.None) {
+                WiisTheme(spec = theme, fonts = fonts(), feedback = UiFeedback.None) {
                     CompositionLocalProvider(LocalImageSource provides images) {
                         HeroHomeScreen(state(), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
                     }
