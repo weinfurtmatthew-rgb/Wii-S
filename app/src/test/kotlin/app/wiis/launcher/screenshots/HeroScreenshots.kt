@@ -1109,4 +1109,23 @@ class HeroScreenshots {
         override fun pickFolder() = Unit
         override fun rescan() = Unit
     }
+
+    // ---- Breaker, round 2: each check below is meant to fail until the fault is fixed ----
+
+    /**
+     * At 2x (833 x 468) the empty page's nameplate title must be drawn whole. The bold line "This page is empty" is cut to
+     * "This page is ..." by the nameplate's 420 dp cap (HeroHome.kt, Nameplate). The picture is written beside the test results.
+     */
+    @Test fun breakerNameplateTitleAt2x() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        try {
+            render({ withBoard("board:empty").copy(board = BoardUi()) }, NoActions)
+            compose.onRoot().captureRoboImage(File(outDir, "breaker-nameplate-2x.png").path)
+            val title = compose.onNode(androidx.compose.ui.test.hasText("This page is empty"), useUnmergedTree = true).fetchSemanticsNode()
+            val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            title.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+            check(layout.isNotEmpty()) { "no text layout for the nameplate title" }
+            check(!layout.first().hasVisualOverflow) { "at 2x the nameplate title 'This page is empty' is cut with '...'" }
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
 }

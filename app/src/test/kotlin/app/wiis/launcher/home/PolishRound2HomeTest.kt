@@ -134,4 +134,38 @@ class PolishRound2HomeTest {
         assertTrue(m.closeView())
         assertEquals(HomeViewModel.sysKey(HomeModel.ALL), m.focusKey())
     }
+
+    /**
+     * Breaker: a collection opened from a tile below Home (the Games section). Removing its last game sends focus to the
+     * collection's card, which only the Collections section draws, so the Games section is left with nothing focused.
+     */
+    @Test fun `breaker - last game removed from a collection opened from a tile keeps focus on screen`() {
+        val m = model()
+        val game = m.state.value.games.first()
+        m.createCollection("Mine", game)
+        assertTrue(pump { m.state.value.collections.isNotEmpty() })
+        val id = m.state.value.collections.first().id
+        m.openCollection(id, back = HomeViewModel.boardKey(1))
+        assertTrue(pump { m.state.value.viewGames.isNotEmpty() })
+        m.removeFromCollection(id, game)
+        pump(500) { false }
+        assertEquals(Section.Games, m.state.value.section)
+        val key = m.state.value.heroFocus?.key
+        assertTrue("focus is on $key, which the Games section does not draw", key != HomeViewModel.colKey(id))
+    }
+
+    /**
+     * Breaker: removing the last tile below Home should bring the empty page back with focus on its card ("board:empty",
+     * plan 3.4 and check 16). boardRemove sends focus to "hero" instead, which is drawn only once a game has been played.
+     */
+    @Test fun `breaker - removing the last tile below Home focuses the empty page's card`() {
+        val m = model()
+        assertTrue(pump { app.graph.boardLoaded.value })
+        assertTrue(m.boardAdd(Board.GAME, m.state.value.games.first().stableKey, null, null))
+        assertTrue(pump { m.state.value.board.tiles.any { !Board.isGap(it) } })
+        m.boardRemove(m.state.value.board.tiles.first { !Board.isGap(it) }.id)
+        // The page shows its empty card when no tile is placed (gaps do not count), as in BoardPage.kt.
+        assertTrue(pump { m.state.value.board.tiles.none { !Board.isGap(it) } })
+        assertEquals("board:empty", m.focusKey())
+    }
 }
