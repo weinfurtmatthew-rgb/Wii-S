@@ -272,7 +272,7 @@ class SettingsFeelBreakerTest {
     /** The bottom card at the largest font keeps its title whole and its hints above the buttons. */
     @Test fun bottomCardAtLargestFontStaysInside() {
         showScreen(2f, SettingsRoute("help", "ra"), bottom = true)
-        check(!overflowed("Accounts & help")) { "the bottom card's title is cut at font scale 2" }
+        check(!overflowed("RetroAchievements")) { "the bottom card's title is cut at font scale 2" }
         val hintBottom = compose.onNodeWithText("Back").fetchSemanticsNode().boundsInRoot.bottom
         val button = compose.onNodeWithText("‹ Back").fetchSemanticsNode().boundsInRoot
         check(hintBottom <= button.top) { "the hint row ($hintBottom) runs into the Back button (${button.top})" }

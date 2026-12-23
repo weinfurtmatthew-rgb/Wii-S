@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -264,9 +263,8 @@ private fun ChoiceList(
             BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).bottomFade(scroll)) {
                 // The row less its 14 dp of padding on each side and the 10 dp before the caption; measured in the styles the row draws.
                 val room = with(LocalDensity.current) { (maxWidth - 38.dp).toPx() }
-                val base = LocalTextStyle.current
-                fun captionFits(o: ChoiceOption) = measurer.measure(o.title, base.merge(title), softWrap = false, maxLines = 1).size.width +
-                    measurer.measure(o.line, base.merge(style.label), softWrap = false, maxLines = 1).size.width <= room
+                fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false, maxLines = 1).size.width +
+                    measurer.measure(o.line, style.label.copy(color = style.glassTextMuted), softWrap = false, maxLines = 1).size.width <= room
                 Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     choice.options.forEachIndexed { i, o ->
                         MenuRow(

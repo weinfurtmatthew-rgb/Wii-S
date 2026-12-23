@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -437,9 +436,7 @@ fun SettingChoiceRow(
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             val nameStyle = if (tight) panelLabel(style) else rowLabel(style)
             val valueStyle = if (tight) panelValue(style) else rowValue(style)
-            // Measured as drawn: Text merges the style around it.
-            val base = LocalTextStyle.current
-            fun width(text: String, s: TextStyle) = measurer.measure(text, base.merge(s), softWrap = false, maxLines = 1).size.width
+            fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
             val density = LocalDensity.current
             val extra = with(density) { (valueGap + if (handsOff) HANDS_OFF_GAP + HANDS_OFF_ICON else 0.dp).roundToPx() }
             val beside = width(label, nameStyle) + minOf(width(value, valueStyle), with(density) { VALUE_MAX.roundToPx() }) + extra <= constraints.maxWidth
@@ -546,8 +543,8 @@ fun SettingFact(label: String, value: String, modifier: Modifier = Modifier) {
 
 // ---- Parts ------------------------------------------------------------------------------------
 
-private fun panelLabel(style: WiisStyle) = rowLabel(style).copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, letterSpacing = 0.sp)
-private fun panelValue(style: WiisStyle) = rowValue(style).copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.sp)
+private fun panelLabel(style: WiisStyle) = rowLabel(style).copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+private fun panelValue(style: WiisStyle) = rowValue(style).copy(fontWeight = FontWeight.Medium, fontSize = 12.sp)
 internal fun rowLabel(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = style.glassText)
 internal fun rowValue(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = style.glassTextMuted)
 

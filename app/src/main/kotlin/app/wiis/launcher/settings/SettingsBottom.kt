@@ -153,8 +153,10 @@ private fun About(art: String, name: String, line: String, colour: Color, modifi
             val width = constraints.maxWidth
             val gap = ABOUT_GAP.roundToPx()
             val above = TITLE_ABOVE.roundToPx()
-            val t = title.measure(Constraints(maxWidth = width))
-            val w = words.measure(Constraints(maxWidth = minOf(width, LINE_MAX_WIDTH.roundToPx())))
+            // Each takes its whole width, so what it reports is what it draws (centred text).
+            val t = title.measure(Constraints(minWidth = width, maxWidth = width))
+            val lineWidth = minOf(width, LINE_MAX_WIDTH.roundToPx())
+            val w = words.measure(Constraints(minWidth = lineWidth, maxWidth = lineWidth))
             val textHeight = t.height + gap + w.height
             val artHeight = minOf(CARD_ART_HEIGHT.roundToPx(), room - textHeight - gap - above)
             val picture = if (artHeight >= CARD_ART_MIN.roundToPx()) drawing.measure(Constraints.fixed(artHeight * 4 / 3, artHeight)) else null
