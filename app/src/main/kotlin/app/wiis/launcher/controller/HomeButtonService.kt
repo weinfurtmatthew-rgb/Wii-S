@@ -3,6 +3,7 @@ package app.wiis.launcher.controller
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityOptions
 import android.app.KeyguardManager
+import android.app.role.RoleManager
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +13,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.graph
+import app.wiis.launcher.home.HomeActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -53,13 +55,19 @@ class HomeButtonService : AccessibilityService() {
     /**
      * Wii-S Home on the top screen, whichever screen was touched last. Android's own Home action
      * goes to the focused screen, so it is only the fallback.
+     *
+     * The intent follows the Home role. Android 13 keeps a HomeActivity opened as Home and one
+     * opened as an app in tasks of different types, and MAIN/HOME would add a second one beside
+     * the latter.
      */
     internal fun goHome() {
         try {
-            val home = Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME)
-                .setPackage(packageName)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val home = Intent(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true) {
+                home.addCategory(Intent.CATEGORY_HOME).setPackage(packageName)
+            } else {
+                home.addCategory(Intent.CATEGORY_LAUNCHER).setClass(this, HomeActivity::class.java)
+            }
             startActivity(home, ActivityOptions.makeBasic().setLaunchDisplayId(graph.shared.topDisplayId).toBundle())
         } catch (e: Exception) {
             performGlobalAction(GLOBAL_ACTION_HOME)

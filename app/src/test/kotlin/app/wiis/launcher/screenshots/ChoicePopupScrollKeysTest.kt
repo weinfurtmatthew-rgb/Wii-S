@@ -65,7 +65,7 @@ class ChoicePopupScrollKeysTest {
     }
 
     private fun advance(ms: Int) { var left = ms; while (left > 0) { compose.mainClock.advanceTimeBy(50); compose.waitForIdle(); left -= 50 }; Thread.sleep(20) }
-    private fun press(k: Key) { compose.onRoot().performKeyInput { pressKey(k) }; advance(700) }
+    private fun press(k: Key, settle: Int = 700) { compose.onRoot().performKeyInput { pressKey(k) }; advance(settle) }
     private fun cardTop() = compose.onAllNodes(isFocusable(), useUnmergedTree = true).fetchSemanticsNodes()
         .filter { it.boundsInRoot.width > 150f && it.boundsInRoot.height > 100f }.minOf { it.boundsInRoot.top }
 
@@ -113,10 +113,42 @@ class ChoicePopupScrollKeysTest {
         open(2f, "theme.appearance", "dark")
         val before = range().last()
         assertTrue("the row scrolls at 2x", before.maxValue() > 0f)
-        assertTrue("it opens scrolled towards the card's end (its bottom and ring in view), so the top fade is on: ${before.value()} of ${before.maxValue()}", before.value() > 0f)
+        assertEquals("it opens at the card's end (its bottom and ring in view), so the top fade is on", before.maxValue(), before.value(), 0.5f)
         press(Key.DirectionUp)
         assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, before.value() - 120f), range().last().value(), 2f)
     }
+
+    /** What Up has uncovered stays uncovered while focus moves along the cards. */
+    private fun sidewaysKeepsTheScroll(screen: String, id: String, current: String, sideways: Key) {
+        RuntimeEnvironment.setQualifiers("+$screen-land-xhdpi")
+        open(2f, id, current)
+        fun at() = range().last().value()
+        val end = range().last().maxValue()
+        assertEquals("opens at the end", end, at(), 0.5f)
+        press(Key.DirectionUp); press(Key.DirectionUp)
+        val up = at()
+        assertTrue("Up scrolled the row: $end -> $up", up < end)
+        press(sideways)
+        assertEquals("$sideways leaves the row where Up put it", up, at(), 0.5f)
+    }
+
+    @Test fun `after Up, Right leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h468dp", "launch.anim", "on", Key.DirectionRight)
+    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h468dp", "theme.appearance", "light", Key.DirectionLeft)
+
+    private fun reopened(afterMs: Int) {
+        open(2f)
+        val end = range().last().maxValue()
+        press(Key.DirectionUp); press(Key.DirectionUp)
+        press(Key.ButtonB, afterMs)
+        graph.shared.openSettings(SettingsRoute("wiis", "clock").copy(popup = SettingsPopup.Choice("launch.anim", "on")))
+        advance(2_000)
+        assertEquals("opened again, at the end", end, range().last().value(), 0.5f)
+        press(Key.DirectionRight)
+        assertEquals("and sideways stays there", end, range().last().value(), 0.5f)
+    }
+
+    @Test fun `a popup opened again starts at the end`() = reopened(2_000)
+    @Test fun `a popup opened again while it is still closing starts at the end`() = reopened(50)
 
     /**
      * The focused card bobs while it idles, so one picture is not enough: the ring is measured every 100 ms over 4 s. Returns the thinnest the ring
