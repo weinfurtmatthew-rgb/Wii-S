@@ -2494,7 +2494,7 @@ function achievementsPageHtml(sub) {
     const g = sub.game, color = sysColor(g.sys), s = g.ratio != null ? gameSample(g) : null, list = gameAchievements(g);
     const got = list.filter((a) => a.earned).length;
     const tiers = ["gold", "silver", "bronze"].map((k) => { const all = list.filter((a) => a.tier === k); return [k, all.filter((a) => a.earned).length, all.length]; });
-    const counts = `<div style="display:flex;gap:12px;flex-wrap:wrap">${tiers.map(([k, n, all]) => `<span title="${k}" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;font-size:13px;color:${css(t.glass.text)}">${trophySvg(16, css(trophyColor(k)))}${n}/${all}</span>`).join("")}</div>`;
+    const counts = `<div style="display:flex;gap:12px;flex-wrap:wrap">${tiers.map(([k, n, all]) => `<span title="${k}" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;font-size:13px;color:${css(t.glass.text)}">${trophySvg(16, css(trophyColor(k)))}${n}/${all}</span>`).join("")}</div><div style="font-size:10.5px;color:${css(t.glass.textMuted)}">Unlocked of total, by rarity</div>`;
     const bar = c.achievementsRing ? "" : `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1">${progressBarHtml(got / list.length, color)}</div><span style="font-weight:600;font-size:12px;color:${css(t.glass.text)}">${Math.round((got / list.length) * 100)}%</span></div>`;
     const art = `<div style="width:76px;height:96px;border-radius:10px;overflow:hidden;flex:none;display:flex">${g.ratio != null ? coverHtml(g.title, g.sys, g.ratio, 76, 96, "cover") : `<div style="flex:1;background:${css(color)}"></div>`}</div>`;
     const shown = list.filter((a) => (filter === "locked" ? !a.earned : filter === "unlocked" ? a.earned : true));
@@ -3059,7 +3059,7 @@ function systemViewHtml(next, room) {
   const size = mock.coverSize || L.gridTileSize, rS = room(size), color = sysColor(id);
   const back = `<span class="lb" style="background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">B</span>`;
   const title = `<div style="display:flex;align-items:center;gap:10px;height:36px;flex:none">${back}
-      ${col ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;")}">${tabIcon("collections", 20, css(t.glass.text))}</span>` : id !== "all" ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;")}">${consoleIcon(id, 20, lum(theme.glass.fill) < 0.3 ? mix(color, "#000000", 0.15) : clearOn(mixHex(color, "#000000", 0.15), theme.glass.fill))}</span>` : ""}
+      ${col ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;")}">${tabIcon("collections", 20, css(t.glass.text))}</span>` : id !== "all" ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;")}">${consoleIcon(id, 20, clearOn(mixHex(color, "#000000", 0.15), theme.glass.fill))}</span>` : ""}
       <span style="font-family:${fontStack(t.type.displayFont)};font-size:${Math.round(t.type.wordmarkSize * 0.8)}px;font-weight:${t.type.wordmarkWeight};color:${css(t.colors.text)}">${esc(col ? col.name : id === "all" ? "All games" : SYSTEMS[id])}</span>
       <span style="${labelStyle()}">${games.length} games</span></div>`;
   return `<div id="sysView" style="display:flex;flex-direction:column;height:100%">${title}<div style="position:relative;flex:1;min-height:0;overflow:hidden"><div class="m-scroll" id="vscroll" data-whole="1" data-room="${rS}" style="padding:${rS}px"><div class="m-grid" style="gap:${gap}px">${games.map((g) => artTileHtml(g, size, next())).join("")}</div></div></div></div>`;
@@ -4608,7 +4608,8 @@ function stDetail(id) {
       return { title: "Theme", lead: { value: themeTitle(), caption: "built in" }, text: "Colours, fonts and sounds come from the theme.",
         facts: [["Font", [...new Set([theme.type.displayFont, theme.type.bodyFont])].join(" and ")]],
         controls: [Ch("appearance", "Appearance", appearanceLabel(), pickFrom("theme.appearance", "Appearance", [{ id: "theme", title: "As the theme says", sub: "Follows Android", icon: "palette", preview: "both" }, { id: "android", title: "Follow Android", sub: "Now " + (isDark() ? "Dark" : "Light"), icon: "settings", preview: "both" }, { id: "light", title: "Light", sub: "Always light", icon: "display", preview: "light" }, { id: "dark", title: "Dark", sub: "Always dark", icon: "moon", preview: "dark" }], PREF.appearance, setAppearance)),
-          Btn("import", "Import a theme file…", () => stAndroid("themeFile")), Btn("builtin", "Use the built-in theme", () => stConfirm("theme.builtin", "Use the built-in theme?", "Your imported theme is removed from this Thor.", "Use built-in", () => {}))] };
+          // "Use the built-in theme" shows only with an imported one, and the workbench is on the built-in.
+          Btn("import", "Import a theme file…", () => stAndroid("themeFile"))] };
     case "clock": {
       const det = { title: "Clock, hints & motion", text: "These win over the theme on this Thor; the theme itself stays as it is.",
         controls: [Sw("hints", "Button hints", PREF.hints, (v) => (PREF.hints = v)), Ch("motion", "Motion", motionTitle(), pickFrom("motion.level", "Motion", [{ id: "off", title: "Off", sub: "No animation, everything is instant", icon: "moon", preview: "motionOff" }, { id: "calm", title: "Calm", sub: "A short, soft fade", icon: "clock", preview: "motionCalm" }, { id: "normal", title: "Normal", sub: "Grows out of the status pill, pages slide", icon: "play", preview: "motionNormal" }], motionLevel(), (v) => { PREF.motion = v; })),
@@ -4629,7 +4630,7 @@ function stDetail(id) {
     case "widgets":
       return { title: "Widgets", lead: PREF.widgets ? { value: "2 widgets", caption: "of your own" } : { value: "No folder yet" },
         facts: PREF.widgets ? [["Folder", PREF.widgets], ["Widgets", "Night Sky, Pomodoro"]] : [],
-        controls: [Btn("choose", "Choose a folder…", () => stAndroid("folder:widgets")), ...(PREF.widgets ? [Btn("remove", "Remove folder", () => stConfirm("widgets.remove", "Remove the widgets folder?", "Your own widgets on the page below Home stop showing. Your files stay where they are.", "Remove", () => (PREF.widgets = null)))] : []),
+        controls: [Btn("choose", PREF.widgets ? "Change folder…" : "Choose a folder…", () => stAndroid("folder:widgets"), { primary: !PREF.widgets }), ...(PREF.widgets ? [Btn("remove", "Remove folder", () => stConfirm("widgets.remove", "Remove the widgets folder?", "Your own widgets on the page below Home stop showing. Your files stay where they are.", "Remove", () => (PREF.widgets = null)))] : []),
           Note("Your own widgets are web pages: each .html file, or folder with an index.html, is one."), Note("Add any widget below Home: Select › Add a tile here…")] };
     case "games":
       // Games kept from a folder a scan couldn't read, a library saved for another folder, and unreadable folders: the Proposed rows in docs/DESIGN.md.

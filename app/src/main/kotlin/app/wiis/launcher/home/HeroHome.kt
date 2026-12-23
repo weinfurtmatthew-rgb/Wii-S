@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import app.wiis.designsystem.titleInk
 import app.wiis.designsystem.ConsoleGlyph
 import app.wiis.launcher.ui.DotsBackground
 import androidx.compose.foundation.lazy.LazyRow
@@ -125,7 +126,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.ConsoleIcon
-import app.wiis.designsystem.clearOn
 import app.wiis.designsystem.tileInk
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
@@ -1786,8 +1786,7 @@ private fun SystemGames(systemId: String, state: HomeUiState, actions: HeroActio
             ButtonBadge("B")
             if (systemId != HomeModel.ALL) {
                 Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
-                    val ink = mix(style.systemColor(systemId), Color.Black, 0.15f)
-                    ConsoleIcon(systemId, 20.dp, if (style.glassIsDark) ink else clearOn(ink, style.glassFill.copy(alpha = 1f)))
+                    ConsoleIcon(systemId, 20.dp, titleInk(style.systemColor(systemId), style.glassFill))
                 }
             }
             Text(

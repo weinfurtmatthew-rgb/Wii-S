@@ -589,7 +589,7 @@ From the review of every screen for anything that looks generated or unfinished.
 | Detail | Value | Status |
 |---|---|---|
 | Console drawings | One original line drawing for each of the 18 consoles, on a 24-unit grid. From 28 dp up (Home's tiles, the bottom screen): outline 1.6, details 1.05 (screens, D-pads, sticks, buttons). Smaller (the corner tabs): a simple version, line 2.4. Was four shared shapes for eleven consoles | **Your answer** (a drawing for each, then "not recognisable" for DS, 3DS, both Game Boys, PSP, Switch, N64, Wii and Wii U, which were redrawn; the other nine got the same line weights); the second set is **Approved** by the user 2026-12-22, as shown |
-| Console drawings: colours, light mode | On Home tiles the drawing uses the console colour lowered in lightness until 3:1 on the tile, 18% darker at the other end of the gradient; in the corner tabs a dark drawing (#23212D) where white is under 3:1 (DS, Game Boy, N64, Wii, Wii U, PlayStation, Xbox 360); in a console page's title the same 3:1 rule. Tiles, edges and tabs keep their colours; dark mode is unchanged | **Approved** by the user 2026-12-22, as shown (tiles and tabs); the page title is **Proposed** |
+| Console drawings: colours, light mode | On Home tiles the drawing uses the console colour lowered in lightness until 3:1 on the tile, 18% darker at the other end of the gradient; in the corner tabs a dark drawing (#23212D) where white is under 3:1 (DS, Game Boy, N64, Wii, Wii U, PlayStation, Xbox 360); in a console page's title the same 3:1 rule. Tiles, edges and tabs keep their colours; dark mode is unchanged | **Approved** by the user 2026-12-22, as shown (tiles and tabs); the page title, in both modes, is **Lead's choice** 2026-12-23 (below) |
 | Menu sounds with your own files | "10 sounds" with nothing beside it once any sound is your own | **Your answer** |
 | Look for new games, none found | "22 games, nothing new" until the page is left | **Your answer** |
 | Stats: lead | The total in 36 sp bold with "Played in total", its trend line beside it (44 dp tall), never under the words; replaces the four equal boxes | **Your answer** (one lead); the values are **Approved** by the user 2026-12-22, as shown |
@@ -633,7 +633,9 @@ From the review of every screen for anything that looks generated or unfinished.
 | Settings row names | Never cut: a name takes a second line and its row grows; the list shows whole rows only. The value goes first. A name whose longest word has no room loses the icon, then gets smaller letters | **Lead's choice** 2026-12-23 |
 | Switch, slider and choice row names | Wrap, and the row grows. "On" and the switch stay whole; where a choice's value or a slider's track has no room beside the name, it goes under it | **Lead's choice** 2026-12-23 |
 | Achievements' header when the page opens | With large text the header drops the "Unlocked of total, by rarity" line, and if that is not enough the RetroAchievements chip, so that one whole achievement shows | **Lead's choice** 2026-12-23 |
-| Stats with no sessions | The "Recent sessions" card is left out, and the chart takes the width, when the card's one line doesn't fit | **Lead's choice** 2026-12-23 |
+| Stats: an empty "Recent sessions" card | Left out, the chart taking the width, when it would be only its title: not one session fits, or with no sessions its one line doesn't | **Lead's choice** 2026-12-23 |
+| Console page title drawing, dark mode | At least 3:1 on the glass, as in light: the console colour lifted in lightness where it has to be (PS2, Genesis, GameCube, GBA). The page title only; tiles, rings, badges and charts keep their colours. Settles the page-title part of "Console drawings: colours" | **Lead's choice** 2026-12-23 |
+| Session times | A session's time is whole, AM or PM with it, on a second line where it must be | **Lead's choice** 2026-12-23 |
 
 ### Production polish, round 2 (2026-12-22)
 

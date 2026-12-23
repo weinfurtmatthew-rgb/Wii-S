@@ -312,8 +312,9 @@ fun GameStatsPage(stats: GameStats, color: Color) {
         ),
         week = stats.week,
         side = { RecentSessions(stats.recent, color, it) },
-        // With nothing recorded the card is only its title and one line about why: it goes when that line doesn't fit.
-        sideOnlyIfItFits = stats.recent.isEmpty(),
+        // The card goes when it would be only its title: not one session fits, or the line saying why there are none.
+        // What is measured has one session of the longest length, and no real words that could be found twice.
+        sideProbe = { RecentSessions(stats.recent.take(1).map { s -> s.copy(end = s.start + LONG_SESSION) }, color, it, title = "M") },
     )
 }
 
@@ -341,7 +342,7 @@ fun SystemStatsPage(stats: SystemStats, name: String, color: Color) {
 }
 
 @Composable
-private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: (@Composable (Modifier) -> Unit)?, sideOnlyIfItFits: Boolean = false) {
+private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: (@Composable (Modifier) -> Unit)?, sideProbe: (@Composable (Modifier) -> Unit)? = null) {
     // Past 1.3x the total and the facts don't fit side by side: each gets the page's width, and the list below a little more of it.
     val large = LocalDensity.current.fontScale > LARGE_TEXT
     val style = LocalWiis.current
@@ -379,8 +380,8 @@ private fun StatsLayout(total: Long, history: History, color: Color, facts: List
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val sideWidth = (maxWidth - 10.dp) * (sideShare / (chartShare + sideShare))
-            if (side != null && sideOnlyIfItFits) {
-                IfFits(probe = { side(Modifier.width(sideWidth)) }, modifier = Modifier.fillMaxSize(), fits = { below(true) }, otherwise = { below(false) })
+            if (side != null && sideProbe != null) {
+                IfFits(probe = { sideProbe(Modifier.width(sideWidth)) }, modifier = Modifier.fillMaxSize(), fits = { below(true) }, otherwise = { below(false) })
             } else {
                 below(true)
             }
@@ -389,6 +390,8 @@ private fun StatsLayout(total: Long, history: History, color: Color, facts: List
         if (menu) RangeMenu(range, button.translate(-origin), onPick = { range = it; menu = false }, onClose = { menu = false })
     }
 }
+
+private const val LONG_SESSION = (9 * 60 + 59) * 60_000L
 
 /** Past this font scale Stats stacks its cards, and the big total stops growing. */
 private const val LARGE_TEXT = 1.3f
@@ -608,19 +611,21 @@ private fun axisLabel(minutes: Float): String {
 /** Up to six, whole rows only: with large text the older ones are left out. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RecentSessions(recent: List<Played>, color: Color, modifier: Modifier) {
+private fun RecentSessions(recent: List<Played>, color: Color, modifier: Modifier, title: String = "Recent sessions") {
     val style = LocalWiis.current
     WholeRowsColumn(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), spacing = 11.dp) {
-        CardTitle("Recent sessions")
+        CardTitle(title)
         if (recent.isEmpty()) Text("Sessions are counted from Wii-S 0.4.0 on.", style = style.label.copy(color = style.glassTextMuted))
         val max = recent.maxOfOrNull { it.millis }?.coerceAtLeast(1) ?: 1
         recent.forEach { s ->
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                // Day, time and length on one line; with large text they take more lines instead of being cut.
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(dayLabel(s.start), style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = style.glassText), maxLines = 1, modifier = Modifier.alignByBaseline())
-                    Text(timeLabel(s.start, style), style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1, modifier = Modifier.weight(1f).alignByBaseline())
-                    Text(hours(s.millis), style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = style.glassText), maxLines = 1, modifier = Modifier.alignByBaseline())
+                // Day, time and length on one line; with large text they take more lines. None is cut: AM and PM stay.
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    FlowRow(Modifier.padding(end = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(dayLabel(s.start), style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = style.glassText), maxLines = 1, modifier = Modifier.alignByBaseline())
+                        Text(timeLabel(s.start, style), style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), modifier = Modifier.alignByBaseline())
+                    }
+                    Text(hours(s.millis), style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = style.glassText), maxLines = 1, softWrap = false)
                 }
                 ProgressBar(s.millis.toFloat() / max, color, 4.dp)
             }
@@ -753,7 +758,8 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
     val earned = p.earned
     val fraction = earned.toFloat() / p.achievements.size
     // The tallest a row gets: two lines of description.
-    val probe = list.first().copy(description = "Deliver every parcel in town before the post office closes for the night")
+    // Only measured, never shown, so it carries no real title.
+    val probe = list.first().copy(title = "M", description = "Deliver every parcel in town before the post office closes for the night")
     TwoColumns(
         side = sideCards(facts, fraction, "$earned of ${p.achievements.size}", "unlocked", color),
         main = { tail ->
@@ -851,7 +857,7 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
             val chips: @Composable () -> Unit = {
                 FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("progress", "In progress", PageIcon.Trend), Triple("finished", "Finished", PageIcon.Check)), filter) { filter = it }
             }
-            AchievementColumn(head, chips, shown, { it.gameId }, result.consoleName to filter, games.first(), tail) { g -> SystemAchievementRow(g, color) }
+            AchievementColumn(head, chips, shown, { it.gameId }, result.consoleName to filter, games.first().copy(title = "M"), tail) { g -> SystemAchievementRow(g, color) }
         },
     )
 }
@@ -926,7 +932,7 @@ private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: 
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.padding(bottom = 4.dp)) { head(less) }
             Box(Modifier.padding(bottom = 4.dp)) { chips() }
-            rows.firstOrNull()?.let { row(it) }
+            probe?.takeIf { rows.isNotEmpty() }?.let { row(it) }
             Text("0 more", style = more.copy(lineHeight = 1.3.em), modifier = Modifier.padding(top = 4.dp).heightIn(min = 18.dp))
         }
     }

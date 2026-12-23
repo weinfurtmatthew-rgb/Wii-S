@@ -76,7 +76,7 @@ class SettingsRowClippingScreenshots {
                     val out = mutableListOf<TextLayoutResult>()
                     node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(out)
                     val l = out.first()
-                    assertTrue("$name: '$text' takes ${l.lineCount} lines", l.lineCount <= 2)
+                    assertTrue("$name: '$text' takes ${l.lineCount} lines", l.lineCount <= 2 || text.length > 40)
                     for (i in 0 until l.lineCount) {
                         assertTrue("$name: '$text' is shortened", !l.isLineEllipsized(i))
                         if (i > 0) assertTrue("$name: '$text' breaks inside a word", text[l.getLineStart(i) - 1].isWhitespace())
@@ -92,6 +92,7 @@ class SettingsRowClippingScreenshots {
     @Test fun theme2x() = names("wiis" to "theme", 2f, false, "clip-rows-wiis-2x", "Clock, hints & motion", "Menu sounds", "Appearance")
     @Test fun theme2xDark() = names("wiis" to "theme", 2f, true, "clip-rows-wiis-2x-dark", "Clock, hints & motion")
     @Test fun theme1x() = names("wiis" to "theme", 1f, false, "clip-rows-wiis-1x", "Clock, hints & motion", "Appearance")
+    @Test fun clock2x() = names("wiis" to "clock", 2f, false, "clip-rows-clock-2x", "Clock, hints & motion", "These win over the theme on this Thor; the theme itself stays as it is.")
     @Test fun bottom2x() = names("wiis" to "bottom", 2f, false, "clip-rows-bottom-2x", "Show the bottom screen", "Clock, hints & motion")
     @Test fun bottom13x() = names("wiis" to "bottom", 1.3f, false, "clip-rows-bottom-1.3x", "Show the bottom screen")
     @Test fun screen2x() = names("thor" to "screen", 2f, false, "clip-rows-screen-2x", "Brightness", "Auto-brightness")

@@ -1,5 +1,6 @@
 package app.wiis.designsystem
 
+import androidx.compose.ui.graphics.compositeOver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,6 +46,19 @@ class ClearInkTest {
 
     @Test fun `a clear colour has 3 to 1 on the glass`() {
         for (id in workbench.keys) assertTrue(id, contrastOf(clearOn(spec.systemColor(id), glass), glass) >= 3.0)
+    }
+
+    @Test fun `every console's page title drawing is 3 to 1 on the card, light and dark`() {
+        for (dark in listOf(false, true)) {
+            val t = spec.resolve(dark)
+            val fill = color(t.glass.fill)
+            val card = fill.copy(alpha = t.glass.opacity).compositeOver(color(t.colors.background))
+            for (id in workbench.keys) {
+                val ratio = contrastOf(titleInk(t.systemColor(id), fill), card)
+                assertTrue("$id dark=$dark $ratio", ratio >= 3.0)
+            }
+        }
+        for ((id, inks) in workbench) assertEquals(id, color(inks.title), titleInk(spec.systemColor(id), glass))
     }
 
     @Test fun `dark glass keeps the white tab drawing`() {
