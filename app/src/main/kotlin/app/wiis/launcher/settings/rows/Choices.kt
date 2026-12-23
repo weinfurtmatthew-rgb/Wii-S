@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.theme.DeviceLook
+import app.wiis.launcher.launch.LaunchSetting
 import app.wiis.launcher.theme.MotionLevel
 import app.wiis.system.controls.AndroidScreen
 import app.wiis.system.controls.BtKind
@@ -73,6 +74,20 @@ fun rememberChoice(id: String): Choice? {
                 level.id,
             ) { v -> graph.themes.setLook { it.copy(motion = MotionLevel.of(v)) } }
         }
+        "launch.anim" -> {
+            // The choice, else On unless Android removes animations; independent of Motion.
+            val chosen by graph.launchAnimation.collectAsStateWithLifecycle()
+            val level = LaunchSetting.effective(chosen, graph.themes.systemAnimationsOff)
+            Choice(
+                "Launch animation",
+                listOf(
+                    ChoiceOption("on", "On", "Cartridge flies to the middle, drops into the slot, then a glow. About 2 seconds", "gamepad"),
+                    ChoiceOption("short", "Short", "Straight to the slot, then the glow. About 1 second", "play"),
+                    ChoiceOption("off", "Off", "Instant, as before", "moon"),
+                ),
+                level.id,
+            ) { graph.setLaunchAnimation(it) }
+        }
         "screen.timeout" -> {
             val screen by host.controls.screen.collectAsStateWithLifecycle()
             val options = listOf(30_000L, 60_000L, 120_000L, 300_000L, 600_000L, 1_800_000L)
@@ -136,6 +151,10 @@ fun rememberConfirm(id: String): Confirm? {
         "art.removeFolder" -> Confirm("Remove the art folder?", "Wii-S stops looking for covers in it. Your files stay where they are.", "Remove folder") {
             graph.artFolder = null
             host.say("art", "Art folder removed.")
+        }
+        "games.dropKept" -> Confirm("Drop the kept games?", "They leave your library and its shelves. Their pins and collections stay saved but hidden, and come back if a later scan finds the games. Your files stay where they are.", "Drop them") {
+            // The view model says "Dropped…" itself once the smaller list is saved.
+            graph.shared.requestDropKept()
         }
         "widgets.removeFolder" -> Confirm("Remove the widgets folder?", "HTML widgets on the page below Home stop showing. Your files stay where they are.", "Remove folder") {
             graph.widgetsFolder = null

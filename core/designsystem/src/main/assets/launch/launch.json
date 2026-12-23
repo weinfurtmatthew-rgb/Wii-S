@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "meshes": ["card", "handheld_tall", "handheld_wide", "cart", "disc", "umd", "generic"],
+  "slots": ["card", "handheld", "cart", "disc", "umd", "generic"],
+  "programs": {
+    "lit": ["lit.vert", "lit.frag"],
+    "card": ["lit.vert", "card.frag"],
+    "fx": ["fx.vert", "fx.frag"]
+  }
+}

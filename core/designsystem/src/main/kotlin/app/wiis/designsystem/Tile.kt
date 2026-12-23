@@ -83,6 +83,8 @@ fun WiisTile(
     grow: Boolean = true,
     /** Holding A (or a long press): e.g. picking a tile up to move it. */
     onLongClick: (() -> Unit)? = null,
+    /** True while something else draws this tile (the launch sequence's 3D card): the tile stays composed and focused but draws nothing. */
+    hidden: Boolean = false,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val style = LocalWiis.current
@@ -133,6 +135,7 @@ fun WiisTile(
 
     Box(
         modifier
+            .then(if (hidden) Modifier.graphicsLayer { alpha = 0f } else Modifier)
             // Keys and focus sit outside the layer that grows, lifts and bobs the focused tile, so
             // focus search sees the tile where it is laid out. Otherwise a lifted tile's neighbours
             // count as "below" it and holding Down bounces along the row.

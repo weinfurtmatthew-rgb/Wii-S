@@ -55,7 +55,7 @@ class StatsTest {
 
     @Test fun `system stats count played games and list the top three`() {
         val games = listOf(game("A", "nds"), game("B", "nds"), game("C", "nds"), game("D", "nds"), game("E", "gba"))
-        val stored = mapOf("u:A" to 10 * minute, "u:B" to 50 * minute, "u:C" to 30 * minute, "u:E" to 99 * minute)
+        val stored = mapOf("a|A" to 10 * minute, "a|B" to 50 * minute, "a|C" to 30 * minute, "a|E" to 99 * minute)
         val s = Stats.system("nds", games, emptyList(), { stored[it] ?: 0 }, now, zone)
         assertEquals(90 * minute, s.totalMillis)
         assertEquals(3, s.gamesPlayed)

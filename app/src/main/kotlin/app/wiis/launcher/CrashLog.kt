@@ -31,7 +31,8 @@ object CrashLog {
     }
 
     fun record(context: Context, error: Throwable, thread: Thread? = Thread.currentThread()) {
-        file(context).writeText(report(context, error, thread))
+        // A full disk must not turn recording one crash into another.
+        runCatching { file(context).writeText(report(context, error, thread)) }
     }
 
     fun report(context: Context, error: Throwable, thread: Thread?): String {

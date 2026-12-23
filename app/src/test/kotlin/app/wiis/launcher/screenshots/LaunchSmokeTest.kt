@@ -45,9 +45,25 @@ import java.time.Duration
 class LaunchSmokeTest {
     private val app get() = ApplicationProvider.getApplicationContext<WiisApplication>()
 
+    // Robolectric has no EGL: the launch stage's probe is stood in for (its own tests are in LaunchEglProbeTest).
+    @org.junit.Before fun noEgl() { app.graph.launchEglProbe = {} }
+
     private fun run(millis: Long) {
         var left = millis
         while (left > 0) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)); left -= 50 }
+    }
+
+    /**
+     * Runs the main looper until [condition] holds, giving the real background threads (the library load, the saves) time in between;
+     * a fixed stretch of looper time is not enough when the machine is busy. The long bound only caps a hang.
+     */
+    private fun runUntil(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 60_000L * 1_000_000
+        while (!condition()) {
+            check(System.nanoTime() < end) { "timed out waiting for $what" }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+            Thread.sleep(10)
+        }
     }
 
     /** Draws the whole window, as a frame on the device would; [save] keeps it as a PNG for a look. */
@@ -100,13 +116,13 @@ class LaunchSmokeTest {
         val graph = app.graph
         val vm = HomeViewModel(graph)
         val watch = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { vm.state.collect {} }
-        run(1500)
+        runUntil("the library to load") { graph.currentGames().isNotEmpty() && vm.state.value.games.isNotEmpty() }
         val game = graph.currentGames()[0]
         graph.shared.requestTogglePin(game)
-        run(300)
+        runUntil("the pin") { vm.state.value.pinned.isNotEmpty() }
         org.junit.Assert.assertEquals(listOf(game.uri), vm.state.value.pinned.map { it.uri })
         graph.shared.requestTogglePin(game)
-        run(300)
+        runUntil("the unpin") { vm.state.value.pinned.isEmpty() }
         org.junit.Assert.assertTrue(vm.state.value.pinned.isEmpty())
         watch.cancel()
     }
@@ -227,11 +243,12 @@ class LaunchSmokeTest {
         val (first, second) = games[0] to games[5]
         vm.togglePin(first, fromRow = false)
         vm.togglePin(second, fromRow = false)
-        run(200)
-        org.junit.Assert.assertEquals(listOf(second.uri, first.uri), graph.pins.value)
+        // The row is rebuilt off the main thread: wait for it (a fixed stretch is not enough on a busy machine). What is asserted is unchanged.
+        runUntil("both pins in the row") { vm.state.value.pinned.size == 2 }
+        org.junit.Assert.assertEquals(listOf(second.stableKey, first.stableKey), graph.pins.value)
         org.junit.Assert.assertEquals(listOf(second.uri, first.uri), vm.state.value.pinned.map { it.uri })
         org.junit.Assert.assertEquals(
-            listOf(second.uri, first.uri),
+            listOf(second.stableKey, first.stableKey),
             app.getSharedPreferences("wiis", Context.MODE_PRIVATE).getString("pinned_games", null)?.split("\n"),
         )
         // X on the first tile of the row: the next pin takes its place and focus.
@@ -346,6 +363,7 @@ class LaunchSmokeTest {
         val games = graph.currentGames()
         val themes = File("../design/themes").listFiles { f -> f.extension == "json" }.orEmpty().sortedBy { it.name }
         org.junit.Assert.assertTrue("no theme files found", themes.isNotEmpty())
+        seedFontFolders(themes)
         for (file in themes) for (appearance in listOf("theme", "dark")) {
             val imported = graph.themes.import(android.net.Uri.fromFile(file))
             org.junit.Assert.assertTrue("${file.name}: ${imported.exceptionOrNull()}", imported.isSuccess)
@@ -376,6 +394,23 @@ class LaunchSmokeTest {
         graph.setAppearance("theme")
     }
 
+    /**
+     * Every font family the saved themes name is put in the font folder as copies of the Poppins files, so the font
+     * repository finds them and no test asks Google Fonts (the families are only stand-ins here, as in every screenshot).
+     */
+    private fun seedFontFolders(themes: List<File>) {
+        val poppins = File("src/main/res/font").listFiles { f -> f.name.startsWith("poppins") && f.extension == "ttf" }.orEmpty().ifEmpty {
+            File("/opt/wiis-fonts").listFiles { f -> f.extension == "ttf" }.orEmpty()
+        }
+        org.junit.Assert.assertTrue("a font file to copy", poppins.isNotEmpty())
+        val families = themes.flatMap { Regex(""""(?:displayFont|bodyFont)"\s*:\s*"([^"]+)"""").findAll(it.readText()).map { m -> m.groupValues[1] }.toList() }
+            .filter { !it.equals("Poppins", ignoreCase = true) && !it.equals("System", ignoreCase = true) && it.isNotBlank() }.toSet()
+        for (family in families) {
+            val folder = File(app.filesDir, "fonts/" + family.replace(Regex("[^A-Za-z0-9]"), "_")).apply { mkdirs() }
+            for (weight in 1..9) poppins.first().copyTo(File(folder, "${weight * 100}.ttf"), overwrite = true)
+        }
+    }
+
     /** A library like a real one: every system, playtime on some games, box art on most. */
     private fun seedLibrary(context: Context, pins: Int = 9) {
         val systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "gc", "wii", "wiiu", "switch", "genesis", "psx", "ps2", "psp", "xbox360", "steam")
@@ -392,25 +427,26 @@ class LaunchSmokeTest {
 
         val now = System.currentTimeMillis()
         val prefs = context.getSharedPreferences("wiis", Context.MODE_PRIVATE).edit()
+        prefs.putBoolean("art_libretro", false) // no test asks thumbnails.libretro.com
         games.forEachIndexed { i, g ->
             if (i % 3 != 2) {
-                prefs.putLong("pt:${g.uri}", (i + 1) * 7 * 60_000L)
-                prefs.putLong("lp:${g.uri}", now - i * 3_600_000L)
+                prefs.putLong("pt:${g.stableKey}", (i + 1) * 7 * 60_000L)
+                prefs.putLong("lp:${g.stableKey}", now - i * 3_600_000L)
             }
         }
         // More pins than the row shows, so walking it scrolls.
-        prefs.putString("pinned_games", games.filterIndexed { i, _ -> i % 4 == 1 }.take(pins).joinToString("\n") { it.uri })
+        prefs.putString("pinned_games", games.filterIndexed { i, _ -> i % 4 == 1 }.take(pins).joinToString("\n") { it.stableKey })
         prefs.commit()
 
         val artDir = File(context.filesDir, "art")
         val found = HashMap<String, String>()
         games.forEachIndexed { i, g ->
             if (i % 5 == 4) return@forEachIndexed
-            val file = File(artDir, "${g.systemId}/${ArtRepository.sha1(g.uri)}.img").apply { parentFile?.mkdirs() }
+            val file = File(artDir, "${g.systemId}/${ArtRepository.sha1(g.stableKey)}.img").apply { parentFile?.mkdirs() }
             val w = if (i % 2 == 0) 300 else 400
             val bmp = Bitmap.createBitmap(w, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF000000.toInt() or (i * 2654435761L).toInt() and 0xFFFFFF) }
             file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            found[g.uri] = "libretro"
+            found[g.stableKey] = "libretro"
         }
         File(artDir, "index.json").writeText(json.encodeToString(ArtIndex.serializer(), ArtIndex(found = found)))
     }

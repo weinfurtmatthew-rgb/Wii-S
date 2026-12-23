@@ -15,8 +15,8 @@ android {
         applicationId = "app.wiis.launcher"
         minSdk = WiisSdk.MIN
         targetSdk = WiisSdk.TARGET
-        versionCode = 23
-        versionName = "0.8.2-i10"
+        versionCode = 28
+        versionName = "0.8.3"
     }
 
     signingConfigs {
@@ -92,6 +92,7 @@ dependencies {
     implementation(libs.jankstats)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.androidx.junit)

@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import app.wiis.emulator.EmulatorRegistry
 import app.wiis.emulator.Game
+import app.wiis.emulator.GameKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -112,12 +113,12 @@ class RaRepository(
 
     private suspend fun match(game: Game, console: Int, creds: RaCredentials): Pair<Int, String?> = mutex.withLock {
         loadMatches()
-        matches[game.uri]?.let { (id, at) -> if (id > 0 || System.currentTimeMillis() - at < WEEK) return id to null }
+        matches[game.stableKey]?.let { (id, at) -> if (id > 0 || System.currentTimeMillis() - at < WEEK) return id to null }
         val list = gameList(console, creds)
         val hash = runCatching { fingerprint(game) }.getOrNull()
         val hit = hash?.let { RaTitles.byHash(it, list) } ?: RaTitles.match(game.title, game.fileName, list)
         val id = hit?.id ?: 0
-        matches[game.uri] = id to System.currentTimeMillis()
+        matches[game.stableKey] = id to System.currentTimeMillis()
         saveMatches()
         id to hash
     }
@@ -161,19 +162,30 @@ class RaRepository(
         return list
     }
 
+    /** Reads matches.tsv. Lines saved under a game's old document URI are re-keyed once (the later time wins when two meet), the original kept as matches.tsv.pre-keys. */
     private fun loadMatches() {
         if (matchesLoaded) return
         matchesLoaded = true
         val file = File(dir, "matches.tsv")
         if (!file.exists()) return
+        var changed = false
         file.forEachLine { line ->
             val p = line.split('\t')
-            if (p.size == 3) matches[p[0]] = (p[1].toIntOrNull() ?: 0) to (p[2].toLongOrNull() ?: 0L)
+            if (p.size != 3) return@forEachLine
+            val key = if (GameKey.isLegacy(p[0])) GameKey.migrate(p[0]) else GameKey.unescape(p[0])
+            if (GameKey.isLegacy(p[0]) && key != p[0]) changed = true
+            val entry = (p[1].toIntOrNull() ?: 0) to (p[2].toLongOrNull() ?: 0L)
+            val old = matches[key]
+            if (old == null || entry.second >= old.second) matches[key] = entry
+        }
+        if (changed) {
+            GameKey.backupOriginal(file)
+            saveMatches()
         }
     }
 
     private fun saveMatches() {
-        runCatching { writeAtomically(File(dir, "matches.tsv"), matches.entries.joinToString("\n") { (uri, v) -> "$uri\t${v.first}\t${v.second}" }.toByteArray()) }
+        runCatching { writeAtomically(File(dir, "matches.tsv"), matches.entries.joinToString("\n") { (key, v) -> "${GameKey.escape(key)}\t${v.first}\t${v.second}" }.toByteArray()) }
     }
 
     // ---- progress ----

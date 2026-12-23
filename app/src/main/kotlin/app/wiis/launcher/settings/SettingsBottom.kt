@@ -64,7 +64,7 @@ fun SettingsBottom(route: SettingsRoute) {
             Modifier
                 .fillMaxWidth()
                 .glassBox(style, shape)
-                .border(style.spec.shape.focusRingWidth.dp, colour, shape)
+                .border(style.spec.shape.cardEdgeWidth.dp, colour, shape)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,

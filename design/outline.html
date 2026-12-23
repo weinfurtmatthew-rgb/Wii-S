@@ -631,7 +631,7 @@ const SPEC = {
   hints: () => stage(`<div class="caption-specimen">${SNAPS.parts.caption}</div>`, `<span>BUTTON HINTS · after the caption</span>`, true),
   companion: () => `<p class="summary">The bottom screen follows focus${T.companion.layout === "artDock" ? ": a game shows its art; a system shows its console drawing. The dock stays put." : ", showing the focused game."}</p>` +
     stage(`<div class="screens"><div style="max-width:538px">${screenBox("shotBBottom", 538, 468)}</div><div style="max-width:538px">${screenBox("shotCBottom", 538, 468)}</div></div>`, `<span>BOTTOM SCREEN · ${esc((LAYOUT_NAMES[T.companion.layout] || "").toLowerCase())} · system focused, then a game inside it</span>`),
-  sounds: () => `<p class="summary">Seven short sounds made from these settings. The Thor plays the same samples. You can also swap any of them for your own file on the device (System → Sounds). <b>Play</b> buttons below use your speakers.</p>`,
+  sounds: () => `<p class="summary">Ten short sounds made from these settings. The Thor plays the same samples. You can also swap any of them for your own file on the device (System → Sounds). <b>Play</b> buttons below use your speakers.</p>`,
   haptics: () => `<p class="summary">Vibration strength for each event. These can't be felt in a browser, only on the Thor.</p>`,
 };
 const SUMMARY = {

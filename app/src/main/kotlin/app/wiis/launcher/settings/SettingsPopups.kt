@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,13 +28,36 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.relocation.bringIntoViewResponder
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import app.wiis.launcher.settings.rows.scrollFade
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -47,12 +73,15 @@ import app.wiis.launcher.settings.rows.ChoicePreview
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.LocalWiis
@@ -62,6 +91,8 @@ import app.wiis.launcher.home.MenuRow
 import app.wiis.launcher.home.PopupLayer
 import app.wiis.launcher.home.PopupTitle
 import app.wiis.launcher.settings.controls.SettingSwitch
+import app.wiis.launcher.settings.rows.Choice
+import app.wiis.launcher.settings.rows.ChoiceOption
 import app.wiis.launcher.settings.rows.muted
 import app.wiis.launcher.settings.rows.rememberChoice
 import app.wiis.launcher.settings.rows.rememberConfirm
@@ -71,7 +102,8 @@ import app.wiis.launcher.ui.ActionTile
 /**
  * The popup over the top screen's Settings for [popup]; [onDismiss] is B (and Cancel).
  * [balloon] is how far it has inflated from the status pill (1 open); [closing] popups take no focus. [entry] is the
- * text being typed (kept for a Text popup that is deflating, after the field was cleared).
+ * text being typed (kept for a Text popup that is deflating, after the field was cleared). [hintTop] is where the hint bar
+ * starts (px from the top of the screen): a popup never reaches down onto it.
  */
 @Composable
 fun SettingsPopupView(
@@ -80,10 +112,17 @@ fun SettingsPopupView(
     balloon: Balloon? = null,
     closing: Boolean = false,
     entry: TextEntry? = null,
+    hintTop: () -> Int = { Int.MAX_VALUE },
 ) {
     Box(Modifier.fillMaxSize().then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier)) {
         when (popup) {
-            is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss, balloon)
+            is SettingsPopup.Choice -> {
+                // Opened again while still deflating, the popup starts fresh: at the row's end, with the current card focused.
+                val opening = remember { IntArray(1) }
+                val closed = remember { BooleanArray(1) }
+                if (closing) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
+                key(opening[0]) { ChoicePopup(popup.id, onDismiss, balloon, hintTop) }
+            }
             is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
             is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
         }
@@ -96,12 +135,13 @@ private fun RequestFocusAfterFrame(requester: FocusRequester) {
 }
 
 /**
- * Pick one: up to four options as big cards side by side (a picture or a large icon in the middle,
- * the title and one grey line under it; the current one marked, the others at 75% until focused),
- * more as a list with a check mark.
+ * Pick one: up to four options as big cards side by side (a picture or a large icon at the top, the title right under it
+ * and a grey caption of up to four lines; every card as tall as the tallest, the current one marked with a check, the
+ * unfocused ones with a fainter fill), more, or cards too narrow for their longest word, as a list with a check mark. The cards share the popup's width evenly; the popup
+ * is at most the screen less 64 dp wide, and never reaches down onto the hint bar (the row of cards scrolls instead).
  */
 @Composable
-private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
+private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hintTop: () -> Int) {
     val style = LocalWiis.current
     val choice = rememberChoice(id) ?: return
     val requesters = remember(choice.options.size) { List(choice.options.size) { FocusRequester() } }
@@ -109,42 +149,66 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
     RequestFocusAfterFrame(requesters[start])
     val pick: (String) -> Unit = { choice.pick(it); onDismiss() }
     if (choice.options.size <= 4) {
-        val cardWidth = 176.dp
-        PopupLayer(onDismiss, cardWidth * choice.options.size + 12.dp * (choice.options.size - 1) + 40.dp, balloon = balloon) {
-            Column {
-                PopupTitle(choice.title, "")
-                Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    choice.options.forEachIndexed { i, o ->
-                        var focused by remember { mutableStateOf(false) }
-                        val current = o.id == choice.current
-                        WiisTile(
-                            onClick = { pick(o.id) },
-                            shape = RoundedCornerShape(20.dp),
-                            fill = style.glassText.copy(alpha = 0.06f),
-                            fillFocused = style.glassText.copy(alpha = 0.12f),
-                            elevated = false,
-                            ringRadius = 20.dp,
-                            modifier = Modifier
-                                .size(cardWidth - 4.dp, 156.dp)
-                                .focusRequester(requesters[i])
-                                .onFocusChanged { focused = it.isFocused }
-                                .alpha(if (focused) 1f else 0.75f),
-                        ) {
-                            Box(Modifier.fillMaxSize().padding(12.dp)) {
-                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    // A picture of what the option does (Appearance, Motion), else its icon, centred and large.
-                                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                        if (o.preview != null) ChoicePreviewArt(o.preview, Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT))
-                                        else TileIcon(o.icon ?: "settings", 40.dp, style.glassText)
-                                    }
-                                    Text(o.title, style = strong(15), maxLines = 2, textAlign = TextAlign.Center)
-                                    if (o.line.isNotEmpty()) Text(o.line, style = muted(12), minLines = 2, maxLines = 2, textAlign = TextAlign.Center)
-                                }
-                                if (current) {
-                                    Box(Modifier.align(Alignment.TopEnd).size(22.dp).background(style.glassText, CircleShape), contentAlignment = Alignment.Center) {
-                                        Text("✓", style = strong(12).copy(color = style.glassFill.copy(alpha = 1f)))
-                                    }
-                                }
+        // At the default font size a card is about 176 dp wide and its caption is limited to 4 lines. With a larger font the cards widen (as far as the
+        // screen allows, never more than the screen less SCREEN_RESERVE) and the limit lifts, so no text is ever cut off. The cards share the width evenly.
+        val density = LocalDensity.current
+        val enlarged = density.fontScale > 1f
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val n = choice.options.size
+            val cardWidth = if (enlarged) 176.dp * density.fontScale else 176.dp
+            // 36 dp of popup padding and 8 dp of row padding: each card is cardWidth less 4 dp, as it always was.
+            val wanted = (cardWidth - 4.dp) * n + 12.dp * (n - 1) + 44.dp
+            val popupWidth = minOf(wanted, maxWidth - SCREEN_RESERVE)
+            // A word wider than its card would break in the middle: such a popup is shown as the list instead. 44 dp of padding around
+            // the cards, 12 dp between them and 12 dp inside each side of a card.
+            val fits = wordsFit(choice.options, (popupWidth - 44.dp - 12.dp * (n - 1)) / n - 24.dp)
+            // Centred, so the popup's bottom is at (height + popup height) / 2; it stops 8 dp short of the hint bar. [hintTop] and
+            // the layer are in the same space (the Settings screen's own), so a screen under a header works out the same.
+            val layerHeight = constraints.maxHeight
+            val hint = hintTop()
+            var popupCap = Dp.Unspecified
+            var liftPx = 0
+            if (hint < layerHeight) {
+                val limit = hint - with(density) { 8.dp.roundToPx() }
+                val floor = with(density) { MIN_POPUP_HEIGHT.roundToPx() }
+                val clear = 2 * limit - layerHeight
+                if (clear >= floor) popupCap = with(density) { clear.toDp() }
+                else {
+                    // The floor applies only when there is room above the bar: the popup is then lifted off the centre so it still ends clear of the bar.
+                    // With less room than that, the bar wins and the popup is as tall as the room.
+                    val h = minOf(floor, limit).coerceAtLeast(0)
+                    popupCap = with(density) { h.toDp() }
+                    liftPx = ((layerHeight + h) / 2 - limit).coerceAtLeast(0)
+                }
+            }
+            val lifted = if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier
+            if (!fits) ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
+            else PopupLayer(onDismiss, popupWidth, modifier = lifted, balloon = balloon) {
+                val scroll = rememberScrollState()
+                val scope = rememberCoroutineScope()
+                val step = with(density) { SCROLL_STEP.toPx() }
+                // Set once Up or Down has scrolled the row: from then on a newly focused card leaves the row where it is.
+                val moved = remember { BooleanArray(1) }
+                // The row of cards scrolls when the popup is capped (the controller's Up and Down move it: the cards are side by side, so focus cannot).
+                Column(
+                    Modifier.then(if (popupCap == Dp.Unspecified) Modifier else Modifier.heightIn(max = (popupCap - 36.dp).coerceAtLeast(0.dp))).onPreviewKeyEvent { e ->
+                        val down = e.key == Key.DirectionDown
+                        if (e.type == KeyEventType.KeyDown && (down || e.key == Key.DirectionUp) && (if (down) scroll.canScrollForward else scroll.canScrollBackward)) {
+                            moved[0] = true
+                            scope.launch { scroll.animateScrollBy(if (down) step else -step) }; true
+                        } else false
+                    },
+                ) {
+                    PopupTitle(choice.title, "")
+                    // Every card is as tall as the tallest card's content (so they stay even, and grow with the font size): each reports
+                    // how tall its own content is and all take the largest.
+                    var tallest by remember(density.density, density.fontScale, choice.options) { mutableIntStateOf(0) }
+                    // The scrolling area is itself clipped, so the content keeps room above and below for a focused card's ring, growth, lift and bob; a soft fade
+                    // shows on each edge that has more beyond it.
+                    Box(Modifier.weight(1f, fill = false).bleed(CARD_ROW_ROOM - 4.dp).scrollFade(scroll).verticalScroll(scroll)) {
+                        Row(Modifier.fillMaxWidth().keepRoomInView(CARD_ROW_ROOM, scroll, moved).padding(CARD_ROW_ROOM), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            choice.options.forEachIndexed { i, o ->
+                                ChoiceCard(o, o.id == choice.current, enlarged, tallest, { tallest = maxOf(tallest, it) }, Modifier.weight(1f).focusRequester(requesters[i])) { pick(o.id) }
                             }
                         }
                     }
@@ -152,22 +216,159 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
             }
         }
     } else {
-        PopupLayer(onDismiss, 380.dp, balloon = balloon) {
-            Column {
-                PopupTitle(choice.title, "")
-                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    choice.options.forEachIndexed { i, o ->
-                        MenuRow(
-                            o.title, null, Modifier.focusRequester(requesters[i]),
-                            selected = o.id == choice.current,
-                            detail = if (o.id == choice.current) "✓" else o.line.ifEmpty { null },
-                        ) { pick(o.id) }
-                    }
+        ChoiceList(choice, requesters, pick, onDismiss, balloon)
+    }
+}
+
+/** True when every word of every card's title and caption is no wider than [width] at the current font scale, so none breaks in the middle. */
+@Composable
+private fun wordsFit(options: List<ChoiceOption>, width: Dp): Boolean {
+    val title = strong(15)
+    val caption = muted(12)
+    val measurer = rememberTextMeasurer()
+    val px = with(LocalDensity.current) { width.toPx() }
+    fun fit(text: String, style: TextStyle) = text.split(WORD_BREAK).all { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= px }
+    return options.all { fit(it.title, title) && fit(it.line, caption) }
+}
+
+/**
+ * Pick one from a list with a check mark: more than four options, or cards too narrow for their words. A row's caption is shown only
+ * when it fits whole beside the title. [maxHeight] is how tall the popup may be (the hint bar's limit); the rows scroll within it.
+ */
+@Composable
+private fun ChoiceList(
+    choice: Choice, requesters: List<FocusRequester>, pick: (String) -> Unit, onDismiss: () -> Unit, balloon: Balloon?,
+    modifier: Modifier = Modifier, maxHeight: Dp = Dp.Unspecified,
+) {
+    val style = LocalWiis.current
+    val title = strong(15, FontWeight.SemiBold)
+    val measurer = rememberTextMeasurer()
+    // The popup less its 18 dp and the row's 14 dp of padding on each side, less the 10 dp before the caption.
+    val room = with(LocalDensity.current) { (LIST_WIDTH - 74.dp).toPx() }
+    fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false).size.width +
+        measurer.measure(o.line, style.label, softWrap = false).size.width <= room
+    PopupLayer(onDismiss, LIST_WIDTH, modifier = modifier, balloon = balloon) {
+        Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - 36.dp).coerceAtLeast(0.dp))) {
+            PopupTitle(choice.title, "")
+            Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                choice.options.forEachIndexed { i, o ->
+                    MenuRow(
+                        o.title, null, Modifier.focusRequester(requesters[i]),
+                        selected = o.id == choice.current,
+                        detail = if (o.id == choice.current) "✓" else o.line.takeIf { it.isNotEmpty() && captionFits(o) },
+                    ) { pick(o.id) }
                 }
             }
         }
     }
 }
+
+/** One option card of a choice popup. [tallest] is the tallest content so far (px); [report] gives this card's own. */
+@Composable
+private fun ChoiceCard(
+    o: ChoiceOption, current: Boolean, enlarged: Boolean, tallest: Int, report: (Int) -> Unit, modifier: Modifier, onClick: () -> Unit,
+) {
+    val style = LocalWiis.current
+    WiisTile(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        // The card dims by its fill only (the icon, title and caption stay at full strength): a focused card's fill is stronger.
+        fill = style.glassText.copy(alpha = 0.045f),
+        fillFocused = style.glassText.copy(alpha = 0.12f),
+        elevated = false,
+        ringRadius = 20.dp,
+        modifier = modifier.heightIn(min = with(LocalDensity.current) { tallest.toDp() }),
+    ) {
+        Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().onSizeChanged { report(it.height) }.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // A picture of what the option does (Appearance, Motion), else its icon, centred and large.
+                // A fixed height, so the icon and the title sit at the same height on every card.
+                // On a narrow card the picture or icon shrinks (about its centre; nothing else moves) so the check mark sits clear of it.
+                var band by remember { mutableIntStateOf(0) }
+                val density = LocalDensity.current
+                Box(Modifier.fillMaxWidth().height(CHOICE_ART_HEIGHT).onSizeChanged { band = it.width }, contentAlignment = Alignment.Center) {
+                    val cardWidth = with(density) { band.toDp() } + 24.dp
+                    fun fit(size: Dp): Float = if (band == 0) 1f else choicePictureFit(cardWidth, size)
+                    if (o.preview != null) {
+                        val k = fit(PREVIEW_WIDTH)
+                        ChoicePreviewArt(o.preview, Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT).graphicsLayer { scaleX = k; scaleY = k })
+                    } else {
+                        val k = fit(ICON_SIZE)
+                        Box(Modifier.graphicsLayer { scaleX = k; scaleY = k }) { TileIcon(o.icon ?: "settings", ICON_SIZE, style.glassText) }
+                    }
+                }
+                Text(o.title, style = strong(15), textAlign = TextAlign.Center)
+                if (o.line.isNotEmpty()) Text(o.line, style = muted(12), maxLines = if (enlarged) Int.MAX_VALUE else 4, textAlign = TextAlign.Center)
+            }
+            if (current) {
+                // A drawn check at a fixed size in dp: it never outgrows its circle, whatever the font size.
+                Box(
+                    Modifier.padding(12.dp).align(Alignment.TopEnd).size(CHECK_CIRCLE).background(style.glassText, CircleShape)
+                        .semantics { contentDescription = "Current" },
+                    contentAlignment = Alignment.Center,
+                ) { TileIcon("check", CHECK_MARK, style.glassFill.copy(alpha = 1f), strokeUnits = CHECK_STROKE_UNITS) }
+            }
+        }
+    }
+}
+
+/**
+ * How much a card's picture or icon of [size] shrinks on a card [cardWidth] wide, so the 22 dp check mark (12 dp in, 34 dp across) sits clear of it:
+ * 1 on a card wide enough, else the width less the clearance over its size (never under 0.4).
+ */
+internal fun choicePictureFit(cardWidth: Dp, size: Dp): Float = ((cardWidth - CHECK_CLEARANCE) / size).coerceIn(0.4f, 1f)
+
+/**
+ * A card brought into view by focus brings [room] below it with it (the ring's room). A card taller than the row ([viewport] px, with [room] on
+ * both sides) is asked for as the row-high strip ending there: the row then goes to its very end, where Down does nothing. Asking for the whole
+ * card would leave the row near the card's top whenever that is the shorter way to scroll. Once the user has [moved] the row, the strip asked
+ * for is the one already showing, so focus moving along the cards does not scroll it.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.keepRoomInView(room: Dp, scroll: ScrollState, moved: BooleanArray): Modifier = composed {
+    val px = with(LocalDensity.current) { room.toPx() }
+    bringIntoViewResponder(remember(px, scroll, moved) {
+        object : BringIntoViewResponder {
+            override fun calculateRectForParent(localRect: Rect): Rect {
+                val height = scroll.viewportSize
+                if (moved[0]) return Rect(localRect.left, scroll.value.toFloat(), localRect.right, (scroll.value + height).toFloat())
+                val bottom = localRect.bottom + px
+                val top = if (height > 0 && localRect.height + 2 * px > height) bottom - height else localRect.top
+                return Rect(localRect.left, top, localRect.right, bottom)
+            }
+            override suspend fun bringChildIntoView(localRect: () -> Rect?) {}
+        }
+    })
+}
+
+/**
+ * Makes the area [by] larger on every side while taking the layout room it had: what is inside it (and what clips there) reaches [by] beyond the
+ * bounds this modifier reports, so the scrolling card row has room for a focused card's ring without the cards moving.
+ */
+private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+    val b = by.roundToPx()
+    val p = measurable.measure(constraints.offset(horizontal = 2 * b, vertical = 2 * b))
+    layout((p.width - 2 * b).coerceAtLeast(0), (p.height - 2 * b).coerceAtLeast(0)) { p.place(-b, -b) }
+}
+
+/** Where a line may break inside a title or caption: at a space, and after a hyphen. */
+private val WORD_BREAK = Regex("\\s+|(?<=-)")
+/** The list layout's width. */
+private val LIST_WIDTH = 380.dp
+/** The popup is at least this far from each side of the screen (width), Proposed in DESIGN.md. */
+private val SCREEN_RESERVE = 64.dp
+/** A popup never shrinks below this to clear the hint bar (its card row scrolls instead). */
+private val MIN_POPUP_HEIGHT = 140.dp
+/** Room on every side of the cards inside the scrolling area: the focus ring, the card's growth, lift and bob (Proposed). Only 4 dp of it takes any layout room (see [bleed]). */
+private val CARD_ROW_ROOM = 20.dp
+/** One press of Up or Down moves the card row this far (was 120 px). */
+private val SCROLL_STEP = 60.dp
+/** A card's picture or icon keeps this clear of the card's side for the check mark: the check's 22 dp, its 12 dp inset, and 34 dp on the other side (Proposed). */
+private val CHECK_CLEARANCE = 68.dp
+private val ICON_SIZE = 40.dp
+private val CHECK_CIRCLE = 22.dp
+private val CHECK_MARK = 14.dp
+private const val CHECK_STROKE_UNITS = 2.6f
 
 /** "Are you sure?": the title, one line, Cancel (focused first) and the action. */
 @Composable
@@ -242,6 +443,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
 
 private val PREVIEW_WIDTH = 76.dp
 private val PREVIEW_HEIGHT = 50.dp
+private val CHOICE_ART_HEIGHT = PREVIEW_HEIGHT
 
 /**
  * What an option looks like, small: the app in light, in dark, or split in half (the theme or

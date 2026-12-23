@@ -70,15 +70,15 @@ fun ArtBackground(subject: BgSubject, modifier: Modifier = Modifier) {
         val wPx = constraints.maxWidth
         val hPx = constraints.maxHeight
         val blurPx = with(LocalDensity.current) { colors.artBlur.coerceAtLeast(0).dp.toPx() }
-        val gameUri = (subject as? BgSubject.OfGame)?.game?.uri
-        var artVersion by remember(gameUri) { mutableIntStateOf(0) }
-        LaunchedEffect(gameUri, images) { if (gameUri != null) images.artUpdates.filter { it == gameUri }.collect { artVersion++ } }
+        val gameKey = (subject as? BgSubject.OfGame)?.game?.stableKey
+        var artVersion by remember(gameKey) { mutableIntStateOf(0) }
+        LaunchedEffect(gameKey, images) { if (gameKey != null) images.artUpdates.filter { it == gameKey }.collect { artVersion++ } }
 
         var look by remember { mutableStateOf<Look>(Look.Plain) }
         LaunchedEffect(subject, artVersion, wPx, hPx, blurPx, style) {
             look = when (subject) {
                 is BgSubject.OfGame -> {
-                    val key = "${subject.game.uri}|$wPx|$hPx|$blurPx"
+                    val key = "${subject.game.stableKey}|$wPx|$hPx|$blurPx"
                     val ready = Backdrop.cached(key) ?: images.art(subject.game, ART_SOURCE_PX)?.let { art ->
                         withContext(Dispatchers.Default) { Backdrop.render(art, wPx, hPx, blurPx) }.also { Backdrop.remember(key, it) }
                     }

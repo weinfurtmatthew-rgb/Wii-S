@@ -83,6 +83,8 @@ import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.CoverMosaic
 import app.wiis.launcher.ui.LocalImageSource
+import app.wiis.launcher.launch.LocalLaunchHidden
+import app.wiis.launcher.launch.launchFace
 import app.wiis.launcher.ui.LaunchVeil
 import app.wiis.launcher.ui.SystemRing
 import app.wiis.system.AppEntry
@@ -325,6 +327,7 @@ private fun BoardTileView(
         fill = style.glassFill,
         fillFocused = style.glassFill,
         ringRadius = radius.dp,
+        hidden = plays && r.game != null && LocalLaunchHidden.current == r.game.stableKey,
         modifier = Modifier
             .boardPlace(g.x(p.col), g.y(p.row), w, h, moveMs)
             .navSpot(key, "board", page = 1, within = within)
@@ -341,7 +344,7 @@ private fun BoardTileView(
                 }
             },
     ) { focused ->
-        Box(Modifier.fillMaxSize().clip(shape)) {
+        Box(Modifier.fillMaxSize().clip(shape).then(if (plays && r.game != null) Modifier.launchFace(r.game, focused, radius) else Modifier)) {
             val px = with(LocalDensity.current) { maxOf(w, h).roundToPx() }
             when {
                 r.missing != null -> Missing(t, r.missing)
@@ -761,7 +764,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
     val systems = remember(state.systems) { state.systems.associate { it.id to it.name } }
     fun entries(id: String): List<AddEntry> = when (id) {
         "apps" -> state.apps.sortedBy { it.label.lowercase() }.map { a -> AddEntry(Board.APP, a.key, a.label, icon = { AppIcon(a, 26) }) }
-        "games" -> state.games.map { g -> AddEntry(Board.GAME, g.uri, g.title, systems[g.systemId] ?: g.systemId) }
+        "games" -> state.games.map { g -> AddEntry(Board.GAME, g.stableKey, g.title, systems[g.systemId] ?: g.systemId) }
         "collections" -> state.collections.map { c -> AddEntry(Board.COLLECTION, c.id, c.name, gamesCount(c.games.size) + if (c.suggested) " · suggested" else "") }
         "widgets" -> listOf(
             AddEntry(Board.CLOCK, "", "Clock", "Time and date", icon = { TileIcon("clock", 22.dp, style.glassText) }),

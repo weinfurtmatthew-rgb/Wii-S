@@ -5,7 +5,7 @@
 ## How it works
 
 - **Theme as data.** Every visual and audio detail is a token in one theme file (`theme.json`, schema 1). The launcher draws only from it; nothing visual is hard-coded in screens. The proposal lives in `core/designsystem/src/main/assets/theme/default.json`.
-- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 143 details editable, and each detail has an **Approve** button.
+- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 359 details editable, and each detail has an **Approve** button.
   - Changing an approved value un-approves it.
   - Notes to Claude can be left per group.
   - Choices save to the workbench's store, where I read them.
@@ -46,6 +46,7 @@ These are fixed for now. Each can become a token if you want control over it:
 | 2026-11-14 | Caption placement | In the header between wordmark and status pill (alternative: just above the dock) | Proposed |
 | 2026-11-14 | Draft 3 (`design/themes/draft-3-2026-11-14.json`, now the proposal in `default.json`) | Draft 2 + your six edits + the navigation dock | **Draft, open to change.** Not approved |
 | 2026-11-14 | Draft 3 built into the launcher (0.3.0-i3) | Every value from `default.json` (= Draft 3). Screenshot tests compare the device rendering with the workbench | **Built as a draft.** Still not approved |
+| 2026-12-19 | Launch sequence (round 1 preview, workbench Version 19) | Every value in "Launch sequence (2026-12-16)" below, as previewed | **Approved** (owner: "It all looks good") |
 
 ### Proposed, not in the workbench (0.3.0-i3)
 
@@ -123,7 +124,7 @@ New settings the launcher draws from 0.5.0: `companion.sparklines`, `companion.c
 
 | Detail | Value | Status |
 |---|---|---|
-| Bottom-screen cover | No panel around it: the cover at its own shape with the console-colour outline and corner tab, and the tiles' resting shadow. Without art, a card in the console's colour with the title | **Your answer** (outline + corner tab) |
+| Bottom-screen cover | No panel around it: the cover at its own shape with the console-colour outline (2 dp, `tile.systemRing`, approved 2026-12-22; it was 5 dp) and corner tab, and the tiles' resting shadow. Without art, a card in the console's colour with the title | **Your answer** (outline + corner tab) |
 | Dock pill | Glides and stretches between Home, Apps and System while the labels fold and unfold (`nav.pillMotion`) | **Your answer** |
 | Dock motion | Smooth, no bounce, 250 ms (`nav.motionMs`) | **Your answer**; the duration is proposed |
 | L1/R1 badges | Dip like keys when pressed: 84% size, 1.5 dp down, 220 ms (`nav.badgePress`) | **Your answer**; the values are proposed |
@@ -300,17 +301,17 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Card colour: Wii-S | `systemColors.snes`, #8C6CF0 (violet). The launcher's own look; the most distinct from the other two. Contrast: 3.8:1 on light glass, 4.1:1 on dark glass | Proposed |
 | Card colour: Accounts & help | `systemColors.nes`, #E4483C (coral red). Warm, for the one card about you and about asking for help. Contrast: 4.0:1 on light glass, 3.9:1 on dark glass | Proposed |
 | Where the colour shows | The backdrop glow (the focused card's colour on the landing page, the card's own inside it), the drawings (lines in the colour, the second stroke in the text colour), the landing card's edge and icon strip, a 4 × 20 dp bar at the left of the open row, and the "on" side of switches and sliders. The mint focus ring, hint badges, focused text and the primary buttons keep their colours (white on these colours is only 3.8 to 4.0:1, under the 4.5:1 text rule) | Proposed |
-| Landing card edge | 3 dp (the focus ring's width, `shape.focusRingWidth`) in the card's colour, instead of the 1 dp glass border | Proposed |
+| Landing card edge | 2 dp (its own value, `shape.cardEdgeWidth`; it no longer follows the focus ring's width) in the card's colour, instead of the 1 dp glass border | **Approved** by the user 2026-12-22 (2 dp) |
 | Landing card radius | The glass radius, 18 dp (the radius scale's "cards and glass tiles"), instead of 24 | Proposed |
 | Landing icon strip | The card's real row icons, 20 dp, 8 dp apart, in the card's colour; two even lines when a card has more than six rows; 48 dp tall for every card, 8 dp under the title. Replaces the grey list ending ", …" | Proposed |
 | Detail panes | No heading; sentences that only restate the title are cut; a line stays only when it says something the row's name and the controls do not. The drawing is 96 × 72 dp in the card's colour | Proposed |
 | Big value | Status panes lead with one value, 32 sp bold (26 on the bottom screen), a 14 sp muted caption beside it; Wi-Fi shows the network's name with 32 dp signal bars | Proposed |
 | Row values | Shown whole or not at all, never cut with "…"; "Not signed in" becomes "Signed out" | Proposed |
-| Choice cards | The picture or icon centred in the middle, title and a two-line grey caption under it, the current option's check at the top right; plain icons 40 dp (were 30 dp in the corner) | Proposed |
+| Choice cards | The picture or icon in a 50 dp band at the top, the title right under it and a grey caption of up to 4 lines below; the current option's check at the top right in a fixed 22 dp circle; plain icons 40 dp (were 30 dp in the corner) | Proposed |
 | Appearance previews | A 76 × 50 dp mini Home in the theme's light colours, in its dark colours, or both split in half (As the theme says, Follow Android) | Proposed |
 | Motion previews | 76 × 50 dp still frames: Off the end state only; Calm one panel at three fade strengths; Normal a pill growing into a panel from the top right corner | Proposed |
 | Motion subtitle | Normal: "Grows out of the status pill, pages slide" (was "Panels fold out and pages flip") | Proposed |
-| Bottom card | The card hugs its content and sits right above Back and Done (the room left over is above it, not inside it); the card's drawing 140 dp tall (64 dp at the largest font) in its colour, its title 28 sp bold, the page or row under it 15 sp muted, the button hints, a 3 dp colour edge, radius `shape.cardRadius` less 4 dp (the scale's bottom-screen cards); the label and the sentence are gone. Back and Done unchanged (56 dp) | Proposed |
+| Bottom card | The card hugs its content and sits right above Back and Done (the room left over is above it, not inside it); the card's drawing 140 dp tall (64 dp at the largest font) in its colour, its title 28 sp bold, the page or row under it 15 sp muted, the button hints, a 2 dp colour edge (`shape.cardEdgeWidth`, approved 2026-12-22), radius `shape.cardRadius` less 4 dp (the scale's bottom-screen cards); the label and the sentence are gone. Back and Done unchanged (56 dp) | Proposed |
 | Card colour guard | A card's colour keeps 3:1 against the theme's glass over its background in light and dark, for every theme: when it would not, the same hue is darkened or lightened until it does (the default theme's three colours are unchanged) | Proposed |
 | Focused landing card | The colour edge is hidden while a card is focused, so only the one mint ring shows (as Home's tiles hide the console colour) | Proposed |
 | Long names | A big value never ends in "…" and is never cut: over 14 characters it drops to 22 sp (and stops growing with the font past 1.3x), wraps as many lines as it needs (at hyphens first, mid-word only inside one unbreakable token), and its caption goes under it | Proposed |
@@ -321,6 +322,18 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Card colour fallback | A theme that lacks a card's system colour gets the default palette's, still through the 3:1 guard, so the three cards always differ | Proposed |
 | Large font | The landing card title may take two lines; the header and hint bar grow instead of clipping | Proposed |
 | Landing header | The title "Settings" keeps the tail of its "g" (the line's full height is kept) | Proposed |
+
+### Kept games (2026-12-20)
+
+| Item | Proposal | Status |
+|---|---|---|
+| Games folder, kept line | Under the folder facts, when a rescan kept games from a folder it couldn't finish reading: a muted 13 sp note, "N games kept from folders that couldn't be read" ("1 game kept…" for one) | Proposed |
+| Drop them | A plain (not primary) button under "Look for new games", shown only while games are kept | Proposed |
+| Folder with no saved library | When the saved library belongs to another folder than the one set now, the Found fact reads "Not scanned yet"; the kept line, the Drop them button and the old counts are hidden | Proposed |
+| Dropped message | After the smaller list is saved: "Dropped the games that were kept." (said only once the save is done); it goes away by itself after 5 seconds, the same time the message bar's messages stay (no new timing value) | Proposed |
+| Looking message | "Looking for new games…" under the Games folder row goes away when the scan ends (no new text) | Proposed |
+| Focus after Drop | When the kept games are gone, focus moves to Look for new games (the primary button) so it is never lost | Proposed |
+| Drop confirm | Title "Drop the kept games?", body "They leave your library and its shelves. Their pins and collections stay saved but hidden, and come back if a later scan finds the games. Your files stay where they are.", confirm "Drop them" | Proposed |
 
 ### Design audit fixes (2026-12-15)
 
@@ -351,7 +364,7 @@ From the whole-app audit; you said to go ahead with all of it. Every value below
 | Nameplate | Left out where the card already names the item (Jump back in, collections, whose card now carries the Suggested badge); in a grid it adds the place ("Nintendo DS · 8 of 22"); on Apps it reads "3 of 24" | Proposed |
 | Button hints | A game: "A Play", "X Pin", "Select Menu" (Y Emulator lives in that menu); a system, collection, app: "Select Menu" last; in a system's games "B Back" after it; the dock: "A Open, L1/R1 Switch, Start Settings, Hold Start Quick"; an empty page: "B Home, Hold Start Quick" | Proposed |
 | Held buttons | L1, R1 and Select act once per press; a held key does not repeat them. D-pad hold-to-scroll is unchanged | Fix |
-| Launching | The card dims (black at 55%) and says "Launching…" (with the title on the big card) until the launch fails, the screen changes, or 4 s pass; a second A does nothing meanwhile | Proposed |
+| Launching | With the launch animation On or Short, the tile lifts into the launch sequence and the veil is not shown. With it Off, the card dims (black at 55%) and says "Launching…" (with the title on the big card) until the launch fails, the screen changes, or 4 s pass; a second A does nothing meanwhile | Proposed |
 | Space under the header | At least ring + gap + card growth + lift + 12 dp (28 dp), so the focused card's ring never touches the nameplate | Proposed |
 | Bottom: achievements list | Fades out over its last 28 dp while more is below, as Settings does | Proposed |
 | Bottom: trophy counts | A line "Unlocked of total, by rarity" (10.5 sp, muted) under the three counts | Proposed |
@@ -359,3 +372,186 @@ From the whole-app audit; you said to go ahead with all of it. Every value below
 | Bottom: Set up | "Opens on the top screen" under the button | Proposed |
 | Bottom: System details | The cover's colour wash is clipped to the card's rounded corners | Fix |
 | Not changed | Tile title clipping and the "DS" corner tab clipping appear only on the test fixtures' placeholder art, so nothing was changed | Note |
+
+### Backend audit fixes (2026-12-16)
+
+From the backend audit, fixes 1 to 10. You said to use the eight messages as written and the 4 hour cap. No colour, size, shape or motion changes. Every text and limit below is a proposal until you approve it.
+
+| Id | Where | Text or value | Status |
+|---|---|---|---|
+| M1 | Home message bar, after "Look for new games" when some folders couldn't be read | One folder: `Couldn't read the "snes" folder, so some games may be missing.` Several: `Couldn't read 3 folders, so some games may be missing.` | Proposed |
+| M2 | Settings › Games folder note (before the "very big" note, which then waits) | `Couldn't read "snes", "psx" and 2 more, so some games may be missing. Try Look for new games again.` Up to three folders are named in full; with more, two are named and the rest counted | Proposed |
+| M3 | Home message bar, the game list couldn't be saved | `Couldn't save the game list. The storage may be full.` | Proposed |
+| M4 | Home message bar, an app didn't start (from Home, or from the bottom screen's dock) | `{app} isn't installed any more.` or `Android wouldn't open {app}.` | Proposed |
+| M5 | Settings › Theme, importing a theme couldn't be saved | `Couldn't save the theme. The storage may be full.` | Proposed |
+| M6 | Settings › Sounds, picking a sound couldn't be saved | `Couldn't save that sound. The storage may be full.` | Proposed |
+| M7 | Settings › Box art, "Last problem" | `Couldn't save art. The storage may be full.` | Proposed |
+| M8 | Settings › Box art, "Last problem" | `{source label}: didn't send a picture (a Wi-Fi sign-in page?)` | Proposed |
+| L1 | Sound limits (a theme's sounds are clamped to these, so a bad theme.json heals) | 32 notes; each note 1 to 20,000 Hz; note length 1 to 2,000 ms; attack 0 to 2,000 ms; decay 0 to 3,000 ms; pitch glide within 48 semitones; the whole sound within 5 seconds. The seven default sounds are unchanged | Proposed |
+| L2 | Box art circuit breaker | 8 failed lookups in a row end a run; the next run tries again | Proposed |
+| L3 | Play time after the launcher was killed mid-game | A session recovered from storage counts at most 4 hours | Proposed |
+
+Behaviour that is not a visual value: a message that already has a text in the app (a scan that failed, "Pick a short sound (under 5 MB).", "That file is too large to be a theme.") is unchanged. Poppins is built into the app (weights 400, 500, 600 and 700), so the Poppins in the first frame is the one that was always meant; the 8 badge letters set in ExtraBold draw in Bold on the device, as they did before (the screenshots used the 800 file from the build machine, so those letters look slightly heavier there).
+
+### Launch sequence (2026-12-16)
+
+A game's box art flies to the middle of the top screen, a cartridge or disc slides out of it, drops across the hinge and clicks into a slot drawn on the bottom screen. A glow then spreads over both screens and fades to black. Round 1 is the preview in the workbench (group "Launch sequence", every value editable). **Approved by the owner on 2026-12-19 as previewed in workbench Version 19 ("It all looks good").** Round 2 builds these exact values into the app. All shapes are original: no text, logos or maker marks, and the label is only the game's art.
+
+World and camera
+
+| Id | Value | Proposal | Why | Status |
+|---|---|---|---|---|
+| hingeGapDp | Gap between the screens | 72 dp | A guess at the bezel; judge the feel | **Approved** 2026-12-19 |
+| bottom placement | Bottom screen | centred under the top screen | Assumed from the device | **Approved** 2026-12-19 |
+| eyeDp | Eye distance | 1,400 dp, at the centre of both screens | About 39 degrees, mild perspective | **Approved** 2026-12-19 |
+| near, far | Clip planes | 100 and 4,000 | | **Approved** 2026-12-19 |
+| slotMouthDp | Slot mouth above the bottom screen's bottom edge | 90 dp (70 dp with one screen) | Room for the slot plate | **Approved** 2026-12-19 |
+| slotRiseDp | Slot plate slides up | 24 dp | The plate arrives with the dim | **Approved** 2026-12-19 |
+
+Timing (ms)
+
+| Id | Value | Proposal | Status |
+|---|---|---|---|
+| On | Fly, unbox, drop, seat, glow, fade | fly 0-420, unbox 420-840, drop 840-1240, seat 1240-1400 (click 1340), glow 1400-1800, fade 1700-2000 | **Approved** 2026-12-19 |
+| Short | Swap, flight, seat, glow, fade | swap 0-110, flight 110-590, seat 590-690 (click 650), glow 690-950, fade 800-1100 (about 1 s) | **Approved** 2026-12-19 |
+| Short fade, glow, dim | Fade starts at 800 and lasts 300; the glow grows over 260; the dim rises over 350 | Retimed for the ramp floors below (the first draft had a 160 ms fade and a 180 ms glow); still about 1 s | **Approved** 2026-12-19 |
+| Ramp floors | The dim lasts at least 350 ms, the fade at least 300 ms, the glow at least 250 ms | Over a near-white screen a shorter ramp steps brightness by more than 15% in 50 ms (a flash); the dim (up to 70% of the screen, and its curve is 1.5 times steeper than its average) needs 350. Short's dim moved from 300 to 350 ms for this. A theme or slider below a floor is raised to it. The dim levels dimLight and dimDark are held to 70% at most | **Approved** 2026-12-19 |
+| Fade after the click | The fade starts at the click or later | A theme can never end the sequence before the game's click; an earlier time is raised to the click | **Approved** 2026-12-19 |
+| B cancel limit | B works only before the cancel time and before the click | The cancel time can never go past the click; after the click B does nothing | **Approved** 2026-12-19 |
+| Camera limits | Eye between 300 and 20,000 and positive, near positive and at most half the eye distance, far beyond near; reverse speed above 0 and at most 10 | A theme that gives other values gets 1,400, 100, 40 times near and 1.5x (a too-small or too-large number is brought to the nearest limit) | **Approved** 2026-12-19 |
+| Number rule | One rule for every number in a theme's launch group, the same in the app and in the workbench | A value that is not a plain number (null, quoted text such as "12", true, a list) counts as missing and takes its default (Short's own in the Short group, so a partial Short group keeps Short's other values); milliseconds and counts are rounded to whole numbers; a decimal too small for a Float (under about 1e-38) is 0, one too big (over about 3e38) counts as missing; then each number is held to its range | **Approved** 2026-12-19 |
+| Number ranges | Every launch number is held to a range, so no theme can make the scene non-finite, put anything within 40% of the eye distance of the eye (z at most 60% of it), or make a shape larger than 1,000 dp | Sizes 1 to 1,000 dp; cardScale and cartShowScale 0.2 to 4; keyZ 0.2 to 1; keyX and keyY -1 to 1; glowRadiusDp 50 to 5,000; dropSplit 0.05 to 0.95; discTiltDeg 0 to 85; fractions (dims, glows, shadows, ambient) 0 to 1 or 1.5; the card centre on the top screen. A value outside is brought to the nearest limit | **Approved** 2026-12-19 |
+| Card picture | The card is a picture of the real tile, taken when the tile is focused | Only the focused tile's picture is kept, and none are taken when Launch animation is Off. The picture's cache key is a content hash of the tile's markup and of the theme (except the launch group and sounds), so any change to the tile's look takes a new one. The picture and the textures are freed within 1 s of the overlay leaving. Web fonts come only from Google's stylesheet and fonts.gstatic.com, 1.5 s for all of a face; a face that fails is asked for again a second later and the card uses the system font until then | **Approved** 2026-12-19 |
+| Keys during a launch | The keys are locked when they go down, not when they come up | A key pressed during the sequence does nothing when it is let go, even after the overlay is gone. B before the click turns the sequence back | **Approved** 2026-12-19 |
+| Reverse and lost view | If the 3D view is lost while the sequence turns back (B or a failed launch) | It ends as that cancel or failure, never as a launch | **Approved** 2026-12-19 |
+| Glow cap | The glow's peak is at most 55% whatever a theme says | | **Approved** 2026-12-19 |
+| reverseSpeed | Cancel plays back at | 1.5x | **Approved** 2026-12-19 |
+| B cancel until | Before the click | 1,300 (On), 600 (Short); other buttons are ignored | **Approved** 2026-12-19 |
+| holdMs | Black holds until Home stops, or | 4 s from A (the workbench has no Home, so its overlay lifts 4 s after A) | **Approved** 2026-12-19 |
+| releaseFadeMs, lateFailFadeMs | Overlay fade-out | 300 ms (200 ms after a late failure); the release fade is at least 300 ms | **Approved** 2026-12-19 |
+| prerollMs, soundLeadMs, resultWaitMs | Pre-roll limit, sound lead, result wait | 350 ms, 30 ms, 1.5 s. A pressed before the tile's picture is ready waits for it up to the pre-roll (the tile stays as it is, the keys are locked), then the drawn stand-in is used. The result wait is for the launcher (round 2) and is not editable in the workbench, which has no launch result | **Approved** 2026-12-19 |
+| ledUpMs, ledDownMs, ledRest | LED pulse | 60 ms up, 100 ms down to 80% | **Approved** 2026-12-19 |
+| cardDriftZ | The fading card sinks away from you | 40 dp | **Approved** 2026-12-19 |
+| slideOutMs | The cartridge slides out of the card over | 300 ms | **Approved** 2026-12-19 |
+| cardFadeAtMs, cardFadeMs | The card starts to fade this long into the unbox, and fades over | 120 ms and 300 ms (Short: 0 and 110 ms) | **Approved** 2026-12-19 |
+| dropInMs | The ease-in part of the drop | 300 ms (Short 340 ms) | **Approved** 2026-12-19 |
+| slotInAtMs, slotInMs | The slot plate slides up from this time, over | 120 ms and 400 ms (Short 0 and 250 ms) | **Approved** 2026-12-19 |
+| On dimMs | The dim rises over | 420 ms (Short 350 ms, above) | **Approved** 2026-12-19 |
+| Play-start card scale | A launch from the bottom Play button starts the card at | 0.8 of its size, clear, growing to the middle | **Approved** 2026-12-19 |
+| Glass, dark and rim colours | Fixed, not tokens (the same in every theme) | glass #BDDBF2, dark plastic #131219, rim #CCCFDB | **Approved** 2026-12-19 |
+| Metal and rim shine | Fixed | power 24, strength 0.9 | **Approved** 2026-12-19 |
+| Glass shine | Fixed | power 120, strength 1.0 | **Approved** 2026-12-19 |
+| LED shading | The LED's brightness (fixed) | 0.25 + 1.1 x its pulse | **Approved** 2026-12-19 |
+| Shadow height ramp | A shadow fades in as the object lifts (fixed) | smooth(z / 12 dp) | **Approved** 2026-12-19 |
+
+Motion
+
+| Id | Value | Proposal | Status |
+|---|---|---|---|
+| cardLiftZ | Card lift | +180 dp | **Approved** 2026-12-19 |
+| cardScale | Card size in the middle | 1.30x of the tile as it looks on screen, perspective included (the lift toward you already adds about 15%, so the card itself is 1.13x) | **Approved** 2026-12-19 |
+| cardMarginDp | The flying card keeps this much of the top screen clear on every side | 16 dp (new). The card's size is capped so all of it stays on the glass, also for the hero tile; a tile that would not fit is held to the room there is | **Approved** 2026-12-19 |
+| cardMinDp | The card is at least this big on its shorter side | 240 dp as it looks on screen (new: a small tile would not cover the cartridge behind it) | **Approved** 2026-12-19 |
+| cardCenterX, cardCenterY | Card centre | (416.5, 190) | **Approved** 2026-12-19 |
+| cardTiltDeg | Card tilt, settles to 0 | 8 degrees | **Approved** 2026-12-19 |
+| cartShowZ, cartShowScale | Cartridge in the unbox | z +240 dp, 1.45x (was 1.25x, so it reads bigger in the middle of the top screen) | **Approved** 2026-12-19 |
+| slideOutGapDp | Slide-out gap | 14 dp | **Approved** 2026-12-19 |
+| dropTipDeg | Nose-down during the drop | 10 degrees | **Approved** 2026-12-19 |
+| unboxTurnDeg | Three-quarter turn (yaw) while shown and dropping | 34 degrees (was 30, turned face-on during the slide-out); it eases face-on as it reaches the slot, so the side and thickness show in flight | **Approved** 2026-12-19 |
+| viewPitchDeg | Nose-up (pitch) in the same view | 12 degrees, easing to flat with the turn; in Short the cartridge appears already turned | **Approved** 2026-12-19 |
+| dropMinDp | The cartridge falls at least this far into the slot | 40 dp. With one screen the slot sits low, so the cartridge comes out of the card no lower than this above it and never rises to the slot | **Approved** 2026-12-19 |
+| discTiltDeg | Disc tilt at the slot | 65 degrees | **Approved** 2026-12-19 |
+| insertDepth | Insert depth | 62% of the cartridge's length | **Approved** 2026-12-19 |
+| clickPushDp, clickReboundDp | Click | 2.5 dp past, 1.5 dp back | **Approved** 2026-12-19 |
+| dropSplit | Share of the drop that eases in | 85%, ease-in (0.4,0,1,1) then ease-out | **Approved** 2026-12-19 |
+| shortLiftDp, shortStartScale | Short: start lift and scale | 60 dp, 0.9x | **Approved** 2026-12-19 |
+
+Dim, glow, fade
+
+| Id | Value | Proposal | Status |
+|---|---|---|---|
+| dimLight, dimDark | Dim over the screens | black 60% in light, 70% in dark | **Approved** 2026-12-19 |
+| glowMix | Glow colour | console colour mixed 35% to white | **Approved** 2026-12-19 |
+| glowPeak | Glow peak | 55% opaque, additive, rising in a straight line | **Approved** 2026-12-19 |
+| glowRadiusDp | Glow radius | 0 to 1,300 dp (was 1,100; 1,300 reaches the farthest corner of both screens when the Short fade begins) | **Approved** 2026-12-19 |
+| glowFalloff | Brightness falls off with distance from the slot | (1 - distance / radius) to the power 1.2, so it is brightest at the slot | **Approved** 2026-12-19 |
+| glowFront, glowFrontW | A brighter front rides the spreading edge | extra strength 0.35, width 10% of the radius | **Approved** 2026-12-19 |
+| glowSoft | Soft edge | 45% | **Approved** 2026-12-19 |
+| fade | Fade to black | 300 ms (On), 300 ms (Short) | **Approved** 2026-12-19 |
+
+Light and material
+
+| Id | Value | Proposal | Status |
+|---|---|---|---|
+| key | Key light | direction (-0.35, -0.55, 0.76), white at 0.90 | **Approved** 2026-12-19 |
+| ambient | Sky and ground | 0.55 and 0.30, tinted #8A89A6 | **Approved** 2026-12-19 |
+| plastic | Highlight | power 40, strength 0.45 | **Approved** 2026-12-19 |
+| label | Lamination | power 90, strength 0.60 | **Approved** 2026-12-19 |
+| rim | Rim light | strength 0.25, power 3 | **Approved** 2026-12-19 |
+| contactColor | Contacts | #D9B24A | **Approved** 2026-12-19 |
+| shellLighten, gripDarken, bezelDarken | Shell, grip ribs, label bezel | console colour lightened 8%; ribs 18% darker; bezel 40% darker | **Approved** 2026-12-19 |
+| shadow | Soft blob on the screen plane | opacity 35% (light), 50% (dark); blur 8 + 0.12 per dp of height | **Approved** 2026-12-19 |
+| shadowReach | How far the shadow falls from the height | 0.25 of the key light's slope (new; was 0.5, which left it detached) | **Approved** 2026-12-19 |
+| shadow follows | The shadow sits under the object as drawn | Centred on its projection and sized as drawn, so it stays under the cartridge across the hinge | **Approved** 2026-12-19 |
+| hinge frame | The frame that shows the cartridge on both screens | On, t = 970 ms; it is on both from 940 to 1,000 ms. The first plan said about 1,070, from a smaller cartridge that dropped later | **Approved** 2026-12-19 |
+| Card picture | The flying card at t = 0 is a snapshot of the clicked tile | Its plate, corner tab, badge and title, so nothing changes when the tile hides. The focus ring is not carried (it was in the first approval, with the plane growing by the ring's width) | **Approved** 2026-12-19; ring dropped, changed by the user 2026-12-20 |
+| Disc, no art | The placeholder title | Laid along the label ring, over the top, not across the hub | **Approved** 2026-12-19 |
+| lip | Slot-lip occlusion | 14 dp gradient to 55% dark | **Approved** 2026-12-19 |
+| msaa | Anti-aliasing | 4x (for the launcher, round 2; not editable in the workbench, whose preview asks the browser for it) | **Approved** 2026-12-19 |
+| slot colours | Plate, lip, interior | #2B2A36, #4A4960, #0A0A0F; the LED strip is the console colour | **Approved** 2026-12-19 |
+
+Shapes (rest size w x h x thickness, dp). The system map is data and can be changed in the workbench; Switch, Steam and unknown systems use the generic shape.
+
+| Family | Systems | Size | Shape and slot | Status |
+|---|---|---|---|---|
+| card | DS, 3DS | 106 x 112 x 8 | Small card with a notched corner, ribbed back, contact strip; narrow slot | **Approved** 2026-12-19 |
+| handheld tall | GB, GBC | 98 x 110 x 14 | Chamfered shoulders, label recess, ribbed top; wider slot with rails | **Approved** 2026-12-19 |
+| handheld wide | GBA | 132 x 80 x 14 | As above, wide | **Approved** 2026-12-19 |
+| cart | NES, SNES, N64, Genesis | 132 x 112 x 22 | Chunky slab, stepped shoulders, label recess, grip grooves; wide top-loading mouth with a back flap | **Approved** 2026-12-19 |
+| disc | PS1, PS2, GC, Wii, Wii U, Xbox 360 | 150 across x 4 | Hole radius 8, hub ring to 24, label ring to 72, silver rim; slot-loading slit with a light strip | **Approved** 2026-12-19 |
+| umd | PSP | 116 x 118 x 9 | One cut corner, round window showing a small disc with the label; small square door slot | **Approved** 2026-12-19 |
+| generic | Switch, Steam, others | 96 x 108 x 12 | Slim card with a bottom notch; rounded slit | **Approved** 2026-12-19 |
+
+Sounds (each a synth recipe the current engine renders; the workbench sliders now go to 600 ms note and 200 ms attack for them)
+
+| Event | Recipe | Haptic | Status |
+|---|---|---|---|
+| whoosh (Fly) | sine 220 Hz, 380 ms, attack 90, decay 220, sweep +9, lowpass 2600, noise 0.85, volume 0.30 | off | **Approved** 2026-12-19 |
+| seat (Click) | square 180 and 140 Hz, 14 ms, attack 1, decay 70, sweep -5, lowpass 4200, noise 0.35, volume 0.55 | medium | **Approved** 2026-12-19 |
+| hum (Power-on) | triangle 98 Hz, 450 ms, attack 120, decay 260, sweep +19, lowpass 1800, noise 0.06, volume 0.40 | off | **Approved** 2026-12-19 |
+
+The hum is shared by On and Short. Older themes without these sounds use the defaults. Bump plays for a failure and Back for a cancel.
+
+Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in round 2, mirrored in the workbench now)
+
+| Option | Text | Status |
+|---|---|---|
+| On | Cartridge flies to the middle, drops into the slot, then a glow. About 2 seconds | **Approved** 2026-12-19 |
+| Short | Straight to the slot, then the glow. About 1 second | **Approved** 2026-12-19 |
+| Off | Instant, as before | **Approved** 2026-12-19 |
+| Note | Separate from Motion. Short skips the unboxing. | **Approved** 2026-12-19 |
+| Row value | "On", "Short", "Off", shown in the Clock row's value only when not On | **Approved** 2026-12-19 |
+| Choice card text lines | Every option-card popup (Launch animation, Appearance, Motion, Bottom screen and the rest) shows up to 4 lines of the option text (was 2) so no approved text is cut off | **Approved** by the user 2026-12-20 (4 lines, for every popup) |
+| Choice card alignment | On every option card the icon or picture sits in a fixed 50 dp band at the top and the title right under it, so icons and titles are at the same height on all cards. The grey text hangs below at its own length (no 2-line minimum) | **Proposed** (chosen by the user 2026-12-20, values Proposed) |
+| Choice card height | Every card in a popup is as tall as the tallest card's content (not a fixed 172 dp): cards stay even, grow with the font size, never clip text at 1.3x or 2x; a popup of short texts has shorter cards. With a larger font size the cards widen (176 dp times the font scale, as far as the screen allows; the text limit is in "Choice card text lines above 1x") | **Proposed** (chosen by the user 2026-12-20, values Proposed) |
+| Choice card dimming | A card that is not focused dims its fill only (fill 4.5% of the text colour, 12% when focused); the icon, title and caption stay at full strength so the caption passes 4.5:1 in light and dark (was the whole card at 75%) | **Proposed** (chosen by the user 2026-12-20, values Proposed) |
+| Choice card check mark | The current option's check is a fixed-size mark in a 22 dp circle: it does not grow with the system font size | **Proposed** (chosen by the user 2026-12-20, values Proposed) |
+| Launch timing: tile picture delay | The tile takes its picture for the launch 100 ms after it is shown (so the first draw is done) | **Proposed** (was a code constant) |
+| Launch timing: lost view limit | A top 3D view lost for more than 300 ms before the click skips to the click | **Proposed** (was a code constant) |
+| Launch timing: first frame grace | When the tile's picture is not in hand at A, the run waits for it up to the pre-roll limit (350 ms, approved); once it has come in, or been given up on at the limit, the first frame has 100 ms more before the run is dropped to the plain launch. A picture already in hand at A has no such grace | **Proposed** |
+| Launch timing: start timeout | A start of the game that has not been reported 15 s after the click stops holding back new launches (until then, a second A, a third and the emulator picker do nothing; they never launch the plain way). A late report of that start is still handled once, unless a newer launch has begun since: then it is dropped, so it never replaces the newer launch's session. The same rule holds for a launch with the animation Off or any plain launch (a second A does nothing until the start is reported or 15 s pass) | **Proposed** (15 s; was none) |
+| Launch timing: 3D view warm-up | When a window resumes, its 3D view stays in the window, 1 dp by 1 dp and drawing only a cleared frame, until its shaders are built: up to 1500 ms when a surface exists, 300 ms when none does; then it is hidden until a run begins. A run that ends keeps the view up 120 ms (the park delay, was fixed in an earlier round) so the clearing frame is shown before it is hidden | **Proposed** (1500 ms, 300 ms, 1 dp are new; 120 ms was the old park time) |
+| Choice popup: width | A card popup is at most the screen's width less 64 dp (32 dp each side) wide; its cards (up to four) share the width evenly, never a fixed 176 dp, so on a narrow screen (about 641 dp) every card is still at least 100 dp wide and readable | **Proposed** (chosen by the user 2026-12-20; the 64 dp is new) |
+| Choice popup: clear of the hint bar | At a large font size the popup never reaches down onto the A/B hint bar, wherever Settings sits in the window (the bar's place is measured in the Settings screen's own space): it stops 8 dp above the bar and, if its cards are still taller, the row of cards scrolls (the controller's Up and Down scroll it, 60 dp a press; was 120 px). The popup is at least 140 dp tall only when there is room for that above the bar (it is then lifted off the centre to stay clear of it); on a window with less room the bar wins and the popup is as tall as the room | **Proposed** (chosen by the user 2026-12-20; the 8 dp, 140 dp and 60 dp are new) |
+| Choice popup: room for the focus | The scrolling card row has 20 dp on every side of the cards inside the part that scrolls (the part reaches 16 dp beyond the room it takes, so the 4 dp the cards had is unchanged). At 1x and 1.3x the focus ring is never cut, also while the card bobs. At 2x the focused card is taller than the row: the row opens scrolled towards the card's end (its bottom and ring in view) and the top fade covers the card's top until Up is pressed. The cards' spacing and the popup's size are unchanged | **Approved** by the user 2026-12-22 (the 20 dp, was 16; and the 2x behaviour: "accepted by the user 2026-12-22") |
+| Choice popup: a list when words don't fit | A popup of up to four cards becomes the list layout (as for more than four options) when a card is too narrow for its longest word, measured at the current font size: at 641 dp and 2x, Appearance. At the Thor's 833 dp every popup keeps its cards at 1x, 1.3x and 2x | **Your answer** (2026-12-22: "switch to a list") |
+| Choice popup: what counts as not fitting | Any word of a card's title or caption (broken at spaces and after hyphens) wider than the card less its 12 dp on each side, with no spare margin | **Proposed** |
+| Choice popup: the list in that case | 380 dp wide, as the other list; a row's caption shows only when it fits whole beside the title, and is left out otherwise; the popup stops 8 dp above the hint bar and its rows scroll | **Proposed** |
+| Choice card text lines above 1x | With the system font larger than 1x, an option card's caption has no line limit, so its text is always whole (at 1x it stays at 4 lines). This is what makes a popup tall at 2x; its card row then scrolls | **Approved** by the user 2026-12-21 |
+| Choice card: narrow cards | On a card narrower than 144 dp (the check mark's 22 dp, its 12 dp inset and 34 dp each side leave less than the 76 dp picture), the picture or icon shrinks about its centre to the card's width less 68 dp (never under 0.4 of its size) so the check mark sits clear of it. The 50 dp band, the title, the caption and the check do not move. Cards 144 dp or wider are unchanged | **Approved** by the user 2026-12-22 (the 144 dp threshold; chosen 2026-12-21). The 68 dp clearance is Proposed |
+| Choice popup: edge fade | A card row that scrolls fades 28 dp at each edge that has more beyond it (top when scrolled down, bottom when more is below), the same 28 dp fade as the Settings detail pane's bottom fade | **Proposed** (chosen by the user 2026-12-21; reuses the 28 dp fade, now on both edges) |
+| Choice card check mark: drawing | The check inside the 22 dp circle is a 14 dp mark drawn with a 2.6 stroke | **Proposed** |
+| Launch card corner: Play | A launch from the bottom screen's Play button has no tile to copy a corner from: the stand-in card's corner is 18 dp | **Proposed** (was a code constant) |
+| Console-colour edge on game cards | The edge in the console's colour on every game card is 2 dp: the Home tiles and the bottom-screen cover (`tile.systemRing`, was 5 dp), the Settings landing card and the bottom screen's Settings card (`shape.cardEdgeWidth`, new, was the focus ring's 3 dp). The mint focus ring stays 3 dp with its 1 dp gap | **Approved** by the user 2026-12-22 (2 dp) |
+| Launch message: preparing failed | `Couldn't get it ready`, when checking the game before a launch breaks off or never comes back | **Proposed** (wording in use) |
+| Launch spoken announcement | `Starting {title}`, read by a screen reader when a launch animation begins | **Proposed** (wording in use) |

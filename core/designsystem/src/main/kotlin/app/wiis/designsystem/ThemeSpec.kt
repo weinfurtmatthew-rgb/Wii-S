@@ -7,6 +7,14 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Every visual and audio decision in the launcher, as data.
@@ -48,6 +56,8 @@ data class ThemeSpec(
     val companion: CompanionTokens = CompanionTokens(),
     val sounds: SoundTokens = SoundTokens(),
     val haptics: HapticTokens = HapticTokens(),
+    /** The 3D game launch sequence (Proposed; see docs/DESIGN.md "Launch sequence"). Older themes get these defaults. */
+    val launch: LaunchTokens = LaunchTokens(),
 ) {
     /**
      * A system's colour. "card:<id>" is the same colour kept readable as a graphic on this theme's
@@ -114,7 +124,50 @@ data class ThemeSpec(
 
     companion object {
         val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true; prettyPrint = true }
-        fun parse(text: String): ThemeSpec = json.decodeFromString(serializer(), text).upgraded()
+        fun parse(text: String): ThemeSpec =
+            json.decodeFromJsonElement(serializer(), cleanLaunch(json.parseToJsonElement(text))).upgraded().let { it.copy(launch = it.launch.sanitized()) }
+
+        /**
+         * One rule for every number in the launch group (the workbench's LaunchJS.sanitize applies the same): a value that is
+         * not a plain JSON number (null, quoted text, true, a list) is as good as missing and takes its own default, which for
+         * the Short timeline is Short's. A millisecond or count value is rounded to a whole number; a decimal too small for a
+         * Float is zero and one too big counts as missing. Ranges are then applied by [LaunchTokens.sanitized].
+         */
+        private fun cleanLaunch(root: JsonElement): JsonElement {
+            val obj = root as? JsonObject ?: return root
+            val launch = obj["launch"] as? JsonObject ?: return root
+            val d = LaunchTokens()
+            val clean = cleanGroup(launch, json.encodeToJsonElement(LaunchTokens.serializer(), d).jsonObject, mapOf("on" to d.on, "short" to d.short))
+            return JsonObject(obj + ("launch" to clean))
+        }
+
+        private fun cleanGroup(user: JsonObject, defaults: JsonObject, times: Map<String, LaunchTimes>): JsonObject {
+            val out = LinkedHashMap<String, JsonElement>()
+            for ((key, value) in user) {
+                val def = defaults[key]
+                val t = times[key]
+                when {
+                    t != null -> {
+                        // A partial group is laid over that timeline's own defaults.
+                        val base = json.encodeToJsonElement(LaunchTimes.serializer(), t).jsonObject
+                        val g = value as? JsonObject
+                        out[key] = if (g == null) base else JsonObject(base + cleanGroup(g, base, emptyMap()))
+                    }
+                    def is JsonPrimitive && !def.isString && def.contentOrNull != null && def.booleanOrNull == null -> cleanNumber(value, def)?.let { out[key] = it }
+                    else -> out[key] = value
+                }
+            }
+            return JsonObject(out)
+        }
+
+        private fun cleanNumber(v: JsonElement, def: JsonPrimitive): JsonPrimitive? {
+            if (v !is JsonPrimitive || v.isString) return null
+            val d = v.doubleOrNull ?: return null
+            val whole = def.intOrNull != null
+            if (whole) return if (d.isFinite()) JsonPrimitive(kotlin.math.floor(d + 0.5).coerceIn(-1e9, 1e9).toLong()) else null
+            val f = d.toFloat()
+            return if (f.isFinite()) JsonPrimitive(f) else null
+        }
         fun encode(spec: ThemeSpec): String = json.encodeToString(serializer(), spec)
     }
 }
@@ -256,6 +309,8 @@ data class ShapeTokens(
     val tileBorderWidth: Int = 0,
     val tileBorderColor: String = "#3A3552",
     val focusRingWidth: Int = 3,
+    /** The console-colour edge of the Settings cards (the landing card and the bottom screen's card): its own value, not the focus ring's. */
+    val cardEdgeWidth: Int = 2,
     val focusRingGap: Int = 1,
     /** "none", "soft" (blurred drop shadow) or "hard" (solid offset block, retro). */
     val shadow: String = "soft",
@@ -333,7 +388,7 @@ data class TileTokens(
     /** Size of the console drawing; the corner tab is 10 dp larger. */
     val consoleIconSize: Int = 18,
     /** Always-on frame in the console's colour, in dp (0 = none). */
-    val systemRing: Int = 5,
+    val systemRing: Int = 2,
 )
 
 /** The "Jump back in" card for the last-played game. */
@@ -508,7 +563,10 @@ data class SynthSpec(
     val volume: Float = 0.5f,
 )
 
-val SOUND_EVENTS = listOf("move", "select", "back", "tab", "launch", "error", "bump")
+val SOUND_EVENTS = listOf("move", "select", "back", "tab", "launch", "error", "bump", "whoosh", "seat", "hum")
+
+/** The launch sequence's sounds: the ones a theme file from before them has no entry for (they come from the defaults). */
+val LAUNCH_SOUND_EVENTS = setOf("whoosh", "seat", "hum")
 
 val DEFAULT_SOUNDS: Map<String, SynthSpec> = linkedMapOf(
     "move" to SynthSpec("sine", listOf(880f, 988f), 18, 2, 45, 0f, 7000f, 0f, 0.32f),
@@ -518,21 +576,30 @@ val DEFAULT_SOUNDS: Map<String, SynthSpec> = linkedMapOf(
     "launch" to SynthSpec("triangle", listOf(523f, 659f, 784f, 1047f), 70, 3, 220, 0f, 9000f, 0f, 0.55f),
     "error" to SynthSpec("square", listOf(233f, 196f), 90, 2, 120, 0f, 2200f, 0f, 0.35f),
     "bump" to SynthSpec("sine", listOf(150f), 20, 1, 50, -6f, 2000f, 0.15f, 0.5f),
+    // The launch sequence (Proposed): a whoosh while flying, a firm click on seating, a rising hum with the glow.
+    "whoosh" to SynthSpec("sine", listOf(220f), 380, 90, 220, 9f, 2600f, 0.85f, 0.30f),
+    "seat" to SynthSpec("square", listOf(180f, 140f), 14, 1, 70, -5f, 4200f, 0.35f, 0.55f),
+    "hum" to SynthSpec("triangle", listOf(98f), 450, 120, 260, 19f, 1800f, 0.06f, 0.40f),
+)
+
+val DEFAULT_HAPTICS: Map<String, String> = linkedMapOf(
+    "move" to "light",
+    "select" to "medium",
+    "back" to "light",
+    "tab" to "light",
+    "launch" to "heavy",
+    "error" to "heavy",
+    "bump" to "light",
+    "whoosh" to "off",
+    "seat" to "medium",
+    "hum" to "off",
 )
 
 @Immutable @Serializable
 data class HapticTokens(
     val enabled: Boolean = true,
     /** Per event: "off", "light", "medium" or "heavy". */
-    val events: Map<String, String> = linkedMapOf(
-        "move" to "light",
-        "select" to "medium",
-        "back" to "light",
-        "tab" to "light",
-        "launch" to "heavy",
-        "error" to "heavy",
-        "bump" to "light",
-    ),
+    val events: Map<String, String> = DEFAULT_HAPTICS,
 )
 
 /** "#RRGGBB" or "#AARRGGBB"; anything unparsable falls back. */
@@ -545,3 +612,257 @@ fun String?.toColorOr(fallback: Color): Color {
         else -> fallback
     }
 }
+
+/** Phase lengths of one launch timeline, in ms (Proposed). Absolute marks are derived in `launch.LaunchTimeline`. */
+@Immutable @Serializable
+data class LaunchTimes(
+    /** Fly (On): the tile's card rises and moves to the middle. Swap (Short): card and cartridge cross-fade in place. */
+    val flyMs: Int = 420,
+    /** Unbox (On only): the cartridge slides out of the card. 0 for Short. */
+    val unboxMs: Int = 420,
+    val slideOutMs: Int = 300,
+    /** Where in the unbox the card starts to fade, and how long it takes. */
+    val cardFadeAtMs: Int = 120,
+    val cardFadeMs: Int = 300,
+    /** Drop (On) or flight (Short): to the slot mouth. The first [dropInMs] ease in, the rest ease out. */
+    val dropMs: Int = 400,
+    val dropInMs: Int = 300,
+    /** Seat: slide in, click at [clickMs] after the drop ends, settle by [seatMs]. */
+    val seatMs: Int = 160,
+    val clickMs: Int = 100,
+    val glowMs: Int = 400,
+    /** Absolute time the fade to black begins, and its length. */
+    val fadeAtMs: Int = 1700,
+    val fadeMs: Int = 300,
+    val dimMs: Int = 420,
+    val slotInAtMs: Int = 120,
+    val slotInMs: Int = 400,
+    /** B can cancel until this time; after it the cartridge has clicked in. */
+    val cancelUntilMs: Int = 1300,
+) {
+    /** These times made safe: no negatives, ramps of at least 250 ms, the click inside the seat, the fade after the click, B closing by the click. */
+    fun sanitized(): LaunchTimes {
+        fun c(v: Int) = v.coerceIn(0, 60_000)
+        val seat = c(seatMs)
+        val click = c(clickMs).coerceAtMost(seat)
+        val clickAt = c(flyMs) + c(unboxMs) + c(dropMs) + click
+        return copy(
+            flyMs = c(flyMs), unboxMs = c(unboxMs), slideOutMs = c(slideOutMs), cardFadeAtMs = c(cardFadeAtMs), cardFadeMs = c(cardFadeMs),
+            dropMs = c(dropMs), dropInMs = c(dropInMs), seatMs = seat, clickMs = click,
+            glowMs = c(glowMs).coerceAtLeast(LaunchTokens.MIN_RAMP_MS),
+            fadeMs = c(fadeMs).coerceAtLeast(LaunchTokens.MIN_FLASH_RAMP_MS),
+            dimMs = c(dimMs).coerceAtLeast(LaunchTokens.MIN_DIM_RAMP_MS),
+            fadeAtMs = c(fadeAtMs).coerceAtLeast(clickAt),
+            slotInAtMs = c(slotInAtMs), slotInMs = c(slotInMs),
+            cancelUntilMs = c(cancelUntilMs).coerceAtMost(clickAt),
+        )
+    }
+}
+
+/**
+ * The 3D launch sequence: world, timing, motion, light, material, shapes and slots. Every value is
+ * Proposed in docs/DESIGN.md until approved in the workbench. The workbench preview and the
+ * launcher read these same fields (see `app.wiis.designsystem.launch`).
+ */
+@Immutable @Serializable
+data class LaunchTokens(
+    // World and camera (units are dp; the top screen is (0,0)-(833,468))
+    val hingeGapDp: Float = 72f,
+    val eyeDp: Float = 1400f,
+    val near: Float = 100f,
+    val far: Float = 4000f,
+    /** The slot's mouth, above the bottom screen's bottom edge (or above the top screen's, with no bottom screen). */
+    val slotMouthDp: Float = 90f,
+    val singleSlotDp: Float = 70f,
+    val slotRiseDp: Float = 24f,
+    // Timing
+    val on: LaunchTimes = LaunchTimes(),
+    val short: LaunchTimes = LaunchTimes(
+        flyMs = 110, unboxMs = 0, slideOutMs = 0, cardFadeAtMs = 0, cardFadeMs = 110, dropMs = 480, dropInMs = 340,
+        seatMs = 100, clickMs = 60, glowMs = 260, fadeAtMs = 800, fadeMs = 300, dimMs = 350, slotInAtMs = 0, slotInMs = 250,
+        cancelUntilMs = 600,
+    ),
+    val reverseSpeed: Float = 1.5f,
+    val prerollMs: Int = 350,
+    val soundLeadMs: Int = 30,
+    val resultWaitMs: Int = 1500,
+    val holdMs: Int = 4000,
+    val releaseFadeMs: Int = 300,
+    val lateFailFadeMs: Int = 200,
+    // Motion shape
+    val cardLiftZ: Float = 180f,
+    val cardScale: Float = 1.30f,
+    /** The card in the middle is at least this big on its shorter side, so a small tile still covers the cartridge behind it. */
+    val cardMinDp: Float = 240f,
+    /** The flying card keeps at least this much of the top screen clear on every side (its size is capped to fit). */
+    val cardMarginDp: Float = 16f,
+    val cardCenterX: Float = 416.5f,
+    val cardCenterY: Float = 190f,
+    val cardTiltDeg: Float = 8f,
+    val cardDriftZ: Float = 40f,
+    val cartShowZ: Float = 240f,
+    val cartShowScale: Float = 1.45f,
+    /** The cartridge's three-quarter turn (yaw) while it is shown and dropped; it eases face-on into the slot. */
+    val unboxTurnDeg: Float = 34f,
+    /** Its nose-up pitch in the same view, so the top edge and thickness show. */
+    val viewPitchDeg: Float = 12f,
+    /** The drop is at least this long a fall, so the cartridge always falls into the slot (also with one screen). */
+    val dropMinDp: Float = 40f,
+    val slideOutGapDp: Float = 14f,
+    val dropTipDeg: Float = 10f,
+    val discTiltDeg: Float = 65f,
+    val insertDepth: Float = 0.62f,
+    val clickPushDp: Float = 2.5f,
+    val clickReboundDp: Float = 1.5f,
+    /** Share of the drop's distance covered by the ease-in part. */
+    val dropSplit: Float = 0.85f,
+    val shortLiftDp: Float = 60f,
+    val shortStartScale: Float = 0.9f,
+    // Dim, glow, fade
+    val dimLight: Float = 0.60f,
+    val dimDark: Float = 0.70f,
+    val glowMix: Float = 0.35f,
+    val glowPeak: Float = 0.55f,
+    val glowRadiusDp: Float = 1300f,
+    val glowSoft: Float = 0.45f,
+    /** The glow's brightness falls off with distance from the slot as (1 - d/R) to this power. */
+    val glowFalloff: Float = 1.2f,
+    /** A brighter front rides the glow's expanding edge: its extra strength and its width as a share of the radius. */
+    val glowFront: Float = 0.35f,
+    val glowFrontW: Float = 0.10f,
+    val ledUpMs: Int = 60,
+    val ledDownMs: Int = 100,
+    val ledRest: Float = 0.80f,
+    // Light and material
+    val keyX: Float = -0.35f,
+    val keyY: Float = -0.55f,
+    val keyZ: Float = 0.76f,
+    val keyStrength: Float = 0.90f,
+    val skyAmbient: Float = 0.55f,
+    val groundAmbient: Float = 0.30f,
+    val ambientTint: String = "#8A89A6",
+    val specPower: Float = 40f,
+    val specStrength: Float = 0.45f,
+    val labelPower: Float = 90f,
+    val labelStrength: Float = 0.60f,
+    val rimStrength: Float = 0.25f,
+    val rimPower: Float = 3f,
+    val contactColor: String = "#D9B24A",
+    val shellLighten: Float = 0.08f,
+    val gripDarken: Float = 0.18f,
+    val bezelDarken: Float = 0.40f,
+    val shadowLight: Float = 0.35f,
+    val shadowDark: Float = 0.50f,
+    val shadowBlurDp: Float = 8f,
+    val shadowBlurPerZ: Float = 0.12f,
+    /** How far a shadow falls from an object's height, as a share of the key light's slope. */
+    val shadowReach: Float = 0.25f,
+    val lipShadeDp: Float = 14f,
+    val lipShade: Float = 0.55f,
+    val msaa: Int = 4,
+    // Slot plates
+    val slotColor: String = "#2B2A36",
+    val slotLip: String = "#4A4960",
+    val slotInterior: String = "#0A0A0F",
+    /** Rest size per shape: width, height, thickness in dp. Shapes: card, handheld_tall, handheld_wide, cart, disc, umd, generic. */
+    val sizes: Map<String, List<Float>> = DEFAULT_LAUNCH_SIZES,
+    /** System id to shape. Unknown systems use "generic". */
+    val systems: Map<String, String> = DEFAULT_LAUNCH_SYSTEMS,
+) {
+    /**
+     * These tokens made safe: a camera that can project, a reverse that gets home, a glow no brighter
+     * than 55 percent, and timelines whose ramps last 250 ms or more, whose fade ends after the
+     * click and whose cancel window closes by the click. Applied when a theme is read.
+     */
+    fun sanitized(): LaunchTokens {
+        val d = DEFAULT
+        fun f(v: Float, def: Float, lo: Float, hi: Float) = if (v.isFinite()) v.coerceIn(lo, hi) else def
+        fun i(v: Int, lo: Int, hi: Int) = v.coerceIn(lo, hi)
+        // The camera: an eye in front of the glass, a near plane well inside it, a far plane beyond the near one.
+        val e = if (eyeDp.isFinite() && eyeDp > 0f) eyeDp.coerceIn(MIN_EYE, MAX_EYE) else d.eyeDp
+        val n = (if (near.isFinite() && near > 0f) near else d.near).coerceAtMost(e / 2f)
+        val fr = if (far.isFinite() && far > n) far else n * 40f
+        // Nothing may come closer to the eye than a third of its distance (a card at the eye fills the screen).
+        val zMax = e * Z_SHARE
+        fun z(v: Float, def: Float) = f(v, def, -zMax, zMax)
+        val sz = LinkedHashMap<String, List<Float>>()
+        for ((k, v) in sizes) if (v.size >= 3 && v.take(3).all { it.isFinite() && it > 0f }) sz[k] = v.take(3).map { it.coerceIn(MIN_SIZE, MAX_SIZE) }
+        return copy(
+            hingeGapDp = f(hingeGapDp, d.hingeGapDp, 0f, 400f), eyeDp = e, near = n, far = fr,
+            slotMouthDp = f(slotMouthDp, d.slotMouthDp, 0f, 400f), singleSlotDp = f(singleSlotDp, d.singleSlotDp, 0f, 400f), slotRiseDp = f(slotRiseDp, d.slotRiseDp, 0f, 200f),
+            on = on.sanitized(), short = short.sanitized(),
+            reverseSpeed = if (reverseSpeed.isFinite() && reverseSpeed > 0f) reverseSpeed.coerceAtMost(10f) else d.reverseSpeed,
+            prerollMs = i(prerollMs, 0, 2000), soundLeadMs = i(soundLeadMs, 0, 1000), resultWaitMs = i(resultWaitMs, 0, 10_000),
+            holdMs = i(holdMs, 0, 60_000), releaseFadeMs = i(releaseFadeMs, MIN_FLASH_RAMP_MS, 5000), lateFailFadeMs = i(lateFailFadeMs, 0, 5000),
+            cardLiftZ = z(cardLiftZ, d.cardLiftZ), cardScale = f(cardScale, d.cardScale, 0.2f, 4f), cardMinDp = f(cardMinDp, d.cardMinDp, 0f, 1000f),
+            cardMarginDp = f(cardMarginDp, d.cardMarginDp, 0f, 100f), cardCenterX = f(cardCenterX, d.cardCenterX, 1f, 832f), cardCenterY = f(cardCenterY, d.cardCenterY, 0f, 468f),
+            cardTiltDeg = f(cardTiltDeg, d.cardTiltDeg, -45f, 45f), cardDriftZ = z(cardDriftZ, d.cardDriftZ),
+            cartShowZ = z(cartShowZ, d.cartShowZ), cartShowScale = f(cartShowScale, d.cartShowScale, 0.2f, 4f),
+            unboxTurnDeg = f(unboxTurnDeg, d.unboxTurnDeg, -80f, 80f), viewPitchDeg = f(viewPitchDeg, d.viewPitchDeg, -60f, 60f),
+            dropMinDp = f(dropMinDp, d.dropMinDp, 0f, 400f), slideOutGapDp = f(slideOutGapDp, d.slideOutGapDp, 0f, 200f),
+            dropTipDeg = f(dropTipDeg, d.dropTipDeg, -45f, 45f), discTiltDeg = f(discTiltDeg, d.discTiltDeg, 0f, 85f),
+            insertDepth = f(insertDepth, d.insertDepth, 0f, 1f), clickPushDp = f(clickPushDp, d.clickPushDp, 0f, 20f), clickReboundDp = f(clickReboundDp, d.clickReboundDp, 0f, 20f),
+            dropSplit = f(dropSplit, d.dropSplit, 0.05f, 0.95f), shortLiftDp = z(shortLiftDp, d.shortLiftDp), shortStartScale = f(shortStartScale, d.shortStartScale, 0.2f, 2f),
+            dimLight = f(dimLight, d.dimLight, 0f, MAX_DIM), dimDark = f(dimDark, d.dimDark, 0f, MAX_DIM), glowMix = f(glowMix, d.glowMix, 0f, 1f),
+            glowPeak = f(glowPeak, MAX_GLOW, 0f, MAX_GLOW), glowRadiusDp = f(glowRadiusDp, d.glowRadiusDp, 50f, 5000f), glowSoft = f(glowSoft, d.glowSoft, 0f, 1f),
+            glowFalloff = f(glowFalloff, d.glowFalloff, 0.1f, 8f), glowFront = f(glowFront, d.glowFront, 0f, 1f), glowFrontW = f(glowFrontW, d.glowFrontW, 0.01f, 1f),
+            ledUpMs = i(ledUpMs, 0, 2000), ledDownMs = i(ledDownMs, 0, 2000), ledRest = f(ledRest, d.ledRest, 0f, 1f),
+            keyX = f(keyX, d.keyX, -1f, 1f), keyY = f(keyY, d.keyY, -1f, 1f), keyZ = f(keyZ, d.keyZ, 0.2f, 1f), keyStrength = f(keyStrength, d.keyStrength, 0f, 2f),
+            skyAmbient = f(skyAmbient, d.skyAmbient, 0f, 1.5f), groundAmbient = f(groundAmbient, d.groundAmbient, 0f, 1.5f),
+            specPower = f(specPower, d.specPower, 1f, 500f), specStrength = f(specStrength, d.specStrength, 0f, 2f),
+            labelPower = f(labelPower, d.labelPower, 1f, 500f), labelStrength = f(labelStrength, d.labelStrength, 0f, 2f),
+            rimStrength = f(rimStrength, d.rimStrength, 0f, 2f), rimPower = f(rimPower, d.rimPower, 0.1f, 20f),
+            shellLighten = f(shellLighten, d.shellLighten, 0f, 1f), gripDarken = f(gripDarken, d.gripDarken, 0f, 1f), bezelDarken = f(bezelDarken, d.bezelDarken, 0f, 1f),
+            shadowLight = f(shadowLight, d.shadowLight, 0f, 1f), shadowDark = f(shadowDark, d.shadowDark, 0f, 1f), shadowBlurDp = f(shadowBlurDp, d.shadowBlurDp, 0f, 100f),
+            shadowBlurPerZ = f(shadowBlurPerZ, d.shadowBlurPerZ, 0f, 2f), shadowReach = f(shadowReach, d.shadowReach, 0f, 2f),
+            lipShadeDp = f(lipShadeDp, d.lipShadeDp, 0f, 100f), lipShade = f(lipShade, d.lipShade, 0f, 1f), msaa = i(msaa, 0, 8),
+            ambientTint = hex(ambientTint, d.ambientTint), contactColor = hex(contactColor, d.contactColor),
+            slotColor = hex(slotColor, d.slotColor), slotLip = hex(slotLip, d.slotLip), slotInterior = hex(slotInterior, d.slotInterior),
+            sizes = sz,
+        )
+    }
+
+    private fun hex(v: String, def: String) = if (HEX.matches(v)) v else def
+
+    companion object {
+        private val HEX = Regex("#?[0-9A-Fa-f]{6}")
+        /** The glow is never more opaque than this (plan check 8). */
+        const val MAX_GLOW = 0.55f
+        /** Dim, glow and fade are each a ramp at least this long, so no brightness step is a flash. */
+        const val MIN_RAMP_MS = 250
+        /** The dim and the fade change the whole screen's brightness, so over a near-white interface they need 300 ms to stay under a 15 percent step in 50 ms. */
+        const val MIN_FLASH_RAMP_MS = 300
+        /**
+         * The dim is the biggest brightness change (up to 70 percent of a near-white interface), so its smoothest steepest part, 1.5 times the
+         * average, must stay under a 15 percent step in 50 ms: 0.70 * 1.5 * 50 / 350.
+         */
+        const val MIN_DIM_RAMP_MS = 350
+        const val MAX_DIM = 0.7f
+        const val MIN_EYE = 300f
+        const val MAX_EYE = 20_000f
+        /** No object may be nearer the eye than this share of the eye distance from the glass. */
+        const val Z_SHARE = 0.6f
+        const val MIN_SIZE = 1f
+        const val MAX_SIZE = 1000f
+        private val DEFAULT = LaunchTokens()
+    }
+}
+
+val DEFAULT_LAUNCH_SIZES: Map<String, List<Float>> = linkedMapOf(
+    "card" to listOf(106f, 112f, 8f),
+    "handheld_tall" to listOf(98f, 110f, 14f),
+    "handheld_wide" to listOf(132f, 80f, 14f),
+    "cart" to listOf(132f, 112f, 22f),
+    "disc" to listOf(150f, 150f, 4f),
+    "umd" to listOf(116f, 118f, 9f),
+    "generic" to listOf(96f, 108f, 12f),
+)
+
+val DEFAULT_LAUNCH_SYSTEMS: Map<String, String> = linkedMapOf(
+    "nes" to "cart", "snes" to "cart", "n64" to "cart", "genesis" to "cart",
+    "gb" to "handheld_tall", "gbc" to "handheld_tall", "gba" to "handheld_wide",
+    "nds" to "card", "n3ds" to "card",
+    "psx" to "disc", "ps2" to "disc", "gc" to "disc", "wii" to "disc", "wiiu" to "disc", "xbox360" to "disc",
+    "psp" to "umd",
+    "switch" to "generic", "steam" to "generic",
+)

@@ -57,10 +57,10 @@
 
 | Piece | State in 0.2.0-i2 |
 |---|---|
-| Theme as data | Every visual and audio detail is a token in `theme.json` (143 details). The launcher draws only from it |
+| Theme as data | Every visual and audio detail is a token in `theme.json` (359 details). The launcher draws only from it |
 | Design Workbench | Published privately. Live mockup of both screens, every token editable with per-detail approval. Choices save where Claude reads them |
 | Theme import on device | System → Theme → Import theme file. Google Fonts download once and are cached |
-| Sounds | 7 events synthesised from the theme, same samples as the workbench. Per-event custom files: System → Sounds |
+| Sounds | 10 events synthesised from the theme, same samples as the workbench. Per-event custom files: System → Sounds |
 | Haptics | Per event, from the theme |
 | Box art | Your art folder + libretro thumbnails, cached, with coverage shown in the System report |
 | Stack note | The Compose UI renders from theme tokens; `WiisTile` implements focus scale, lift, spring, bob, ring, glow, soft/hard shadow and press-in |
@@ -109,7 +109,7 @@ The Thor's report: `PatternSyntaxException` in the font loader. Its pattern for 
 
 | Piece | State in 0.4.2-i4 |
 |---|---|
-| Fonts | The stylesheet is read with plain text matching, no pattern (`FontCssTest` covers subsets, quotes and weight ranges). Theme fonts download on the first start with internet; until then the device font shows |
+| Fonts | The stylesheet is read with plain text matching, no pattern (`FontCssTest` covers subsets, quotes and weight ranges). Poppins (400, 500, 600, 700; SIL Open Font License, `assets/licenses/Poppins-OFL.txt`) is built into the app, so it shows from the first frame, offline too. Any other theme font downloads on the first start with internet and is cached; until then the device font shows |
 | Pattern check | `RegexPortabilityTest` reads every `Regex(...)` in the app's source and rejects braces ICU would refuse |
 | Crash report | A report from an older version is dropped after an update, so a fix doesn't open on the old crash. Top screen only also ends with the update |
 
@@ -360,7 +360,8 @@ flowchart TB
 1. **Pick a game:** controller input on top screen → `HomeViewModel` → `SessionStateHolder.focusedGame` → bottom screen shows details/artwork/playtime right away (shared in-process state, no IPC).
 2. **Launch:** `EmulatorLauncher` resolves *system → emulator profile → Intent*, grants URI read permission, starts the emulator on display 0 via `ActivityOptions.setLaunchDisplayId(0)`, and records a session start.
 3. **During play:** the bottom screen stays on our `CompanionActivity`, which becomes a "Now Playing" panel with quick controls (save/load state, pause, screenshot, exit) where the emulator supports it.
-4. **Return:** the user presses Home or quits the emulator → `HomeActivity.onResume` → session closed, playtime reconciled against `UsageStatsManager`, "recently played" updated.
+4. **Return:** the user presses Home or quits the emulator → `HomeActivity.onResume` → session closed, playtime reconciled against `UsageStatsManager`, "recently played" updated. The running session is kept in its own prefs (`wiis_session`, never backed up), so a launcher killed mid-game still records it at the next Home resume (at most 4 hours, since the real end is unknown). Launching a game while another is open closes the first.
+5. **Saved data and game identity:** everything saved about a game (pins, collections, board tiles, play time, sessions, box art, RetroAchievements matches) is keyed by `Game.stableKey` (`authority|documentId`), not by the document URI, which changes when the ROM folder is picked again. Data saved under URIs is re-keyed once at the first start (originals kept as `*.pre-keys`). The URI stays for launching and for the screen's own focus keys.
 
 ---
 
@@ -484,14 +485,21 @@ sequenceDiagram
   participant C as CompanionActivity (bottom)
 
   U->>H: Press A on game
-  H->>L: launch(gameId)
-  L->>R: resolve(system, overrides)
-  R-->>L: EmulatorProfile
-  L->>L: Pre-flight: installed? version ok? ROM readable?
-  alt pre-flight fails
-    L-->>H: Effect: show fix-it dialog (install / pick emulator / re-grant folder)
-  else ok
-    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0))
+  par Prepare, in the background
+    H->>L: prepare(gameId)
+    L->>R: resolve(system, overrides)
+    R-->>L: EmulatorProfile
+    L->>L: Pre-flight: installed? version ok? ROM readable?
+    L-->>H: ready, or refused
+  and Launch animation On or Short, and the renderer works
+    H->>H: LaunchSequence plays the unboxing (350 ms pre-roll, cartridge flies to the slot), keys locked, B cancels before the click
+  end
+  alt pre-flight refuses
+    H->>H: The animation reverses, start is never called
+    H-->>U: Show fix-it dialog (install / pick emulator / re-grant folder)
+  else ready
+    H->>L: start(ready, animated) at the click (or when prepare finishes, if later, with no animation, at once)
+    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0)), animated launches use makeCustomAnimation(0, 0) so the emulator appears under the black hold
     A->>E: Start on top display
     L->>C: Session(gameId, emulatorId, startedAt)
     C->>C: Show "Now Playing" + controls (T3 if available)
@@ -637,5 +645,6 @@ I will not start Milestone 0 until you answer these.
 | Bottom screen while Settings is open: the card, large (drawing, colour, title, button hints, Back and Done), and the bottom keyboard | Built; replaces the touch twin |
 | Settings animations: popups and the quick panel balloon out of the status pill, Settings grows out of the same pill over Home (it no longer flips), pages slide; Motion setting Off, Calm, Normal (workbench mirrors it) | Built; values are proposals (DESIGN.md, Settings motion) |
 | Library and art safety, safer launching | Built |
+| Launch animation (3D cartridge on both screens, OpenGL ES, sounds, Settings › Clock, hints & motion; round 2) | Built; needs a check on the Thor (GL on the Presentation window, frame times) |
 | Play and Pin on the bottom screen | Built |
-| Left for later | One focus ring everywhere, launch feedback, release signing key, baseline profile |
+| Left for later | One focus ring everywhere, release signing key, baseline profile |

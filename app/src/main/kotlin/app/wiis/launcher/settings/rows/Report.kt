@@ -54,6 +54,9 @@ fun buildReport(context: Context, g: AppGraph): String = buildString {
     val spec = g.themes.spec.value
     appendLine("${spec.name} (${if (g.themes.isImported) "imported" else "built-in"}), schema ${spec.schema}")
     appendLine("Fonts: ${g.fonts.status.value}")
+    appendLine("Launch animation: ${g.effectiveLaunchSetting().title}")
+    appendLine(g.shared.launchRenderer.value.line())
+    appendLine(app.wiis.launcher.launch.LaunchGlReport.lines())
     appendLine("Sounds: ${if (g.sounds.menuSoundsOn(g.themes.theme.value.sounds.enabled)) "on" else "off"}${if (g.sounds.forceOn.value) " (turned on on this device)" else if (g.sounds.muted.value) " (turned off on this device)" else ""}; your files: ${g.sounds.custom.value.keys.joinToString().ifEmpty { "none" }}")
     appendLine()
     appendLine("== Box art ==")
@@ -70,7 +73,6 @@ fun buildReport(context: Context, g: AppGraph): String = buildString {
         lib.games.groupingBy { it.systemId }.eachCount().forEach { (s, n) -> appendLine("  $s: $n") }
         if (lib.unrecognized.isNotEmpty()) {
             appendLine("Skipped (not recognised): " + lib.unrecognized.entries.sortedByDescending { it.value }.joinToString { "${it.key}: ${it.value}" })
-            lib.unrecognizedExamples.forEach { appendLine("    $it") }
         }
     }
 }

@@ -5,6 +5,9 @@ import android.net.Uri
 import android.text.format.DateFormat
 import androidx.core.content.edit
 import app.wiis.designsystem.ThemeSpec
+import app.wiis.emulator.art.readCapped
+import app.wiis.emulator.art.writeAtomically
+import app.wiis.launcher.SaveFailedException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,6 +80,9 @@ class ThemeRepository(private val context: Context) {
     private var android24 = android24()
     private var animationsOff = systemAnimationsOff()
 
+    /** Android's "Remove animations" is on (Launch animation counts it as Off until a choice is made). */
+    val systemAnimationsOff: Boolean get() = animationsOff
+
     private val _spec = MutableStateFlow(_look.value.applyTo(_theme.value, android24, animationsOff))
 
     private val _motion = MutableStateFlow(_look.value.level(_theme.value, animationsOff))
@@ -95,16 +101,25 @@ class ThemeRepository(private val context: Context) {
     private fun load(): ThemeSpec =
         if (file.exists()) runCatching { ThemeSpec.parse(file.readText()) }.getOrElse { builtIn() } else builtIn()
 
-    /** Reads, validates and activates a theme file. The previous theme stays if the file is invalid. */
+    /**
+     * Reads, validates, saves and only then activates a theme file. The previous theme stays, on
+     * screen and on disk, if the file is invalid or can't be saved.
+     */
     fun import(uri: Uri): Result<ThemeSpec> = runCatching {
         val text = context.contentResolver.openInputStream(uri)?.use { input ->
-            val bytes = input.readBytes()
-            require(bytes.size < MAX_BYTES) { "That file is too large to be a theme." }
-            String(bytes)
+            try {
+                String(input.readCapped(limit = MAX_BYTES))
+            } catch (e: app.wiis.emulator.art.TooBigException) {
+                throw IllegalArgumentException("That file is too large to be a theme.")
+            }
         } ?: error("Couldn't open that file.")
         val spec = ThemeSpec.parse(text)
         require(spec.schema <= SUPPORTED_SCHEMA) { "This theme needs a newer version of Wii-S." }
-        file.writeText(ThemeSpec.encode(spec))
+        try {
+            writeAtomically(file, ThemeSpec.encode(spec).toByteArray())
+        } catch (e: java.io.IOException) {
+            throw SaveFailedException("Couldn't save the theme. The storage may be full.")
+        }
         _theme.value = spec
         publish()
         spec

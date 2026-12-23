@@ -65,7 +65,11 @@ fun WiisRoot(content: @Composable () -> Unit) {
     // A new source when box art is turned on or off, so every tile loads (or hides) its art again.
     val artOn by graph.artEnabledFlow.collectAsStateWithLifecycle()
     val images = remember(graph, artOn) { GraphImageSource(graph) }
-    CompositionLocalProvider(LocalImageSource provides images) {
+    CompositionLocalProvider(
+        LocalImageSource provides images,
+        app.wiis.launcher.launch.LocalLaunchGraph provides graph,
+        app.wiis.launcher.launch.LocalLaunchPictures provides graph.launchPictures,
+    ) {
         WiisTheme(spec = resolved, fonts = fonts, feedback = feedback, content = content)
     }
 }
@@ -95,10 +99,10 @@ fun GameArt(game: Game, sizePx: Int, fit: ContentScale, modifier: Modifier = Mod
 @Composable
 fun rememberArt(game: Game?, sizePx: Int): Bitmap? {
     val images = LocalImageSource.current
-    val uri = game?.uri
-    var version by remember(uri) { mutableIntStateOf(0) }
-    LaunchedEffect(uri, images) { if (uri != null) images.artUpdates.filter { it == uri }.collect { version++ } }
-    val bitmap by produceState<Bitmap?>(null, uri, version, sizePx, images) { value = game?.let { images.art(it, sizePx) } }
+    val key = game?.stableKey
+    var version by remember(key) { mutableIntStateOf(0) }
+    LaunchedEffect(key, images) { if (key != null) images.artUpdates.filter { it == key }.collect { version++ } }
+    val bitmap by produceState<Bitmap?>(null, key, version, sizePx, images) { value = game?.let { images.art(it, sizePx) } }
     return bitmap
 }
 

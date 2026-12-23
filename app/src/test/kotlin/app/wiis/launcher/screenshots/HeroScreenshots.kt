@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -772,6 +773,30 @@ class HeroScreenshots {
         }
         return (h and 0x7FFFFFFF).toInt()
     }
+
+    // ---- The 3D launch sequence: the tile it has taken over, and the locked buttons (checks 15, 16, 50) ----------
+
+    /** While the 3D card stands in for the tile it is drawn clear (it stays composed, so focus stays on it). */
+    @Test fun launchTileHidden() {
+        val base = home(focus = HomeViewModel.KEY_HERO)
+        shoot("launch-top-1-hero-tile-hidden", base.copy(launching = base.hero, launchAnimated = true, launchLocked = true, launchHidden = base.hero!!.stableKey))
+    }
+
+    @Test fun launchTileHiddenDark() {
+        val base = home(focus = HomeViewModel.KEY_HERO)
+        shoot("launch-top-2-hero-tile-hidden-dark", base.copy(launching = base.hero, launchAnimated = true, launchLocked = true, launchHidden = base.hero!!.stableKey), dark = true)
+    }
+
+    /** The tile in the row below the hero is the one hidden. */
+    @Test fun launchPinnedTileHidden() {
+        val base = home(focus = HomeViewModel.pinKey(game("gc", "Coral Drift")))
+        val g = game("gc", "Coral Drift")
+        shoot("launch-top-3-pinned-tile-hidden", base.copy(launching = g, launchAnimated = true, launchLocked = true, launchHidden = g.stableKey))
+    }
+
+    /** With the sequence on but idle, Home looks exactly as it did (the 3D layer is parked and draws nothing). */
+    @Test fun launchIdleLooksTheSame() = shoot("launch-top-4-idle-hero", home(focus = HomeViewModel.KEY_HERO))
+    @Test fun launchIdleLooksTheSameDark() = shoot("launch-top-5-idle-hero-dark", home(focus = HomeViewModel.KEY_HERO), dark = true)
 
     private object NoActions : HeroActions {
         override fun selectSection(section: Section) = Unit

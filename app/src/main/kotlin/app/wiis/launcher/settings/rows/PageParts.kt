@@ -179,14 +179,23 @@ internal fun StateText(text: String) = Text(text, style = muted(13).copy(fontWei
  * Fades the last [fade] of a scrolling area out while there is more below it, so a cut-off list or
  * pane reads as "scrolls" and not as "broken".
  */
-fun Modifier.bottomFade(scroll: ScrollState, fade: Dp = 28.dp): Modifier = this
+fun Modifier.bottomFade(scroll: ScrollState, fade: Dp = 28.dp): Modifier = scrollFade(scroll, fade, top = false)
+
+/** As [bottomFade], and the first [fade] too while there is more above (a card row that scrolls both ways); [top] false: the bottom only. */
+fun Modifier.scrollFade(scroll: ScrollState, fade: Dp = 28.dp, top: Boolean = true): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
+        val h = fade.toPx().coerceAtMost(size.height / 2)
         if (scroll.canScrollForward) {
-            val h = fade.toPx().coerceAtMost(size.height)
             drawRect(
                 Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - h, endY = size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (top && scroll.canScrollBackward) {
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = h),
                 blendMode = BlendMode.DstIn,
             )
         }

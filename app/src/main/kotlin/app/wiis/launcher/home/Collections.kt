@@ -34,7 +34,7 @@ object SeriesFinder {
     data class Series(val key: String, val name: String, val games: List<Game>)
 
     /** Well-known series: the name shown, then the words that mark a title as part of it. */
-    private val KNOWN: List<Pair<String, List<String>>> = listOf(
+    internal val KNOWN: List<Pair<String, List<String>>> = listOf(
         "Pokémon" to listOf("pokemon"),
         "Mario" to listOf("mario"),
         "Zelda" to listOf("zelda"),
@@ -97,7 +97,7 @@ object SeriesFinder {
     )
 
     /** Words too common to name a series on their own. */
-    private val GENERIC = setOf(
+    internal val GENERIC = setOf(
         "the", "a", "an", "super", "new", "my", "dr", "mr", "pro", "world", "star", "dragon", "final", "metal", "street",
         "grand", "legend", "legends", "tales", "little", "big", "dark", "power", "puzzle", "pocket", "mega", "sports",
         "ultimate", "classic", "adventure", "adventures", "battle", "war", "wars", "space", "crazy", "extreme", "real",
@@ -106,41 +106,77 @@ object SeriesFinder {
         "first", "fantasy", "tiny", "paper", "sky", "night", "moon", "sun", "kid", "kids", "game", "games",
     )
 
+    /**
+     * Series in [games]. Works on positions in the list rather than on games, so finding them in a
+     * big library takes a fraction of a second: the same result, in the same order, as before.
+     */
     fun find(games: List<Game>): List<Series> {
         if (games.isEmpty()) return emptyList()
-        val words = games.associateWith { words(it.title) }
+        val count = games.size
+        val words = games.map { words(it.title) }
         val found = ArrayList<Series>()
+        val knownCovered = java.util.BitSet(count)
 
-        // Known series: their words anywhere in the title, two games or more.
-        for ((name, marks) in KNOWN) {
-            val markWords = marks.map { it.split(" ") }
-            val mine = games.filter { g -> markWords.any { m -> contains(words.getValue(g), m) } }
-            if (mine.size >= 2) found += Series(key(name), name, mine)
+        // Known series: their words anywhere in the title, two games or more. Looked up by a mark's
+        // first word, so a title is only compared with the marks that could start at one of its words.
+        val marksByFirst = HashMap<String, ArrayList<Pair<Int, List<String>>>>()
+        KNOWN.forEachIndexed { k, (_, marks) -> marks.forEach { m -> m.split(" ").let { w -> marksByFirst.getOrPut(w[0]) { ArrayList() } += k to w } } }
+        val knownIds = Array(KNOWN.size) { ArrayList<Int>() }
+        for (i in 0 until count) {
+            val w = words[i]
+            for (p in w.indices) {
+                val candidates = marksByFirst[w[p]] ?: continue
+                for ((k, mark) in candidates) {
+                    val ids = knownIds[k]
+                    if (ids.isNotEmpty() && ids[ids.size - 1] == i) continue
+                    if (p + mark.size <= w.size && (1 until mark.size).all { w[p + it] == mark[it] }) ids += i
+                }
+            }
+        }
+        KNOWN.forEachIndexed { k, (name, _) ->
+            val ids = knownIds[k]
+            if (ids.size >= 2) {
+                found += Series(key(name), name, ids.map { games[it] })
+                ids.forEach { knownCovered.set(it) }
+            }
         }
 
         // Titles that start the same: two words or more shared by two games, or one distinctive
-        // word shared by three. The shortest such start names the series.
-        val starts = HashMap<List<String>, MutableList<Game>>()
-        for (g in games) {
-            val w = words.getValue(g).let { if (it.firstOrNull() == "the") it.drop(1) else it }
-            for (n in 1..minOf(3, w.size)) starts.getOrPut(w.take(n)) { ArrayList() } += g
+        // word shared by three. The shortest such start names the series. (A HashMap, as ever: which
+        // of two overlapping starts is met first decides which one names the series.)
+        val starts = HashMap<List<String>, ArrayList<Int>>()
+        for (i in 0 until count) {
+            val w = words[i].let { if (it.firstOrNull() == "the") it.drop(1) else it }
+            for (n in 1..minOf(3, w.size)) starts.getOrPut(w.take(n)) { ArrayList() } += i
         }
         // Counted by title, so one game on two consoles isn't a series.
         val qualifying = starts.filter { (start, list) ->
-            val titles = list.map { words.getValue(it) }.distinct().size
+            if (list.size < 2) return@filter false
+            val titles = list.map { words[it] }.distinct().size
             if (start.size >= 2) titles >= 2 else titles >= 3 && start[0] !in GENERIC && start[0].length >= 3 && !start[0].all(Char::isDigit)
         }
-        val covered = found.flatMap { it.games }.toSet()
-        for ((start, list) in qualifying.entries.sortedBy { it.key.size }) {
-            val mine = list.distinct()
+        val seriesGames = ArrayList<java.util.BitSet>()
+        val seriesOfGame = arrayOfNulls<ArrayList<Int>>(count)
+        for ((start, mine) in qualifying.entries.sortedBy { it.key.size }) {
             // Already a series with these games or more (a known one, or a shorter start).
-            if (covered.containsAll(mine) || found.any { s -> s.key.startsWith("t:") && s.games.containsAll(mine) }) continue
-            // Named by the longest start the same games share: "Coral Drift", not "Coral".
+            if (mine.all { knownCovered.get(it) }) continue
+            if (seriesOfGame[mine[0]]?.any { id -> val bits = seriesGames[id]; mine.all { bits.get(it) } } == true) continue
+            // Named by the longest start the same games share: "Coral Drift", not "Coral". Each game
+            // has one start of each length, so the first game's start of that length is the only one that can match.
             var longest = start
+            val first = words[mine[0]].let { if (it.firstOrNull() == "the") it.drop(1) else it }
             for (n in start.size + 1..3) {
-                longest = starts.entries.firstOrNull { (k, v) -> k.size == n && k.take(longest.size) == longest && v.distinct().toSet() == mine.toSet() }?.key ?: break
+                if (first.size < n) break
+                val candidate = first.take(n)
+                val list = starts[candidate] ?: break
+                if (candidate.take(longest.size) != longest || list.size != mine.size) break
+                val bits = java.util.BitSet(count).also { b -> mine.forEach(b::set) }
+                if (!list.all { bits.get(it) }) break
+                longest = candidate
             }
-            found += Series("t:" + longest.joinToString(" "), displayName(mine.first().title, longest.size), mine)
+            val id = seriesGames.size
+            seriesGames += java.util.BitSet(count).also { b -> mine.forEach { i -> b.set(i); (seriesOfGame[i] ?: ArrayList<Int>().also { seriesOfGame[i] = it }) += id } }
+            found += Series("t:" + longest.joinToString(" "), displayName(games[mine[0]].title, longest.size), mine.map { games[it] })
         }
         return found.sortedWith(compareByDescending<Series> { it.games.size }.thenBy { it.name.lowercase() })
     }
@@ -167,7 +203,7 @@ object SeriesFinder {
     }
 
     /** The first [count] words of [title] as written there (after a leading "The"). */
-    private fun displayName(title: String, count: Int): String {
+    internal fun displayName(title: String, count: Int): String {
         val clean = title.replace(TAGS, " ").trim()
         val parts = clean.split(SPACES).map { it.trim(':', '-', ',', '.', '!', '?') }.filter { it.isNotEmpty() }
         val start = if (parts.firstOrNull()?.equals("the", ignoreCase = true) == true) parts.drop(1) else parts
@@ -178,16 +214,16 @@ object SeriesFinder {
 /** Your collections, then the series Wii-S offers (the largest first). */
 object CollectionsModel {
     fun resolve(file: CollectionsFile, series: List<SeriesFinder.Series>, games: List<Game>): List<CollectionEntry> {
-        val byUri = games.associateBy { it.uri }
+        val gameByKey = games.associateBy { it.stableKey }
         val byKey = series.associateBy { it.key }
         val keptKeys = file.kept.map { it.key }.toSet()
         val mine = file.kept.mapNotNull { k ->
             val found = byKey[k.key]
-            val base = found?.games.orEmpty().map { it.uri }
-            val uris = (base + k.added).distinct().filter { it !in k.removed }
-            val list = uris.mapNotNull(byUri::get)
+            val base = found?.games.orEmpty().map { it.stableKey }
+            val keys = (base + k.added).distinct().filter { it !in k.removed }
+            val list = keys.mapNotNull(gameByKey::get)
             if (list.isEmpty() && found == null) null else CollectionEntry("s:${k.key}", k.name ?: found?.name ?: k.key.substringAfter(':'), sortGames(list), suggested = false)
-        } + file.own.map { o -> CollectionEntry(o.id, o.name, sortGames(o.games.mapNotNull(byUri::get)), suggested = false) }
+        } + file.own.map { o -> CollectionEntry(o.id, o.name, sortGames(o.games.mapNotNull(gameByKey::get)), suggested = false) }
         val offered = series.filter { it.key !in keptKeys && it.key !in file.hidden }
             .map { CollectionEntry("s:${it.key}", it.name, sortGames(it.games), suggested = true) }
         return mine.sortedBy { it.name.lowercase() } + offered
@@ -206,20 +242,20 @@ object CollectionsModel {
         else -> file.copy(own = file.own.map { if (it.id == id) it.copy(name = name) else it })
     }
 
-    fun add(file: CollectionsFile, id: String, uri: String): CollectionsFile = when {
-        id.startsWith("s:") -> editSeries(keep(file, id.removePrefix("s:")), id.removePrefix("s:")) { it.copy(added = (it.added + uri).distinct(), removed = it.removed - uri) }
-        else -> file.copy(own = file.own.map { if (it.id == id) it.copy(games = (it.games + uri).distinct()) else it })
+    fun add(file: CollectionsFile, id: String, key: String): CollectionsFile = when {
+        id.startsWith("s:") -> editSeries(keep(file, id.removePrefix("s:")), id.removePrefix("s:")) { it.copy(added = (it.added + key).distinct(), removed = it.removed - key) }
+        else -> file.copy(own = file.own.map { if (it.id == id) it.copy(games = (it.games + key).distinct()) else it })
     }
 
-    fun remove(file: CollectionsFile, id: String, uri: String): CollectionsFile = when {
-        id.startsWith("s:") -> editSeries(keep(file, id.removePrefix("s:")), id.removePrefix("s:")) { it.copy(added = it.added - uri, removed = (it.removed + uri).distinct()) }
-        else -> file.copy(own = file.own.map { if (it.id == id) it.copy(games = it.games - uri) else it })
+    fun remove(file: CollectionsFile, id: String, key: String): CollectionsFile = when {
+        id.startsWith("s:") -> editSeries(keep(file, id.removePrefix("s:")), id.removePrefix("s:")) { it.copy(added = it.added - key, removed = (it.removed + key).distinct()) }
+        else -> file.copy(own = file.own.map { if (it.id == id) it.copy(games = it.games - key) else it })
     }
 
-    /** A new collection of yours, holding [uri]; returns the file and the new id. */
-    fun create(file: CollectionsFile, name: String, uri: String): Pair<CollectionsFile, String> {
+    /** A new collection of yours, holding the game with stable key [key]; returns the file and the new id. */
+    fun create(file: CollectionsFile, name: String, key: String): Pair<CollectionsFile, String> {
         val id = "c:${file.nextId}"
-        return file.copy(own = file.own + OwnCollection(id, name, listOf(uri)), nextId = file.nextId + 1) to id
+        return file.copy(own = file.own + OwnCollection(id, name, listOf(key)), nextId = file.nextId + 1) to id
     }
 
     private fun editSeries(file: CollectionsFile, key: String, change: (KeptSeries) -> KeptSeries) =

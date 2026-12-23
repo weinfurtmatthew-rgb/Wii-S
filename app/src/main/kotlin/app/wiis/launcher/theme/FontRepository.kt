@@ -5,6 +5,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import app.wiis.designsystem.TypeTokens
+import app.wiis.launcher.R
 import app.wiis.designsystem.WiisFonts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,21 +20,51 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Downloads the theme's Google Fonts once (TrueType files, cached in app storage) so any family
- * picked in the workbench works on the device. Until a family arrives, or if it can't be fetched
- * (offline, unknown name), the device font is used.
+ * The fonts the theme asks for. Poppins, the design's font, is built into the app (weights 400,
+ * 500, 600 and 700, SIL Open Font License, see assets/licenses), so the first frame already uses
+ * it, offline too. Any other Google Fonts family is downloaded once (TrueType files, cached in
+ * app storage); until it arrives, or if it can't be fetched (offline, unknown name), the device
+ * font is used. A family already downloaded is used from the first frame.
  */
-class FontRepository(context: Context, private val scope: CoroutineScope) {
+class FontRepository(context: Context, private val scope: CoroutineScope, initialType: TypeTokens) {
     private val dir = File(context.filesDir, "fonts")
 
-    private val _fonts = MutableStateFlow(WiisFonts())
+    private val first = offline(initialType)
+    private val _fonts = MutableStateFlow(first.fonts)
     val fonts: StateFlow<WiisFonts> = _fonts.asStateFlow()
 
-    private val _status = MutableStateFlow("")
+    private val _status = MutableStateFlow(first.status)
     val status: StateFlow<String> = _status.asStateFlow()
 
     private var job: Job? = null
     private var requested: Pair<String, String>? = null
+
+    /** Counts the asks; a download whose number is no longer the latest must not publish (its job may not look at cancellation while it reads). */
+    private var generation = 0
+
+    /** What can be said about a theme's fonts without the network: [status] is "" while some family is still to be downloaded. */
+    private class Built(val fonts: WiisFonts, val status: String)
+
+    private fun offline(type: TypeTokens): Built {
+        val display = offlineFamily(type.displayFont)
+        val sameFamily = type.displayFont.equals(type.bodyFont, ignoreCase = true)
+        val body = if (sameFamily) display else offlineFamily(type.bodyFont)
+        val known = display.first != null && body.first != null
+        val status = if (!known && !(display.second != null && body.second != null)) "" else describe(type, display.second.orEmpty(), body.second.orEmpty())
+        return Built(WiisFonts(display.first ?: FontFamily.Default, body.first ?: FontFamily.Default), status)
+    }
+
+    private fun describe(type: TypeTokens, display: String, body: String) =
+        listOf(type.displayFont to display, type.bodyFont to body)
+            .distinctBy { it.first.lowercase() }
+            .joinToString("  ·  ") { "${it.first}: ${it.second}" }
+
+    /** A family that needs no network: built in, the device font, or downloaded before. Null family and null text: still to download. */
+    private fun offlineFamily(name: String): Pair<FontFamily?, String?> = when {
+        name.isBlank() || name.equals("System", ignoreCase = true) -> null to "device font"
+        isBuiltIn(name) -> BUNDLED_POPPINS to "4 weights (built in)"
+        else -> downloaded(name)?.let { it to "${weightFiles(name).size} weights" } ?: (null to null)
+    }
 
     fun ensure(type: TypeTokens) {
         val key = type.displayFont to type.bodyFont
@@ -41,28 +72,46 @@ class FontRepository(context: Context, private val scope: CoroutineScope) {
         val bodyWeights = setOf(type.tileTitleWeight, type.labelWeight, type.clockWeight, 400, 500)
         if (key == requested && job?.isActive == true) return
         requested = key
+        val mine = synchronized(this) { ++generation }
         job?.cancel()
+        // Nothing to fetch (built in, the device font): settled now, with no file or network access.
+        if (listOf(type.displayFont, type.bodyFont).all { it.isBlank() || it.equals("System", ignoreCase = true) || isBuiltIn(it) }) {
+            offline(type).let { built -> synchronized(this) { _fonts.value = built.fonts; _status.value = built.status } }
+            return
+        }
         job = scope.launch(Dispatchers.IO) {
             val sameFamily = type.displayFont.equals(type.bodyFont, ignoreCase = true)
             val display = family(type.displayFont, if (sameFamily) displayWeights + bodyWeights else displayWeights)
             val body = if (sameFamily) display else family(type.bodyFont, bodyWeights)
-            _fonts.value = WiisFonts(display.first ?: FontFamily.Default, body.first ?: FontFamily.Default)
-            _status.value = listOf(type.displayFont to display.second, type.bodyFont to body.second)
-                .distinctBy { it.first.lowercase() }
-                .joinToString("  ·  ") { "${it.first}: ${it.second}" }
+            synchronized(this@FontRepository) {
+                if (mine != generation) return@synchronized
+                _fonts.value = WiisFonts(display.first ?: FontFamily.Default, body.first ?: FontFamily.Default)
+                _status.value = describe(type, display.second, body.second)
+            }
         }
     }
 
+    private fun isBuiltIn(name: String) = name.trim().equals("Poppins", ignoreCase = true)
+
+    private fun folderFor(name: String) = File(dir, name.replace(Regex("[^A-Za-z0-9]"), "_"))
+
+    private fun weightFiles(name: String): List<Font> =
+        folderFor(name).listFiles { f -> f.extension == "ttf" }.orEmpty()
+            .mapNotNull { f -> f.nameWithoutExtension.toIntOrNull()?.let { w -> Font(f, FontWeight(w)) } }
+
+    /** The family built from files downloaded earlier, or null when there are none. */
+    private fun downloaded(name: String): FontFamily? = weightFiles(name).takeIf { it.isNotEmpty() }?.let { FontFamily(it) }
+
     private fun family(name: String, weights: Set<Int>): Pair<FontFamily?, String> {
         if (name.isBlank() || name.equals("System", ignoreCase = true)) return null to "device font"
-        val folder = File(dir, name.replace(Regex("[^A-Za-z0-9]"), "_")).apply { mkdirs() }
+        if (isBuiltIn(name)) return BUNDLED_POPPINS to "4 weights (built in)"
+        val folder = folderFor(name).apply { mkdirs() }
         val wanted = weights.map { it.coerceIn(100, 900) / 100 * 100 }.toSortedSet()
         if (wanted.any { !File(folder, "$it.ttf").exists() }) {
             runCatching { download(name, wanted, folder) }
                 .onFailure { if (folder.listFiles().isNullOrEmpty()) return null to "couldn't download (${it.message})" }
         }
-        val files = folder.listFiles { f -> f.extension == "ttf" }.orEmpty()
-            .mapNotNull { f -> f.nameWithoutExtension.toIntOrNull()?.let { w -> Font(f, FontWeight(w)) } }
+        val files = weightFiles(name)
         return if (files.isEmpty()) null to "not found on Google Fonts" else FontFamily(files) to "${files.size} weights"
     }
 
@@ -106,6 +155,14 @@ class FontRepository(context: Context, private val scope: CoroutineScope) {
     }
 
     companion object {
+        /** The built-in Poppins: one shared family, so the same value every time and Compose sees no change. */
+        val BUNDLED_POPPINS: FontFamily = FontFamily(
+            Font(R.font.poppins_400, FontWeight.Normal),
+            Font(R.font.poppins_500, FontWeight.Medium),
+            Font(R.font.poppins_600, FontWeight.SemiBold),
+            Font(R.font.poppins_700, FontWeight.Bold),
+        )
+
         /** TrueType / OpenType files start with one of these four bytes. */
         fun looksLikeFont(b: ByteArray): Boolean = b.size > 12 && (
             (b[0].toInt() == 0 && b[1].toInt() == 1 && b[2].toInt() == 0 && b[3].toInt() == 0) ||

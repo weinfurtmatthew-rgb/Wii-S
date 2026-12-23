@@ -10,7 +10,7 @@ data class BoardUi(
     val tiles: List<BoardTile> = emptyList(),
     val cols: Int = 6,
     val rows: Int = 3,
-    /** The games that game tiles name, by URI. */
+    /** The games that game tiles name, by stable key. */
     val games: Map<String, Game> = emptyMap(),
     /** The random game tile's pick (a new one each time you come back, or Y). */
     val random: Game? = null,

@@ -60,11 +60,11 @@ The owner's answers (2026-12-14):
 | Storage | "301 GB free" | A bar per volume (internal, SD card): used and free. Wii-S's own data: box art and remote image cache sizes. **Clear box art** (confirm, then they're fetched again as needed). **Manage storage…** (Android) | — |
 | Date & time | "9:41 · 24-hour" | A large clock and the date, time zone. Wii-S clock: Follow Android, 12-hour, 24-hour (choice). **Date, time & time zone…** (Android) | — |
 | Theme | theme name · Light/Dark | Appearance: As the theme says, Follow Android, Light, Dark (choice popup with 4 option cards). Active theme and fonts. **Import a theme file…**. **Use the built-in theme** (confirm) | — |
-| Clock, hints & motion | "Hints on · Motion Normal" | Button hints (switch), Motion (choice: Off, Calm, Normal), Show the date (switch). These override the theme on this device (stored in prefs; the theme stays as is) | — |
-| Menu sounds | On/Off | A switch (it overrides a theme that has sounds off). **Choose sounds** (page) | `events`: the seven events. A plays one. **Use my file…** and **Use the theme's sound** |
+| Clock, hints & motion | "Hints on · Motion Normal" (adds " · Launch Short" or " · Launch Off" when changed) | Button hints (switch), Motion (choice: Off, Calm, Normal), Launch animation (choice: On, Short, Off; separate from Motion; Short skips the unboxing; Android's "remove animations" forces Off), Show the date (switch). These override the theme on this device (stored in prefs; the theme stays as is) | — |
+| Menu sounds | On/Off | A switch (it overrides a theme that has sounds off). **Choose sounds** (page) | `events`: the ten events. A plays one. **Use my file…** and **Use the theme's sound** |
 | Box art | "On · 3 sources" | Switch (off now also hides art already fetched). **Fetch missing art now**. Status line. **Sources** (page) | `sources`: 1 art folder (choose or remove), 2 libretro (switch), 3 SteamGridDB (key: Text popup masked "Save and test"; Get a key; Remove key with confirm) |
 | Widgets | folder name or "No folder" | Folder, what's in it. **Choose a folder…**, **Remove folder** (confirm). How HTML and Android widgets work, in two short lines | — |
-| Games folder | folder name | The ROM folder, games and systems found. **Change folder…**, **Look for new games** (rescan) | — |
+| Games folder | folder name | The ROM folder, games and systems found ("Not scanned yet" when the saved library belongs to another folder; the page reloads whenever the library is saved). A note when the last scan couldn't read some folders (it names them; a quiet scan like that keeps the old list; one you ask for replaces the list for the folders it read in full, but a folder it couldn't finish reading, or that was cut off by an error or the file limit, keeps the games it already had, with their pins and collections, until a clean scan of it says they are gone; Settings then says "N games kept from folders that couldn't be read" with a **Drop them** button that removes them from the library (their pins and collection entries stay saved but hidden, and come back if a later scan finds the games). Which folder a game was in is read from its document id, so a provider whose ids don't name their folders keeps nothing), else the "very big" note. **Change folder…**, **Look for new games** (rescan) | — |
 | Bottom screen | "On" / "Off" | Switch: Show the bottom screen (also undoes the crash screen's "Top screen only"). Method: Window or App (choice). **Re-place it** (App method only) | — |
 | Home app | "Wii-S" or "Another app" | Whether Wii-S is Android's home app. **Make Wii-S the home app** (Android's role dialog) | — |
 | RetroAchievements | username or "Not signed in" | Signed in: user and points, **Sign out** (confirm). Not signed in: **Sign in** → Text popups Username, then Web API key (masked), "Save and test". **Get your key** (browser) | — |
@@ -87,7 +87,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 **Landing page**
 - Three glass cards (the glass radius, 18 dp, as the radius scale says; the colour edge below instead of the 1 dp border), about 250 × 300 dp with 24 dp gaps, centred.
 - Each card has its drawing (about 120 dp tall, in the card's colour) in the top half, the title (18 sp SemiBold), and a strip of the card's real row icons (`TILE_ICON_PATHS`, 20 dp, 8 dp apart, in the card's colour; two even lines when a card has more than six rows). Nothing is cut off, and there is no grey list.
-- Each card has a colour edge as wide as the focus ring (3 dp). The focus ring is still the one mint ring around it.
+- Each card has a colour edge of its own width, 2 dp (`shape.cardEdgeWidth`; not the focus ring's). The focus ring is still the one mint ring around it.
 - Focus: the usual `WiisTile` ring, grow and lift.
 - Left/Right moves between cards and A opens one.
 
@@ -111,8 +111,8 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 
 **Popups**
 - Glass over the dimmed screen (`PopupLayer` look).
-- Choice with 2–4 options: big option cards side by side (the picture or icon centred in the middle, title and one grey line under it). Appearance shows a small light swatch and dark swatch (the theme and Android options show both, split in half); Motion shows still frames of Off, Calm and Normal; other choices show their icon, 40 dp. The current option is marked, and the unfocused ones are at 75% opacity.
-- Choice with more options: a list with a check mark.
+- Choice with 2–4 options: big option cards side by side that share the popup's width evenly (the popup is at most the screen less 64 dp wide). Each has the picture or icon in a 50 dp band at the top, the title right under it and a grey caption of up to 4 lines (all of it at a larger font size); every card is as tall as the tallest. Appearance shows a small light swatch and dark swatch (the theme and Android options show both, split in half); Motion shows still frames of Off, Calm and Normal; other choices show their icon, 40 dp. The current option has a check in a 22 dp circle at the top right; unfocused cards dim by their fill only. At a large font size the popup stops above the hint bar and, if still too tall, its cards scroll (Up and Down; a soft fade shows at an edge with more beyond it). On a card narrower than 144 dp the picture shrinks so the check clears it.
+- Choice with more options, or with cards too narrow for their longest word at the current font size (a narrow screen with large text): a list with a check mark. A row's caption shows only when it fits whole.
 - Confirm: title, one line, **Cancel** (focused first) and the action.
 - Text: the label, the field (masked with a Show switch), the action button, and the line "Type on the bottom screen or with Android's keyboard".
 
@@ -173,7 +173,7 @@ All of this is touch only: the window never takes focus.
 
 **While Settings is open on top (`SettingsBottom`): the card, large (2026-12-16)**
 - No copy of the lists, rows or switches: the top screen is the one place Settings is drawn, and `SharedState.settings` stays the shared route.
-- One glass card (radius `shape.cardRadius` less 4 dp) with the card's colour edge (3 dp): the card's drawing (120 dp tall, in its colour), its title (28 sp bold) and, under it, the page or the row (15 sp muted). On the landing page it shows the focused card. No label and no sentence: the label "On the top screen" and the controller line are gone.
+- One glass card (radius `shape.cardRadius` less 4 dp) with the card's colour edge (2 dp): the card's drawing (120 dp tall, in its colour), its title (28 sp bold) and, under it, the page or the row (15 sp muted). On the landing page it shows the focused card. No label and no sentence: the label "On the top screen" and the controller line are gone.
 - The same button hints as the top screen's footer, in a row under the title.
 - **‹ Back**, 56 dp tall: moves the shared route back one step, like B (a text popup also clears its field). On the landing page it says "Close Settings" and closes.
 - **Done**, 56 dp tall, 0.6 times the width of Back: closes Settings. Shown wherever Back would not already close it.

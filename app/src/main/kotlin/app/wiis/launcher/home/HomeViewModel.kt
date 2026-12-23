@@ -7,17 +7,34 @@ import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.wiis.designsystem.LayoutTokens
+import androidx.compose.ui.graphics.toArgb
 import app.wiis.designsystem.UiEvent
 import app.wiis.emulator.EmulatorChoice
 import app.wiis.emulator.Game
 import app.wiis.emulator.LaunchResult
 import app.wiis.emulator.LibrarySnapshot
 import app.wiis.emulator.RomScanner
+import app.wiis.emulator.ScanResult
+import app.wiis.designsystem.launch.LaunchFamily
+import app.wiis.designsystem.launch.SceneParams
+import app.wiis.emulator.EmulatorLauncher
 import app.wiis.launcher.AppGraph
+import app.wiis.launcher.launch.LAUNCH_PICTURE_MAX_PX
+import app.wiis.launcher.launch.LaunchDirector
+import app.wiis.launcher.launch.LaunchOps
+import app.wiis.launcher.launch.LaunchPictures
+import app.wiis.launcher.launch.awaitBlocking
+import app.wiis.launcher.launch.LaunchRendererStatus
+import app.wiis.launcher.launch.LaunchRun
+import app.wiis.launcher.launch.LaunchSide
+import app.wiis.launcher.launch.LaunchTime
+import app.wiis.launcher.launch.launchBitmap
 import app.wiis.launcher.Focus
 import app.wiis.launcher.Session
+import app.wiis.launcher.failureText
 import app.wiis.launcher.stats.Played
 import app.wiis.system.AppEntry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,6 +52,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 enum class Section { Games, Apps, Collections }
@@ -112,6 +131,12 @@ data class HomeUiState(
     val androidWidgets: List<AndroidWidgetChoice> = emptyList(),
     /** The game being started: its card is dimmed with "Launching…" and a second A does nothing. */
     val launching: Game? = null,
+    /** The 3D launch sequence is running for [launching] (so its card shows no veil). */
+    val launchAnimated: Boolean = false,
+    /** Every button but B is ignored, and touches too, from A until the overlay is gone. */
+    val launchLocked: Boolean = false,
+    /** The stable key of the game whose tile the 3D card has taken over (the tile is drawn clear), or null. */
+    val launchHidden: String? = null,
 )
 
 /** Unidirectional: the screen calls intents (functions); state flows back as one immutable value. */
@@ -121,6 +146,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private val systemOrder = graph.registry.systems.mapIndexed { i, s -> s.id to i }.toMap()
 
     private val local = MutableStateFlow(HomeUiState())
+    /** Drives the 3D launch sequence (declared early: collectors started in init may launch). */
+    private val director = LaunchDirector(viewModelScope, graph.shared.launch, Dispatchers.IO, LaunchTime::now)
     private var games: List<Game> = emptyList()
     /** The series found in the library's titles (worked out when the library changes). Before init: collected there. */
     private var series: List<SeriesFinder.Series> = emptyList()
@@ -128,8 +155,23 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** Below Home: where focus goes back to after a game started from a tile there. */
     private var returnKey: String? = null
     private var scanning = false
+    /** A scan was asked for while another ran (a folder picked meanwhile): it starts as soon as that one is done, so the newest pick is always scanned. */
+    private var rescanAgain = false
+
+    /** One library change at a time: a scan's keep, save and show, and Drop them's save, never interleave. */
+    private val libraryLock = Mutex()
     private var lastScanAt = 0L
     private var lastFocused: Pair<String, String>? = null
+
+    // Declared before init: its coroutines may reach setGames as soon as the constructor lets them.
+    /** Where the series are found; tests swap it to hold one library back. */
+    internal var findSeries: (List<Game>) -> List<SeriesFinder.Series> = SeriesFinder::find
+
+    /** How the library is written; tests swap it to hold a save or make it fail. */
+    internal var saveLibrary: (LibrarySnapshot) -> Unit = { graph.libraryStore.save(it) }
+
+    /** Counts calls of [setGames], so a library whose series were still being worked out when a newer one arrived is dropped. */
+    private var libraryGeneration = 0
 
     /** Sounds the screen should play for outcomes only the ViewModel knows (launch worked or failed). */
     private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 8)
@@ -152,15 +194,26 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             graph.themes.spec.map { it.layout }.distinctUntilChanged().collect { tokens ->
                 layout = tokens
-                if (games.isNotEmpty()) local.update { buildHome(it.copy(shelves = buildShelves())) }
+                if (games.isNotEmpty()) { local.update { buildHome(it.copy(shelves = buildShelves())) }; publishHero() }
                 local.update { it.withBoard(graph.board.value) }
             }
         }
-        viewModelScope.launch { graph.shared.launches.collect { launchGame(it) } }
+        viewModelScope.launch { graph.shared.launches.collect { launchGame(it, fromPlay = true) } }
+        viewModelScope.launch {
+            graph.shared.launch.run.collect { r ->
+                local.update { it.copy(launchAnimated = r != null, launchLocked = r != null, launchHidden = if (r?.hidesTile == true) r.gameKey else null) }
+                // The overlay is gone: the kept pictures (the card's face and the art) are freed.
+                if (r == null) graph.launchPictures.clear()
+            }
+        }
+        // The renderer died mid-run: nothing draws the card, so the tile comes back and the launch goes the plain way.
+        viewModelScope.launch { graph.shared.launchRenderer.collect { if (it is LaunchRendererStatus.Unavailable || it is LaunchRendererStatus.Rejected) director.rendererLost() } }
+        viewModelScope.launch { graph.shared.messages.collect { (text, error) -> showMessage(text, error) } }
         viewModelScope.launch { graph.shared.pinToggles.collect { togglePin(it, fromRow = false) } }
         viewModelScope.launch { graph.shared.openApps.collect { selectSection(Section.Apps) } }
         viewModelScope.launch { graph.pins.collect { pins -> local.update { it.copy(pinned = Pins.resolve(pins, games)) } } }
         viewModelScope.launch { graph.shared.openSystemPage.collect { page -> openSettings(page) } }
+        viewModelScope.launch { graph.shared.dropKept.collect { dropKeptGames() } }
         viewModelScope.launch { graph.shared.rescans.collect { if (rootUri() != null) rescan(silent = false) } }
         viewModelScope.launch { graph.collections.collect { file -> local.update { it.copy(collections = CollectionsModel.resolve(file, series, games)).withCollectionView() } } }
         local.update { it.copy(emulators = graph.emulatorPackageSet) }
@@ -268,12 +321,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         local.update { it.copy(heroFocus = next?.let { n -> HeroFocus(colKey(n.id), token()) }) }
     }
 
-    fun addToCollection(id: String, game: Game) = editCollections { CollectionsModel.add(it, id, game.uri) }
+    fun addToCollection(id: String, game: Game) = editCollections { CollectionsModel.add(it, id, game.stableKey) }
 
     /** Remove [game] from collection [id]; inside that collection, focus moves to the game that takes its place. */
     fun removeFromCollection(id: String, game: Game) {
         val before = local.value.viewGames
-        editCollections { CollectionsModel.remove(it, id, game.uri) }
+        editCollections { CollectionsModel.remove(it, id, game.stableKey) }
         val view = local.value.view
         if (view is HomeView.InCollection && view.id == id) {
             val i = before.indexOfFirst { it.uri == game.uri }
@@ -288,7 +341,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun createCollection(name: String, game: Game) {
         if (name.isBlank()) return
-        editCollections { CollectionsModel.create(it, name.trim(), game.uri).first }
+        editCollections { CollectionsModel.create(it, name.trim(), game.stableKey).first }
     }
 
     /** Inside a collection: its games follow the collection as it changes. */
@@ -307,7 +360,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
      */
     fun togglePin(game: Game, fromRow: Boolean) {
         val before = local.value.pinned
-        val pinned = graph.togglePin(game.uri)
+        val pinned = graph.togglePin(game.stableKey)
         val after = Pins.resolve(graph.pins.value, games)
         val focus = if (fromRow && !pinned) {
             val i = before.indexOfFirst { it.uri == game.uri }.coerceAtLeast(0)
@@ -341,26 +394,26 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     private fun buildHome(s: HomeUiState): HomeUiState {
-        val (hero, recent) = HomeModel.heroAndRecent(games, { graph.playtime.lastPlayed(it.uri) }, layout.recentCount, layout.showRecent)
+        val (hero, recent) = HomeModel.heroAndRecent(games, { graph.playtime.lastPlayed(it.stableKey) }, layout.recentCount, layout.showRecent)
         val systems = HomeModel.systems(games, systemNames, systemOrder, layout.systemOrder)
-        graph.shared.setHero(hero)
         val view = s.view
         val stillThere = view !is HomeView.InSystem || systems.any { it.id == view.systemId }
-        series = SeriesFinder.find(games)
         return s.copy(
             collections = CollectionsModel.resolve(graph.collections.value, series, games),
             hero = hero,
-            heroPlayedMillis = hero?.let { graph.playtime.totalMillis(it.uri) } ?: 0L,
+            heroPlayedMillis = hero?.let { graph.playtime.totalMillis(it.stableKey) } ?: 0L,
             pinned = Pins.resolve(graph.pins.value, games),
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, recent, systems),
-            systemSamples = HomeModel.systemSamples(games, { graph.playtime.lastPlayed(it.uri) }, graph.art::hasArt, hero),
+            systemSamples = HomeModel.systemSamples(games, { graph.playtime.lastPlayed(it.stableKey) }, graph.art::hasArt, hero),
             view = if (stillThere) view else HomeView.Home,
             viewGames = if (stillThere && view is HomeView.InSystem) HomeModel.gamesFor(view.systemId, games) else s.viewGames,
         ).withCollectionView()
     }
 
-    fun launchApp(app: AppEntry) = graph.apps.launch(app, graph.shared.topDisplayId)
+    fun launchApp(app: AppEntry) {
+        graph.apps.launch(app, graph.shared.topDisplayId).failureText(app)?.let { showMessage(it, error = true) }
+    }
 
     private fun restoreTarget(shelves: List<Shelf>): FocusTarget? {
         val token = SystemClock.uptimeMillis()
@@ -381,13 +434,13 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun HomeUiState.withBoard(file: BoardFile): HomeUiState {
         val tiles = Board.normalize(file.tiles, boardCols, boardRows)
         val wanted = tiles.filter { it.kind == Board.GAME }.map { it.ref }.toSet()
-        val byUri = if (wanted.isEmpty()) emptyMap() else games.filter { it.uri in wanted }.associateBy { it.uri }
+        val byKey = if (wanted.isEmpty()) emptyMap() else games.filter { it.stableKey in wanted }.associateBy { it.stableKey }
         val edit = board.edit?.takeIf { e -> e.carrying == null || tiles.any { it.id == e.carrying } }
         val pm = graph.context.packageManager
         val labels = tiles.filter { it.kind == Board.ANDROID }.associate { t ->
             t.ref to (runCatching { graph.widgetManager.getAppWidgetInfo(t.ref.toInt())?.loadLabel(pm) }.getOrNull() ?: "Android widget")
         }
-        return copy(board = board.copy(tiles = tiles, cols = boardCols, rows = boardRows, games = byUri, edit = edit, widgetLabels = labels))
+        return copy(board = board.copy(tiles = tiles, cols = boardCols, rows = boardRows, games = byKey, edit = edit, widgetLabels = labels))
     }
 
     /** Your HTML widgets and the installed Android widgets, read again (the folder changed, or Add opened). */
@@ -580,53 +633,112 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private fun rescan(silent: Boolean) {
         val root = rootUri() ?: return
-        if (scanning) return
+        if (scanning) {
+            // A quiet scan (a timer) can wait for the next one; one you asked for, or a folder you just picked, is scanned when this one ends.
+            if (!silent) rescanAgain = true
+            return
+        }
         scanning = true
         if (!silent) local.update { it.copy(library = LibraryStatus.Scanning(0)) }
         viewModelScope.launch {
-            val result = runCatching {
-                withContext(Dispatchers.IO) {
-                    RomScanner(graph.context.contentResolver, graph.detector).scan(root) { found ->
-                        if (!silent) local.update { it.copy(library = LibraryStatus.Scanning(found)) }
+            // Scanning stays on until the scan's keep, save and show are done, so a second ask can't start in the middle.
+            try {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        RomScanner(graph.context.contentResolver, graph.detector).scan(root) { found ->
+                            if (!silent) local.update { it.copy(library = LibraryStatus.Scanning(found)) }
+                        }
                     }
                 }
-            }
-            scanning = false
-            lastScanAt = SystemClock.elapsedRealtime()
-            result.onSuccess { r ->
-                val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
-                // A scan that finds nothing never wipes a library that had games (a folder that
-                // is briefly unreadable looks like that), unless you asked for it just now.
-                if (!graph.libraryStore.shouldReplace(old, r, asked = !silent)) {
-                    local.update { it.copy(library = LibraryStatus.Ready) }
-                    return@onSuccess
+                lastScanAt = SystemClock.elapsedRealtime()
+                // Being cancelled (the screen went away) is not a failed scan.
+                result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                result.onSuccess { scanned ->
+                    libraryLock.withLock {
+                        // The folder was changed while this one was read: what was found belongs to the old folder, and the scan of the new one follows.
+                        if (rootUri() != root) return@withLock
+                        postProcess(root, scanned, silent)
+                    }
+                }.onFailure { e ->
+                    local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
+                    showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
                 }
-                withContext(Dispatchers.IO) {
-                    graph.libraryStore.save(
-                        LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated),
-                    )
-                }
-                val added = r.games.size - games.size
-                setGames(r.games, focusFirst = !silent)
-                local.update { it.copy(library = LibraryStatus.Ready) }
-                if (silent && added > 0) showMessage("Found $added new game${if (added == 1) "" else "s"}")
-            }.onFailure { e ->
-                local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
-                showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
+            } finally {
+                scanning = false
+                // "Looking for new games…" under the Games folder row is over.
+                if (!rescanAgain && graph.settingsSession.messages.value["games"] == LOOKING_MESSAGE) graph.settingsSession.say("games", null)
+                if (rescanAgain) { rescanAgain = false; rescan(silent = false) }
             }
         }
     }
 
-    private fun setGames(list: List<Game>, focusFirst: Boolean) {
+    /** What a finished scan does under the library lock: keep what the folders it couldn't finish had, save, show. */
+    private suspend fun postProcess(root: Uri, scanned: ScanResult, silent: Boolean) {
+        val old = withContext(Dispatchers.IO) { graph.libraryStore.load() }
+        // A folder that was unreadable or cut off keeps the games the library already had for it (a later clean scan drops the ones that are gone).
+        // (Worked out off the main thread: it looks at every saved game.)
+        val kept = withContext(Dispatchers.Default) { graph.libraryStore.keepFromIncompleteResult(old?.takeIf { it.rootUri == root.toString() }, scanned) }
+        val r = scanned.copy(games = kept.games)
+        // A scan that finds nothing never wipes a library that had games (a folder that is
+        // briefly unreadable looks like that), nor does a quiet one that couldn't read a
+        // folder, unless you asked for it just now.
+        if (!graph.libraryStore.shouldReplace(old, r, asked = !silent)) {
+            local.update { it.copy(library = LibraryStatus.Ready) }
+            return
+        }
+        val saved = withContext(Dispatchers.IO) {
+            try {
+                saveLibrary(LibrarySnapshot(root.toString(), System.currentTimeMillis(), r.games, r.unrecognized, r.unrecognizedExamples, r.truncated, r.unreadable, kept.keptIds))
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+        }
+        val added = r.games.size - games.size
+        // The games show for this session even when the list couldn't be saved.
+        setGames(r.games, focusFirst = !silent)
+        local.update { it.copy(library = LibraryStatus.Ready) }
+        when {
+            !saved -> showMessage("Couldn't save the game list. The storage may be full.", error = true)
+            !silent && r.unreadable.isNotEmpty() -> showMessage(unreadableMessage(r.unreadable))
+            silent && added > 0 -> showMessage("Found $added new game${if (added == 1) "" else "s"}")
+        }
+    }
+
+    /** Settings › Games folder › Drop them: the games kept from folders that couldn't be read leave the library. */
+    private suspend fun dropKeptGames() = libraryLock.withLock {
+        val snapshot = withContext(Dispatchers.IO) { graph.libraryStore.load() } ?: return@withLock
+        if (snapshot.keptIds.isEmpty()) return@withLock
+        val gone = snapshot.keptIds.toHashSet()
+        val left = snapshot.games.filter { it.documentId !in gone }
+        val saved = withContext(Dispatchers.IO) { runCatching { saveLibrary(snapshot.copy(games = left, keptIds = emptyList())) }.isSuccess }
+        // The games leave this session either way; Settings says so only once the list is saved.
+        setGames(left, focusFirst = false)
+        if (saved) sayGames(DROPPED_MESSAGE)
+        else showMessage("Couldn't save the game list. The storage may be full.", error = true)
+    }
+
+    /** Tells the bottom screen which game is the Jump back in game now. */
+    private fun publishHero() = graph.shared.setHero(local.value.hero)
+
+    /** Shows [list] as the library. The series and the A to Z copy are worked out off the main thread, once per library. */
+    internal suspend fun setGames(list: List<Game>, focusFirst: Boolean) {
+        val generation = ++libraryGeneration
+        val (found, sorted) = withContext(Dispatchers.Default) { findSeries(list) to list.sortedBy { it.title.lowercase() } }
+        if (generation != libraryGeneration) return
         games = list
+        series = found
         val shelves = buildShelves()
         local.update { s ->
             val home = buildHome(s.copy(shelves = shelves, focusTarget = if (focusFirst) restoreTarget(shelves) else s.focusTarget))
-            val withLibrary = home.copy(games = list.sortedBy { it.title.lowercase() }).withBoard(graph.board.value).let { b ->
+            val withLibrary = home.copy(games = sorted).withBoard(graph.board.value).let { b ->
                 if (b.board.random?.let { r -> list.any { it.uri == r.uri } } == true) b else b.copy(board = b.board.copy(random = list.randomOrNull()))
             }
             if (focusFirst && withLibrary.section == Section.Games && withLibrary.view == HomeView.Home) withLibrary.copy(heroFocus = homeFocus(withLibrary)) else withLibrary
         }
+        publishHero()
         seedBoard()
         graph.art.refreshSummary(list)
         graph.art.prefetch(list)
@@ -634,7 +746,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private fun buildShelves(): List<Shelf> {
         val recent = if (!layout.showRecent) emptyList() else games
-            .map { it to graph.playtime.lastPlayed(it.uri) }
+            .map { it to graph.playtime.lastPlayed(it.stableKey) }
             .filter { it.second > 0 }
             .sortedByDescending { it.second }
             .take(layout.recentCount.coerceIn(1, 50))
@@ -659,38 +771,110 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private var launchClear: kotlinx.coroutines.Job? = null
 
-    fun launchGame(game: Game, choice: EmulatorChoice? = null) {
+    fun launchGame(game: Game, choice: EmulatorChoice? = null, fromPlay: Boolean = false) {
         local.update { it.copy(picker = null) }
-        // One launch at a time: a second A while one is starting does nothing.
-        if (local.value.launching != null) return
+        // One launch at a time: a second A while one is starting (or its start is not yet reported) does nothing, and never launches the plain way.
+        if (local.value.launching != null || director.busy) return
         local.update { it.copy(launching = game) }
         // Whatever happens, the card is not dimmed for ever.
         launchClear?.cancel()
         launchClear = viewModelScope.launch { delay(LAUNCH_FEEDBACK_MS); local.update { it.copy(launching = null) } }
+        if (!startSequence(game, choice, fromPlay)) launchPlain(game, choice)
+    }
+
+    /** The launch with no animation (Launch animation Off, or no renderer): today's code. */
+    private fun launchPlain(game: Game, choice: EmulatorChoice?) {
         viewModelScope.launch {
             // Off the main thread: some emulators read the ROM file's first line while the launch is built.
-            val r = withContext(Dispatchers.IO) { graph.launcher.launch(game, choice, displayId = graph.shared.topDisplayId) }
+            // In flight until reported, with the same 15 s watchdog as the animated path: a second A in the meantime does nothing.
+            val flight = director.beginPlainStart()
+            val r = try {
+                withContext(Dispatchers.IO) { graph.launcher.launch(game, choice, displayId = graph.shared.topDisplayId) }
+            } catch (e: Throwable) { director.endPlainStart(flight); throw e }
+            // A start that timed out and was overtaken by a newer launch reports late: dropped.
+            if (!director.endPlainStart(flight)) return@launch
             // A launch that failed frees the card at once; one that worked keeps it dimmed while the emulator opens.
             if (r !is LaunchResult.Launched) { launchClear?.cancel(); local.update { it.copy(launching = null) } }
             onLaunchResult(game, r)
         }
     }
 
-    private fun onLaunchResult(game: Game, r: LaunchResult) {
+    /**
+     * Starts the 3D sequence for [game] when the Launch animation is On or Short and the renderer works. False: the caller
+     * launches the plain way. The setting is read once, here.
+     */
+    private fun startSequence(game: Game, choice: EmulatorChoice?, fromPlay: Boolean): Boolean {
+        val mode = graph.effectiveLaunchSetting().mode ?: return false
+        val shared = graph.shared
+        if (shared.launchRenderer.value is LaunchRendererStatus.Unavailable || !shared.stageUp(LaunchSide.Top)) return false
+        val tokens = graph.themes.spec.value.launch
+        val pictures = graph.launchPictures
+        val key = game.stableKey
+        val from = if (fromPlay) null else pictures.start(key)
+        val single = shared.companion.value == null || !shared.stageUp(LaunchSide.Bottom)
+        val dark = from?.dark ?: pictures.dark
+        val params = SceneParams(tokens, mode, LaunchFamily.forSystem(game.systemId, tokens), dark, single, from?.rect)
+        val have = if (fromPlay) null else pictures.pictureFor(key)
+        val run = LaunchRun(
+            id = shared.launch.newId(), gameKey = key, title = game.title, params = params,
+            systemColor = graph.themes.spec.value.systemColor(game.systemId).toArgb(),
+            cardRadiusDp = from?.radiusWorldDp ?: DEFAULT_CARD_RADIUS_DP,
+            card = have?.card, art = have?.art, picturesReady = have != null,
+            startedAtMs = LaunchTime.now(), needsBottom = !single,
+        )
+        val ops = object : LaunchOps {
+            // Interruptible, so a stalled read of the ROM ends when the sequence lets go of it.
+            override suspend fun prepare() = kotlinx.coroutines.runInterruptible { graph.launcher.prepare(game, choice) }
+            override suspend fun start(ready: EmulatorLauncher.Ready) = graph.launcher.start(ready, shared.topDisplayId, animated = true)
+            override fun cue(event: UiEvent) { _events.tryEmit(event) }
+            override fun started(result: LaunchResult.Launched) = onLaunchResult(game, result, animated = true)
+            override fun refused(result: LaunchResult) { launchClear?.cancel(); onLaunchResult(game, result, animated = true) }
+            override fun fallback() = launchPlain(game, choice)
+            override fun finished() { launchClear?.cancel(); local.update { it.copy(launching = null) } }
+            override suspend fun pictures(): LaunchPictures.Picture? {
+                if (fromPlay) {
+                    // A blocking read, awaited so that the director's limit ends the wait at once.
+                    // Anything that goes wrong (even running out of memory in a decode) gives the stand-in card, never a crash.
+                    val art = try {
+                        awaitBlocking(viewModelScope, Dispatchers.IO) { if (graph.artEnabled) kotlinx.coroutines.runBlocking { graph.art.load(game, LAUNCH_PICTURE_MAX_PX) } else null }
+                            ?.let { withContext(Dispatchers.Default) { launchBitmap(it) } }
+                    } catch (e: CancellationException) { throw e } catch (e: Throwable) { null }
+                    return LaunchPictures.Picture(key, null, art)
+                }
+                // The tile's own picture, a moment: it is taken when the tile is focused.
+                while (true) { pictures.pictureFor(key)?.let { return it }; delay(10) }
+            }
+        }
+        return director.begin(run, ops, LaunchDirector::singleWorld)
+    }
+
+    /** B during the sequence: turns it back if the click has not happened. True when it did. */
+    fun cancelLaunch(): Boolean = director.cancel { _events.tryEmit(it) }
+
+    /** Home stopped (the emulator took the screen, or the screen went off): a sequence that has not clicked is dropped, and none launches a game. */
+    fun onHomeStopped() { director.end() }
+
+    /** A 3D view reported its state (see [LaunchSequence]). */
+    fun onLaunchViewLost(side: LaunchSide, lost: Boolean) = director.viewLost(side, lost)
+
+    /** [animated]: the 3D sequence is playing, so no launch chime (the hum replaces it) and no error sound (the bump does). */
+    internal fun onLaunchResult(game: Game, r: LaunchResult, animated: Boolean = false) {
         when (r) {
             is LaunchResult.Launched -> {
-                _events.tryEmit(UiEvent.Launch)
+                if (!animated) _events.tryEmit(UiEvent.Launch)
+                // A game still open (even this one) ends here; the new one starts.
+                graph.shared.endSession()?.let { closeSession(it, System.currentTimeMillis()) }
                 graph.shared.startSession(Session(game, r.emulator.name, r.emulator.usesBothScreens, System.currentTimeMillis()))
             }
-            is LaunchResult.NotInstalled -> showMessage("${r.emulator.name} isn't installed. Press Y to pick another emulator.", error = true)
-            is LaunchResult.NoEmulatorForSystem -> showMessage("No emulator is set up for ${r.systemId}.", error = true)
-            is LaunchResult.NeedsFilePath -> showMessage("${r.emulator.name} needs the ROM on internal storage or an SD card.", error = true)
-            is LaunchResult.Failed -> showMessage("Couldn't start ${r.emulator?.name ?: "the emulator"}: ${r.reason}", error = true)
+            is LaunchResult.NotInstalled -> showMessage("${r.emulator.name} isn't installed. Press Y to pick another emulator.", error = !animated)
+            is LaunchResult.NoEmulatorForSystem -> showMessage("No emulator is set up for ${r.systemId}.", error = !animated)
+            is LaunchResult.NeedsFilePath -> showMessage("${r.emulator.name} needs the ROM on internal storage or an SD card.", error = !animated)
+            is LaunchResult.Failed -> showMessage("Couldn't start ${r.emulator?.name ?: "the emulator"}: ${r.reason}", error = !animated)
         }
     }
 
     fun openPicker(game: Game) {
-        if (local.value.launching != null) return
+        if (local.value.launching != null || director.busy) return
         val options = graph.launcher.choicesFor(game.systemId).mapNotNull { c ->
             val def = graph.registry.emulator(c.emulator) ?: return@mapNotNull null
             val label = c.vars["core"]?.let { "${def.name} · $it" } ?: def.name
@@ -707,13 +891,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
      * the library in the background if the last scan is stale.
      */
     fun onReturnedHome() {
+        director.end()
         launchClear?.cancel()
         local.update { it.copy(launching = null) }
         val ended = graph.shared.endSession()
         if (ended != null) {
-            val now = System.currentTimeMillis()
-            graph.playtime.record(ended.game.uri, ended.startedAtMillis, now)
-            runCatching { graph.sessions.add(Played(ended.game.uri, ended.game.systemId, ended.startedAtMillis, now)) }
+            closeSession(ended, System.currentTimeMillis())
             val shelves = buildShelves()
             val shelfId = if (shelves.any { it.id == RECENT_ID }) RECENT_ID else ended.game.systemId
             lastFocused = shelfId to ended.game.uri
@@ -735,17 +918,38 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 )
             }
             returnKey = null
+            publishHero()
             refreshWeek()
             refreshRecent()
         }
         if (lastScanAt != 0L && SystemClock.elapsedRealtime() - lastScanAt > STALE_SCAN_MS) rescan(silent = true)
     }
 
+    /**
+     * Records [s] as played: play time, last played and one line in the session log. A session found
+     * in storage after the launcher was killed ([Session.recovered]) can't know when the game really
+     * ended, so it counts at most [RECOVERED_SESSION_CAP_MS] (Proposed L3); a session never lost is never capped.
+     */
+    internal fun closeSession(s: Session, now: Long) {
+        val end = if (s.recovered) minOf(now, s.startedAtMillis + RECOVERED_SESSION_CAP_MS) else now
+        graph.playtime.record(s.game.stableKey, s.startedAtMillis, end)
+        runCatching { graph.sessions.add(Played(s.game.stableKey, s.game.systemId, s.startedAtMillis, end)) }
+    }
+
+    /** A message under the Games folder row in Settings; like the message bar's, it goes away by itself. */
+    private fun sayGames(text: String) {
+        graph.settingsSession.say("games", text)
+        viewModelScope.launch {
+            delay(MESSAGE_MS)
+            if (graph.settingsSession.messages.value["games"] == text) graph.settingsSession.say("games", null)
+        }
+    }
+
     private fun showMessage(text: String, error: Boolean = false) {
         if (error) _events.tryEmit(UiEvent.Error)
         local.update { it.copy(message = text) }
         viewModelScope.launch {
-            delay(5_000)
+            delay(MESSAGE_MS)
             local.update { if (it.message == text) it.copy(message = null) else it }
         }
     }
@@ -755,11 +959,24 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun token() = SystemClock.uptimeMillis()
 
     companion object {
+        /** How long a message stays: the message bar's, and the one under a Settings row. */
+        const val MESSAGE_MS = 5_000L
+        /** Said under Games folder while a scan runs (by the row), cleared when it ends. */
+        const val LOOKING_MESSAGE = "Looking for new games…"
+        const val DROPPED_MESSAGE = "Dropped the games that were kept."
         /** How long a launched game's card stays dimmed if the emulator never takes the screen. */
         const val LAUNCH_FEEDBACK_MS = 4_000L
+        /** The card's corner radius (world dp) when the tile's is not known (a launch from the bottom screen's Play button). */
+        const val DEFAULT_CARD_RADIUS_DP = 18f
+        const val RECOVERED_SESSION_CAP_MS = 4 * 60 * 60_000L
         const val KEY_ROOT = "rom_root"
         const val RECENT_ID = "recent"
         private const val STALE_SCAN_MS = 10 * 60_000L
+
+        /** Home's message when a scan you asked for couldn't read some folders (Proposed M1). */
+        fun unreadableMessage(folders: List<String>): String =
+            if (folders.size == 1) "Couldn't read the \"${folders[0]}\" folder, so some games may be missing."
+            else "Couldn't read ${folders.size} folders, so some games may be missing."
 
         const val KEY_HERO = "hero"
         fun sysKey(id: String) = "sys:$id"

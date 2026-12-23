@@ -53,8 +53,34 @@ class ThemeSpecTest {
     }
 
     @Test fun `every sound event has a definition`() {
+        assertEquals(10, SOUND_EVENTS.size)
         assertEquals(SOUND_EVENTS.toSet(), ThemeSpec().sounds.events.keys)
         assertEquals(SOUND_EVENTS.toSet(), ThemeSpec().haptics.events.keys)
+        assertEquals(SOUND_EVENTS.toSet(), UiEvent.entries.map { it.key }.toSet())
+        assertEquals("medium", ThemeSpec().haptics.events["seat"])
+        assertEquals("off", ThemeSpec().haptics.events["whoosh"])
+        assertEquals("off", ThemeSpec().haptics.events["hum"])
+    }
+
+    @Test fun `a theme from before the launch sequence loads with its defaults`() {
+        val old = ThemeSpec.parse("""{"name":"Old","sounds":{"events":{"move":{"wave":"sine","notes":[440]}}},"haptics":{"events":{"move":"light"}}}""")
+        assertEquals(LaunchTokens(), old.launch)
+        assertEquals(setOf("move"), old.sounds.events.keys)
+        // The sound engine fills the three new events from these defaults.
+        for (e in listOf("whoosh", "seat", "hum")) { assertTrue(e in DEFAULT_SOUNDS); assertTrue(e in DEFAULT_HAPTICS) }
+        // The launch group in the bundled default is the Kotlin default.
+        assertEquals(LaunchTokens(), ThemeSpec.parse(defaultJson).launch)
+        val fromOldFile = ThemeSpec.parse(java.io.File("../../design/themes/draft-3-2026-11-14.json").readText())
+        assertEquals(LaunchTokens(), fromOldFile.launch)
+    }
+
+    @Test fun `a partial launch group keeps the rest of the defaults`() {
+        val spec = ThemeSpec.parse("""{"launch":{"hingeGapDp":40,"on":{"flyMs":500},"sizes":{"cart":[10,20,3]}}}""")
+        assertEquals(40f, spec.launch.hingeGapDp)
+        assertEquals(500, spec.launch.on.flyMs)
+        assertEquals(420, spec.launch.on.unboxMs)
+        assertEquals(1400f, spec.launch.eyeDp)
+        assertEquals(listOf(10f, 20f, 3f), spec.launch.sizes["cart"])
     }
 }
 
@@ -107,6 +133,9 @@ class WorkbenchParityTest {
         "launch" to doubleArrayOf(22050.0, 3.478501, 3896.572618),
         "error" to doubleArrayOf(13230.0, 6.240447, 1799.440879),
         "bump" to doubleArrayOf(3087.0, 15.472776, 355.699345),
+        "whoosh" to doubleArrayOf(26460.0, 17.935921, 975.926145),
+        "seat" to doubleArrayOf(4322.0, 9.765450, 382.725833),
+        "hum" to doubleArrayOf(31311.0, 2.773341, 3654.673098),
     )
 
     @Test fun `launcher synth matches the workbench synth`() {

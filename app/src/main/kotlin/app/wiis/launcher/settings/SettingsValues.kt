@@ -42,6 +42,8 @@ data class SettingsValues(
     val clock24: Boolean = false,
     val hints: Boolean = true,
     val motion: app.wiis.launcher.theme.MotionLevel = app.wiis.launcher.theme.MotionLevel.Normal,
+    /** Launch animation as it works now (the choice, else On unless Android removes animations). */
+    val launch: app.wiis.launcher.launch.LaunchSetting = app.wiis.launcher.launch.LaunchSetting.On,
     val themeName: String = "",
     val dark: Boolean = false,
     val menuSounds: Boolean = true,
@@ -75,7 +77,8 @@ fun rowValue(rowId: String, v: SettingsValues): String? = when (rowId) {
     "storage" -> v.storage.volumes.firstOrNull { !it.removable }?.let { "${formatBytes(it.freeBytes)} free" }
     "time" -> listOf(v.time, if (v.clock24) "24-hour" else "12-hour").filter { it.isNotEmpty() }.joinToString(" · ")
     "theme" -> "${v.themeName} · ${if (v.dark) "Dark" else "Light"}"
-    "clock" -> "Hints ${onOff(v.hints)}" + if (v.motion != app.wiis.launcher.theme.MotionLevel.Normal) " · ${v.motion.title}" else ""
+    "clock" -> "Hints ${onOff(v.hints)}" + (if (v.motion != app.wiis.launcher.theme.MotionLevel.Normal) " · ${v.motion.title}" else "") +
+        (if (v.launch != app.wiis.launcher.launch.LaunchSetting.On) " · Launch ${v.launch.title}" else "")
     "sounds" -> onOff(v.menuSounds).replaceFirstChar { it.uppercase() }
     "art" -> if (!v.artOn) "Off" else "On · ${v.artSources} source${if (v.artSources == 1) "" else "s"}"
     "widgets" -> v.widgetsFolder ?: "No folder"
@@ -168,6 +171,7 @@ fun rememberSettingsValues(): SettingsValues {
         clock24 = spec.header.clock24h,
         hints = spec.hints.show,
         motion = graph.themes.motion.collectAsStateWithLifecycle().value,
+        launch = app.wiis.launcher.launch.LaunchSetting.effective(graph.launchAnimation.collectAsStateWithLifecycle().value, graph.themes.systemAnimationsOff),
         themeName = spec.name,
         dark = isDark(appearance, spec.appearance, isSystemInDarkTheme()),
         menuSounds = graph.sounds.menuSoundsOn(spec.sounds.enabled, muted, forceOn),

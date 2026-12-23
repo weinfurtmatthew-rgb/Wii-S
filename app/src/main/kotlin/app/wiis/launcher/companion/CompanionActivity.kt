@@ -1,5 +1,8 @@
 package app.wiis.launcher.companion
 
+import app.wiis.launcher.failureText
+import app.wiis.launcher.launch.LaunchSide
+import app.wiis.launcher.launch.LaunchStage
 import app.wiis.launcher.settings.SettingsBottom
 import app.wiis.launcher.settings.keyboard.BottomKeyboard
 import app.wiis.launcher.settings.quick.QuickPage
@@ -167,8 +170,17 @@ class CompanionActivity : ComponentActivity() {
     }
 }
 
+/** The bottom screen, with the 3D launch layer over it (parked at 1x1 unless a launch sequence runs; nothing is composed with Launch animation Off). */
 @Composable
 internal fun CompanionScreen() {
+    Box(Modifier.fillMaxSize()) {
+        CompanionScreenContent()
+        LaunchStage(LaunchSide.Bottom)
+    }
+}
+
+@Composable
+private fun CompanionScreenContent() {
     val graph = LocalContext.current.graph
     val style = LocalWiis.current
     val tokens = style.spec.companion
@@ -202,7 +214,7 @@ internal fun CompanionScreen() {
             session = session,
             hero = hero,
             dock = dock,
-            onApp = graph.apps::launch,
+            onApp = { app -> graph.apps.launch(app).failureText(app)?.let { graph.shared.say(it, error = true) } },
             onDrawer = graph.shared::requestApps,
             systemName = { id -> graph.registry.system(id)?.name ?: id },
         )
@@ -264,11 +276,11 @@ private fun DetailsFor(subject: CompanionSubject, style: WiisStyle) {
         is CompanionSubject.OfGame -> if (subject.session != null) NowPlaying(subject.session, style) else GameDetails(subject.game, style)
         is CompanionSubject.OfSystem -> {
             val games = remember(subject.id) { graph.currentGames().filter { subject.id == "all" || it.systemId == subject.id } }
-            val played = games.count { graph.playtime.lastPlayed(it.uri) > 0 }
+            val played = games.count { graph.playtime.lastPlayed(it.stableKey) > 0 }
             val emulator = graph.launcher.choicesFor(subject.id).firstOrNull()?.let { graph.registry.emulator(it.emulator)?.name }
             SystemDetailsPage(subject.id, subject.name, games.size, played, if (subject.id == "all") null else emulator ?: "None set up")
         }
-        is CompanionSubject.OfCollection -> CollectionDetailsPage(subject.name, subject.games, subject.games.count { graph.playtime.lastPlayed(it.uri) > 0 })
+        is CompanionSubject.OfCollection -> CollectionDetailsPage(subject.name, subject.games, subject.games.count { graph.playtime.lastPlayed(it.stableKey) > 0 })
     }
 }
 
@@ -278,9 +290,9 @@ private fun StatsFor(subject: CompanionSubject, style: WiisStyle) {
     when (subject) {
         is CompanionSubject.OfGame -> {
             val game = subject.game
-            val stats by produceState<GameStats?>(null, game.uri) {
+            val stats by produceState<GameStats?>(null, game.stableKey) {
                 value = withContext(Dispatchers.IO) {
-                    Stats.game(game.uri, graph.sessions.all(), graph.playtime.totalMillis(game.uri), graph.playtime.lastPlayed(game.uri), System.currentTimeMillis())
+                    Stats.game(game.stableKey, graph.sessions.all(), graph.playtime.totalMillis(game.stableKey), graph.playtime.lastPlayed(game.stableKey), System.currentTimeMillis())
                 }
             }
             stats?.let { GameStatsPage(it, style.systemColor(game.systemId)) }
@@ -337,7 +349,7 @@ private fun AchievementsFor(subject: CompanionSubject, style: WiisStyle, visible
             val now = System.currentTimeMillis()
             when (subject) {
                 is CompanionSubject.OfGame -> {
-                    val s = Stats.game(subject.game.uri, graph.sessions.all(), graph.playtime.totalMillis(subject.game.uri), graph.playtime.lastPlayed(subject.game.uri), now)
+                    val s = Stats.game(subject.game.stableKey, graph.sessions.all(), graph.playtime.totalMillis(subject.game.stableKey), graph.playtime.lastPlayed(subject.game.stableKey), now)
                     listOf(
                         PlayFact(PageIcon.Clock, 0, "Total time", hours(s.totalMillis)),
                         PlayFact(PageIcon.Play, 1, "Sessions", if (s.sessions == 0) "–" else "${s.sessions}"),
@@ -403,7 +415,7 @@ private fun GameDetails(game: Game, style: WiisStyle) {
 private fun PlayAndPin(game: Game) {
     val graph = LocalContext.current.graph
     val pins by graph.pins.collectAsStateWithLifecycle()
-    val pinned = game.uri in pins
+    val pinned = game.stableKey in pins
     val launchable = remember(game.systemId) {
         graph.launcher.choicesFor(game.systemId).any { c -> graph.registry.emulator(c.emulator)?.let(graph.launcher::installedTarget) != null }
     }
@@ -443,8 +455,8 @@ private fun CoverPanel(game: Game, style: WiisStyle, modifier: Modifier) {
 private fun Facts(game: Game, style: WiisStyle) {
     val graph = LocalContext.current.graph
     val tokens = style.spec.companion
-    val total = graph.playtime.totalMillis(game.uri)
-    val last = graph.playtime.lastPlayed(game.uri)
+    val total = graph.playtime.totalMillis(game.stableKey)
+    val last = graph.playtime.lastPlayed(game.stableKey)
     if (tokens.showPlaytime) Fact("Played", if (total > 0) formatPlaytime(total) else "Not yet", style)
     if (tokens.showLastPlayed) Fact("Last played", formatLastPlayed(last), style)
     if (tokens.showEmulator) {

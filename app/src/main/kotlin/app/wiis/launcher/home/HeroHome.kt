@@ -155,6 +155,10 @@ import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.CoverMosaic
 import app.wiis.launcher.ui.SystemRing
+import app.wiis.launcher.launch.LaunchSide
+import app.wiis.launcher.launch.LaunchStage
+import app.wiis.launcher.launch.LocalLaunchHidden
+import app.wiis.launcher.launch.launchFace
 import app.wiis.launcher.ui.LaunchVeil
 import app.wiis.launcher.ui.LocalLaunching
 import app.wiis.system.AppEntry
@@ -222,6 +226,10 @@ interface HeroActions {
     fun focusSystem(entry: SystemEntry)
     fun focusApp(app: AppEntry)
     fun launchGame(game: Game)
+    /** B during the 3D launch sequence: turns it back when the click has not happened. True when it did. */
+    fun cancelLaunch(): Boolean = false
+    /** The top window's 3D view was lost (true) or came back. */
+    fun onLaunchViewLost(lost: Boolean) {}
     fun openPicker(game: Game)
     fun togglePin(game: Game, fromRow: Boolean)
     fun launchApp(app: AppEntry)
@@ -286,6 +294,8 @@ fun HeroHomeRoute(vm: HomeViewModel, onPickFolder: () -> Unit) {
             override fun focusSystem(entry: SystemEntry) = vm.focusSystem(entry)
             override fun focusApp(app: AppEntry) = vm.focusApp(app)
             override fun launchGame(game: Game) = vm.launchGame(game)
+            override fun cancelLaunch() = vm.cancelLaunch()
+            override fun onLaunchViewLost(lost: Boolean) = vm.onLaunchViewLost(LaunchSide.Top, lost)
             override fun openPicker(game: Game) = vm.openPicker(game)
             override fun togglePin(game: Game, fromRow: Boolean) = vm.togglePin(game, fromRow)
             override fun launchApp(app: AppEntry) = vm.launchApp(app)
@@ -450,12 +460,34 @@ fun HeroHomeScreen(
         nav.onFocus = { spot -> if (spot.page != 1 && editing != null) actions.boardEndEdit() }
     }
 
-    CompositionLocalProvider(LocalVerticalNav provides nav, LocalLaunching provides state.launching) {
+    // A Start still being held when the sequence begins does not open quick settings under it.
+    LaunchedEffect(state.launchLocked) {
+        if (state.launchLocked) { startHold?.cancel(); startHold = null; startHeld = false }
+    }
+    // Keys that went down while the launch sequence ran: their release does nothing either, even after the overlay is gone.
+    val lockedDown = remember { HashSet<Long>() }
+    CompositionLocalProvider(
+        LocalVerticalNav provides nav,
+        // With the 3D sequence the tile lifts into it, so the veil is not shown (Off keeps it).
+        LocalLaunching provides state.launching.takeIf { !state.launchAnimated },
+        LocalLaunchHidden provides state.launchHidden,
+    ) {
     Box(
         Modifier
             .fillMaxSize()
             // Global buttons work from anywhere on the top screen.
             .onPreviewKeyEvent { e ->
+                // The launch sequence has the buttons: B turns it back before the click, everything else is ignored, silently.
+                // A key that went down meanwhile does nothing when it is let go either.
+                if (e.type == KeyEventType.KeyUp && lockedDown.remove(e.key.keyCode)) return@onPreviewKeyEvent true
+                if (state.launchLocked) {
+                    if (e.type == KeyEventType.KeyDown) {
+                        lockedDown.add(e.key.keyCode)
+                        val back = e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape
+                        if (back && e.nativeKeyEvent.repeatCount == 0) actions.cancelLaunch()
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 if (e.key == Key.ButtonStart && e.type == KeyEventType.KeyUp) {
                     val pending = startHold
                     startHold = null
@@ -687,6 +719,8 @@ fun HeroHomeScreen(
                 closing = closing,
             )
         }
+        // The 3D launch layer: parked at 1x1 (nothing is composed with Launch animation Off), over everything while a sequence runs.
+        LaunchStage(LaunchSide.Top, onViewLost = actions::onLaunchViewLost)
     }
     }
 }
@@ -1283,13 +1317,14 @@ private fun HeroCard(
         clickSound = null, // the launch reports Launch or Error once the outcome is known
         shape = shape,
         ringRadius = radius.dp,
+        hidden = LocalLaunchHidden.current == game.stableKey,
         modifier = Modifier
             .size(width, height)
             .focusTarget(HomeViewModel.KEY_HERO, target, actions)
             .navSpot(HomeViewModel.KEY_HERO, "hero", page = 0)
             .onFocusChanged { if (it.isFocused) onFocused(Focused.Hero(game)) },
     ) { focused ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().launchFace(game, focused, radius)) {
             Cover(game, sizePx, color)
             val meta = listOfNotNull(
                 if (spec.hero.showSystem) systems.firstOrNull { it.id == game.systemId }?.name ?: game.systemId else null,
@@ -1720,12 +1755,13 @@ private fun ArtTile(game: Game, size: Int, key: String, target: HeroFocus?, acti
         clickSound = null,
         shape = shape,
         ringRadius = radius.dp,
+        hidden = LocalLaunchHidden.current == game.stableKey,
         modifier = modifier
             .size(size.dp)
             .focusTarget(key, target, actions)
             .onFocusChanged { if (it.isFocused) onFocus() },
     ) { focused ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().launchFace(game, focused, radius)) {
             Cover(game, sizePx, color, titleSize = max(11, (style.spec.type.tileTitleSize * size / 160f).roundToInt()))
             if (!focused) SystemRing(color, shape)
             ConsoleMark(game.systemId)

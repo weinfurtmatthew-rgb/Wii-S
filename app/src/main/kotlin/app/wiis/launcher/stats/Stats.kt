@@ -1,6 +1,9 @@
 package app.wiis.launcher.stats
 
 import app.wiis.emulator.Game
+import app.wiis.emulator.GameKey
+import app.wiis.emulator.art.writeAtomically
+import app.wiis.launcher.KeyMigration
 import java.io.File
 import java.time.DayOfWeek
 import java.time.Instant
@@ -8,13 +11,13 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
-/** One play session. */
-data class Played(val uri: String, val systemId: String, val start: Long, val end: Long) {
+/** One play session. [key] is the game's stable key (see Game.stableKey). */
+data class Played(val key: String, val systemId: String, val start: Long, val end: Long) {
     val millis: Long get() = (end - start).coerceAtLeast(0)
 }
 
 /**
- * Every session from 0.4.0 on, one line each ("uri, system, start, end" separated by tabs), so
+ * Every session from 0.4.0 on, one line each ("game key, system, start, end" separated by tabs), so
  * the bottom screen can show sessions and this week. Playtime from before 0.4.0 is still in the
  * totals (see [Stats.game]); it just has no session detail.
  */
@@ -23,17 +26,28 @@ class SessionLog(private val file: File) {
 
     @Synchronized
     fun add(p: Played) {
-        file.appendText("${p.uri}\t${p.systemId}\t${p.start}\t${p.end}\n")
-        cache = all() + p
+        val before = all()
+        file.appendText("${GameKey.escape(p.key)}\t${p.systemId}\t${p.start}\t${p.end}\n")
+        cache = before + p
     }
 
     @Synchronized
     fun all(): List<Played> = cache ?: load().also { cache = it }
 
-    private fun load(): List<Played> = if (!file.exists()) emptyList() else file.readLines().mapNotNull { line ->
-        val p = line.split('\t')
-        if (p.size != 4) return@mapNotNull null
-        Played(p[0], p[1], p[2].toLongOrNull() ?: return@mapNotNull null, p[3].toLongOrNull() ?: return@mapNotNull null)
+    /** Reads the log. Lines written under a game's old document URI are re-keyed once, the original kept as sessions.tsv.pre-keys. */
+    private fun load(): List<Played> {
+        if (!file.exists()) return emptyList()
+        val lines = file.readLines()
+        val fresh = lines.map(KeyMigration::rekeyTsvLine)
+        if (fresh != lines) {
+            KeyMigration.backupOriginal(file)
+            runCatching { writeAtomically(file, fresh.joinToString("") { it + "\n" }.toByteArray()) }
+        }
+        return fresh.mapNotNull { line ->
+            val p = line.split('\t')
+            if (p.size != 4) return@mapNotNull null
+            Played(GameKey.unescape(p[0]), p[1], p[2].toLongOrNull() ?: return@mapNotNull null, p[3].toLongOrNull() ?: return@mapNotNull null)
+        }
     }
 }
 
@@ -94,8 +108,8 @@ object Stats {
      * [storedTotal] and [storedLast] come from the playtime store, which also counts play from
      * before sessions were logged; the larger of the two totals wins.
      */
-    fun game(uri: String, log: List<Played>, storedTotal: Long, storedLast: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): GameStats {
-        val mine = log.filter { it.uri == uri }
+    fun game(key: String, log: List<Played>, storedTotal: Long, storedLast: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): GameStats {
+        val mine = log.filter { it.key == key }
         val total = maxOf(storedTotal, mine.sumOf { it.millis })
         return GameStats(
             totalMillis = total,
@@ -121,9 +135,9 @@ object Stats {
         storedLast: (String) -> Long = { 0L },
     ): SystemStats {
         val mine = if (systemId == "all") games else games.filter { it.systemId == systemId }
-        val uris = mine.map { it.uri }.toSet()
-        val sessions = log.filter { it.uri in uris }
-        val byGame = mine.map { g -> g to maxOf(storedTotal(g.uri), sessions.filter { it.uri == g.uri }.sumOf { it.millis }) }
+        val keys = mine.map { it.stableKey }.toSet()
+        val sessions = log.filter { it.key in keys }
+        val byGame = mine.map { g -> g to maxOf(storedTotal(g.stableKey), sessions.filter { it.key == g.stableKey }.sumOf { it.millis }) }
         val played = byGame.filter { it.second > 0 }
         return SystemStats(
             totalMillis = played.sumOf { it.second },
@@ -133,7 +147,7 @@ object Stats {
             week = week(sessions, now, zone),
             history = history(sessions, now, zone),
             sessions = sessions.size,
-            lastPlayed = (mine.maxOfOrNull { storedLast(it.uri) } ?: 0L).coerceAtLeast(sessions.maxOfOrNull { it.end } ?: 0L).takeIf { it > 0 },
+            lastPlayed = (mine.maxOfOrNull { storedLast(it.stableKey) } ?: 0L).coerceAtLeast(sessions.maxOfOrNull { it.end } ?: 0L).takeIf { it > 0 },
         )
     }
 
@@ -151,7 +165,7 @@ object Stats {
             val startDay = Instant.ofEpochMilli(s.start).atZone(zone).toLocalDate()
             weekOf(startDay).takeIf { it in 0 until count }?.let { weekSessions[it]++ }
             forEachDay(s, zone) { day, ms ->
-                weekOf(day).takeIf { it in 0 until count }?.let { weeks[it] += ms; weekGames[it] += s.uri }
+                weekOf(day).takeIf { it in 0 until count }?.let { weeks[it] += ms; weekGames[it] += s.key }
                 java.time.temporal.ChronoUnit.MONTHS.between(firstMonth, java.time.YearMonth.from(day)).toInt().takeIf { it in 0 until count }?.let { months[it] += ms }
             }
         }

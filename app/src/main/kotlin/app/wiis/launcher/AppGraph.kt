@@ -20,6 +20,10 @@ import app.wiis.emulator.art.SteamGridDb
 import app.wiis.emulator.ra.RaCredentials
 import app.wiis.emulator.ra.RaRepository
 import app.wiis.launcher.home.AppRef
+import app.wiis.launcher.launch.LaunchPictures
+import app.wiis.launcher.launch.LaunchRendererStatus
+import app.wiis.launcher.launch.LaunchSequence
+import app.wiis.launcher.launch.LaunchSetting
 import app.wiis.launcher.home.BoardFile
 import app.wiis.launcher.home.WidgetBinder
 import app.wiis.launcher.home.CollectionsFile
@@ -31,6 +35,7 @@ import app.wiis.launcher.theme.FontRepository
 import app.wiis.launcher.theme.ThemeRepository
 import app.wiis.launcher.ui.RemoteImages
 import app.wiis.system.AppEntry
+import app.wiis.system.AppLaunch
 import app.wiis.system.AppRepository
 import app.wiis.system.DisplayProbe
 import app.wiis.system.SystemStatus
@@ -90,7 +95,18 @@ val Context.graph: AppGraph get() = (applicationContext as WiisApplication).grap
  * build time and APK size for a dozen singletons; revisit if the graph grows past that.
  */
 class AppGraph(val context: Application) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BackgroundErrors.handler)
+
+    // First thing at start, off the main thread: the temp files a killed write left (they are as big as the file it was writing).
+    init {
+        scope.launch(Dispatchers.IO) {
+            BackgroundErrors.guarded {
+                app.wiis.emulator.art.sweepTempFiles(context.filesDir)
+                app.wiis.emulator.art.sweepTempFiles(File(context.filesDir, LibraryStore.TEMP_DIR))
+                app.wiis.emulator.art.sweepTempFiles(File(context.filesDir, "art"), recursive = true)
+            }
+        }
+    }
 
     val registry: EmulatorRegistry by lazy {
         EmulatorRegistry.parse(context.assets.open("emulators.json").bufferedReader().use { it.readText() })
@@ -106,13 +122,13 @@ class AppGraph(val context: Application) {
     val systemControls: SystemControls by lazy { AndroidSystemControls(context, scope) }
     val prefs by lazy { context.getSharedPreferences("wiis", Context.MODE_PRIVATE) }
 
-    val shared = SharedState()
+    val shared = SharedState(SessionStore(context.getSharedPreferences("wiis_session", Context.MODE_PRIVATE)))
     val playtime by lazy { PlaytimeStore(prefs) }
     val perf = PerfMonitor()
     val companionPlacer by lazy { app.wiis.launcher.companion.CompanionPlacer(context, shared) { bottomMethod.value == "window" } }
 
     val themes = ThemeRepository(context)
-    val fonts = FontRepository(context, scope)
+    val fonts = FontRepository(context, scope, themes.spec.value.type)
     /** Built on first use (it reads prefs and the sounds folder), which is the theme service, off the main thread. */
     val sounds by lazy { SoundEngine(context, scope) }
     val art by lazy { ArtRepository(context, registry, scope).also { configureArt(it) } }
@@ -121,8 +137,9 @@ class AppGraph(val context: Application) {
     fun startThemeServices() {
         scope.launch {
             themes.spec.collect { spec ->
-                fonts.ensure(spec.type)
-                sounds.apply(spec.sounds)
+                // One failure (a full disk, a bad sound) must not end the collection for good.
+                BackgroundErrors.guarded { fonts.ensure(spec.type) }
+                BackgroundErrors.guarded { sounds.apply(spec.sounds) }
             }
         }
     }
@@ -159,6 +176,40 @@ class AppGraph(val context: Application) {
     fun setBottomMethod(value: String) {
         prefs.edit { putString("bottom_method", value) }
         _bottomMethod.value = value
+    }
+
+    // ---- Launch animation: "on", "short", "off"; null until chosen (then Android's "remove animations" counts as Off) ----
+
+    private val _launchAnimation = MutableStateFlow<String?>(prefs.getString("launch_anim", null)?.takeIf { LaunchSetting.of(it) != null })
+    val launchAnimation: StateFlow<String?> = _launchAnimation.asStateFlow()
+
+    fun setLaunchAnimation(value: String) {
+        if (LaunchSetting.of(value) == null) return
+        prefs.edit { putString("launch_anim", value) }
+        _launchAnimation.value = value
+        // Nothing is kept while Off.
+        if (LaunchSetting.of(value) == LaunchSetting.Off) {
+            launchPictures.clear()
+            // Turning it Off and On again asks the device again: one failed EGL probe is not final for the process.
+            shared.resetLaunchRenderer()
+        }
+    }
+
+    /** What a launch does now. Read once when A is pressed. */
+    fun effectiveLaunchSetting(): LaunchSetting = LaunchSetting.effective(_launchAnimation.value, themes.systemAnimationsOff)
+
+    /**
+     * Asks the device, on the main thread, whether a 3D view could get an EGL config and context; throws when not. A test swaps it
+     * (Robolectric has no EGL).
+     */
+    @Volatile var launchEglProbe: () -> Unit = { app.wiis.launcher.launch.LaunchEglProbe.check() }
+
+    /** A window's renderer says how it started (or why it could not): Settings › Report shows it. */
+    fun reportLaunchRenderer(status: LaunchRendererStatus) = shared.setLaunchRenderer(status)
+
+    /** The pictures kept for the focused tile (see [LaunchPictures]). */
+    val launchPictures = LaunchPictures().also { pictures ->
+        pictures.wanted = { effectiveLaunchSetting() != LaunchSetting.Off && shared.launchRenderer.value !is LaunchRendererStatus.Unavailable }
     }
 
     private val _bottomShown by lazy { MutableStateFlow(!CrashLog.bottomScreenPaused(context)) }
@@ -255,17 +306,20 @@ class AppGraph(val context: Application) {
 
     // ---- Pinned games (device-level: the Home screen's bottom row, X to pin or unpin) ----
 
+    // Play time and pins saved under a game's old document URI move to its stable key before anything reads them.
+    init { KeyMigration.migratePrefs(prefs) }
+
     private val _pins = MutableStateFlow(Pins.decode(prefs.getString(KEY_PINS, null)))
 
-    /** Pinned game URIs, newest first. */
+    /** Pinned games' stable keys, newest first. */
     val pins: StateFlow<List<String>> = _pins.asStateFlow()
 
-    /** Pins [uri], or unpins it if it was pinned. True if it is pinned now. */
-    fun togglePin(uri: String): Boolean {
-        val next = Pins.toggle(_pins.value, uri)
+    /** Pins the game with stable key [key], or unpins it if it was pinned. True if it is pinned now. */
+    fun togglePin(key: String): Boolean {
+        val next = Pins.toggle(_pins.value, key)
         prefs.edit { putString(KEY_PINS, Pins.encode(next)) }
         _pins.value = next
-        return uri in next
+        return key in next
     }
 
     /** Reads [file]; one that exists but won't parse is kept as `<name>.bad` (not silently lost) and null comes back. */
@@ -292,6 +346,8 @@ class AppGraph(val context: Application) {
         private val file: File,
         private val serializer: kotlinx.serialization.KSerializer<T>,
         default: T,
+        /** Brings what an older version saved up to date, right after it is read. Written back, with the original kept, only when it changed anything. */
+        private val migrate: ((T) -> T)? = null,
     ) {
         private val _state = MutableStateFlow(default)
         val state: StateFlow<T> = _state.asStateFlow()
@@ -300,8 +356,19 @@ class AppGraph(val context: Application) {
 
         init {
             scope.launch(writer) {
-                loadJsonFile(file, serializer)?.let { _state.value = it }
-                _loaded.value = true
+                try {
+                    loadJsonFile(file, serializer)?.let { read ->
+                        val current = migrate?.invoke(read) ?: read
+                        if (current != read) {
+                            KeyMigration.backupOriginal(file)
+                            // A save that fails (a full disk) is tried again at the next start; the data in memory is right.
+                            runCatching { app.wiis.emulator.art.writeAtomically(file, collectionsJson.encodeToString(serializer, current).toByteArray()) }
+                        }
+                        _state.value = current
+                    }
+                } finally {
+                    _loaded.value = true
+                }
             }
         }
 
@@ -325,7 +392,7 @@ class AppGraph(val context: Application) {
     // ---- Collections (device-level: the series you kept, renamed or hid, and your own) ----
 
     private val collectionsJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val collectionsState = JsonState(File(context.filesDir, "collections.json"), CollectionsFile.serializer(), CollectionsFile())
+    private val collectionsState = JsonState(File(context.filesDir, "collections.json"), CollectionsFile.serializer(), CollectionsFile(), KeyMigration::rekeyCollections)
 
     /** What you did with collections; the series themselves are found in the library's titles. */
     val collections: StateFlow<CollectionsFile> = collectionsState.state
@@ -334,7 +401,7 @@ class AppGraph(val context: Application) {
 
     // ---- The page below Home (device-level: your tiles and where they are) ----
 
-    private val boardState = JsonState(File(context.filesDir, "board.json"), BoardFile.serializer(), BoardFile())
+    private val boardState = JsonState(File(context.filesDir, "board.json"), BoardFile.serializer(), BoardFile(), KeyMigration::rekeyBoard)
 
     /** The tiles below Home, in their saved order (see Board). Empty and not yet seeded on a first start. */
     val board: StateFlow<BoardFile> = boardState.state
@@ -389,18 +456,19 @@ sealed interface Focus {
     data class OnCollection(val id: String, val name: String, val games: List<Game>) : Focus
 }
 
-data class Session(val game: Game, val emulatorName: String, val usesBothScreens: Boolean, val startedAtMillis: Long)
+/** A game being played. [recovered]: found in storage after the launcher was killed, so its end time isn't known. */
+data class Session(val game: Game, val emulatorName: String, val usesBothScreens: Boolean, val startedAtMillis: Long, val recovered: Boolean = false)
 
 data class CompanionStatus(val displayId: Int, val mode: String, val sinceMillis: Long)
 
-class SharedState {
+class SharedState(private val sessionStore: SessionStore? = null) {
     /** The display Home (the top screen) is on: games and apps launch there, whichever screen asked. */
     @Volatile var topDisplayId: Int = android.view.Display.DEFAULT_DISPLAY
 
     private val _focus = MutableStateFlow<Focus>(Focus.None)
     val focus: StateFlow<Focus> = _focus.asStateFlow()
 
-    private val _session = MutableStateFlow<Session?>(null)
+    private val _session = MutableStateFlow<Session?>(sessionStore?.load())
     val session: StateFlow<Session?> = _session.asStateFlow()
 
     private val _companion = MutableStateFlow<CompanionStatus?>(null)
@@ -421,6 +489,11 @@ class SharedState {
     val rescans: SharedFlow<Unit> = _rescans.asSharedFlow()
     fun requestRescan() { _rescans.tryEmit(Unit) }
 
+    /** Settings › Games folder › Drop them: the view model removes the games kept from folders that couldn't be read. */
+    private val _dropKept = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val dropKept: SharedFlow<Unit> = _dropKept.asSharedFlow()
+    fun requestDropKept() { _dropKept.tryEmit(Unit) }
+
     /** The bottom screen's Play button: the top screen's view model launches the game the same way its own tiles do. */
     private val _launches = MutableSharedFlow<Game>(extraBufferCapacity = 1)
     val launches: SharedFlow<Game> = _launches.asSharedFlow()
@@ -430,6 +503,11 @@ class SharedState {
     private val _pinToggles = MutableSharedFlow<Game>(extraBufferCapacity = 1)
     val pinToggles: SharedFlow<Game> = _pinToggles.asSharedFlow()
     fun requestTogglePin(game: Game) { _pinToggles.tryEmit(game) }
+
+    /** A message for the top screen's message bar, from somewhere that has none of its own (the bottom screen's dock). */
+    private val _messages = MutableSharedFlow<Pair<String, Boolean>>(extraBufferCapacity = 4)
+    val messages: SharedFlow<Pair<String, Boolean>> = _messages.asSharedFlow()
+    fun say(text: String, error: Boolean = false) { _messages.tryEmit(text to error) }
 
     /** The bottom screen's app-drawer button asks the top screen to show Apps. */
     private val _openApps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -481,23 +559,54 @@ class SharedState {
         }
     }
 
+    /** The one launch sequence both windows draw (see [LaunchSequence]); idle most of the time. */
+    val launch = LaunchSequence()
+
+    private val stages = MutableStateFlow(emptyMap<app.wiis.launcher.launch.LaunchSide, Int>())
+
+    /** A 3D stage (one per window) is composed and has a view; a sequence needs the top one. */
+    fun stageUp(side: app.wiis.launcher.launch.LaunchSide): Boolean = (stages.value[side] ?: 0) > 0
+    /** A window can hold two stages at once (the secondary Home and the presentation shown over it): they are counted, so one leaving keeps the side up. */
+    fun setStage(side: app.wiis.launcher.launch.LaunchSide, up: Boolean) {
+        stages.update { m -> val n = maxOf(0, (m[side] ?: 0) + if (up) 1 else -1); if (n == 0) m - side else m + (side to n) }
+    }
+
+    /** Whether the 3D renderer works in this process, as the windows found out; Settings › Report says. */
+    private val _launchRenderer = MutableStateFlow<LaunchRendererStatus>(LaunchRendererStatus.Unknown)
+    val launchRenderer: StateFlow<LaunchRendererStatus> = _launchRenderer.asStateFlow()
+    fun setLaunchRenderer(status: LaunchRendererStatus) {
+        // A failure sticks until the animation is turned Off (see resetLaunchRenderer); a success never undoes it.
+        _launchRenderer.update { if (it is LaunchRendererStatus.Unavailable) it else status }
+    }
+
+    /** The animation was turned Off: a failure found earlier is forgotten, so the next On looks again. */
+    fun resetLaunchRenderer() { _launchRenderer.value = LaunchRendererStatus.Unknown; launch.resetVerdicts() }
+
     fun setFocus(f: Focus) { _focus.value = f }
-    fun startSession(s: Session) { _session.value = s }
-    fun endSession(): Session? = _session.value.also { _session.value = null }
+    fun startSession(s: Session) { sessionStore?.save(s); _session.value = s }
+    fun endSession(): Session? = _session.value.also { _session.value = null; sessionStore?.clear() }
     fun companionAttached(s: CompanionStatus?) { _companion.value = s }
 }
 
+/** Play time and last played per game, by [app.wiis.emulator.Game.stableKey]. */
 class PlaytimeStore(private val prefs: android.content.SharedPreferences) {
-    fun totalMillis(gameUri: String): Long = prefs.getLong("pt:$gameUri", 0L)
-    fun lastPlayed(gameUri: String): Long = prefs.getLong("lp:$gameUri", 0L)
+    fun totalMillis(gameKey: String): Long = prefs.getLong("pt:$gameKey", 0L)
+    fun lastPlayed(gameKey: String): Long = prefs.getLong("lp:$gameKey", 0L)
 
-    fun record(gameUri: String, startedAt: Long, endedAt: Long) {
+    fun record(gameKey: String, startedAt: Long, endedAt: Long) {
         val duration = (endedAt - startedAt).coerceAtLeast(0)
         prefs.edit {
-            putLong("pt:$gameUri", totalMillis(gameUri) + duration)
-            putLong("lp:$gameUri", endedAt)
+            putLong("pt:$gameKey", totalMillis(gameKey) + duration)
+            putLong("lp:$gameKey", endedAt)
         }
     }
+}
+
+/** What to tell the user when an app didn't start (Proposed M4); null when it started. */
+fun AppLaunch.failureText(app: AppEntry): String? = when (this) {
+    AppLaunch.Started -> null
+    AppLaunch.NotFound -> "${app.label} isn't installed any more."
+    AppLaunch.Refused -> "Android wouldn't open ${app.label}."
 }
 
 fun formatPlaytime(millis: Long): String {
