@@ -703,7 +703,8 @@ private fun GamesDetail(info: GamesInfo?) {
     val kept = info?.kept
     LaunchedEffect(kept) { if (dropAsked && kept == 0) { dropAsked = false; look.requestFocus() } }
     SettingButton(if (info?.folder == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("roms")) }, primary = info?.folder == null)
-    if (info?.folder != null) SettingButton("Look for new games", onClick = { graph.shared.requestRescan(); host.say("games", HomeViewModel.LOOKING_MESSAGE) }, modifier = Modifier.focusRequester(look), primary = true)
+    // Said before it is asked for: a scan that ends at once takes the message down again, never before it is up.
+    if (info?.folder != null) SettingButton("Look for new games", onClick = { host.say("games", HomeViewModel.LOOKING_MESSAGE); graph.shared.requestRescan() }, modifier = Modifier.focusRequester(look), primary = true)
     if (info?.folder != null && (kept ?: 0) > 0) SettingButton("Drop them", onClick = { dropAsked = true; host.popup(SettingsPopup.Confirm("games.dropKept")) })
 }
 

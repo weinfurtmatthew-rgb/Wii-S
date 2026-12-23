@@ -70,6 +70,7 @@ import app.wiis.designsystem.ConsoleGlyph
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.glassBox
+import app.wiis.designsystem.glassEdge
 import app.wiis.designsystem.lineBox
 import app.wiis.designsystem.mix
 import app.wiis.emulator.Game
@@ -183,7 +184,7 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
     BoxWithConstraints(modifier) {
         val room = maxWidth - TAB_GAP * (pages.size - 1)
         // Icon, the space after it and the tab's padding, beside the measured label.
-        val needs = pages.map { with(LocalDensity.current) { measurer.measure(it.label, text, softWrap = false, maxLines = 1).size.width.toDp() } + TAB_AROUND_LABEL }
+        val needs = pages.map { with(LocalDensity.current) { measurer.measure(it.label, text, softWrap = false, maxLines = 1).size.width.toDp() } + TAB_AROUND_LABEL + style.glassEdge * 2 }
         val all = needs.all { it <= room / pages.size }
         val others = pages.size - 1
         val open = state.currentPage.coerceIn(0, others)
@@ -227,8 +228,8 @@ private val CLOCK_GAP = 16.dp
 private val TAB_ICON = 17.dp
 private val TAB_ICON_GAP = 6.dp
 private val TAB_PAD = 4.dp
-/** A tab beside its label: the icon, the space after it, the padding and the glass line at each side, and a dp for rounding. */
-private val TAB_AROUND_LABEL = TAB_ICON + TAB_ICON_GAP + TAB_PAD * 2 + 1.dp * 2 + 1.dp
+/** A tab beside its label: the icon, the space after it, the padding at each side, and a dp for rounding; a glass tab's line is on top. */
+private val TAB_AROUND_LABEL = TAB_ICON + TAB_ICON_GAP + TAB_PAD * 2 + 1.dp
 
 @Composable
 private fun PageDots(pages: List<CompanionPage>, state: PagerState) {
@@ -604,10 +605,13 @@ private fun Bars(minutes: List<Float>, labels: List<String>, current: Int, color
         // Labels that would touch another are skipped; the current period's always shows.
         val placed = ArrayList<ClosedFloatingPointRange<Float>>()
         fun slotX(i: Int) = left + i * (slot + gap) + (slot - barW) / 2 + barW / 2
+        // Under its bar, but never past the plot's edges: the guide numbers are left of it.
+        fun labelX(i: Int, w: Int) = (slotX(i) - w / 2f).coerceAtMost(size.width - w).coerceAtLeast(left)
         fun spanOf(i: Int): ClosedFloatingPointRange<Float>? {
             val label = labels.getOrNull(i)?.takeIf { it.isNotEmpty() } ?: return null
             val w = measurer.measure(label, if (i == current) now else axis).size.width
-            return (slotX(i) - w / 2f - 3.dp.toPx())..(slotX(i) + w / 2f + 3.dp.toPx())
+            val x = labelX(i, w)
+            return (x - 3.dp.toPx())..(x + w + 3.dp.toPx())
         }
         val shown = HashSet<Int>()
         (listOf(current) + minutes.indices.filter { it != current }).forEach { i ->
@@ -627,7 +631,7 @@ private fun Bars(minutes: List<Float>, labels: List<String>, current: Int, color
             }
             labels.getOrNull(i)?.takeIf { it.isNotEmpty() && i in shown }?.let { label ->
                 val t = measurer.measure(label, if (i == current) now else axis)
-                drawText(t, topLeft = Offset((x + barW / 2 - t.size.width / 2f).coerceAtMost(size.width - t.size.width).coerceAtLeast(0f), size.height - t.size.height))
+                drawText(t, topLeft = Offset(labelX(i, t.size.width), size.height - t.size.height))
             }
         }
     }
@@ -1161,7 +1165,7 @@ private fun HeaderCard(art: @Composable () -> Unit, title: String, chip: Boolean
     val chipText = chipStyle(style)
     BoxWithConstraints {
     // The source chip's word is one piece: where it doesn't fit beside the art it takes the card's width under it.
-    val beside = with(LocalDensity.current) { measurer.measure("RetroAchievements", chipText, softWrap = false, maxLines = 1).size.width.toDp() } + CHIP_PAD * 2 <= maxWidth - HEADER_ART - HEADER_GAP - HEADER_PAD * 2
+    val beside = with(LocalDensity.current) { measurer.measure("RetroAchievements", chipText, softWrap = false, maxLines = 1).size.width.toDp() } + CHIP_PAD * 2 <= maxWidth - HEADER_ART - HEADER_GAP - (HEADER_PAD + style.glassEdge) * 2
     Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(HEADER_PAD), verticalArrangement = Arrangement.spacedBy(5.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(HEADER_GAP)) {
         art()
@@ -1238,7 +1242,7 @@ private val FACT_ICON_GAP = 10.dp
  * beside the icons they all go; a text whose longest word doesn't fit even then is left out, never cut.
  */
 @Composable
-private fun FactsCard(facts: List<PlayFact>, close: Boolean = false) {
+internal fun FactsCard(facts: List<PlayFact>, close: Boolean = false) {
     val style = LocalWiis.current
     val labelStyle = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted)
     val valueStyle = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText)
@@ -1246,7 +1250,7 @@ private fun FactsCard(facts: List<PlayFact>, close: Boolean = false) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         fun widest(text: String, s: TextStyle) = with(density) { text.split(" ").maxOf { measurer.measure(it, s, softWrap = false, maxLines = 1).size.width }.toDp() }
-        val inside = maxWidth - FACT_PAD * 2
+        val inside = maxWidth - (FACT_PAD + style.glassEdge) * 2
         val icons = facts.all { maxOf(widest(it.label, labelStyle), widest(it.value, valueStyle)) <= inside - FACT_ICON - FACT_ICON_GAP }
         val room = if (icons) inside - FACT_ICON - FACT_ICON_GAP else inside
         Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(horizontal = FACT_PAD, vertical = if (close) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (close) 6.dp else 11.dp)) {
@@ -1255,14 +1259,12 @@ private fun FactsCard(facts: List<PlayFact>, close: Boolean = false) {
                     if (icons) PageIconView(f.icon, FACT_ICON, style.glassTextMuted, strokeUnits = 2.1f)
                     Column {
                         // One line has the approved line height (a text style alone can't make a line shorter than
-                        // its font's own); a second line sits close under the first.
+                        // its font's own); a second line sits close under the first. The width only chooses that
+                        // closeness: lineBox goes by the lines really laid out.
                         @Composable
                         fun line(text: String, s: TextStyle, height: TextUnit) {
-                            if (with(density) { measurer.measure(text, s, softWrap = false, maxLines = 1).size.width.toDp() } <= room) {
-                                Text(text, style = s, modifier = Modifier.lineBox(height))
-                            } else {
-                                Text(text, style = s.copy(lineHeight = 1.3.em))
-                            }
+                            val wraps = with(density) { measurer.measure(text, s, softWrap = false, maxLines = 1).size.width.toDp() } > room
+                            Text(text, style = if (wraps) s.copy(lineHeight = 1.3.em) else s, modifier = Modifier.lineBox(height))
                         }
                         if (widest(f.label, labelStyle) <= room) line(f.label, labelStyle, 14.3.sp)
                         if (widest(f.value, valueStyle) <= room) line(f.value, valueStyle, 18.sp)
