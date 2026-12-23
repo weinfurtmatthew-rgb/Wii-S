@@ -70,6 +70,8 @@ import app.wiis.launcher.home.Board
 import app.wiis.launcher.home.BoardTile
 import app.wiis.launcher.home.ClockFace
 import app.wiis.launcher.home.PlacedTile
+import app.wiis.launcher.settings.SettingsRow
+import app.wiis.launcher.settings.SettingsRowItem
 import app.wiis.launcher.settings.controls.SettingChoiceRow
 import app.wiis.launcher.settings.controls.SettingFact
 import app.wiis.launcher.stats.GameStats
@@ -341,6 +343,22 @@ class ReviewFixScreenshots {
         val a = nodes("A rather long name for a fact").single().boundsInRoot
         val b = nodes("And its long value").single().boundsInRoot
         assertEquals("one line: $a $b", a.center.y, b.center.y, 2f)
+    }
+
+    /** A width where the name fits as drawn, and wouldn't have with the letter spacing it was once measured with. */
+    @Test fun aSettingsRowKeepsItsValueWhenTheNameJustFits() {
+        val title = "A rather long name for one of the settings rows"
+        var width by mutableStateOf(520.dp)
+        set { Box(Modifier.width(width)) { SettingsRowItem(SettingsRow("x", title, "theme"), "1", false, Modifier) {} } }
+        val name = layout(nodes(title).single()).multiParagraph.maxIntrinsicWidth
+        // The value has no semantics of its own: it is found by its tag.
+        fun value() = compose.onNodeWithTag("rowValue", useUnmergedTree = true).fetchSemanticsNode()
+        // 12 dp at each side, the 20 dp icon and 10 dp after it, the name, the value with 8 dp before it, and 3 dp over.
+        width = ((name + value().size.width) / compose.density.density + 65f).dp
+        settle()
+        shot("fix-settings-row-just-fits")
+        assertEquals(1, layout(nodes(title).single()).lineCount)
+        assertTrue("the value stays", generateSequence(value().layoutInfo) { it.parentInfo }.all { it.isPlaced })
     }
 
     @Test fun aChoiceRowStaysOnOneLineWhenItJustFits() {
