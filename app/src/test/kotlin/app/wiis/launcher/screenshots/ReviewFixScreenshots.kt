@@ -604,5 +604,21 @@ class ReviewFixScreenshots {
         settle()
         assertTrue("drag on, flick back from $from: ${state.firstVisibleItemIndex}", top("flick back") >= from)
     }
+
+    /** What is hidden is decided by the list as it is now, not as it was when the row first appeared. */
+    @Test fun aRowHiddenByAShorterListTakesNoTap() {
+        var height by mutableStateOf(300.dp)
+        set { WholeRowsList(List(6) { it }, { it }, jump = true, moreText = { "$it more" }, moreStyle = TextStyle(fontSize = 12.sp), modifier = Modifier.width(300.dp).height(height), spacing = 0.dp) { row(it)() } }
+        tap(150.dp)
+        height = 220.dp
+        settle()
+        shot("fix-rows-shorter")
+        tap(150.dp)
+        assertEquals("the second row no longer fits", listOf(1), clicks)
+        height = 300.dp
+        settle()
+        tap(150.dp)
+        assertEquals("and fits again", listOf(1, 1), clicks)
+    }
 }
 

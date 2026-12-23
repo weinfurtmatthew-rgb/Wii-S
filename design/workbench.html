@@ -313,7 +313,8 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .page-dots button { height: 8px; border: 0; border-radius: 99px; padding: 0; cursor: pointer; }
 .ach-list { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 .page-tabs2 { display: flex; gap: 6px; flex: 1; min-width: 0; }
-.page-tab2 { flex: 1 1 0; min-width: 0; height: 36px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 8px; cursor: pointer; white-space: nowrap; box-sizing: border-box; }
+.page-tab2 { flex: 1 1 0; min-width: 0; height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 4px; cursor: pointer; white-space: nowrap; box-sizing: border-box; }
+.page-tab2 svg { flex: none; }
 .ach-list2 { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: none; }
 .ach-list2::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) { .m-track, .m-scroll, .m-vgrid-inner, .meter i { transition: none; } }
@@ -2386,7 +2387,7 @@ function chartCardHtml(s, color) {
   const name = RANGES.find(([k]) => k === range)[1];
   const chip = `<div style="position:relative;margin-left:auto;flex:none">
     <button type="button" data-range-menu style="${cardCss("border-radius:10px;")}display:flex;align-items:center;gap:3px;padding:3px 6px 3px 10px;font-family:${fontStack(t.type.bodyFont)};font-weight:500;font-size:12px;color:${css(t.glass.textMuted)};cursor:pointer">${esc(name)}${uiIcon("chevron", 14, css(t.glass.textMuted), 2.2)}</button>
-    ${mock.rangeMenu ? `<div style="position:absolute;right:0;top:calc(100% + 4px);z-index:5;${cardCss("border-radius:12px;padding:4px;")}background:${css(t.glass.fill)};display:flex;flex-direction:column;min-width:140px;box-shadow:0 8px 24px rgba(0,0,0,0.25)">${RANGES.map(([k, l]) => `<button type="button" data-range="${k}" style="text-align:left;border:0;border-radius:8px;padding:7px 10px;font-family:${fontStack(t.type.bodyFont)};font-weight:500;font-size:13px;cursor:pointer;background:${k === range ? activeFill(t.colors.tabActiveFill) : "transparent"};color:${css(k === range ? t.colors.tabActiveText : t.glass.text)}">${esc(l)}</button>`).join("")}</div>` : ""}</div>`;
+    ${mock.rangeMenu ? `<div style="position:absolute;right:0;top:calc(100% + 4px);z-index:5;${cardCss("border-radius:12px;padding:4px;")}background:${css(t.glass.fill)};display:flex;flex-direction:column;min-width:150px;box-shadow:0 8px 24px rgba(0,0,0,0.25)">${RANGES.map(([k, l]) => `<button type="button" data-range="${k}" style="text-align:left;border:0;border-radius:8px;min-height:44px;padding:0 10px;font-family:${fontStack(t.type.bodyFont)};font-weight:500;font-size:13px;cursor:pointer;background:${k === range ? activeFill(t.colors.tabActiveFill) : "transparent"};color:${css(k === range ? t.colors.tabActiveText : t.glass.text)}">${esc(l)}</button>`).join("")}</div>` : ""}</div>`;
   return `<div style="${cardCss("padding:12px 14px 10px;")}display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0">
     ${cardTitleHtml(null, color, "Play time", chip)}
     <div style="position:relative;flex:1;min-height:0;margin:8px 0 0 30px">${grid}<div style="position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-between;gap:${gap}px">${bars}</div></div>
@@ -2401,7 +2402,7 @@ function topGamesHtml(top) {
   const rows = top.map(([g, m]) => `<div style="display:flex;align-items:center;gap:10px;min-width:0">
     <div style="width:40px;height:40px;border-radius:9px;overflow:hidden;flex:none;display:flex">${coverHtml(g.title, g.sys, g.ratio, 40, 40, "cover")}</div>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
-      <span style="font-weight:600;font-size:13px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.title)}</span>
+      <span style="font-weight:600;font-size:13px;color:${css(t.glass.text)};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(g.title)}</span>
       <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${progressBarHtml(m / max, stReadable(sysColor(g.sys)))}</div><span style="font-weight:600;font-size:12px;color:${css(t.glass.text)};white-space:nowrap">${fmtHours(m)}</span></div></div></div>`).join("");
   return `<div style="${cardCss("padding:12px 14px;")}display:flex;flex-direction:column;gap:14px;min-width:0">${cardTitleHtml(null, null, "Top games")}${rows || `<span style="${labelStyle()}">Nothing played yet</span>`}</div>`;
 }
@@ -2410,7 +2411,7 @@ function recentSessionsHtml(s, color) {
   const rows = s.recent.map(([day, time, m]) => `<div style="display:flex;flex-direction:column;gap:5px">
     <div style="display:flex;align-items:baseline;gap:6px;min-width:0"><span style="font-weight:600;font-size:13px;color:${css(t.glass.text)};white-space:nowrap">${esc(day)}</span><span style="flex:1;min-width:0;font-size:11px;color:${css(t.glass.textMuted)};white-space:nowrap;overflow:hidden">${esc(time)}</span><span style="font-weight:600;font-size:12px;color:${css(t.glass.text)};white-space:nowrap">${fmtHours(m)}</span></div>
     ${progressBarHtml(m / max, color, 4)}</div>`).join("");
-  return `<div style="${cardCss("padding:12px 14px;")}display:flex;flex-direction:column;gap:11px;min-width:0">${cardTitleHtml(null, color, "Recent sessions")}${rows || `<span style="${labelStyle()}">No sessions yet</span>`}</div>`;
+  return `<div style="${cardCss("padding:12px 14px;")}display:flex;flex-direction:column;gap:11px;min-width:0">${cardTitleHtml(null, color, "Recent sessions")}${rows || `<span style="${labelStyle()}">Sessions are counted from Wii-S 0.4.0 on.</span>`}</div>`;
 }
 /** The Stats page's lead: one big total, and the three smaller facts beside it, both in line with the two cards below. */
 function statsLeadHtml(value, label, series, color, facts) {
@@ -2573,7 +2574,7 @@ function fitPageTabs() {
   const row = document.querySelector("#bottomScreen .page-tabs2"); if (!row) return;
   const tabs = [...row.children], n = tabs.length, open = Number(row.dataset.open) || 0, gap = 6;
   const room = row.clientWidth - gap * (n - 1);
-  const needs = tabs.map((b) => b.querySelector("span").scrollWidth + 36);
+  const needs = tabs.map((b) => b.querySelector("span").scrollWidth + 34);
   if (needs.every((w) => w <= room / n)) return;
   const fits = needs[open] <= room - 44 * (n - 1);
   tabs.forEach((b, i) => {
@@ -4621,7 +4622,7 @@ function stDetail(id) {
       return det;
     }
     case "sounds":
-      return { title: "Menu sounds", lead: { value: `${SOUND_EVENTS.length} sounds`, caption: "from the theme" },
+      return { title: "Menu sounds", lead: { value: `${SOUND_EVENTS.length} sounds`, caption: Object.values(PREF.sounds).some(Boolean) ? "" : "from the theme" },
         controls: [Sw("on", "Menu sounds", soundsOn(), setSoundsOn), Btn("choose", "Choose sounds", () => stOpenPage("events"))] };
     case "art":
       return { title: "Box art", text: PREF.art ? "" : "Off: covers already fetched are hidden too.",

@@ -941,7 +941,7 @@ private fun SystemAchievementRow(g: RaCompletionEntry, color: Color) {
 private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: @Composable () -> Unit, rows: List<T>, key: (T) -> Any, subject: Any, probe: T, tail: List<@Composable () -> Unit>, row: @Composable (T) -> Unit) {
     val style = LocalWiis.current
     val jump = app.wiis.launcher.settings.rememberMotionLevel() == MotionLevel.Off
-    val more = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted)
+    val more = moreRowsStyle(style)
     val nothing: @Composable () -> Unit = { Text("Nothing here", style = style.label) }
     // [whole] false: not even the first row fits under the shortest header, so it is drawn cut.
     val list: @Composable (less: Int, whole: Boolean) -> Unit = { less, whole ->
@@ -1024,6 +1024,9 @@ private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: 
     )
 }
 
+/** The "N more" line under Achievements: drawn and measured with this. */
+private fun moreRowsStyle(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 1.3.em, color = style.textMuted)
+
 /** What the Achievements list opens on: header, chips, the first [row] and the line under it. Only measured. */
 @Composable
 private fun Opening(head: @Composable () -> Unit, chips: @Composable () -> Unit, row: @Composable () -> Unit) {
@@ -1032,7 +1035,7 @@ private fun Opening(head: @Composable () -> Unit, chips: @Composable () -> Unit,
         Box(Modifier.padding(bottom = 4.dp)) { head() }
         Box(Modifier.padding(bottom = 4.dp)) { chips() }
         row()
-        Text("0 more", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 1.3.em), modifier = Modifier.padding(top = 4.dp).heightIn(min = 18.dp))
+        Text("0 more", style = moreRowsStyle(style), modifier = Modifier.padding(top = 4.dp).heightIn(min = 18.dp))
     }
 }
 
