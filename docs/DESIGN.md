@@ -93,7 +93,7 @@ New setting values (workbench only until you choose; the launcher draws them onc
 | Dark palette | Background #15141C → #1D1C26, surfaces #23222D, text #ECEAF3 / #A9A5B9, light active tab and hint badges, mint ring kept | Proposed |
 | Light or dark | Follows Android's dark theme (setting `appearance`); System → Theme → Appearance on the Thor overrides | Proposed |
 | Bottom screen pages | Details, Stats, RetroAchievements, swiped by touch, labels at the top (`companion.pageStyle`, or dots) | **Your request**; page designs proposed |
-| Stats page | Total time, sessions, average, longest, first played, this week Monday to Sunday with today in the console colour; for a console: total, games played, top three, this week | Proposed |
+| Stats page | Total time, sessions, average, longest, first played, this week Monday to Sunday with today in the console colour; for a console: total, games played, top three, this week | Replaced by "Production polish, round 1" (2026-12-22) |
 | Achievements page | Unlocked count, points and a progress bar, then each achievement (earned first, locked dimmed with RetroAchievements' grey badge); for a console: every game with progress, most recent first | Proposed |
 | Draft 4 | All of the above, now the proposal in `default.json` (`design/themes/draft-4-2026-11-14.json`) | **Draft, open to change** |
 
@@ -107,8 +107,8 @@ Your answers: tabs on top with Stats on one screen, gold/silver/bronze by rarity
 | Trophies | By rarity on RetroAchievements: gold if fewer than 1 in 10 players have it, silver under 1 in 3, bronze the rest | **Your answer**; the thresholds are proposed |
 | Extras | Trend line under each number, progress ring, play time on Achievements, chart range switch | **Your answer** |
 | Style | Option 1, calm: Draft 4's dark, no glow | **Your answer**; built into the launcher in 0.5.0 |
-| Stats for a game | Total time, sessions, average session, average per week; beside the chart, recent sessions | Proposed |
-| Stats for a console | Total time, games played, average per week, plays per week; beside the chart, Top games with covers and bars in each game's console colour | Proposed |
+| Stats for a game | Total time, sessions, average session, average per week; beside the chart, recent sessions | Replaced by "Production polish, round 1" (2026-12-22) |
+| Stats for a console | Total time, games played, average per week, plays per week; beside the chart, Top games with covers and bars in each game's console colour | Replaced by "Production polish, round 1" (2026-12-22) |
 | Big numbers | Hours with one decimal ("3.2 h"), minutes under an hour ("48 min"), as in the mock | Proposed |
 | Colour per number | Blue #2F86F6, green #1FA968, purple #8A5CF6, orange #F28C28 (the chart uses the blue) | Proposed |
 | Trophy colours | Gold #E9AE25, silver #A3AEBE, bronze #C9773D | Proposed |
@@ -118,7 +118,7 @@ Your answers: tabs on top with Stats on one screen, gold/silver/bronze by rarity
 | Left out from the mocks | The side rail, A/B hints and selection outline (touch-only screen), the repeated percentage bar, the info footer | Proposed |
 | Neon dark (option 3) | Navy #090D24 → #121A45, cards #121937 with glowing blue edges, electric-blue active items #2F7BFF with glow, cyan focus ring #4CC3FF with glow, a blue-to-magenta line around both screens | To compare |
 
-New settings the launcher draws from 0.5.0: `companion.sparklines`, `companion.chartRange`, `companion.achievementsRing`, `companion.achievementsPlaytime`, `companion.statColors`, `companion.trophyGold/Silver/Bronze`. The glow settings (`colors.activeGlow`, `edgeGlow`, `frameGlow`) and the neon look stay in the workbench only, for reference: you chose calm, so the launcher doesn't draw glows.
+New settings the launcher draws from 0.5.0: `companion.sparklines`, `companion.chartRange`, `companion.achievementsRing`, `companion.achievementsPlaytime`, `companion.trophyGold/Silver/Bronze`. The glow settings (`colors.activeGlow`, `edgeGlow`, `frameGlow`) and the neon look stay in the workbench only, for reference: you chose calm, so the launcher doesn't draw glows.
 
 ### Bottom-screen cover and dock motion (2026-11-15)
 
@@ -600,6 +600,15 @@ From the review of every screen for anything that looks generated or unfinished.
 | Settings: said once | A slider has no number of its own when the big value shows it; About leads with "Wii-S 0.8.3, on AYN Thor" and lists only Android, Security patch, Chip and Memory. The list on the left keeps its short values | **Approved** by the user 2026-12-22, as shown |
 | Dates | Follow the device's region everywhere ("Dec 14" or "14 Dec") | **Your answer** |
 | Plain words | "HTML widgets" is "Your own widgets"; "Method: Window / App" is "Drawn by: Wii-S / A separate app"; the theme's name "Draft 4" is "Wii-S"; "13 (API 33)" is "13" | **Approved** by the user 2026-12-22, as shown |
+| Big value and its caption | The caption drops under the value when the two don't fit on one line | **Proposed** |
+| Stats at large text: top cards | The total stops growing past 1.3x; fact names wrap and values are never cut; the two cards grow past 88 dp. Past 1.3x the total and the facts are stacked, each the page's width, with 8 dp above and below | **Proposed** |
+| Stats at large text: below them | Past 1.3x the chart drops its "Play time" title and its guide numbers (the range button stays) and is as wide as 1 to the list's 1.2. A console's "Top games" is left out, since not one of its rows fits, and the chart takes the width | **Proposed** |
+| Achievements at large text | If not one whole row fits, the list scrolls like any list, with no "9 more" | **Proposed** |
+| Achievements with Motion off | A drag or fling jumps to the row instead of gliding to it | **Proposed** |
+| Clock widget | The short date where the long one doesn't fit. On a one-row tile with large text the lines close up and the time and AM/PM shrink, so the date is never cut | **Proposed** |
+| State wording | "No games yet", "1 game has art", "No folder yet" (Games folder), "No widgets yet" and "Looking…" (Widgets), "on this Thor" (About, when the model is unknown), "Not showing" (Bottom screen) | **Proposed** |
+| Your own widgets: wording | The confirmation text now says "Your own widgets"; one of them is "Your own widget" | **Proposed** |
+| Font that could not be loaded | The line saying so stays on the Theme page | **Proposed** |
 
 ### Production polish, round 2 (2026-12-22)
 
