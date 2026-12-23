@@ -670,6 +670,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Quick page heights | Slider and Allow cards 44 dp, battery 48, All settings 48 (the mock-up's 382 dp page, no scrolling at 538 x 468) | Proposed |
 | Quick page, large text | Tiles grow from 74 dp, their state takes two lines, names grow to 1.3x at most, the page scrolls | Proposed |
 | Quick panel sliders | The row keeps its 20 dp icon; track 6 dp, thumb 14 to 18 dp | Proposed |
+| Quick panel rows | Name 14 sp semibold, value 12 sp medium, 8 dp after the icon (the mock-up's sizes), so "As the theme says" stays beside "Light or dark" | Proposed |
 | Keyboard, short screens | Keys shrink to 40 dp at least; the field is 48 dp when the keys are under 44 | Proposed |
 | Keyboard, large text | Letters scale within their key; Cancel, Show, ?123/ABC, the action and the title grow to 1.3x at most, the action takes two lines; Cancel and Show keep a 44 dp touch height | Proposed |
 | Bottom screen in Settings, large text | The drawing shrinks to 48 dp, then hides; the title grows to 1.3x at most; hints wrap | Proposed |

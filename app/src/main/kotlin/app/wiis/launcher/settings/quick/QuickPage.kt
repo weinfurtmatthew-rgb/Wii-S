@@ -56,6 +56,7 @@ import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.UiEvent
+import app.wiis.designsystem.glass
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.settings.SettingsCommand
 import app.wiis.launcher.settings.SettingsRoute
@@ -212,7 +213,8 @@ private fun SliderCard(label: String, value: Float, onChange: (Float) -> Unit, v
     val style = LocalWiis.current
     SettingSlider(
         label, value, onChange, valueText,
-        modifier = Modifier.glassBox(style, RoundedCornerShape(CARD_RADIUS.dp)),
+        // The line is drawn over the card's edge, so the card stays 44 dp.
+        modifier = Modifier.glass(style, RoundedCornerShape(CARD_RADIUS.dp)),
         step = step, icon = icon, ringThumb = true, height = SliderHeight, fill = Color.Transparent, radius = CARD_RADIUS,
         labelMin = 78.dp, labelStyle = rowLabel(style).copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp), valueWidth = 38.dp,
     )

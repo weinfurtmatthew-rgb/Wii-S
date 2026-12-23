@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -138,13 +139,15 @@ fun SettingSwitch(
     icon: String? = null,
     /** The row's least height (the panels' rows are lower than a Settings page's). */
     height: Dp? = null,
+    /** As [SettingChoiceRow]'s. */
+    tight: Boolean = false,
 ) {
     val style = LocalWiis.current
     ControlRow(onClick = { onChange(!on) }, modifier = modifier, enabled = enabled, height = height, grows = true) {
-        RowIcon(icon)
-        Text(label, style = rowLabel(style), modifier = Modifier.weight(1f))
+        RowIcon(icon, if (tight) 8.dp else 12.dp)
+        Text(label, style = if (tight) panelLabel(style) else rowLabel(style), modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        Text(if (on) "On" else "Off", style = rowValue(style), maxLines = 1)
+        Text(if (on) "On" else "Off", style = if (tight) panelValue(style) else rowValue(style), maxLines = 1)
         Spacer(Modifier.width(10.dp))
         SwitchPill(on)
     }
@@ -423,30 +426,38 @@ fun SettingChoiceRow(
     handsOff: Boolean = false,
     enabled: Boolean = true,
     height: Dp? = null,
+    /** The narrow quick panel: the mock-up's smaller words, closer together, so the value stays beside its name. */
+    tight: Boolean = false,
 ) {
     val style = LocalWiis.current
     val measurer = rememberTextMeasurer()
+    val valueGap = if (tight) 4.dp else VALUE_GAP
     ControlRow(onClick = onClick, modifier = modifier, enabled = enabled, height = height, grows = true) {
-        RowIcon(icon)
+        RowIcon(icon, if (tight) 8.dp else 12.dp)
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
+            val nameStyle = if (tight) panelLabel(style) else rowLabel(style)
+            val valueStyle = if (tight) panelValue(style) else rowValue(style)
+            // Measured as drawn: Text merges the style around it.
+            val base = LocalTextStyle.current
+            fun width(text: String, s: TextStyle) = measurer.measure(text, base.merge(s), softWrap = false, maxLines = 1).size.width
             val density = LocalDensity.current
-            val extra = with(density) { (VALUE_GAP + if (handsOff) HANDS_OFF_GAP + HANDS_OFF_ICON else 0.dp).roundToPx() }
-            val beside = width(label, rowLabel(style)) + minOf(width(value, rowValue(style)), with(density) { VALUE_MAX.roundToPx() }) + extra <= constraints.maxWidth
+            val extra = with(density) { (valueGap + if (handsOff) HANDS_OFF_GAP + HANDS_OFF_ICON else 0.dp).roundToPx() }
+            val beside = width(label, nameStyle) + minOf(width(value, valueStyle), with(density) { VALUE_MAX.roundToPx() }) + extra <= constraints.maxWidth
             val name: @Composable (Modifier) -> Unit = { m ->
                 Row(m, verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, style = rowLabel(style), modifier = Modifier.weight(1f, fill = false))
+                    Text(label, style = nameStyle, modifier = Modifier.weight(1f, fill = false))
                     if (handsOff) {
                         Spacer(Modifier.width(HANDS_OFF_GAP))
                         ControlIcon("handsOff", HANDS_OFF_ICON, style.glassTextMuted)
                     }
                 }
             }
-            val shown: @Composable (Modifier) -> Unit = { m -> Text(value, style = rowValue(style), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = m) }
+            // Beside its name the value is one line; under it, with large text, two rather than cut.
+            val shown: @Composable (Modifier) -> Unit = { m -> Text(value, style = valueStyle, maxLines = if (beside) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = m) }
             if (beside) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     name(Modifier.weight(1f))
-                    Spacer(Modifier.width(VALUE_GAP))
+                    Spacer(Modifier.width(valueGap))
                     shown(Modifier.widthIn(max = VALUE_MAX))
                 }
             } else {
@@ -457,7 +468,7 @@ fun SettingChoiceRow(
                 }
             }
         }
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(if (tight) 2.dp else 4.dp))
         ControlIcon("chevron", 16.dp, style.glassTextMuted)
     }
 }
@@ -535,14 +546,16 @@ fun SettingFact(label: String, value: String, modifier: Modifier = Modifier) {
 
 // ---- Parts ------------------------------------------------------------------------------------
 
+private fun panelLabel(style: WiisStyle) = rowLabel(style).copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp, letterSpacing = 0.sp)
+private fun panelValue(style: WiisStyle) = rowValue(style).copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = 0.sp)
 internal fun rowLabel(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = style.glassText)
 internal fun rowValue(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Normal, fontSize = 13.sp, color = style.glassTextMuted)
 
 @Composable
-private fun RowScope.RowIcon(icon: String?) {
+private fun RowScope.RowIcon(icon: String?, gap: Dp = 12.dp) {
     if (icon == null) return
     ControlIcon(icon, 20.dp, LocalWiis.current.glassText)
-    Spacer(Modifier.width(12.dp))
+    Spacer(Modifier.width(gap))
 }
 
 /**

@@ -182,10 +182,10 @@ fun QuickPanel(
                 step = 1f / sound.max.coerceAtLeast(1), icon = "sound",
                 showLabel = false, ringThumb = true, height = PanelRow, valueWidth = PanelValueWidth,
             )
-            SettingChoiceRow("Wi-Fi", QuickValues.wifi(wifi), { onOpenSettings(SettingsRoute("thor", "wifi", page = "networks")) }, icon = "wifi", height = PanelRow)
-            SettingChoiceRow("Bluetooth", QuickValues.bluetooth(bluetooth), { onOpenSettings(SettingsRoute("thor", "bluetooth", page = "devices")) }, icon = "bluetooth", height = PanelRow)
-            SettingChoiceRow("Light or dark", QuickValues.appearanceLabel(appearance), { host.setAppearance(QuickValues.nextAppearance(appearance)) }, icon = "moon", height = PanelRow)
-            SettingSwitch("Menu sounds", soundsOn, { on -> host.setMenuSounds(on) }, icon = "music", height = PanelRow)
+            SettingChoiceRow("Wi-Fi", QuickValues.wifi(wifi), { onOpenSettings(SettingsRoute("thor", "wifi", page = "networks")) }, icon = "wifi", height = PanelRow, tight = true)
+            SettingChoiceRow("Bluetooth", QuickValues.bluetooth(bluetooth), { onOpenSettings(SettingsRoute("thor", "bluetooth", page = "devices")) }, icon = "bluetooth", height = PanelRow, tight = true)
+            SettingChoiceRow("Light or dark", QuickValues.appearanceLabel(appearance), { host.setAppearance(QuickValues.nextAppearance(appearance)) }, icon = "moon", height = PanelRow, tight = true)
+            SettingSwitch("Menu sounds", soundsOn, { on -> host.setMenuSounds(on) }, icon = "music", height = PanelRow, tight = true)
             SettingButton("All settings", { onOpenSettings(SettingsRoute()) }, primary = true, modifier = Modifier.padding(top = 4.dp))
         }
     }
