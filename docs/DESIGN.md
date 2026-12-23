@@ -2,6 +2,8 @@
 
 **Rule (owner's instruction, 2026-11-13):** the owner has complete control over the design. Every detail, however small, is theirs to decide. Values I put in are proposals until they're approved.
 
+**Free range (owner's instruction, 2026-12-23):** "I'm giving you free range to alter the design plan as you see fit in order to make the front end more polished." Design decisions made under it are marked **Lead's choice** with the date: they can be built without asking first, the owner is shown them, and the owner can change any of them. "Approved" still means the owner said so. What the owner has rejected or chosen stays as they chose it.
+
 ## How it works
 
 - **Theme as data.** Every visual and audio detail is a token in one theme file (`theme.json`, schema 1). The launcher draws only from it; nothing visual is hard-coded in screens. The proposal lives in `core/designsystem/src/main/assets/theme/default.json`.
@@ -630,3 +632,16 @@ From looking at the menus and the pages inside Settings. Mocked up in the workbe
 | Box art sources | The workbench's page: full-width rows with the value, switch or arrow inside the row; no small lines under the names and no key note | **Approved** by the user 2026-12-22, as shown |
 | Wi-Fi networks | The workbench's page: the mint ring on the focused row, "Connected" in the card's colour and a tick; the line "Saved and hidden networks are in Android's Wi-Fi panel." stays under the list | **Approved** by the user 2026-12-22, as shown |
 | Report | The workbench's page: the report first, Share and Save to Downloads as two equal buttons under it | **Approved** by the user 2026-12-22, as shown |
+
+### Production polish, round 4 (2026-12-23)
+
+Made under the owner's free range. Mocked up in the workbench; not built yet.
+
+| Detail | Value | Status |
+|---|---|---|
+| Home: shared right edge | The consoles and the pinned row end on the status pill's edge (consoles were 18 dp short, the row ran 3 dp past). The pinned tiles follow the theme's size, nudged so whole tiles fill the width (95.6 dp at 833) | **Lead's choice** 2026-12-23 |
+| Apps: shared right edge | Five tiles across, 141 x 120 dp (were 136 wide and 25 dp short) | **Lead's choice** 2026-12-23 |
+| Bottom Details, a game | A larger cover (up to 236 x 280 dp) with the console, title (28 sp), Play and Pin beside it; Played, Last played and Emulator as three 72 dp tiles along the bottom | **Lead's choice** 2026-12-23 |
+| Bottom Details, a console | A 104 dp card washed in the console's colour with its drawing (72 dp), name (26 sp) and one line ("3 games · 1 played · RetroArch"); under it "Tap to play" and up to eight of its games, last played first (4 across at 117 dp, or up to 3 at 160 dp). Replaces the tall empty panel | **Lead's choice** 2026-12-23 |
+| Bottom Details, a collection | The same page with the collection's covers as its picture and "4 games · 4 consoles" | **Lead's choice** 2026-12-23 |
+| Bottom Details, an app | Its icon (128 dp), name (28 sp) and an Open button (220 x 52 dp), centred | **Lead's choice** 2026-12-23 |

@@ -2561,19 +2561,47 @@ function emptyPageHtml(title, text) {
   const t = theme;
   return `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:0 30px"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:600;font-size:18px;color:${css(t.colors.text)}">${esc(title)}</div><div style="${labelStyle()}">${esc(text)}</div></div>`;
 }
+/** Details for a console or a collection: what it is, then its games (tap one to play it), last played first. */
+function groupDetailsHtml(lead, name, line, games, wash) {
+  const t = theme, shown = games.slice(0, 8), n = shown.length, across = n > 4 ? 4 : Math.max(3, n), gap = 12;
+  const w = Math.min(n > 4 ? 117 : 160, Math.floor((506 - (across - 1) * gap) / across));
+  const tile = (g) => { const color = sysColor(g.sys); return `<div role="button" aria-label="Play ${esc(g.title)}" style="position:relative;width:${w}px;height:${w}px;border-radius:14px;overflow:hidden;flex:none;box-shadow:0 1.5px 4.8px rgba(${rgb(t.shape.shadowColor)},0.35)">${g.ratio != null ? `<div style="position:absolute;inset:0;display:flex">${coverHtml(g.title, g.sys, g.ratio, w, w, "cover")}</div>` : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;color:#fff;font:600 13px ${fontStack(t.type.bodyFont)};background:linear-gradient(135deg, ${mix(color, "#ffffff", 0.2)}, ${mix(color, "#000000", 0.45)})">${esc(g.title)}</div>`}${ringOverlay(color, 14)}</div>`; };
+  return `<div style="height:100%;display:flex;flex-direction:column">
+    <div style="flex:none;height:104px;box-sizing:border-box;padding:0 20px;display:flex;align-items:center;gap:20px;${glassCss(`border-radius:${t.shape.cardRadius}px;`)}background-image:linear-gradient(110deg, rgba(${rgb(wash)},0.22), rgba(${rgb(wash)},0.04))">${lead}
+      <div style="min-width:0"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:26px;line-height:1.15;color:${css(t.colors.text)}">${esc(name)}</div><div style="margin-top:4px;font-family:${fontStack(t.type.bodyFont)};font-weight:500;font-size:14px;color:${css(t.colors.textMuted)}">${esc(line)}</div></div></div>
+    ${n ? `<div style="flex:none;height:20px;margin:12px 0 8px;font-family:${fontStack(t.type.bodyFont)};font-weight:600;font-size:14px;line-height:20px;color:${css(t.colors.text)}">Tap to play</div><div style="display:flex;flex-wrap:wrap;gap:${gap}px;align-content:flex-start">${shown.map(tile).join("")}</div>` : ""}</div>`;
+}
 function systemDetailsHtml(id) {
   const t = theme, color = sysColor(id === "all" ? lastPlayed().sys : id), games = systemGames(id), name = id === "all" ? "All games" : SYSTEMS[id];
   const dark = lum(t.glass.fill) < 0.3, grad = dark ? [mix(color, "#ffffff", 0.45), mix(color, "#ffffff", 0.08)] : [mix(color, "#ffffff", 0.15), mix(color, "#000000", 0.2)];
-  const fact = (k, v) => `<div style="display:flex;gap:10px;align-items:baseline"><span style="${labelStyle()}width:96px">${k}</span><span style="font-weight:500;font-size:15px;color:${css(t.colors.text)}">${esc(String(v))}</span></div>`;
-  return `<div style="display:flex;gap:20px;height:100%">
-    <div style="flex:none;width:200px;height:100%;${glassCss(`border-radius:${t.shape.cardRadius}px;`)}display:flex;align-items:center;justify-content:center;background-image:linear-gradient(135deg, rgba(${rgb(color)},0.18), rgba(${rgb(color)},0.05))">${consoleGlyph(id, 120, null, 1.9, grad)}</div>
-    <div style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;min-width:0"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;color:${css(t.colors.text)};line-height:1.15">${esc(name)}</div>
-      ${fact("Games", games.length)}${fact("Played", Math.max(1, games.filter((g) => g.ratio != null).length - 1))}${id !== "all" ? fact("Emulator", EMULATOR[id] || "RetroArch") : ""}</div></div>`;
+  const played = Math.max(1, games.filter((g) => g.ratio != null).length - 1);
+  return groupDetailsHtml(consoleGlyph(id, 72, null, 1.9, grad), name, [`${games.length} games`, `${played} played`, ...(id !== "all" ? [EMULATOR[id] || "RetroArch"] : [])].join(" · "), games, color);
+}
+function collectionDetailsHtml(c) {
+  const n = new Set(c.games.map((g) => g.sys)).size;
+  return groupDetailsHtml(`<div style="flex:none;width:72px;height:72px;border-radius:14px;overflow:hidden">${mosaicHtml(c.games.map((g) => ({ ...g, title: "" })), 72, 72)}</div>`, c.name, `${c.games.length} games · ${n} ${n === 1 ? "console" : "consoles"}`, c.games, sysColor(c.games[0]?.sys));
+}
+/** Details for a game: cover and buttons above, what Wii-S knows about it in tiles below. */
+function gameDetailsHtml(g) {
+  const t = theme, c = t.companion, color = sysColor(g.sys), rad = t.shape.tileRadius, ratio = g.ratio != null ? g.ratio : 0.75;
+  const w = ratio > 236 / 280 ? 236 : Math.round(280 * ratio), h = ratio > 236 / 280 ? Math.round(236 / ratio) : 280;
+  const art = g.ratio != null ? coverHtml(g.title, g.sys, g.ratio, w, h, "cover") : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;background:linear-gradient(135deg, ${mix(color, "#ffffff", 0.2)}, ${mix(color, "#000000", 0.45)});color:#fff;font-family:${fontStack(t.type.bodyFont)};font-weight:${t.type.tileTitleWeight};font-size:${t.type.tileTitleSize}px">${esc(g.title)}</div>`;
+  const facts = [...(c.showPlaytime ? [["Played", g.ratio ? "3 h 12 min" : "Not yet"]] : []), ...(c.showLastPlayed ? [["Last played", g.ratio ? "Yesterday" : "Never"]] : []), ...(c.showEmulator ? [["Emulator", EMULATOR[g.sys] || "RetroArch"]] : [])];
+  return `<div style="height:100%;display:flex;flex-direction:column;gap:16px">
+    <div style="flex:1;min-height:0;display:flex;gap:22px;align-items:center">
+      <div style="position:relative;width:${w}px;height:${h}px;border-radius:${rad}px;overflow:hidden;box-shadow:0 1.5px 4.8px rgba(${rgb(t.shape.shadowColor)},0.5);flex:none"><div style="position:absolute;inset:0;display:flex">${art}</div>${ringOverlay(color, rad)}${consoleMark(g.sys)}</div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px">${badgeHtml(g.sys)}<div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:28px;line-height:1.15;color:${css(t.colors.text)}">${esc(g.title)}</div>${detailButtonsHtml(g)}</div></div>
+    ${facts.length ? `<div style="flex:none;display:flex;gap:10px">${facts.map(([k, v]) => `<div style="flex:1;min-width:0;height:72px;box-sizing:border-box;padding:0 16px;display:flex;flex-direction:column;justify-content:center;gap:2px;${glassCss("border-radius:16px;")}"><span style="font-family:${fontStack(t.type.bodyFont)};font-weight:700;font-size:16px;color:${css(t.glass.text)};white-space:nowrap">${esc(v)}</span><span style="${labelStyle()}color:${css(t.glass.textMuted)}">${k}</span></div>`).join("")}</div>` : ""}</div>`;
+}
+/** Details for an app: its icon, name and one button. */
+function appDetailsHtml([name, col]) {
+  const t = theme;
+  return `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px"><div style="width:128px;height:128px;border-radius:36px;background:${col};box-shadow:0 1.5px 4.8px rgba(${rgb(t.shape.shadowColor)},0.35)"></div><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:28px;color:${css(t.colors.text)}">${esc(name)}</div><span role="button" style="width:220px;height:52px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-family:${fontStack(t.type.bodyFont)};font-size:16px;font-weight:600;background:${css(t.colors.tabActiveFill)};color:${css(t.colors.tabActiveText)}">Open</span></div>`;
 }
 /** Play (filled) and Pin side by side under the facts. Pin has the glass fill and a line around it, so it shows on any background. */
 function detailButtonsHtml(g) {
   const t = theme, b = (label, on) => `<span role="button" style="flex:1;height:48px;border-radius:99px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-family:${fontStack(t.type.bodyFont)};font-size:15px;font-weight:600;${on ? `background:${css(t.colors.tabActiveFill)};color:${css(t.colors.tabActiveText)}` : `background:${css(t.glass.fill)};border:1.5px solid ${css(t.glass.textMuted)};color:${css(t.glass.text)}`}">${label}</span>`;
-  return `<div style="display:flex;gap:8px;width:266px;margin-top:8px">${b("Play", true)}${b(isPinned(g.key) ? "Unpin" : "Pin", false)}</div>`;
+  return `<div style="display:flex;gap:8px;width:100%;margin-top:6px">${b("Play", true)}${b(isPinned(g.key) ? "Unpin" : "Pin", false)}</div>`;
 }
 /** A scrolling list shows whole rows only: it is cut to the rows that fit, stops on a row, and says how many are left. */
 function wholeRowsList() {
@@ -2615,18 +2643,21 @@ function renderBottomPage() {
     return `<div style="flex:none;width:${slotW}px;height:100%;display:flex;align-items:center;justify-content:center">
       <div style="position:relative;width:${w}px;height:${h}px;border-radius:${rad}px;overflow:hidden;box-shadow:0 1.5px 4.8px rgba(${rgb(t.shape.shadowColor)},0.5);flex:none"><div style="position:absolute;inset:0;display:flex">${art}</div>${ringOverlay(color, rad)}${consoleMark(g.sys)}</div></div>`;
   };
-  if (mock.nowPlaying) {
+  const colOn = mock.section === "collections" && focusables[focusIdx]?.dataset.col ? collections().find((x) => x.id === focusables[focusIdx].dataset.col) : null;
+  if (colOn && !mock.nowPlaying) {
+    main = collectionDetailsHtml(colOn);
+  } else if (mock.nowPlaying) {
     const g = mock.nowPlaying;
     main = `<div style="display:flex;gap:20px;height:100%">${c.layout === "art" ? coverPanel(g) : ""}<div style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;min-width:0">
       <span style="${labelStyle()}color:${css(t.colors.accent)}">● NOW PLAYING</span><div style="${heading}">${esc(g.title)}</div><div style="color:${css(t.colors.textMuted)}">on ${esc(EMULATOR[g.sys] || "RetroArch")}</div></div></div>`;
   } else if (focused) {
     if (c.layout === "minimal") main = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center"><div style="${heading}">${esc(focused.title)}</div>${badgeHtml(focused.sys)}</div>`;
     else if (c.layout === "info") main = `<div style="background:${css(t.colors.surface)};border-radius:${t.shape.cardRadius}px;padding:20px;display:flex;flex-direction:column;gap:6px"><div style="${heading}">${esc(focused.title)}</div>${facts(focused)}</div>`;
-    else main = `<div style="display:flex;gap:20px;height:100%">${coverPanel(focused)}<div style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:8px;min-width:0">${badgeHtml(focused.sys)}<div style="${heading}">${esc(focused.title)}</div>${facts(focused)}${detailButtonsHtml(focused)}</div></div>`;
+    else main = gameDetailsHtml(focused);
   } else if (mock.focusSystem) {
     main = systemDetailsHtml(mock.focusSystem);
   } else if (mock.focusApp) {
-    main = `<div style="display:flex;gap:16px;align-items:center"><div style="width:72px;height:72px;border-radius:20px;background:${mock.focusApp[1]}"></div><div style="${heading}">${esc(mock.focusApp[0])}</div></div>`;
+    main = appDetailsHtml(mock.focusApp);
   } else {
     main = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-family:${fontStack(t.type.displayFont)};font-size:${t.type.wordmarkSize}px;font-weight:${t.type.wordmarkWeight};color:${css(t.colors.accent)}">${esc(t.header.wordmark)}</div><div style="${labelStyle()}">Highlight a game on the top screen to see it here.</div></div>`;
   }
@@ -3572,14 +3603,16 @@ function renderHeroTop() {
     const blockH = rows * sysH + (rows - 1) * gap;
     const heroW = Math.min(L.heroWidth, innerW - 160);
     const rS = room(Math.max(140, sysH));
-    const gridW = innerW - heroW - gap - rS;
+    const gridW = innerW - heroW - gap; // the same right edge as the status pill
     const cellW = Math.floor((gridW - (cols - 1) * gap) / cols);
     const hero = heroHtml(next(), heroW, blockH);
     const grid = `<div class="m-vgrid" style="width:${gridW + 2 * rS}px;height:${blockH + 2 * rS}px;margin:${-rS}px;padding:${rS}px"><div class="m-vgrid-inner" style="grid-template-columns:repeat(${cols}, ${cellW}px);grid-auto-rows:${sysH}px;gap:${gap}px">${systemsList().map((s) => systemTileHtml(s, next(), cellW, sysH)).join("")}</div></div>`;
-    const pins = pinnedGames(), size = L.recentTileSize;
+    const pins = pinnedGames();
+    // The row ends on the status pill's edge too: the theme's size, nudged so whole tiles fill the width.
+    const across = Math.max(1, Math.round((innerW + gap) / (L.recentTileSize + gap))), size = (innerW - (across - 1) * gap) / across;
     const rR = room(size);
     // Whole tiles only: as many as fit between the left padding and the screen edge (less the focus room).
-    const fit = Math.max(1, Math.floor((innerW + pad - rR + gap) / (size + gap))), windowW = fit * (size + gap) - gap;
+    const fit = across, windowW = fit * (size + gap) - gap;
     const pinCard = `<div class="pin-card" style="height:${size}px;${glassCss(`border-radius:${t.glass.radius}px;`)}"><span style="width:40px;height:40px;border-radius:99px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:${css(t.hints.colorX)};color:${css(t.colors.hintBadgeText)};font-family:${fontStack(t.type.bodyFont)};font-weight:800;font-size:17px">X</span><span style="display:flex;flex-direction:column;gap:3px"><span style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${t.type.tileTitleSize}px;color:${css(t.glass.text)};white-space:nowrap">Pin your games here</span><span style="${labelStyle()};color:${css(t.glass.textMuted)};white-space:nowrap">Press X on any game to add it to this row.</span></span></div>`;
     const row = !L.showRecent ? "" : pins.length ? `<div class="m-row" style="margin:${-rR}px 0"><div class="m-track" data-shelf="pins" data-view="${windowW}" data-whole="1" style="gap:${gap}px;padding:${rR}px 0">${pins.map((g) => artTileHtml(g, size, next())).join("")}</div></div>` : pinCard;
     const home = `<div style="display:flex;flex-direction:column;gap:${gap}px"><div style="display:flex;gap:${gap}px;align-items:flex-start">${hero}${grid}</div>${row}</div>`;
@@ -3592,8 +3625,8 @@ function renderHeroTop() {
   } else if (mock.section === "games") {
     body = systemViewHtml(next, room);
   } else if (mock.section === "apps") {
-    const rA = room(136);
-    body = `<div class="m-grid" style="gap:${gap}px;padding:${rA}px 0">${APPS.map(([name, col]) => focusableHtml({ w: 136, h: 120, rad: t.glass.radius, idx: next(), data: `data-app="${esc(name)}"`, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur(),
+    const rA = room(136), appCols = Math.max(1, Math.round((innerW + gap) / (136 + gap))), appW = Math.floor((innerW - (appCols - 1) * gap) / appCols);
+    body = `<div class="m-grid" style="gap:${gap}px;padding:${rA}px 0">${APPS.map(([name, col]) => focusableHtml({ w: appW, h: 120, rad: t.glass.radius, idx: next(), data: `data-app="${esc(name)}"`, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur(),
       inner: `<div style="display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3"><div style="width:52px;height:52px;border-radius:16px;background:${col}"></div><span style="font-family:${fontStack(t.type.bodyFont)};font-weight:700;font-size:12px;color:${css(t.glass.text)}">${esc(name)}</span></div>${edgeOverlay(t.glass.radius)}` })).join("")}</div>`;
   } else if (mock.view !== "home") {
     body = systemViewHtml(next, room);
