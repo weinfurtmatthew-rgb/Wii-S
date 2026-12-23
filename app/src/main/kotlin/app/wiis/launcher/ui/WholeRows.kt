@@ -1,5 +1,10 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -264,7 +269,10 @@ fun <T> WholeRowsList(
     row: @Composable (T) -> Unit,
 ) {
     val density = LocalDensity.current
-    val line = with(density) { MORE_LINE.roundToPx() }
+    // The line is as tall as its words: large text needs more than 18 dp.
+    val wordStyle = moreStyle.copy(lineHeight = 1.3.em)
+    val words = rememberTextMeasurer().measure(moreText(0), LocalTextStyle.current.merge(wordStyle), maxLines = 1).size.height
+    val line = maxOf(with(density) { MORE_LINE.roundToPx() }, words)
     val above = with(density) { MORE_ABOVE.roundToPx() }
     val gap = with(density) { spacing.roundToPx() }
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -300,12 +308,28 @@ fun <T> WholeRowsList(
         }
         if (look.overflows) {
             Box(
-                Modifier.offset { IntOffset(0, look.lineAt) }.fillMaxWidth().height(MORE_LINE),
+                Modifier.offset { IntOffset(0, look.lineAt) }.fillMaxWidth().height(with(density) { line.toDp() }),
                 contentAlignment = Alignment.Center,
             ) {
-                if (look.below > 0) Text(moreText(look.below), style = moreStyle, maxLines = 1)
+                if (look.below > 0) Text(moreText(look.below), style = wordStyle, maxLines = 1)
             }
         }
+    }
+}
+
+/**
+ * [fits] when [probe], measured here with no limit on its height, is no taller than the room; else
+ * [otherwise]. For layouts that change their shape when large text leaves them too little height.
+ */
+@Composable
+fun IfFits(probe: @Composable () -> Unit, modifier: Modifier = Modifier, fits: @Composable () -> Unit, otherwise: @Composable () -> Unit) {
+    SubcomposeLayout(modifier) { constraints ->
+        val free = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+        // The probe is only measured: it must not be read out or found.
+        val wanted = subcompose("probe") { Box(Modifier.clearAndSetSemantics {}) { probe() } }.maxOfOrNull { it.measure(free).height } ?: 0
+        val ok = wanted <= constraints.maxHeight
+        val placed = subcompose(ok, if (ok) fits else otherwise).map { it.measure(constraints) }
+        layout(constraints.maxWidth, constraints.maxHeight) { placed.forEach { it.place(0, 0) } }
     }
 }
 

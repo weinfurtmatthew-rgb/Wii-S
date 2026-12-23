@@ -329,13 +329,16 @@ fun SettingButton(
         height = 48.dp,
         center = true,
         fullWidth = fullWidth,
+        grows = true,
     ) {
+        // Two lines rather than cut; the arrow keeps its place beside them.
         Text(
             label,
             style = rowLabel(style).copy(color = fg, fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = if (fullWidth) Modifier else Modifier.padding(horizontal = 8.dp),
+            modifier = Modifier.weight(1f, fill = false).then(if (fullWidth) Modifier else Modifier.padding(horizontal = 8.dp)),
         )
         if (handsOff) {
             Spacer(Modifier.width(6.dp))
@@ -468,6 +471,8 @@ private fun ControlRow(
     clickSound: UiEvent? = UiEvent.Select,
     /** A line round the row (touch only). */
     outline: BorderStroke? = null,
+    /** [height] is the least: the row is taller when its content is (a label on two lines). */
+    grows: Boolean = false,
     content: @Composable RowScope.(focused: Boolean) -> Unit,
 ) {
     val style = LocalWiis.current
@@ -477,6 +482,8 @@ private fun ControlRow(
     val h = height?.let { if (touch) maxOf(it, 48.dp) else it } ?: if (touch) TouchRow else TopRow
     val arrangement = if (center) Arrangement.Center else Arrangement.Start
     val dim = if (enabled) Modifier else Modifier.alpha(0.5f)
+    val tall = if (grows) Modifier.heightIn(min = h) else Modifier.height(h)
+    val inside = if (grows) Modifier.padding(vertical = 4.dp) else Modifier
     if (touch) {
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
@@ -484,7 +491,7 @@ private fun ControlRow(
         Row(
             modifier
                 .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
-                .height(h)
+                .then(tall)
                 .clip(shape)
                 .background(if (pressed) fillFocused ?: style.tileFocused else base)
                 .then(if (outline != null) Modifier.border(outline, shape) else Modifier)
@@ -493,7 +500,8 @@ private fun ControlRow(
                     onClick()
                 }
                 .then(dim)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .then(inside),
             horizontalArrangement = arrangement,
             verticalAlignment = Alignment.CenterVertically,
         ) { content(false) }
@@ -507,7 +515,7 @@ private fun ControlRow(
             onClick = { if (enabled) onClick() else feedback.emit(UiEvent.Bump) },
             modifier = modifier
                 .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
-                .height(h)
+                .then(tall)
                 .bringIntoViewRequester(bring)
                 .onSizeChanged { size = it }
                 .onFocusChanged { f ->
@@ -522,7 +530,8 @@ private fun ControlRow(
             grow = false,
         ) { focused ->
             Row(
-                (if (fullWidth) Modifier.fillMaxSize() else Modifier.fillMaxHeight()).then(dim).padding(horizontal = 14.dp),
+                (if (grows) (if (fullWidth) Modifier.fillMaxWidth() else Modifier).heightIn(min = h) else if (fullWidth) Modifier.fillMaxSize() else Modifier.fillMaxHeight())
+                    .then(dim).padding(horizontal = 14.dp).then(inside),
                 horizontalArrangement = arrangement,
                 verticalAlignment = Alignment.CenterVertically,
             ) { content(focused) }

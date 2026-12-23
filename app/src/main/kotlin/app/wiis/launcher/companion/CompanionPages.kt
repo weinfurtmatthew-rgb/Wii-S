@@ -29,6 +29,11 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import app.wiis.launcher.ui.IfFits
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -49,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.ConsoleGlyph
 import app.wiis.designsystem.LocalWiis
@@ -143,32 +149,60 @@ fun CompanionPager(
     }
 }
 
-/** Equal tabs with icons across the top, as in the mocks; the current one filled. */
+/**
+ * Equal tabs with icons across the top, as in the mocks; the current one filled. When not every label
+ * fits whole (measured, whatever the font size), only the open tab keeps its label and the others show
+ * their icon; if even that label doesn't fit, the open tab shows its icon too.
+ */
 @Composable
 private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Modifier) {
     val style = LocalWiis.current
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(12.dp)
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        pages.forEachIndexed { i, p ->
-            val on = state.currentPage == i
-            val fg = if (on) style.tabActiveText else style.glassTextMuted
-            // More than three pages: only the open tab keeps its label, the others are icons.
-            val label = on || pages.size <= 3
-            Row(
-                Modifier.weight(if (label) 1f else 0.45f).height(44.dp).clip(shape)
-                    .then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
-                    .clickable { scope.launch { state.animateScrollToPage(i) } }
-                    .padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PageIconView(p.icon, 17.dp, fg)
-                if (label) Text(p.label, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = fg), maxLines = 1, softWrap = false)
+    val text = LocalTextStyle.current.merge(TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 1.3.em))
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val gap = 6.dp
+        val room = maxWidth - gap * (pages.size - 1)
+        // Icon, the space after it and the tab's padding, beside the measured label.
+        val needs = pages.map { with(LocalDensity.current) { measurer.measure(it.label, text, softWrap = false, maxLines = 1).size.width.toDp() } + TAB_AROUND_LABEL }
+        val all = needs.all { it <= room / pages.size }
+        val others = pages.size - 1
+        val open = state.currentPage.coerceIn(0, others)
+        // Room for the open tab when the others are icons: as in the four-tab row, and more if its label needs it.
+        val usual = room / (1f + 0.45f * others)
+        val openWidth = if (needs[open] <= room - TOUCH * others) maxOf(usual, needs[open]) else null
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            pages.forEachIndexed { i, p ->
+                val on = open == i
+                val fg = if (on) style.tabActiveText else style.glassTextMuted
+                val label = all || (on && openWidth != null)
+                val width = when {
+                    all || openWidth == null || others == 0 -> Modifier.weight(1f)
+                    on -> Modifier.width(openWidth)
+                    else -> Modifier.weight(1f)
+                }
+                Row(
+                    width.height(44.dp).clip(shape)
+                        // The whole 44 dp takes the tap: the glass look keeps its own line's width clear inside it.
+                        .clickable { scope.launch { state.animateScrollToPage(i) } }
+                        .then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
+                        .semantics { if (!label) contentDescription = p.label }
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PageIconView(p.icon, 17.dp, fg)
+                    if (label) Text(p.label, style = text.copy(color = fg), maxLines = 1, softWrap = false)
+                }
             }
         }
     }
 }
+
+private val TOUCH = 44.dp
+/** A 17 dp icon, 6 dp after it, 6 dp of padding at each side, and a dp for rounding. */
+private val TAB_AROUND_LABEL = 36.dp
 
 @Composable
 private fun PageDots(pages: List<CompanionPage>, state: PagerState) {
@@ -665,14 +699,16 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
     val shown = list.filter { a -> when (filter) { "locked" -> !a.earned; "unlocked" -> a.earned; else -> true } }
     val earned = p.earned
     val fraction = earned.toFloat() / p.achievements.size
+    // The tallest a row gets: two lines of description.
+    val probe = list.first().copy(description = "Deliver every parcel in town before the post office closes for the night")
     TwoColumns(
         main = {
-            HeaderCard(
+            val head: @Composable () -> Unit = { HeaderCard(
                 art = { if (game != null) MiniArt(game, 76.dp, 96.dp, 10.dp) else RemoteImage(p.iconUrl, 76.dp, RoundedCornerShape(10.dp)) },
                 title = game?.title ?: p.title,
             ) {
                 if (players > 0) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Tier.entries.forEach { t ->
                             val all = p.achievements.filter { tierOf(it.rarityPercent(players)) == t }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -682,7 +718,7 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
                         }
                     }
                     // What the three counts are.
-                    Text("Unlocked of total, by rarity", style = TextStyle(fontFamily = style.fonts.body, fontSize = 10.5.sp, color = style.glassTextMuted), maxLines = 1)
+                    Text("Unlocked of total, by rarity", style = TextStyle(fontFamily = style.fonts.body, fontSize = 10.5.sp, color = style.glassTextMuted))
                 }
                 if (!c.achievementsRing) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -690,9 +726,11 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
                         Text("${(fraction * 100).roundToInt()}%", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = style.glassText))
                     }
                 }
+            } }
+            val chips: @Composable () -> Unit = {
+                FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("locked", "Locked", PageIcon.Lock), Triple("unlocked", "Unlocked", PageIcon.Check)), filter) { filter = it }
             }
-            FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("locked", "Locked", PageIcon.Lock), Triple("unlocked", "Unlocked", PageIcon.Check)), filter) { filter = it }
-            AchievementList(shown, { it.id }, p.id to filter, Modifier.weight(1f)) { a -> AchievementRow(a, players) }
+            AchievementColumn(head, chips, shown, { it.id }, p.id to filter, probe) { a -> AchievementRow(a, players) }
         },
         side = sideColumn(facts, fraction, "$earned of ${p.achievements.size}", "unlocked", color),
     )
@@ -738,7 +776,7 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
     val max = games.sumOf { it.maxPossible }
     TwoColumns(
         main = {
-            HeaderCard(
+            val head: @Composable () -> Unit = { HeaderCard(
                 art = {
                     Box(
                         Modifier.size(76.dp, 96.dp).clip(RoundedCornerShape(10.dp))
@@ -748,13 +786,15 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
                 },
                 title = result.consoleName,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AwardCount(PageIcon.Star, trophyColor(Tier.Gold), "${games.count { it.award() == Award.Mastered || it.award() == Award.Completed }} mastered")
                     AwardCount(PageIcon.Flag, trophyColor(Tier.Silver), "${games.count { it.award() == Award.Beaten }} beaten")
                 }
+            } }
+            val chips: @Composable () -> Unit = {
+                FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("progress", "In progress", PageIcon.Trend), Triple("finished", "Finished", PageIcon.Check)), filter) { filter = it }
             }
-            FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("progress", "In progress", PageIcon.Trend), Triple("finished", "Finished", PageIcon.Check)), filter) { filter = it }
-            AchievementList(shown, { it.gameId }, result.consoleName to filter, Modifier.weight(1f)) { g -> SystemAchievementRow(g, color) }
+            AchievementColumn(head, chips, shown, { it.gameId }, result.consoleName to filter, games.first()) { g -> SystemAchievementRow(g, color) }
         },
         side = sideColumn(facts, if (max > 0) got.toFloat() / max else 0f, "$got of $max", "in ${games.size} games", color),
     )
@@ -788,26 +828,74 @@ private fun SystemAchievementRow(g: RaCompletionEntry, color: Color) {
 }
 
 /**
- * The achievements list, in whole rows with "N more" under them. [subject] (the game or console and
- * the filter) starts it from the top again.
+ * The column beside the side cards: [head] (the header card), [chips] and the list, in whole rows
+ * with "N more" under them. When not even one row and its "N more" fit under the chips (large text),
+ * the whole column is one list instead: header, chips and rows scroll together. [subject] (the game
+ * or console and the filter) starts the list from the top again.
  */
 @Composable
-private fun <T> AchievementList(rows: List<T>, key: (T) -> Any, subject: Any, modifier: Modifier, row: @Composable (T) -> Unit) {
+private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composable () -> Unit, rows: List<T>, key: (T) -> Any, subject: Any, probe: T?, row: @Composable (T) -> Unit) {
     val style = LocalWiis.current
-    if (rows.isEmpty()) {
-        Box(modifier.fillMaxWidth()) { Text("Nothing here", style = style.label) }
-        return
-    }
     val jump = app.wiis.launcher.settings.rememberMotionLevel() == MotionLevel.Off
-    androidx.compose.runtime.key(subject) {
-        WholeRowsList(
-            rows, key, jump,
-            moreText = { "$it more" },
-            moreStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted),
-            modifier = modifier,
-            row = row,
-        )
-    }
+    val more = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted)
+    val nothing: @Composable () -> Unit = { Text("Nothing here", style = style.label) }
+    IfFits(
+        probe = {
+            // The tallest a row can be, with the line under it.
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                head()
+                chips()
+                Column {
+                    probe?.let { row(it) }
+                    Text("0 more", style = more, modifier = Modifier.padding(top = 10.dp).heightIn(min = 18.dp))
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+        fits = {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                head()
+                chips()
+                if (rows.isEmpty()) {
+                    nothing()
+                } else {
+                    androidx.compose.runtime.key(subject) {
+                        WholeRowsList(rows, key, jump, moreText = { "$it more" }, moreStyle = more, modifier = Modifier.weight(1f), row = row)
+                    }
+                }
+            }
+        },
+        otherwise = {
+            val items = listOf<ColumnItem<T>>(ColumnItem.Head, ColumnItem.Chips) +
+                if (rows.isEmpty()) listOf(ColumnItem.Empty) else rows.map { ColumnItem.Entry(it) }
+            androidx.compose.runtime.key(subject) {
+                WholeRowsList(
+                    items,
+                    { item -> if (item is ColumnItem.Entry) key(item.value) else item.toString() },
+                    jump,
+                    // The header and the chips are above every row: only rows are counted.
+                    moreText = { "${minOf(it, rows.size)} more" },
+                    moreStyle = more,
+                    modifier = Modifier.fillMaxSize(),
+                ) { item ->
+                    when (item) {
+                        ColumnItem.Head -> Box(Modifier.padding(bottom = 4.dp)) { head() }
+                        ColumnItem.Chips -> Box(Modifier.padding(bottom = 4.dp)) { chips() }
+                        ColumnItem.Empty -> nothing()
+                        is ColumnItem.Entry -> row(item.value)
+                    }
+                }
+            }
+        },
+    )
+}
+
+/** What the one-list form of [AchievementColumn] holds. */
+private sealed interface ColumnItem<out T> {
+    data object Head : ColumnItem<Nothing>
+    data object Chips : ColumnItem<Nothing>
+    data object Empty : ColumnItem<Nothing>
+    data class Entry<T>(val value: T) : ColumnItem<T>
 }
 
 private enum class Award { Mastered, Completed, Beaten }
@@ -830,40 +918,107 @@ private fun AwardCount(icon: PageIcon, color: Color, text: String, small: Boolea
 
 /** The list on the left; play time and the progress ring in a 150 dp column on the right. */
 @Composable
-private fun TwoColumns(main: @Composable ColumnScope.() -> Unit, side: (@Composable ColumnScope.() -> Unit)?) {
+private fun TwoColumns(main: @Composable () -> Unit, side: (@Composable () -> Unit)?) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp), content = main)
-        if (side != null) Column(Modifier.width(150.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp), content = side)
+        Box(Modifier.weight(1f).fillMaxHeight()) { main() }
+        if (side != null) Box(Modifier.width(150.dp).fillMaxHeight()) { side() }
     }
 }
 
+/** Play time over the ring. When the two don't both fit (large text) they close up, then become whole cards in a list, the same as the rows. */
 @Composable
-private fun sideColumn(facts: List<PlayFact>, fraction: Float, big: String, small: String, color: Color): (@Composable ColumnScope.() -> Unit)? {
-    val c = LocalWiis.current.spec.companion
+private fun sideColumn(facts: List<PlayFact>, fraction: Float, big: String, small: String, color: Color): (@Composable () -> Unit)? {
+    val style = LocalWiis.current
+    val c = style.spec.companion
     val showFacts = c.achievementsPlaytime && facts.isNotEmpty()
     if (!showFacts && !c.achievementsRing) return null
+    val jump = app.wiis.launcher.settings.rememberMotionLevel() == MotionLevel.Off
+    val more = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted)
     return {
-        if (showFacts) FactsCard(facts)
-        if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier.weight(1f))
+        IfFits(
+            probe = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (showFacts) FactsCard(facts)
+                    if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier)
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+            fits = {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (showFacts) FactsCard(facts)
+                    if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier.weight(1f))
+                }
+            },
+            otherwise = {
+                // Large text: closer lines first; if that is still too tall, a list with each fact on its own card.
+                IfFits(
+                    probe = {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (showFacts) FactsCard(facts, close = true)
+                            if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier, close = true)
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    fits = {
+                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (showFacts) FactsCard(facts, close = true)
+                            if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier.weight(1f), close = true)
+                        }
+                    },
+                    otherwise = {
+                        val items = (if (showFacts) facts.indices.toList() else emptyList()) + (if (c.achievementsRing) listOf(-1) else emptyList())
+                        WholeRowsList(items, { it }, jump, moreText = { "$it more" }, moreStyle = more, modifier = Modifier.fillMaxSize(), spacing = 10.dp) { i ->
+                            if (i >= 0) FactsCard(facts, close = true, only = i) else RingCard(fraction, big, small, color, Modifier, close = true)
+                        }
+                    },
+                )
+            },
+        )
     }
 }
 
 @Composable
 private fun HeaderCard(art: @Composable () -> Unit, title: String, line: @Composable ColumnScope.() -> Unit) {
     val style = LocalWiis.current
-    Row(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val measurer = rememberTextMeasurer()
+    val chip = LocalTextStyle.current.merge(chipStyle(style))
+    BoxWithConstraints {
+    // The source chip's word is one piece: where it doesn't fit beside the art it takes the card's width under it.
+    val beside = with(LocalDensity.current) { measurer.measure("RetroAchievements", chip, softWrap = false, maxLines = 1).size.width.toDp() } + 18.dp <= maxWidth - 108.dp
+    Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         art()
         Column(Modifier.weight(1f).heightIn(min = 96.dp), verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
             Text(title, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 19.5.sp, color = style.glassText), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(
-                Modifier.clip(CircleShape).background(style.glassText.copy(alpha = 0.07f)).border(1.dp, style.glassText.copy(alpha = 0.1f), CircleShape).padding(start = 6.dp, end = 9.dp, top = 2.dp, bottom = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                TrophyIcon(13.dp, trophyColor(Tier.Gold))
-                Text("RetroAchievements", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1)
-            }
+            if (beside) SourceChip()
             line()
+        }
+    }
+    if (!beside) SourceChip()
+    }
+    }
+}
+
+private fun chipStyle(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = style.glassTextMuted)
+
+/** "RetroAchievements" with a cup: the whole word or nothing, without the cup before it goes without letters. */
+@Composable
+private fun SourceChip() {
+    val style = LocalWiis.current
+    val text = LocalTextStyle.current.merge(chipStyle(style))
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val word = with(LocalDensity.current) { measurer.measure("RetroAchievements", text, softWrap = false, maxLines = 1).size.width.toDp() }
+        // 6 and 9 dp of padding, a 13 dp cup and 5 dp after it.
+        val cup = word + 34.dp <= maxWidth
+        if (!cup && word + 18.dp > maxWidth) return@BoxWithConstraints
+        Row(
+            Modifier.clip(CircleShape).background(style.glassText.copy(alpha = 0.07f)).border(1.dp, style.glassText.copy(alpha = 0.1f), CircleShape).padding(start = if (cup) 6.dp else 9.dp, end = 9.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (cup) TrophyIcon(13.dp, trophyColor(Tier.Gold))
+            Text("RetroAchievements", style = text, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -872,7 +1027,7 @@ private fun HeaderCard(art: @Composable () -> Unit, title: String, line: @Compos
 private fun FilterChips(options: List<Triple<String, String, PageIcon>>, current: String, onPick: (String) -> Unit) {
     val style = LocalWiis.current
     val shape = RoundedCornerShape(10.dp)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (key, label, icon) ->
             val on = key == current
             val fg = if (on) style.tabActiveText else style.glassTextMuted
@@ -889,16 +1044,33 @@ private fun FilterChips(options: List<Triple<String, String, PageIcon>>, current
     }
 }
 
+/**
+ * Play time beside the achievements. A label wraps before anything else; if a word still doesn't fit
+ * beside the icons they all go; a text whose longest word doesn't fit even then is left out, never cut.
+ */
 @Composable
-private fun FactsCard(facts: List<PlayFact>) {
+private fun FactsCard(facts: List<PlayFact>, close: Boolean = false, only: Int? = null) {
     val style = LocalWiis.current
-    Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        facts.forEach { f ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PageIconView(f.icon, 20.dp, style.glassTextMuted, strokeUnits = 2.1f)
-                Column {
-                    Text(f.label, style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1)
-                    Text(f.value, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp, color = style.glassText), maxLines = 1, softWrap = false)
+    val base = LocalTextStyle.current
+    val labelStyle = base.merge(TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted))
+    val valueStyle = base.merge(TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 18.sp, color = style.glassText))
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        fun widest(text: String, s: TextStyle) = with(density) { text.split(" ").maxOf { measurer.measure(it, s, softWrap = false, maxLines = 1).size.width }.toDp() }
+        val inside = maxWidth - 24.dp
+        val icons = facts.all { maxOf(widest(it.label, labelStyle), widest(it.value, valueStyle)) <= inside - 30.dp }
+        val room = if (icons) inside - 30.dp else inside
+        Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(horizontal = 12.dp, vertical = if (close) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (close) 6.dp else 11.dp)) {
+            (if (only == null) facts else listOf(facts[only])).forEach { f ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (icons) PageIconView(f.icon, 20.dp, style.glassTextMuted, strokeUnits = 2.1f)
+                    Column {
+                        // A second line sits close under the first.
+                        fun TextStyle.fit(text: String) = if (close || with(density) { measurer.measure(text, this@fit, softWrap = false, maxLines = 1).size.width.toDp() } > room) copy(lineHeight = 1.3.em) else this
+                        if (widest(f.label, labelStyle) <= room) Text(f.label, style = labelStyle.fit(f.label))
+                        if (widest(f.value, valueStyle) <= room) Text(f.value, style = valueStyle.fit(f.value))
+                    }
                 }
             }
         }
@@ -906,12 +1078,12 @@ private fun FactsCard(facts: List<PlayFact>) {
 }
 
 @Composable
-private fun RingCard(fraction: Float, big: String, small: String, color: Color, modifier: Modifier) {
+private fun RingCard(fraction: Float, big: String, small: String, color: Color, modifier: Modifier, close: Boolean = false) {
     val style = LocalWiis.current
     Column(
-        modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(12.dp),
+        modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(if (close) 8.dp else 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(if (close) 4.dp else 8.dp, Alignment.CenterVertically),
     ) {
         Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
             val track = style.glassText.copy(alpha = 0.1f)
@@ -929,8 +1101,9 @@ private fun RingCard(fraction: Float, big: String, small: String, color: Color, 
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(big, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = style.glassText), maxLines = 1)
-            Text(small, style = TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted), maxLines = 1)
+            val tight = if (close) TextStyle(lineHeight = 1.3.em) else TextStyle.Default
+            Text(big, style = tight.merge(TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = style.glassText)), textAlign = TextAlign.Center)
+            Text(small, style = tight.merge(TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted)), textAlign = TextAlign.Center)
         }
     }
 }

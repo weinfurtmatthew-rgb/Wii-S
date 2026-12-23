@@ -26,6 +26,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -150,20 +151,28 @@ class PolishScreenshots {
 
     // ---- Home app when another app holds Home, and the battery on charge ----
 
-    private fun anotherHomeAndCharging(scale: Float, tag: String) {
+    private fun anotherHomeAndCharging(scale: Float, tag: String, dark: Boolean = false) {
         graph.shared.openSettings(SettingsRoute("wiis", "homeapp"))
         val controls = PreviewSystemControls(
             access = Access(nearby = true, writeSettings = true, home = false),
             power = PowerState(percent = 76, charging = true, temperatureC = 31.5f, health = BatteryHealth.Good),
         )
-        show(false, scale, controls) {
+        show(dark, scale, controls) {
             val r by graph.shared.settings.collectAsState()
             r?.let { SettingsScreen(it, onClose = {}, onPickRomFolder = {}) }
         }
         shot("polish-settings-$tag-homeapp-other")
+        // The button's label is all there, on two lines if it must be, with its arrow beside it.
+        val button = compose.onNodeWithText("Make Wii-S the home app", useUnmergedTree = true).fetchSemanticsNode()
+        val laid = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        button.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(laid)
+        assertTrue("shortened", (0 until laid.first().lineCount).none { laid.first().isLineEllipsized(it) })
         val value = compose.onNodeWithText("Another app").getUnclippedBoundsInRoot()
         val caption = compose.onNodeWithText("is the home app now").getUnclippedBoundsInRoot()
         assertTrue("the value and its caption don't overlap", caption.top >= value.bottom || caption.left >= value.right)
+        // Brought fully into view, as taking focus does: both lines and the arrow.
+        compose.onNodeWithText("Make Wii-S the home app").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        shot("polish-settings-$tag-homeapp-button")
         graph.shared.moveSettings { SettingsRoute("thor", "battery") }
         shot("polish-settings-$tag-battery-charging")
     }
@@ -171,6 +180,9 @@ class PolishScreenshots {
     @Test fun anotherHomeApp() = anotherHomeAndCharging(1f, "1x")
     @Test fun anotherHomeAppLargeText() = anotherHomeAndCharging(1.3f, "1.3x")
     @Test fun anotherHomeAppLargestText() = anotherHomeAndCharging(2f, "2x")
+    @Test fun anotherHomeAppDark() = anotherHomeAndCharging(1f, "1x-dark", dark = true)
+    @Test fun anotherHomeAppLargeTextDark() = anotherHomeAndCharging(1.3f, "1.3x-dark", dark = true)
+    @Test fun anotherHomeAppLargestTextDark() = anotherHomeAndCharging(2f, "2x-dark-home", dark = true)
 
     // ---- The one big value ----
 

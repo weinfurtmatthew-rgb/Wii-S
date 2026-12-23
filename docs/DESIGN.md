@@ -608,12 +608,22 @@ From the review of every screen for anything that looks generated or unfinished.
 | Big value and its caption | The caption drops under the value when the two don't fit on one line | **Proposed** |
 | Stats at large text: top cards | The total stops growing past 1.3x; fact names wrap and values are never cut; the two cards grow past 88 dp. Past 1.3x the total and the facts are stacked, each the page's width, with 8 dp above and below | **Proposed** |
 | Stats at large text: below them | Past 1.3x the chart drops its "Play time" title and its guide numbers (the range button stays) and is as wide as 1 to the list's 1.2. A console's "Top games" is left out, since not one of its rows fits, and the chart takes the width | **Proposed** |
-| Achievements at large text | If not one whole row fits, the list scrolls like any list, with no "9 more" | **Proposed** |
+| Achievements at large text | If not one whole row fits, the list scrolls like any list, with no "9 more" | Replaced by "Achievements when a row and \"N more\" don't fit" below |
 | Achievements with Motion off | A drag or fling jumps to the row instead of gliding to it | **Proposed** |
 | Clock widget | The short date where the long one doesn't fit. On a one-row tile with large text the lines close up and the time and AM/PM shrink, so the date is never cut | **Proposed** |
 | State wording | "No games yet", "1 game has art", "No folder yet" (Games folder), "No widgets yet" and "Looking…" (Widgets), "on this Thor" (About, when the model is unknown), "Not showing" (Bottom screen) | **Proposed** |
 | Your own widgets: wording | The confirmation text now says "Your own widgets"; one of them is "Your own widget" | **Proposed** |
 | Font that could not be loaded | The line saying so stays on the Theme page | **Proposed** |
+
+**Fixes for text that was cut** (the user gave the lead free range over design details on 2026-12-23):
+
+| Detail | Value | Status |
+|---|---|---|
+| Bottom screen tabs | Every label when each fits whole in an equal tab (measured). Otherwise only the open tab keeps its label, at least the width the four-tab row gives it and more if it needs it (the others at least 44 dp), and the others show their icon alone. If even the open label doesn't fit, its icon alone. Icon-only tabs keep their spoken names; every tab takes taps over its whole 44 dp. The clock is never cut | **Lead's choice** 2026-12-23 |
+| Achievements: header and filters | Shown whole or not at all. "RetroAchievements" drops its cup before it would be cut, and moves under the box art where it can't sit beside it. "Unlocked of total, by rarity", the counts and the filter chips wrap | **Lead's choice** 2026-12-23 |
+| Achievements: facts beside the list | Labels and values wrap (the second line close under the first); the icons go before a word would be cut. When facts and ring don't both fit, the lines close up; if that is still too tall, each fact and the ring are whole cards in their own list with "N more" | **Lead's choice** 2026-12-23 |
+| Achievements when a row and "N more" don't fit | The header, the filters and the rows are one list that scrolls as a whole, in whole rows, counting rows only. Replaces "Achievements at large text" above | **Lead's choice** 2026-12-23 |
+| Buttons with long labels | A button's label takes up to two lines and the button grows from 48 dp; its arrow stays beside it. Every Settings button, and Play and Pin | **Lead's choice** 2026-12-23 |
 
 ### Production polish, round 2 (2026-12-22)
 

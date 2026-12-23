@@ -28,6 +28,8 @@ import org.robolectric.annotation.Config
 
 /** Whole rows only: the touch list with "N more" and the column that leaves out what doesn't fit. */
 @RunWith(AndroidJUnit4::class)
+// Real text metrics: the list makes its "N more" line as tall as the words.
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w538dp-h468dp-land-mdpi")
 class WholeRowsListTest {
     @get:Rule val compose = createComposeRule()
