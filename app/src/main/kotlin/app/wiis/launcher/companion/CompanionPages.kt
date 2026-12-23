@@ -606,7 +606,7 @@ private fun Bars(minutes: List<Float>, labels: List<String>, current: Int, color
         val placed = ArrayList<ClosedFloatingPointRange<Float>>()
         fun slotX(i: Int) = left + i * (slot + gap) + (slot - barW) / 2 + barW / 2
         // Under its bar, but never past the plot's edges: the guide numbers are left of it.
-        fun labelX(i: Int, w: Int) = (slotX(i) - w / 2f).coerceAtMost(size.width - w).coerceAtLeast(left)
+        fun labelX(i: Int, w: Int) = chartLabelX(slotX(i), w, left, size.width)
         fun spanOf(i: Int): ClosedFloatingPointRange<Float>? {
             val label = labels.getOrNull(i)?.takeIf { it.isNotEmpty() } ?: return null
             val w = measurer.measure(label, if (i == current) now else axis).size.width
@@ -1402,3 +1402,7 @@ fun duration(ms: Long): String {
 }
 
 private fun shortDate(ms: Long): String = regionalDate("MMMd", ms)
+
+/** Where a chart's x label starts: centred on its bar, but never left of the plot or past the right edge. */
+internal fun chartLabelX(centre: Float, width: Int, left: Float, right: Float): Float =
+    (centre - width / 2f).coerceAtMost(right - width).coerceAtLeast(left)

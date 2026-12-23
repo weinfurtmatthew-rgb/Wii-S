@@ -93,7 +93,7 @@ class PolishR1BreakerLookingTest {
         return roms to broken
     }
 
-    /** Pressed twice fast: the words are said, the scan runs (and again once more), and the words go once the last scan is over. */
+    /** Pressed twice fast: the scan saves, and no "Looking" words are left. */
     @Test fun `pressing look for new games twice fast ends with no words left`() {
         seed()
         vm = HomeViewModel(graph)
@@ -108,7 +108,7 @@ class PolishR1BreakerLookingTest {
         watch.cancel()
     }
 
-    /** A folder that can't be listed: the scan fails, the words go, and the failure is said on the top screen. */
+    /** A folder that can't be listed: no "Looking" words are left. */
     @Test fun `look for new games on a folder that cannot be read ends with no words left`() {
         val (_, broken) = seed()
         graph.prefs.edit { putString(HomeViewModel.KEY_ROOT, broken.toString()) }

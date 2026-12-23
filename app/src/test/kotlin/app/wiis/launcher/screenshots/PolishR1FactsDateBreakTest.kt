@@ -38,9 +38,9 @@ import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
 /**
- * The play-time facts beside the achievements: a value only a hair narrower than the room is taken to
- * fit one line, but the card's border leaves it less, so it wraps inside the one-line box and its first
- * line is drawn over the label above. The dates are fixed, so today's date doesn't matter.
+ * The play-time facts beside the achievements. Guards against a fixed fault: a value a hair narrower
+ * than the room was taken to fit one line, the card's border left it less, and its first line was drawn
+ * over the label. The dates are fixed, so today's date doesn't matter.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
