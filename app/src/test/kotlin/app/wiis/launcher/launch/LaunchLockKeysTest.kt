@@ -189,10 +189,10 @@ class LaunchLockKeysTest {
         state = state.copy(launching = state.hero, launchAnimated = true, launchLocked = true)
         compose.mainClock.advanceTimeBy(spec.motion.holdMs + 500L); compose.waitForIdle()
         settle()
-        check(compose.onAllNodesWithText("Brightness").fetchSemanticsNodes().isEmpty()) { "the held Start opened quick settings under the launch" }
+        check(compose.onAllNodesWithText("All settings").fetchSemanticsNodes().isEmpty()) { "the held Start opened quick settings under the launch" }
         compose.onNode(isFocused()).performKeyInput { keyUp(Key.ButtonStart) }
         settle()
-        check(compose.onAllNodesWithText("Brightness").fetchSemanticsNodes().isEmpty()) { "the released Start opened quick settings under the launch" }
+        check(compose.onAllNodesWithText("All settings").fetchSemanticsNodes().isEmpty()) { "the released Start opened quick settings under the launch" }
     }
 
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
@@ -203,7 +203,7 @@ class LaunchLockKeysTest {
         compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonStart) }
         compose.mainClock.advanceTimeBy(spec.motion.holdMs + 500L); compose.waitForIdle()
         settle()
-        check(compose.onAllNodesWithText("Brightness").fetchSemanticsNodes().isNotEmpty()) { "control: a held Start should open quick settings" }
+        check(compose.onAllNodesWithText("All settings").fetchSemanticsNodes().isNotEmpty()) { "control: a held Start should open quick settings" }
     }
 
     private object NoActions : HeroActions {

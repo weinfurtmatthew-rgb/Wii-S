@@ -591,6 +591,143 @@ class HeroScreenshots {
         log("apps up from the dock", Key.DirectionUp, 3)
     }
 
+    // ---- Round 2: six covers across, the empty collections card, the empty page ------------------
+
+    private fun tiles(minSide: Float, maxSide: Float): List<androidx.compose.ui.geometry.Rect> {
+        val d = compose.density.density
+        return compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+            .map { androidx.compose.ui.geometry.Rect(it.boundsInRoot.left / d, it.boundsInRoot.top / d, it.boundsInRoot.right / d, it.boundsInRoot.bottom / d) }
+            .filter { it.width in minSide..maxSide && kotlin.math.abs(it.width - it.height) < 2 && it.top > 40 }
+    }
+
+    /** All games at [screen]: six across, [rows] whole rows. */
+    private fun allGames(screen: String, rows: Int, name: String? = null) {
+        org.robolectric.RuntimeEnvironment.setQualifiers(screen)
+        val games = HomeModel.gamesFor(HomeModel.ALL, library)
+        val state = home(focus = null).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games)
+        render({ state }, NoActions)
+        val found = tiles(60f, 140f).filter { it.bottom < compose.onRoot().fetchSemanticsNode().size.height / compose.density.density - 60 }
+        val columns = found.map { it.left.roundToInt() }.distinct().sorted()
+        check(columns.size == 6) { "columns at $screen: $columns" }
+        check(found.map { it.top.roundToInt() }.distinct().size == rows) { "rows at $screen: ${found.map { it.top.roundToInt() }.distinct()}" }
+        name?.let { compose.onRoot().captureRoboImage(File(outDir, "$it.png").path) }
+    }
+
+    @Test fun sixAcrossOnTheThor() {
+        allGames("w833dp-h468dp-land-xhdpi", 2, "r2-grid-833")
+        val found = tiles(60f, 140f).filter { it.bottom < 400 }
+        check(found.minOf { it.left }.roundToInt() == 28) { "first cover at ${found.minOf { it.left }}" }
+        check(kotlin.math.abs(found.maxOf { it.right } - (833 - 28)) <= 1.5f) { "last cover ends at ${found.maxOf { it.right }}" }
+    }
+    @Test fun sixAcrossAt731() = allGames("w731dp-h411dp-land-xhdpi", 2)
+    @Test fun sixAcrossAt960() = allGames("w960dp-h540dp-land-xhdpi", 2)
+    @Test fun sixAcrossAt686() = allGames("w686dp-h386dp-land-xhdpi", 2)
+    @Test fun sixAcrossAt641() = allGames("w641dp-h360dp-land-xhdpi", 1, "r2-grid-641")
+
+    @Test fun collectionsAreFourAcross() {
+        render({ collectionsHome(HomeViewModel.colKey("c:1")) }, NoActions)
+        val d = compose.density.density
+        val cards = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+            .map { it.boundsInRoot.width / d to it.boundsInRoot.height / d }
+        val whole = cards.count { kotlin.math.abs(it.first - 180) <= 1 && kotlin.math.abs(it.second - 136) <= 1 }
+        check(whole >= 3) { "cards: $cards" }
+        compose.onRoot().captureRoboImage(File(outDir, "r2-collections-833.png").path)
+    }
+
+    private fun emptyCollections(focus: Boolean = true, games: Boolean = true) =
+        home(focus = if (focus) HomeViewModel.KEY_NO_COLLECTIONS else null).copy(section = Section.Collections, games = if (games) library else emptyList())
+
+    /** The pill's words are drawn whole, inside the card, with the card's text above them and not over them. */
+    private fun checkEmptyCard(name: String, dark: Boolean = false) {
+        render({ emptyCollections() }, NoActions, dark)
+        compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+        val pill = compose.onNode(androidx.compose.ui.test.hasText("See all games"), useUnmergedTree = true).fetchSemanticsNode()
+        val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        pill.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        check(layout.first().let { it.lineCount == 1 && it.getLineRight(0) <= it.size.width + 1 && !it.didOverflowHeight }) { "$name: the pill's words are cut" }
+        check(pill.boundsInRoot.height >= layout.first().size.height - 1) { "$name: the pill's words are clipped" }
+        val card = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        check(pill.boundsInRoot.bottom <= card.bottom && pill.boundsInRoot.right <= card.right) { "$name: pill ${pill.boundsInRoot} outside $card" }
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Make your first collection"), useUnmergedTree = true).fetchSemanticsNodes().forEach {
+            check(it.boundsInRoot.bottom <= pill.boundsInRoot.top + 1) { "$name: the title runs into the pill" }
+        }
+    }
+
+    @Test fun emptyCollectionsCard() = checkEmptyCard("r2-empty-collections")
+    @Test fun emptyCollectionsCardDark() = checkEmptyCard("r2-empty-collections-dark", dark = true)
+    @Test fun emptyCollectionsCardAt2x() { org.robolectric.RuntimeEnvironment.setFontScale(2f); try { checkEmptyCard("r2-empty-collections-2x") } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) } }
+    @Test fun emptyCollectionsCardAt641() { org.robolectric.RuntimeEnvironment.setQualifiers("w641dp-h360dp-land-xhdpi"); checkEmptyCard("r2-empty-collections-641") }
+
+    /** A opens All games where B comes back to; Select opens Settings; X and Y do nothing. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun emptyCollectionsKeys() {
+        val calls = ArrayList<String>()
+        val actions = object : HeroActions by NoActions {
+            override fun openSystemFrom(id: String, back: String) { calls += "open $id $back" }
+            override fun openSettings(page: String?) { calls += "settings" }
+            override fun togglePin(game: Game, fromRow: Boolean) { calls += "pin" }
+            override fun openPicker(game: Game) { calls += "picker" }
+        }
+        var state by mutableStateOf(emptyCollections())
+        render({ state }, actions)
+        for (key in listOf(Key.ButtonX, Key.ButtonY, Key.ButtonA, Key.ButtonSelect)) {
+            compose.onNode(isFocused()).performKeyInput { pressKey(key) }
+            settle()
+        }
+        check(calls == listOf("open ${HomeModel.ALL} ${HomeViewModel.KEY_NO_COLLECTIONS}", "settings")) { "$calls" }
+    }
+
+    /** X pins a game in All games opened from Collections too. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun xPinsInAllGamesFromCollections() {
+        val calls = ArrayList<String>()
+        val actions = object : HeroActions by NoActions { override fun togglePin(game: Game, fromRow: Boolean) { calls += game.title } }
+        val games = HomeModel.gamesFor(HomeModel.ALL, library)
+        val state = home(focus = HomeViewModel.gridKey(games.first())).copy(section = Section.Collections, view = HomeView.InSystem(HomeModel.ALL, HomeViewModel.KEY_NO_COLLECTIONS), viewGames = games)
+        render({ state }, actions)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonX) }
+        settle()
+        check(calls == listOf(games.first().title)) { "$calls" }
+    }
+
+    @Test fun noGamesNoPill() {
+        render({ emptyCollections(focus = false, games = false) }, NoActions)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("See all games")).fetchSemanticsNodes().isEmpty())
+        compose.onRoot().captureRoboImage(File(outDir, "r2-empty-collections-no-games.png").path)
+    }
+
+    private fun emptyBoard(name: String, dark: Boolean = false) {
+        render({ withBoard("board:empty").copy(board = BoardUi()) }, NoActions, dark)
+        compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+        val title = compose.onNode(androidx.compose.ui.test.hasText("Add a tile"), useUnmergedTree = true).fetchSemanticsNode()
+        val sub = compose.onNode(androidx.compose.ui.test.hasText("Game, app or widget"), useUnmergedTree = true).fetchSemanticsNode()
+        val card = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        check(title.boundsInRoot.bottom <= sub.boundsInRoot.top + 1 && sub.boundsInRoot.bottom <= card.bottom) { "$name: ${title.boundsInRoot} ${sub.boundsInRoot} in $card" }
+        check(sub.boundsInRoot.height >= sub.size.height - 1) { "$name: the label is clipped" }
+    }
+
+    @Test fun emptyBoardCard() = emptyBoard("r2-board-empty")
+    @Test fun emptyBoardCardDark() = emptyBoard("r2-board-empty-dark", dark = true)
+    @Test fun emptyBoardCardAt2x() { org.robolectric.RuntimeEnvironment.setFontScale(2f); try { emptyBoard("r2-board-empty-2x") } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) } }
+
+    /** Add a tile: the kinds in order, none with "…". */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun addATileOrder() {
+        val live = Live(withBoard("board:empty").copy(board = BoardUi()))
+        render({ live.state }, live)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonA) }
+        settle()
+        val names = listOf("Games", "Apps", "Collections", "Widgets", "Your own widgets", "Android widgets", "Shortcuts")
+        val tops = names.map { n ->
+            val found = compose.onAllNodes(androidx.compose.ui.test.hasText(n)).fetchSemanticsNodes().filter { it.boundsInRoot.width > 0 }
+            check(found.isNotEmpty()) { "no line '$n'" }
+            found.maxOf { it.boundsInRoot.top }
+        }
+        check(tops == tops.sorted()) { "order: ${names.zip(tops)}" }
+        check(compose.onNode(isFocused()).fetchSemanticsNode().config.toString().contains("Games")) { "focus starts on Games" }
+        compose.onRoot().captureRoboImage(File(outDir, "r2-add-a-tile.png").path)
+    }
+
     // ---- Sample data (design/workbench.html: LIB, RECENT, APPS, DOCK) ------------------------
 
     private val lib = listOf(
