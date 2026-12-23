@@ -121,4 +121,16 @@ class PolishRound2HomeTest {
         assertEquals(HomeViewModel.colKey(id), m.focusKey())
         assertEquals(Section.Collections, m.state.value.section)
     }
+
+    @Test fun `after playing from See all, B goes to the All games tile`() {
+        val m = model()
+        m.selectSection(Section.Collections)
+        m.openSystem(HomeModel.ALL, HomeViewModel.KEY_NO_COLLECTIONS)
+        val game = m.state.value.viewGames.first()
+        app.graph.shared.startSession(Session(game, "Emu", false, System.currentTimeMillis() - 60_000))
+        m.onReturnedHome()
+        assertEquals(HomeViewModel.gridKey(game), m.focusKey())
+        assertTrue(m.closeView())
+        assertEquals(HomeViewModel.sysKey(HomeModel.ALL), m.focusKey())
+    }
 }
