@@ -1,6 +1,6 @@
 # Controller Home button (plan, 2026-12-22)
 
-Status: planned, the user's answers are in, ready to build on the 0.8.3 candidate. Ships after 0.8.3.
+Status: built on the final 0.8.3 code as version 0.8.4 (29); passed the tester, breaker and reviewer and shipped 2026-12-23. Not yet tried on the Thor (checks 27 to 34).
 
 ## The user's answers (these win over anything below)
 
@@ -54,7 +54,7 @@ The wording and every other new value stay Proposed.
 
 **4. How to go Home**
 - `GLOBAL_ACTION_HOME` injects `KEYCODE_HOME` with no display (confirmed). It therefore goes to whichever screen has focus (general knowledge), which after a bottom-screen touch can be the wrong one. AYN's "Home and Back focus lock" can redirect it too (third party).
-- Use instead: start the `MAIN` + `HOME` intent, `setPackage(Wii-S)`, with `setLaunchDisplayId(topDisplayId)`. Keep the global action only as the fallback if that throws.
+- Use instead: with the Home role held, start the `MAIN` + `HOME` intent, `setPackage(Wii-S)`; without it, `MAIN` + `LAUNCHER` for `HomeActivity`, so a copy opened from another launcher comes forward and no second one is made. Both use `setLaunchDisplayId(topDisplayId)`. Keep the global action only as the fallback if that throws.
 - Background-start limits do not block it: the home app is always allowed, and accessibility services are bound with "allow background activity starts" (both confirmed).
 - Being the default Home app is not required for this (confirmed for the start rule).
 
@@ -124,7 +124,7 @@ Promised: any controller, built in or external; only Home/Guide is acted on; not
 
 **Rules**
 - A consumed down always has its up consumed. A passed down always has its up passed. This holds even if the mode or the foreground changes in between.
-- A second down while one is pending on that controller is ignored. State is kept per controller.
+- A second down on that controller is ignored while it is a repeat or a hold is still timing. Any other new down means the release was lost, and is treated as a new press. State is kept per controller.
 - A canceled up never goes Home. An up with no known down is passed.
 - A down on our key is ignored for the timer if `repeatCount > 0`. The hold uses its own timer, not key repeats.
 - When the hold timer fires, check again:
@@ -253,7 +253,7 @@ Promised: any controller, built in or external; only Home/Guide is acted on; not
 12. Two controllers holding at once are tracked separately. Ten fast taps in Hold mode never go Home.
 
 **Service and backend (Robolectric)**
-13. `goHome` starts `MAIN`/`HOME` for our package with `NEW_TASK` on `topDisplayId`. If that throws, the global action is used.
+13. `goHome` starts `MAIN`/`HOME` for our package (Home role held) or `MAIN`/`LAUNCHER` for `HomeActivity` (not held, or no role service), with `NEW_TASK` on `topDisplayId`. If that throws, the global action is used.
 14. `onUnbind` cancels a pending hold.
 15. The configuration XML has key filtering only, window content false, no event types, no feedback type. The manifest entry is protected by `BIND_ACCESSIBILITY_SERVICE` and not exported.
 16. The service sources contain no logging or file writes.
