@@ -9,6 +9,7 @@ The user's answers, 2026-12-23:
 
 From the lead:
 - The hint "X Pin" in a collection opened from the Collections section must work: widening the X guard covers it. Fix the lost focus on B after playing a game from such a collection too.
+- **Choice popups at large text (added from the 0.8.3 review):** when opening a card row at its end would hide the cards' titles (the row overflows by more than 60 dp), show the plain list instead, decided before focus is requested. Today the Launch animation popup at 641 dp and 2x opens with no "On", "Short" or "Off" in view. The list shows a caption only where it fits whole, and fades its last 28 dp while more is below. Same rule in the workbench (`stPopupTopHtml`), with its list row gap at 4 dp like the app's. Tests: `launch.anim` is a list at 641 x 468 and 2x; every popup keeps its cards at 833 dp. Lead's choice 2026-12-23; add the DESIGN.md row and correct the "word too wide" row beside it.
 - Start after round 1 and the Home button are merged into this branch.
 
 Read-only work, no Gradle, nothing edited. The design-polish tip is now 90a4961. That commit adds round 3 mock-ups, still Proposed. **Do not build any round 3 item** (menu icons, "Add a tile" subtitle inside a kind, Choose sounds, Box art sources, Wi-Fi page, Report page).
