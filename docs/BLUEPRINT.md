@@ -531,8 +531,9 @@ DS/3DS emulators that use both screens themselves will take display 1 while runn
 | `BIND_NOTIFICATION_LISTENER_SERVICE` | Badges (Phase 2) | Special app access | Opt-in only |
 | `INTERNET` | RetroArch UDP on localhost, scraping (Phase 2) | Normal | Localhost UDP still needs it |
 | `VIBRATE` | Haptics | Normal | — |
+| `BIND_ACCESSIBILITY_SERVICE` (on the service, not requested) | A controller's Home/Guide button goes to Wii-S | Special access, user switches it on in Accessibility settings | Android passes every button press to the service and warns of "full control"; a sideloaded APK may need "Allow restricted settings". Opt-in only, off by default |
 
-There is no root requirement and no accessibility-service hack. We avoid both on purpose.
+There is no root requirement. There is one accessibility service, added because the user chose it (2026-12-22): a controller's Home or Guide button goes to Wii-S from a game or app (docs/SETTINGS.md, "Controller Home button"). It is off until switched on in Android, filters key events only (no window content, no accessibility events, no feedback type), acts on that one button and keeps, logs and sends nothing. Nothing else uses it: there is no other accessibility hack.
 
 ### 4.6 Runtime control (T3) — RetroArch
 
@@ -622,7 +623,7 @@ Each iteration runs **Plan → Construct → Review → Fix → Ship** and ends 
 | Data-driven emulator registry | Fix emulator breakage without releases | JSON schema needs validation and versioning; bad entries fail at runtime, so pre-flight checks are required |
 | Optional All Files Access | Supports RetroArch/Dolphin/DuckStation | Broad permission; Play Store would scrutinise it, so sideload/GitHub Releases is the likely distribution |
 | Single process for both screens | Instant cross-screen sync, simple | A crash takes down both screens; mitigated by strict error boundaries and crash-loop safe mode |
-| No root / no accessibility hacks | Secure, portable, policy-safe | Cannot control non-RetroArch emulators at runtime |
+| No root; one opt-in accessibility service for the controller Home button only | Secure, portable | Cannot control non-RetroArch emulators at runtime. The service sees every button press (it looks for one), and some apps refuse to run while any accessibility service is on |
 
 ### Decisions I need from you (STOP)
 

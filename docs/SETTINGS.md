@@ -53,7 +53,7 @@ The owner's answers (2026-12-14):
 |---|---|---|---|
 | Wi-Fi | network name, "Not connected", "Off", "Airplane mode" | Status: name, signal, speed, IP, internet OK. Buttons: **Choose a network** (page), **Wi-Fi on/off…** and **Airplane mode…** (Android's Internet or Wi-Fi panel over Wii-S) | `networks`: connected first, then by signal; lock icon, bars, band. Y scans again. A on an open network → join sheet. A on a secured one → Text popup "Password" (masked, Show toggle, action "Join") → `joinWifiIntent` → Android's sheet. Enterprise → "Set up in Android" (Wi-Fi settings). The connected one → its facts. Without permission: an explainer card and **Allow** (asks "Nearby devices"); denied twice → **Open app settings** |
 | Bluetooth | "On · 2 connected", "Off" | Paired devices (kind icon, connected, battery). Buttons: **Pair a device** (page), **Turn on** (Android's dialog) or **Turn off…** (Android's Bluetooth screen) | `devices`: Paired, then "Found nearby" while searching (12 s; Y searches again). A on a found one → pair (Android confirms). A on a paired one → popup with its facts and **Connect, disconnect or forget in Android** |
-| Controllers | "Thor + 1" | Connected controllers (built in, Bluetooth; battery). **Test buttons and sticks** (page); A on a controller rumbles it ("This one") | `test`: a drawing of the Thor's controls; buttons light up when pressed, sticks and triggers move. Hold B for 1 s to leave (B is shown, not used). **AYN controller settings…** when installed |
+| Controllers | "Thor + 1" | Connected controllers (built in, Bluetooth; battery). **Test buttons and sticks** (page); A on a controller rumbles it ("This one") | `test`: a drawing of the Thor's controls; buttons light up when pressed, sticks and triggers move. Hold B for 1 s to leave (B is shown, not used). **AYN controller settings…** when installed. Under these, the **Home button** section (see "Controller Home button") |
 | Screen | "62%" | Brightness slider (Left/Right 5%, hold to repeat). Auto-brightness switch. "Screen off after" choice: 30 s, 1, 2, 5, 10, 30 min. Without "Modify system settings": an explainer and **Allow** (Android's page for Wii-S). A note that the bottom screen's own brightness is in AYN's menu (the AYN button) | — |
 | Sound | "60%" | Media volume slider. **More volume…** (Android's volume panel). A note that Menu sounds are in Wii-S › Menu sounds | — |
 | Battery | "76% · Charging" | Large percent bar, charging and its source, temperature, health, "Full in about 40 min". **Battery saver…** and **Performance & fan…** (AYN's settings when installed) | — |
@@ -280,6 +280,22 @@ Revised 2026-12-16 (the owner's words: "Instead of flipping, find a better anima
 - A popup or panel that is deflating takes no focus, keys or taps; B pressed again goes back one more step at once. The same for Settings while it shrinks back into the pill.
 - A page that is sliding away takes no focus. Each page remembers its own focus.
 - Tests provide `LocalSettingsMotion` (Off for the usual screenshots); `settings-motion-*` pause the test clock and step it by hand.
+
+## Controller Home button (2026-12-22)
+
+A section at the bottom of the Controllers detail pane (not a row of its own). A controller's Home or Guide button (`KEYCODE_BUTTON_MODE`) goes to Wii-S Home on the top screen from a game or app, through the "Wii-S Home button" accessibility service (`controller/HomeButtonService.kt`; the rules are in `HomeButtonLogic.kt`).
+
+| State | Big value and caption | Below it |
+|---|---|---|
+| Off (the default) | "Off" | What it does, the privacy note, **Turn on in Android…** (Accessibility settings), the restricted-settings note, **App info…** |
+| On | "On", "hold to go Home" or "press to go Home" | **Go Home on** (Hold or Press), the note about pads that already go Home, **Accessibility settings…** |
+| On in Android but not connected | "Not running" | "Switch it off and on again in Android's Accessibility settings." and **Accessibility settings…** |
+
+- Only Android switches it on or off; the pane reads it again on return. If the pressed button is gone, focus goes to the section's first control.
+- Hold (default, `motion.holdMs`, 500 ms): nothing is consumed; a tap reaches the game as before. The game also sees the start of a hold, so its menu may flash up.
+- Press: the game never sees the button; letting go goes Home.
+- Never acted on: `KEYCODE_HOME` (the Thor's Home and AYN buttons, and pads that send it, such as Switch pads), Nintendo's Capture button (`BUTTON_MODE` from vendor 0x057E), and anything while Wii-S Home is in front, the screen is off or locked, or a crash report is showing. Another button on the same controller cancels the press.
+- The mode is stored as `home_button_mode` in the `wiis` preferences (backed up). The Report says only `Home button: on` or `off`.
 
 ## Card colours (2026-12-16)
 

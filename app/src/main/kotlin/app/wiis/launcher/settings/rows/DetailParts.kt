@@ -148,7 +148,7 @@ fun RowMessage(rowId: String) {
  * to four options as chips, more as a row that opens the list.
  */
 @Composable
-fun ChoiceControl(id: String, label: String) {
+fun ChoiceControl(id: String, label: String, modifier: Modifier = Modifier) {
     val host = LocalSettingsHost.current
     val choice = rememberChoice(id) ?: return
     val current = choice.options.firstOrNull { it.id == choice.current }
@@ -158,7 +158,7 @@ fun ChoiceControl(id: String, label: String) {
         val density = LocalDensity.current
         val style = LocalWiis.current
         val chipText = rowValue(style).copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(modifier.fillMaxWidth()) {
             val n = choice.options.size
             val chipWidth = (maxWidth - 8.dp * (n - 1)) / n - 20.dp
             val fits = choice.options.all { o ->
@@ -174,7 +174,7 @@ fun ChoiceControl(id: String, label: String) {
             }
         }
     } else {
-        SettingChoiceRow(label, current?.title ?: "", onClick = { host.popup(SettingsPopup.Choice(id, choice.current)) })
+        SettingChoiceRow(label, current?.title ?: "", onClick = { host.popup(SettingsPopup.Choice(id, choice.current)) }, modifier = modifier)
     }
 }
 

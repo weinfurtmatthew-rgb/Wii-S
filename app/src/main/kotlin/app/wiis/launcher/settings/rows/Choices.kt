@@ -4,6 +4,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wiis.launcher.controller.HOME_MODE_HOLD
+import app.wiis.launcher.controller.HOME_MODE_PRESS
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.theme.DeviceLook
 import app.wiis.launcher.launch.LaunchSetting
@@ -109,6 +111,17 @@ fun rememberChoice(id: String): Choice? {
                 ),
                 method,
             ) { graph.setBottomMethod(it) }
+        }
+        "home.mode" -> {
+            val mode by graph.homeButtonMode.collectAsStateWithLifecycle()
+            Choice(
+                "Go Home on",
+                listOf(
+                    ChoiceOption(HOME_MODE_HOLD, "Hold", "A quick tap still reaches the game. Holding goes Home", "clock"),
+                    ChoiceOption(HOME_MODE_PRESS, "Press", "Goes Home at once. The game never sees the button", "gamepad"),
+                ),
+                mode,
+            ) { graph.setHomeButtonMode(it) }
         }
         else -> null
     }

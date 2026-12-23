@@ -47,6 +47,7 @@ fun buildReport(context: Context, g: AppGraph): String = buildString {
     appendLine("Bottom screen method: ${g.bottomMethod.value}")
     appendLine("Last placement: ${g.companionPlacer.lastAttempt}")
     appendLine("Bottom screen picked: ${g.companionPlacer.secondaryDisplayId() ?: "none"}")
+    appendLine("Home button: ${if (g.systemControls.access.value.homeButton) "on" else "off"}")
     appendLine()
     append(g.perf.report(probe.displays().firstOrNull { it.id == 0 }?.refreshHz))
     appendLine()
