@@ -18,7 +18,7 @@ Your rule (2026-12-15): every change runs through five agents. Nothing ships unt
 4. Anything they find goes back to the **builder**. Steps 2 and 3 repeat until both report nothing.
 5. The **reviewer** checks the result. Any finding at all sends it back to step 2.
 6. Only a reviewer pass ("PASS, zero findings") is merged, pushed and sent to you, together with the reviewer's feedback. Suggestions in the feedback are yours to decide; nothing in it changes without you.
-7. If the loop goes three rounds without a pass, the lead stops and tells you what is stuck instead of going round again.
+7. If the loop goes three rounds without a pass and only small findings are left, the lead keeps going until the reviewer passes it (your answer, 2026-12-23). If a finding is serious, keeps coming back or needs your decision, the lead stops and tells you what is stuck instead of going round again.
 
 ## What no agent may do
 
