@@ -124,13 +124,19 @@ private val DETAIL_TEXT: Map<String, Pair<String?, String>> = mapOf(
     "art" to (null to "art"),
     "widgets" to (null to "widgets"),
     "games" to (null to "games"),
-    "bottom" to ("Turning it on also undoes the crash screen's “Top screen only”." to "bottom"),
+    "bottom" to ("Turning it on also undoes the crash screen's “Start with the top screen only”." to "bottom"),
     "homeapp" to (null to "home"),
     "ra" to ("Achievements for the highlighted game on the bottom screen." to "ra"),
     "report" to (null to "report"),
     "about" to (null to "about"),
     "android" to (null to "android"),
 )
+
+/** The drawing for row [rowId]. */
+internal fun rowArt(rowId: String, charging: Boolean): String? = DETAIL_TEXT[rowId]?.second?.let { chargingArt(it, charging) }
+
+/** A battery that isn't charging has no bolt. */
+internal fun chargingArt(art: String, charging: Boolean): String = if (art == "battery" && !charging) "battery_idle" else art
 
 /** The big value a status pane leads with (null for panes whose first thing is a control or a list). */
 private fun leadFor(rowId: String): (@Composable ColumnScope.() -> Unit)? = when (rowId) {

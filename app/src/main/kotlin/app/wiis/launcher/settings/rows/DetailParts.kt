@@ -74,7 +74,7 @@ fun DetailPane(
     Box(modifier.glassBox(style, RoundedCornerShape(if (touch) 20.dp else 24.dp)).clip(RoundedCornerShape(if (touch) 20.dp else 24.dp))) {
         Column(
             // Taller than the pane: it scrolls (a finger below, focus moving down on top) and fades out at the bottom.
-            Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).padding(pad),
+            Modifier.fillMaxSize().scrollFade(scroll).verticalScroll(scroll).padding(pad),
             verticalArrangement = Arrangement.spacedBy(DetailSizes.gap()),
         ) {
             // The drawing only shows once it has been drawn (missing ones would all look alike).
@@ -90,7 +90,7 @@ fun DetailPane(
                         Spacer(Modifier.width(12.dp))
                         // The battery has its bolt only while charging.
                         val power by LocalSettingsHost.current.controls.power.collectAsStateWithLifecycle()
-                        Illustration(if (art == "battery" && !power.charging) "battery_idle" else art, Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
+                        Illustration(chargingArt(art, power.charging), Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
                     }
                 }
             }

@@ -16,6 +16,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
+import app.wiis.launcher.settings.secret
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -60,10 +70,39 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Key sizes (docs: 46 dp tall, glass, radius 10, 4 dp apart). */
-private val KeyHeight = 46.dp
+/** Keys are 60 dp tall, shrinking evenly on a short screen but never under 40; 4 dp apart, radius 12. */
+private val KeyHeight = 60.dp
+private val KeyHeightMin = 40.dp
 private val KeyGap = 4.dp
-private val KeyShape = RoundedCornerShape(10.dp)
+private val KeyShape = RoundedCornerShape(12.dp)
+/** Below this key height the field gives up 8 dp. */
+private val KeyHeightForShortField = 44.dp
+private val FieldHeight = 56.dp
+private val FieldHeightShort = 48.dp
+private val TopRowHeight = 40.dp
+private val PillHeight = 38.dp
+private val TouchTarget = 44.dp
+private val Gap = 10.dp
+private val SidePadding = 12.dp
+private val TopPadding = 14.dp
+private val BottomPadding = 12.dp
+private val RowInset = 24.dp
+private val WideKey = 74.dp
+private val NarrowKey = 48.dp
+private val ActionKeyWidth = 122.dp
+/** Words on the keyboard stop growing past this font scale. */
+private const val WORD_MAX_SCALE = 1.3f
+
+/** [size] sp that stops growing past [WORD_MAX_SCALE]. */
+@Composable
+private fun capped(size: Float): TextUnit {
+    val scale = LocalDensity.current.fontScale
+    return (size * if (scale > WORD_MAX_SCALE) WORD_MAX_SCALE / scale else 1f).sp
+}
+
+/** A letter's size: it grows with the font but never past its key. */
+@Composable
+private fun inKey(size: Float, key: Dp, share: Float): TextUnit = minOf(size, key.value * share / LocalDensity.current.fontScale).sp
 
 /** Holding ⌫: the first repeat after this long, then one character every [DELETE_REPEAT_MS]. */
 private const val DELETE_AFTER_MS = 400L
@@ -102,40 +141,80 @@ fun KeyboardPanel(
     }
     val delete: () -> Unit = { tap(); edit { e -> e.copy(text = KeyboardState.backspace(e.text)) } }
 
-    Column(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 12.dp)) {
-        // Cancel, then the field's label.
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .height(40.dp)
-                    .glassBox(style, CircleShape)
-                    .clip(CircleShape)
-                    .clickable { feedback.emit(UiEvent.Back); onCancel() }
-                    .padding(horizontal = 18.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text("Cancel", style = keyText(style).copy(fontSize = 15.sp)) }
-            Spacer(Modifier.width(14.dp))
-            Text(
-                entry.label,
-                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = style.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val fixed = TopPadding + BottomPadding + TopRowHeight + Gap * 3 + KeyGap * 4
+        val fieldHeight = if ((maxHeight - fixed - FieldHeight) / 5 < KeyHeightForShortField) FieldHeightShort else FieldHeight
+        Column(
+            Modifier.fillMaxSize().padding(start = SidePadding, end = SidePadding, top = TopPadding, bottom = BottomPadding),
+            verticalArrangement = Arrangement.spacedBy(Gap),
+        ) {
+            TopRow(entry, onCancel = { feedback.emit(UiEvent.Back); onCancel() }) { tap(); edit { e -> e.copy(masked = !e.masked) } }
+            Field(entry, fieldHeight)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                val key = ((maxHeight - Gap - KeyGap * 4) / 5).coerceIn(KeyHeightMin, KeyHeight)
+                Keys(state, entry.action, key, type, delete, onShift = { tap(); state = state.tapShift(System.currentTimeMillis()) }, onPage = { tap(); state = state.togglePage() }) {
+                    tap()
+                    edit { it.copy(done = true) }
+                }
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        Field(entry)
-        Spacer(Modifier.weight(1f))
-        Keys(state, entry.action, type, delete, onShift = { tap(); state = state.tapShift(System.currentTimeMillis()) }, onPage = { tap(); state = state.togglePage() }) {
-            tap()
-            edit { it.copy(done = true) }
+    }
+}
+
+/**
+ * Cancel, the field's label centred, and Show or Hide for a password or a key (else a gap as wide as Cancel, so the label stays
+ * centred). Cancel and Show are drawn 38 dp tall with a 44 dp touch area.
+ */
+@Composable
+private fun TopRow(entry: TextEntry, onCancel: () -> Unit, onShow: () -> Unit) {
+    val style = LocalWiis.current
+    val label = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = capped(14f), lineHeight = 1.25.em, color = style.text, textAlign = TextAlign.Center)
+    Layout(
+        content = {
+            Pill("Cancel", capped(14f), PaddingValues(horizontal = 16.dp), onClick = onCancel)
+            Box {
+                if (entry.secret) Pill(if (entry.masked) "Show" else "Hide", capped(13f), PaddingValues(horizontal = 14.dp), lit = !entry.masked, onClick = onShow)
+            }
+            Text(entry.label, style = label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { (cancel, show, name), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val left = cancel.measure(loose)
+        val right = show.measure(loose)
+        // The same room at both ends, so the label sits in the middle of the screen.
+        val side = maxOf(left.width, right.width)
+        val gap = Gap.roundToPx()
+        val middle = (constraints.maxWidth - 2 * (side + gap)).coerceAtLeast(0)
+        val text = name.measure(loose.copy(minWidth = middle, maxWidth = middle))
+        val height = maxOf(TopRowHeight.roundToPx(), text.height)
+        layout(constraints.maxWidth, height) {
+            left.place(0, (height - left.height) / 2)
+            right.place(constraints.maxWidth - right.width, (height - right.height) / 2)
+            text.place(side + gap, (height - text.height) / 2)
         }
+    }
+}
+
+/** A glass pill button, 38 dp drawn inside a 44 dp touch area (which reaches 2 dp past the 40 dp row). */
+@Composable
+private fun Pill(text: String, size: TextUnit, padding: PaddingValues, lit: Boolean = false, onClick: () -> Unit) {
+    val style = LocalWiis.current
+    Box(Modifier.requiredHeight(TouchTarget).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .height(PillHeight)
+                .glassBox(style, CircleShape)
+                .then(if (lit) Modifier.background(style.glassText.copy(alpha = 0.12f), CircleShape) else Modifier)
+                .padding(padding),
+            contentAlignment = Alignment.Center,
+        ) { Text(text, style = keyText(style).copy(fontSize = size, fontWeight = FontWeight.SemiBold), maxLines = 1) }
     }
 }
 
 /** The text being typed: dots when masked, then a blinking caret; the end shows when it's long. */
 @Composable
-private fun Field(entry: TextEntry) {
+private fun Field(entry: TextEntry, height: Dp) {
     val style = LocalWiis.current
     val blink = rememberInfiniteTransition(label = "caret").animateFloat(
         initialValue = 1f,
@@ -150,7 +229,7 @@ private fun Field(entry: TextEntry) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(height)
             .glassBox(style, RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -161,8 +240,8 @@ private fun Field(entry: TextEntry) {
                 style = TextStyle(
                     fontFamily = style.fonts.body,
                     fontWeight = FontWeight.Medium,
-                    fontSize = if (entry.masked) 22.sp else 19.sp,
-                    letterSpacing = if (entry.masked) 2.sp else 0.sp,
+                    fontSize = inKey(20f, height, 0.6f),
+                    letterSpacing = 0.03.em,
                     color = style.glassText,
                 ),
                 maxLines = 1,
@@ -170,6 +249,10 @@ private fun Field(entry: TextEntry) {
             )
         }
         Box(Modifier.padding(start = 2.dp).width(2.dp).height(24.dp).alpha(blink.value).background(style.accent, RoundedCornerShape(1.dp)))
+        if (entry.text.isEmpty()) {
+            Spacer(Modifier.width(8.dp))
+            Text("Type here", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = capped(15f), color = style.glassTextMuted), maxLines = 1)
+        }
     }
 }
 
@@ -178,6 +261,7 @@ private fun Field(entry: TextEntry) {
 private fun Keys(
     state: KeyboardState,
     action: String,
+    height: Dp,
     type: (Char) -> Unit,
     delete: () -> Unit,
     onShift: () -> Unit,
@@ -186,52 +270,51 @@ private fun Keys(
 ) {
     val letters = state.page == KeyPage.Letters
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KeyGap)) {
-        KeyRow { KeyboardState.NUMBERS.forEach { CharKey(it, state, type) } }
+        KeyRow(height) { KeyboardState.NUMBERS.forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
         if (letters) {
-            KeyRow { KeyboardState.LETTERS[0].forEach { CharKey(it, state, type) } }
-            KeyRow {
-                Spacer(Modifier.weight(0.5f))
-                KeyboardState.LETTERS[1].forEach { CharKey(it, state, type) }
-                Spacer(Modifier.weight(0.5f))
+            KeyRow(height) { KeyboardState.LETTERS[0].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+            KeyRow(height, Modifier.padding(horizontal = RowInset)) { KeyboardState.LETTERS[1].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+            KeyRow(height) {
+                ShiftKey(state.shift, Modifier.width(WideKey), onShift)
+                KeyboardState.LETTERS[2].forEach { CharKey(it, state, height, Modifier.weight(1f), type) }
+                DeleteKey(Modifier.width(WideKey), delete)
             }
-            KeyRow {
-                ShiftKey(state.shift, onShift)
-                KeyboardState.LETTERS[2].forEach { CharKey(it, state, type) }
-                DeleteKey(1.5f, delete)
-            }
-            KeyRow {
-                SpecialKey("?123", 1.5f, onPage)
-                SpaceKey(6f, type)
-                ActionKey(action, 2.5f, onAction)
+            KeyRow(height) {
+                SpecialKey("?123", height, Modifier.width(WideKey), onPage)
+                SpaceKey(height, Modifier.weight(1f), type)
+                ActionKey(action, height, Modifier.width(ActionKeyWidth), onAction)
             }
         } else {
-            KeyRow { KeyboardState.SYMBOLS[0].forEach { CharKey(it, state, type) } }
-            KeyRow { KeyboardState.SYMBOLS[1].forEach { CharKey(it, state, type) } }
-            KeyRow {
-                KeyboardState.SYMBOLS[2].forEach { CharKey(it, state, type) }
-                DeleteKey(1f, delete)
+            KeyRow(height) { KeyboardState.SYMBOLS[0].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+            KeyRow(height) { KeyboardState.SYMBOLS[1].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+            KeyRow(height) {
+                KeyboardState.SYMBOLS[2].forEach { CharKey(it, state, height, Modifier.weight(1f), type) }
+                DeleteKey(Modifier.width(NarrowKey), delete)
             }
-            KeyRow {
-                SpecialKey("ABC", 1.5f, onPage)
-                CharKey(KeyboardState.SYMBOLS_BESIDE_SPACE[0], state, type)
-                SpaceKey(3.5f, type)
-                KeyboardState.SYMBOLS_BESIDE_SPACE.drop(1).forEach { CharKey(it, state, type) }
-                ActionKey(action, 2f, onAction)
+            KeyRow(height) {
+                SpecialKey("ABC", height, Modifier.width(WideKey), onPage)
+                CharKey(KeyboardState.SYMBOLS_BESIDE_SPACE[0], state, height, Modifier.width(NarrowKey), type)
+                SpaceKey(height, Modifier.weight(1f), type)
+                KeyboardState.SYMBOLS_BESIDE_SPACE.drop(1).forEach { CharKey(it, state, height, Modifier.width(NarrowKey), type) }
+                ActionKey(action, height, Modifier.width(ActionKeyWidth), onAction)
             }
         }
     }
 }
 
 @Composable
-private fun KeyRow(content: @Composable RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth().height(KeyHeight), horizontalArrangement = Arrangement.spacedBy(KeyGap), content = content)
+private fun KeyRow(height: Dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
+    Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(KeyGap), content = content)
 
-private fun keyText(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 20.sp, color = style.glassText)
+private fun keyText(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 1.2.em, color = style.glassText)
 
-/** A glass key; pressed, it takes the focused tile's fill. [fill] null: glass. */
+/** The soft grey of Shift, Delete and ?123: the text colour at 9%, no border. */
+private fun softFill(style: WiisStyle) = style.glassText.copy(alpha = 0.09f)
+
+/** A key; pressed, it takes the focused tile's fill. [fill] null: glass. */
 @Composable
-private fun RowScope.Key(
-    weight: Float,
+private fun Key(
+    modifier: Modifier,
     onTap: () -> Unit,
     fill: Color? = null,
     content: @Composable () -> Unit,
@@ -240,8 +323,7 @@ private fun RowScope.Key(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
-        Modifier
-            .weight(weight)
+        modifier
             .fillMaxHeight()
             .then(
                 when {
@@ -257,41 +339,49 @@ private fun RowScope.Key(
 }
 
 @Composable
-private fun RowScope.CharKey(key: Char, state: KeyboardState, type: (Char) -> Unit) {
+private fun CharKey(key: Char, state: KeyboardState, height: Dp, modifier: Modifier, type: (Char) -> Unit) {
     val style = LocalWiis.current
-    Key(1f, { type(key) }) { Text(state.label(key).toString(), style = keyText(style), maxLines = 1) }
+    Key(modifier, { type(key) }) { Text(state.label(key).toString(), style = keyText(style).copy(fontSize = inKey(21f, height, 0.6f)), maxLines = 1) }
 }
 
 @Composable
-private fun RowScope.SpaceKey(weight: Float, type: (Char) -> Unit) {
+private fun SpaceKey(height: Dp, modifier: Modifier, type: (Char) -> Unit) {
     val style = LocalWiis.current
-    Key(weight, { type(' ') }) { Text("space", style = keyText(style).copy(fontSize = 14.sp, color = style.glassTextMuted), maxLines = 1) }
+    Key(modifier, { type(' ') }) { Text("space", style = keyText(style).copy(fontSize = minOf(capped(14f).value, inKey(14f, height, 0.6f).value).sp, color = style.glassTextMuted), maxLines = 1) }
 }
 
-/** ?123 / ABC: the tile colour, so they read apart from the letters. */
+/** ?123 / ABC: soft grey, so they read apart from the letters. */
 @Composable
-private fun RowScope.SpecialKey(label: String, weight: Float, onTap: () -> Unit) {
+private fun SpecialKey(label: String, height: Dp, modifier: Modifier, onTap: () -> Unit) {
     val style = LocalWiis.current
-    Key(weight, onTap, fill = style.tile) { Text(label, style = keyText(style).copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1) }
+    val size = minOf(capped(15f).value, inKey(15f * WORD_MAX_SCALE, height, 0.5f).value).sp
+    Key(modifier, onTap, fill = softFill(style)) { Text(label, style = keyText(style).copy(fontSize = size, fontWeight = FontWeight.SemiBold), maxLines = 1) }
 }
 
+/** Join, Save and test, Done: dark, on up to two lines. */
 @Composable
-private fun RowScope.ActionKey(label: String, weight: Float, onTap: () -> Unit) {
+private fun ActionKey(label: String, height: Dp, modifier: Modifier, onTap: () -> Unit) {
     val style = LocalWiis.current
-    Key(weight, onTap, fill = style.accent) {
-        Text(label, style = keyText(style).copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = style.tabActiveText), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val size = minOf(capped(16f).value, inKey(16f * WORD_MAX_SCALE, height, 0.4f).value).sp
+    Key(modifier, onTap, fill = style.tabActiveFill) {
+        Text(
+            label,
+            style = keyText(style).copy(fontSize = size, fontWeight = FontWeight.SemiBold, color = style.tabActiveText, textAlign = TextAlign.Center),
+            maxLines = 2,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
     }
 }
 
 /** ⇧: filled once it's on; locked, with a bar under the arrow. */
 @Composable
-private fun RowScope.ShiftKey(shift: Shift, onTap: () -> Unit) {
+private fun ShiftKey(shift: Shift, modifier: Modifier, onTap: () -> Unit) {
     val style = LocalWiis.current
     val on = shift != Shift.Off
     val fg = if (on) style.tabActiveText else style.glassText
-    Key(1.5f, onTap, fill = if (on) style.tabActiveFill else style.tile) {
+    Key(modifier, onTap, fill = if (on) style.tabActiveFill else softFill(style)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ControlIcon("shift", 22.dp, fg, strokeUnits = 1.8f)
+            ControlIcon("shift", 24.dp, fg, strokeUnits = 2f)
             if (shift == Shift.Locked) Box(Modifier.padding(top = 2.dp).width(14.dp).height(2.dp).background(fg, RoundedCornerShape(1.dp)))
         }
     }
@@ -299,15 +389,14 @@ private fun RowScope.ShiftKey(shift: Shift, onTap: () -> Unit) {
 
 /** ⌫: deletes on touch, and keeps deleting while held. */
 @Composable
-private fun RowScope.DeleteKey(weight: Float, delete: () -> Unit) {
+private fun DeleteKey(modifier: Modifier, delete: () -> Unit) {
     val style = LocalWiis.current
     val del by rememberUpdatedState(delete)
     var pressed by remember { mutableStateOf(false) }
     Box(
-        Modifier
-            .weight(weight)
+        modifier
             .fillMaxHeight()
-            .background(if (pressed) style.tileFocused else style.tile, KeyShape)
+            .background(if (pressed) style.tileFocused else softFill(style), KeyShape)
             .clip(KeyShape)
             .pointerInput(Unit) {
                 coroutineScope {
@@ -326,5 +415,5 @@ private fun RowScope.DeleteKey(weight: Float, delete: () -> Unit) {
                 }
             },
         contentAlignment = Alignment.Center,
-    ) { ControlIcon("backspace", 24.dp, style.glassText, strokeUnits = 1.6f) }
+    ) { ControlIcon("backspace", 24.dp, style.glassText, strokeUnits = 2f) }
 }
