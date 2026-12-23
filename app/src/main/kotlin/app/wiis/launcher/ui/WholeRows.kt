@@ -49,6 +49,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.focusProperties
@@ -128,7 +129,7 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
                 content = { CompositionLocalProvider(LocalBringIntoViewSpec provides inner, LocalWholeCards provides cards) { content() } },
-                modifier = Modifier.fillMaxWidth().onFocusChanged { cards.inside = it.hasFocus }.verticalScroll(scroll).noTouchWhere(cards) { !cards.showsAt(it.y) },
+                modifier = Modifier.fillMaxWidth().onFocusChanged { cards.inside = it.hasFocus }.verticalScroll(scroll).noTouchWhere { !cards.showsAt(it.y) },
             ) { measurables, constraints ->
                 val pad = padding.roundToPx()
                 val gap = spacing.roundToPx()
@@ -299,7 +300,10 @@ fun <T> WholeRowsList(
         val fit = remember(state, rows, height, whole) { RowFit(height, line, above, gap, long, whole) }
         // Worked out from the laid-out rows: how much of the height holds rows, the padding that lets
         // the last rows come to rest at the top, and what is left below.
-        val look by remember(fit) { derivedStateOf { fit.look(state.layoutInfo, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.isScrollInProgress) } }
+        val looks = remember(fit) { derivedStateOf { fit.look(state.layoutInfo, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.isScrollInProgress) } }
+        val look by looks
+        // For the rows: they are kept from one composition to the next, and must see the [looks] of now.
+        val newest = rememberUpdatedState(looks)
         val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         val fast = with(density) { FLING.toPx() }
         val decay = rememberSplineBasedDecay<Float>()
@@ -331,9 +335,10 @@ fun <T> WholeRowsList(
                 // At rest only rows wholly inside are drawn; while it moves, rows slide in and out.
                 fun shown(): Boolean {
                     val info = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                    return !look.overflows || state.isScrollInProgress || info == null || (info.offset >= -1 && info.offset + info.size <= look.window + 1)
+                    val now = newest.value.value
+                    return !now.overflows || state.isScrollInProgress || info == null || (info.offset >= -1 && info.offset + info.size <= now.window + 1)
                 }
-                Box(Modifier.noTouchWhere(index) { !shown() }.graphicsLayer { alpha = if (shown()) 1f else 0f }) { row(item) }
+                Box(Modifier.noTouchWhere { !shown() }.graphicsLayer { alpha = if (shown()) 1f else 0f }) { row(item) }
             }
         }
         if (look.overflows) {
@@ -352,10 +357,15 @@ fun <T> WholeRowsList(
  * there: only the finger's arrival is taken, which is what those wait for. Scrolling the list and
  * swiping the page don't mind, and controller focus is not touched.
  */
-private fun Modifier.noTouchWhere(key: Any, hidden: (Offset) -> Boolean): Modifier = pointerInput(key) {
-    awaitPointerEventScope {
-        while (true) {
-            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { if (it.changedToDown() && hidden(it.position)) it.consume() }
+@Composable
+private fun Modifier.noTouchWhere(hidden: (Offset) -> Boolean): Modifier {
+    // The newest [hidden], without starting the input over (that would cancel a drag under way).
+    val now by rememberUpdatedState(hidden)
+    return pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { if (it.changedToDown() && now(it.position)) it.consume() }
+            }
         }
     }
 }
