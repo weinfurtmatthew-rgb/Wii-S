@@ -48,17 +48,23 @@ class ClearInkTest {
         for (id in workbench.keys) assertTrue(id, contrastOf(clearOn(spec.systemColor(id), glass), glass) >= 3.0)
     }
 
-    @Test fun `every console's page title drawing is 3 to 1 on the card, light and dark`() {
-        for (dark in listOf(false, true)) {
-            val t = spec.resolve(dark)
-            val fill = color(t.glass.fill)
-            val card = fill.copy(alpha = t.glass.opacity).compositeOver(color(t.colors.background))
-            for (id in workbench.keys) {
-                val ratio = contrastOf(titleInk(t.systemColor(id), fill), card)
-                assertTrue("$id dark=$dark $ratio", ratio >= 3.0)
-            }
+    @Test fun `every console's page title drawing is 3 to 1 on the card in light mode`() {
+        val t = spec.resolve(false)
+        val fill = color(t.glass.fill)
+        val card = fill.copy(alpha = t.glass.opacity).compositeOver(color(t.colors.background))
+        for (id in workbench.keys) {
+            val ratio = contrastOf(titleInk(t.systemColor(id), fill), card)
+            assertTrue("$id $ratio", ratio >= 3.0)
         }
         for ((id, inks) in workbench) assertEquals(id, color(inks.title), titleInk(spec.systemColor(id), glass))
+    }
+
+    @Test fun `dark mode's page title drawing is the colour a little darker, as before`() {
+        val dark = spec.resolve(true)
+        for (id in workbench.keys) {
+            val own = dark.systemColor(id)
+            assertEquals(id, mix(own, androidx.compose.ui.graphics.Color.Black, 0.15f), titleInk(own, color(dark.glass.fill)))
+        }
     }
 
     @Test fun `dark glass keeps the white tab drawing`() {

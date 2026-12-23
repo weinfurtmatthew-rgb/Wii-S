@@ -1,7 +1,6 @@
 package app.wiis.launcher.settings.controls
 
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -166,13 +165,13 @@ fun SwitchPill(on: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+/** The shortest a slider's track gets beside its name. */
+private val MIN_TRACK = 80.dp
+
 /**
  * A slider 0..1 with [valueText]; Left/Right move it by [step] (held: repeats every 120 ms), or
  * drag it. On top it keeps Left and Right, so focus doesn't move off it sideways.
  */
-/** The shortest a slider's track gets beside its name. */
-private val MIN_TRACK = 80.dp
-
 @Composable
 fun SettingSlider(
     label: String,
@@ -237,13 +236,12 @@ fun SettingSlider(
     }
 
     val spoken = if (showValue) Modifier else Modifier.semantics(mergeDescendants = true) { stateDescription = valueText }
-    val base = LocalTextStyle.current
     val measurer = rememberTextMeasurer()
     val valueStyle = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.SemiBold)
     ControlRow(onClick = {}, modifier = modifier.then(keys).then(spoken), enabled = enabled, clickSound = null, grows = true) { focused ->
         RowIcon(icon)
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            fun width(text: String, s: TextStyle) = measurer.measure(text, base.merge(s), softWrap = false, maxLines = 1).size.width
+            fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
             val density = LocalDensity.current
             val labelMin = if (touch) 92.dp else 82.dp
             // The widest the number gets, so the track doesn't change length while it moves.
@@ -390,12 +388,11 @@ fun SettingChoiceRow(
     enabled: Boolean = true,
 ) {
     val style = LocalWiis.current
-    val base = LocalTextStyle.current
     val measurer = rememberTextMeasurer()
     ControlRow(onClick = onClick, modifier = modifier, enabled = enabled, grows = true) {
         RowIcon(icon)
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            fun width(text: String, s: TextStyle) = measurer.measure(text, base.merge(s), softWrap = false, maxLines = 1).size.width
+            fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
             val density = LocalDensity.current
             val extra = with(density) { (10.dp + if (handsOff) 19.dp else 0.dp).roundToPx() }
             val beside = width(label, rowLabel(style)) + minOf(width(value, rowValue(style)), with(density) { 170.dp.roundToPx() }) + extra <= constraints.maxWidth
@@ -481,10 +478,9 @@ fun SettingFact(label: String, value: String, modifier: Modifier = Modifier) {
     val style = LocalWiis.current
     val labelStyle = rowValue(style)
     val valueStyle = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.Medium)
-    val base = LocalTextStyle.current
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 26.dp), contentAlignment = Alignment.CenterStart) {
-        fun width(text: String, s: TextStyle) = measurer.measure(text, base.merge(s), softWrap = false, maxLines = 1).size.width
+        fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
         if (width(label, labelStyle) + width(value, valueStyle) + with(LocalDensity.current) { 12.dp.roundToPx() } <= constraints.maxWidth) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = labelStyle, modifier = Modifier.weight(1f))

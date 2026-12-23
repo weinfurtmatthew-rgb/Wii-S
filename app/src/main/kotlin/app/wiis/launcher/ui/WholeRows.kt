@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animate
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
@@ -27,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
@@ -56,7 +56,12 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.max
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import kotlin.math.roundToInt
 
 /*
@@ -120,7 +125,7 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
                 content = { CompositionLocalProvider(LocalBringIntoViewSpec provides inner, LocalWholeCards provides cards) { content() } },
-                modifier = Modifier.fillMaxWidth().onFocusChanged { cards.inside = it.hasFocus }.verticalScroll(scroll),
+                modifier = Modifier.fillMaxWidth().onFocusChanged { cards.inside = it.hasFocus }.verticalScroll(scroll).noTouchWhere(cards) { !cards.showsAt(it.y) },
             ) { measurables, constraints ->
                 val pad = padding.roundToPx()
                 val gap = spacing.roundToPx()
@@ -193,6 +198,9 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
         return i < 0 || shows(i)
     }
 
+    /** Whether what is at [y] in the column's content is drawn; between cards there is nothing to hide. */
+    fun showsAt(y: Float): Boolean = shows(tops.indices.firstOrNull { y >= tops[it] && y < bottoms[it] } ?: -1)
+
     fun shows(i: Int): Boolean {
         if (i !in tops.indices || tall(i)) return true
         val s = scroll.value
@@ -255,9 +263,10 @@ fun WholeRowsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, content:
  * everything fits, "[moreText] of the number below" stands under the rows ("9 more"); at the end the
  * line is blank but keeps its place. [jump]: no settle animation (Motion Off). A list with any row too
  * tall to fit above the line (a row that could never come to rest whole) scrolls like any other, so no
- * row is ever out of reach. Where a row is large (more than half the room, or [LONG_ROW]), any drag moves
- * on to the next row in its direction: a drag of less than half such a row would otherwise always come back. [row] draws item
- * [rows] of the list.
+ * row is ever out of reach. Where a row is large (more than half the room, or [LONG_ROW]), any drag
+ * moves on to the next row in its direction: a drag of less than half such a row would otherwise
+ * always come back. [whole] false: an ordinary list, for a first view in which no row would otherwise
+ * show. [row] draws each of [rows].
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -270,19 +279,20 @@ fun <T> WholeRowsList(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     spacing: Dp = 6.dp,
+    whole: Boolean = true,
     row: @Composable (T) -> Unit,
 ) {
     val density = LocalDensity.current
     // The line is as tall as its words: large text needs more than 18 dp.
     val wordStyle = moreStyle.copy(lineHeight = 1.3.em)
-    val words = rememberTextMeasurer().measure(moreText(0), LocalTextStyle.current.merge(wordStyle), maxLines = 1).size.height
+    val words = rememberTextMeasurer().measure(moreText(0), wordStyle, maxLines = 1).size.height
     val line = maxOf(with(density) { MORE_LINE.roundToPx() }, words)
     val above = with(density) { MORE_ABOVE.roundToPx() }
     val gap = with(density) { spacing.roundToPx() }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val height = constraints.maxHeight
         val long = with(density) { LONG_ROW.roundToPx() }
-        val fit = remember(state, rows, height) { RowFit(height, line, above, gap, long) }
+        val fit = remember(state, rows, height, whole) { RowFit(height, line, above, gap, long, whole) }
         // Worked out from the laid-out rows: how much of the height holds rows, the padding that lets
         // the last rows come to rest at the top, and what is left below.
         val look by remember(fit) { derivedStateOf { fit.look(state.layoutInfo, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.isScrollInProgress) } }
@@ -303,14 +313,12 @@ fun <T> WholeRowsList(
             },
         ) {
             itemsIndexed(rows, key = { _, item -> key(item) }) { index, item ->
-                Box(
-                    Modifier.graphicsLayer {
-                        // At rest only rows wholly inside are drawn; while it moves, rows slide in and out.
-                        val info = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                        val window = look.window
-                        alpha = if (!look.overflows || state.isScrollInProgress || info == null || (info.offset >= -1 && info.offset + info.size <= window + 1)) 1f else 0f
-                    },
-                ) { row(item) }
+                // At rest only rows wholly inside are drawn; while it moves, rows slide in and out.
+                fun shown(): Boolean {
+                    val info = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                    return !look.overflows || state.isScrollInProgress || info == null || (info.offset >= -1 && info.offset + info.size <= look.window + 1)
+                }
+                Box(Modifier.noTouchWhere(index) { !shown() }.graphicsLayer { alpha = if (shown()) 1f else 0f }) { row(item) }
             }
         }
         if (look.overflows) {
@@ -319,6 +327,24 @@ fun <T> WholeRowsList(
                 contentAlignment = Alignment.Center,
             ) {
                 if (look.below > 0) Text(moreText(look.below), style = wordStyle, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * A touch that starts where [hidden] says nothing is drawn is no tap, long press or sideways drag:
+ * what isn't drawn mustn't act. A drag up or down still scrolls, and controller focus is not touched.
+ */
+private fun Modifier.noTouchWhere(key: Any, hidden: (Offset) -> Boolean): Modifier = pointerInput(key) {
+    awaitPointerEventScope {
+        var dead = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach {
+                if (it.changedToDown()) dead = hidden(it.position)
+                val moved = it.positionChange()
+                if (dead && (it.changedToDown() || abs(moved.x) > abs(moved.y))) it.consume()
             }
         }
     }
@@ -350,7 +376,7 @@ private val LONG_ROW = 120.dp
  */
 private data class RowLook(val overflows: Boolean, val window: Int, val lineAt: Int, val below: Int, val endPadding: Int, val tall: Boolean = false)
 
-private class RowFit(private val height: Int, line: Int, private val above: Int, private val gap: Int, private val long: Int) {
+private class RowFit(private val height: Int, line: Int, private val above: Int, private val gap: Int, private val long: Int, private val wholeRows: Boolean) {
     private val window = height - line - above
     private var overflows = false
     private var lineAt = 0
@@ -365,7 +391,7 @@ private class RowFit(private val height: Int, line: Int, private val above: Int,
         val whole = RowLook(false, height, 0, 0, 0)
         val items = info.visibleItemsInfo
         val total = info.totalItemsCount
-        if (items.isEmpty() || total == 0) return whole
+        if (!wholeRows || items.isEmpty() || total == 0) return whole
         val top = first == 0 && offset == 0
         val lastItem = items.last()
         if (!overflows) overflows = !(top && lastItem.index == total - 1 && lastItem.offset + lastItem.size <= height + 1)

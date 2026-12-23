@@ -1,0 +1,367 @@
+package app.wiis.launcher.screenshots
+
+import android.app.Application
+import android.content.Context
+import android.view.View
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.ThemeSpec
+import app.wiis.designsystem.UiFeedback
+import app.wiis.designsystem.WiisTheme
+import app.wiis.designsystem.wiisBackground
+import app.wiis.emulator.ra.RaAchievement
+import app.wiis.emulator.ra.RaGameProgress
+import app.wiis.emulator.ra.RaResult
+import app.wiis.launcher.companion.AchievementsPage
+import app.wiis.launcher.companion.CompanionPage
+import app.wiis.launcher.companion.CompanionPager
+import app.wiis.launcher.companion.GameStatsPage
+import app.wiis.launcher.companion.PageIcon
+import app.wiis.launcher.companion.PlayFact
+import app.wiis.launcher.companion.SystemStatsPage
+import app.wiis.launcher.home.Board
+import app.wiis.launcher.home.BoardTile
+import app.wiis.launcher.home.ClockFace
+import app.wiis.launcher.home.PlacedTile
+import app.wiis.launcher.settings.controls.SettingChoiceRow
+import app.wiis.launcher.settings.controls.SettingFact
+import app.wiis.launcher.stats.GameStats
+import app.wiis.launcher.stats.History
+import app.wiis.launcher.stats.Played
+import app.wiis.launcher.stats.SystemStats
+import app.wiis.launcher.stats.Week
+import app.wiis.launcher.ui.WholeCardsColumn
+import app.wiis.launcher.ui.WholeRowsList
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import java.util.SimpleTimeZone
+import java.util.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The findings of the last review of round 1: text styles, tabs, Stats, Achievements and hidden rows. */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w538dp-h468dp-land-xhdpi", application = Application::class)
+class ReviewFixScreenshots {
+    @get:Rule val compose = createComposeRule()
+    private val outDir = File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
+    private val facts = listOf(PlayFact(PageIcon.Clock, "Total time", "3.2 h"), PlayFact(PageIcon.Play, "Sessions", "9"), PlayFact(PageIcon.Calendar, "Last played", "Today"))
+    private var view: View? = null
+    private var input: InputModeManager? = null
+
+    private fun set(scale: Float = 1f, body: @Composable () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            view = LocalView.current
+            input = LocalInputModeManager.current
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
+                WiisTheme(spec = ThemeSpec().resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                    Box(Modifier.fillMaxSize().wiisBackground(LocalWiis.current)) { body() }
+                }
+            }
+        }
+        settle()
+    }
+
+    private fun page(pages: List<CompanionPage>, current: Int, scale: Float = 1f, body: @Composable () -> Unit) = set(scale) {
+        val state = rememberPagerState(current) { pages.size }
+        CompanionPager(pages, state, showClock = true) { p -> if (p == pages[current]) body() }
+    }
+
+    private fun settle() = repeat(20) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle(); Thread.sleep(10) }
+    private fun shot(name: String) = compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+
+    private fun nodes(text: String, substring: Boolean = false) = compose.onAllNodesWithText(text, substring = substring, useUnmergedTree = true).fetchSemanticsNodes()
+        .filter { n -> generateSequence(n.layoutInfo) { it.parentInfo }.all { it.isPlaced } }
+
+    private fun layout(node: SemanticsNode): TextLayoutResult {
+        val out = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+        return out.first()
+    }
+
+    /** Drawn with no letter spacing and the font's own line height, as in 0.8.4. */
+    private fun assertBare(vararg texts: String, lineHeight: Boolean = false) {
+        for (text in texts) {
+            val found = nodes(text)
+            assertTrue("no '$text'", found.isNotEmpty())
+            for (n in found) {
+                val s = layout(n).layoutInput.style
+                assertTrue("'$text' letter spacing ${s.letterSpacing}", !s.letterSpacing.isSpecified || s.letterSpacing.value == 0f)
+                if (!lineHeight) assertTrue("'$text' line height ${s.lineHeight}", !s.lineHeight.isSpecified)
+            }
+        }
+    }
+
+    // ---- 1: drawn styles ----
+
+    private val progress = RaGameProgress(1, "Star Courier", "Nintendo DS", null, List(12) { i ->
+        RaAchievement(i, "Row ${i + 1}", "Deliver a parcel in a thunderstorm", 10, "b$i", i, null, null, numAwarded = 100 - i * 8)
+    }, numDistinctPlayers = 200)
+
+    @Test fun achievementsTextsHaveNoLetterSpacing() {
+        page(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2) {
+            AchievementsPage(RaResult.OfGame(progress), LocalWiis.current.systemColor("nds"), {}, {}, facts = facts)
+        }
+        shot("fix-achievements-1x")
+        assertBare("Achievements", "RetroAchievements", "Total time", "Sessions", "Last played")
+        assertBare("3.2 h", "Today", lineHeight = true)
+    }
+
+    @Test fun clockWidgetHasNoLetterSpacing() {
+        set { Box(Modifier.size(230.dp, 200.dp)) { ClockFace(PlacedTile(BoardTile(1, Board.CLOCK, size = "2x2"), 0, 0, 2, 2)) } }
+        shot("fix-clock-widget")
+        val all = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("text") { androidx.compose.ui.semantics.SemanticsProperties.Text in it.config }, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(all.size >= 2)
+        for (n in all) assertTrue(layout(n).layoutInput.style.letterSpacing.let { !it.isSpecified || it.value == 0f })
+    }
+
+    // ---- 4: three tabs ----
+
+    private fun threeTabs(pages: List<CompanionPage>, current: Int, name: String) {
+        val before = TimeZone.getDefault()
+        // The widest hour: "12:00 PM".
+        val day = 86_400_000L
+        TimeZone.setDefault(SimpleTimeZone((Math.floorMod(day / 2 - System.currentTimeMillis(), day)).toInt(), "noon"))
+        try {
+            page(pages, current) {}
+            shot(name)
+            assertEquals(1, nodes("12:0", substring = true).size)
+            for (p in pages) assertEquals("$name: ${p.label}'s label", 1, nodes(p.label).size)
+        } finally {
+            TimeZone.setDefault(before)
+        }
+    }
+
+    @Test fun threeTabsWithoutStats() = threeTabs(listOf(CompanionPage.Details, CompanionPage.Achievements, CompanionPage.Quick), 1, "fix-tabs-nostats")
+    @Test fun threeTabsWithoutStatsOnDetails() = threeTabs(listOf(CompanionPage.Details, CompanionPage.Achievements, CompanionPage.Quick), 0, "fix-tabs-nostats-details")
+    @Test fun threeTabsWithoutAchievements() = threeTabs(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Quick), 1, "fix-tabs-noachievements")
+    @Test fun threeTabsWithoutQuick() = threeTabs(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, "fix-tabs-noquick")
+
+    // ---- 5: the first view of Achievements at 2x ----
+
+    private val long = progress.copy(achievements = progress.achievements.mapIndexed { i, a ->
+        if (i == 0) a.copy(title = "Row 1 with a very long title that goes on and on and on past the end of the row") else a
+    })
+
+    private fun firstView(height: Dp?, name: String) {
+        page(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, 2f) {
+            Box(if (height == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(height)) {
+                AchievementsPage(RaResult.OfGame(long), LocalWiis.current.systemColor("nds"), {}, {})
+            }
+        }
+        shot(name)
+    }
+
+    @Test fun aWholeAchievementShowsAt2xWithPlayFactsOff() {
+        firstView(null, "fix-achievements-long-2x")
+        val row = nodes("Row 1 with", substring = true).single()
+        val bottom = nodes("Deliver a parcel", substring = true).first().boundsInRoot
+        assertTrue("${row.boundsInRoot} $bottom", row.boundsInRoot.height >= row.size.height - 1 && bottom.height > 0 && bottom.bottom < 468 * compose.density.density)
+    }
+
+    /** Too short even with the ring at the end: the first row is drawn, cut, and no "more" line covers it. */
+    @Test fun theFirstAchievementIsDrawnCutWhereNoneCanShow() {
+        firstView(230.dp, "fix-achievements-cut-2x")
+        assertEquals(1, nodes("Row 1 with", substring = true).size)
+        assertEquals(0, nodes(" more", substring = true).size)
+    }
+
+    // ---- 6, 7, 8: Stats ----
+
+    private val week = Week(listOf(0L, 0, 0, 0, 0, 0, 0), 0)
+    private val min = 60_000L
+
+    @Test fun statsFactsKeepApartAt13x() {
+        val stats = GameStats(3_600_000L * 20, 123, 3_600_000L, 3_600_000L, 0, 0, week, History.EMPTY, emptyList())
+        page(listOf(CompanionPage.Details, CompanionPage.Stats), 1, 1.3f) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
+        shot("fix-stats-facts-1.3x")
+    }
+
+    @Test fun topGamesTitlesTakeTwoLines() {
+        val top = listOf("The Legend of the Very Long Courier and the Parcel", "Puzzle Parade", "Garden Days").mapIndexed { i, t -> app.wiis.emulator.Game("sample:nds/$t", "sample", t, t, "$t.rom", "nds", 1) to (192L - 60 * i) * min }
+        page(listOf(CompanionPage.Details, CompanionPage.Stats), 1, 1.3f) {
+            SystemStatsPage(SystemStats(366 * min, 4, 6, top, week, History.EMPTY, 18, System.currentTimeMillis()), "Nintendo DS", LocalWiis.current.systemColor("nds"))
+        }
+        shot("fix-stats-top-1.3x")
+        assertEquals(2, layout(nodes("The Legend", substring = true).single()).lineCount)
+    }
+
+    @Config(qualifiers = "w538dp-h800dp-port-xhdpi")
+    @Test fun aWrappedSessionLengthStaysAtTheEnd() {
+        val now = System.currentTimeMillis()
+        val played = List(3) { i -> Played("k", "nds", now - (i + 1) * 86_400_000L, now - (i + 1) * 86_400_000L + 20 * min) }
+        val stats = GameStats(3_600_000L * 20, 9, 3_600_000L, 3_600_000L, 0, 0, week, History.EMPTY, played)
+        page(listOf(CompanionPage.Details, CompanionPage.Stats), 1, 2f) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
+        shot("fix-stats-sessions-2x")
+        assertTrue("no sessions shown", nodes("20 min").isNotEmpty())
+        val title = nodes("Recent sessions").single()
+        val card = title.layoutInfo.parentInfo!!.coordinates
+        val right = card.localToRoot(Offset(card.size.width.toFloat(), 0f)).x
+        for (length in nodes("20 min")) assertTrue("${length.boundsInRoot.right} of $right", right - length.boundsInRoot.right <= 15 * compose.density.density)
+    }
+
+    // ---- 9: hidden rows ----
+
+    private var clicks = mutableListOf<Int>()
+    private val first = FocusRequester()
+
+    private fun row(i: Int): @Composable () -> Unit = {
+        Box(Modifier.fillMaxWidth().height(100.dp).then(if (i == 0) Modifier.focusRequester(first) else Modifier).testTag("row$i").clickable { clicks += i }) {
+            BasicText("Item $i", style = TextStyle(fontSize = 20.sp))
+        }
+    }
+
+    /** Whether a screen reader is told the node is on screen. */
+    private fun readOut(node: SemanticsNode): Boolean {
+        val manager = ApplicationProvider.getApplicationContext<Context>().getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        shadowOf(manager).setEnabled(true)
+        shadowOf(manager).setTouchExplorationEnabled(true)
+        val provider = view!!.accessibilityNodeProvider
+        return provider.createAccessibilityNodeInfo(node.id)!!.isVisibleToUser
+    }
+
+    private fun focusFirst() {
+        compose.runOnIdle { input!!.requestInputMode(InputMode.Keyboard); first.requestFocus() }
+        settle()
+    }
+
+    private fun down() {
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        settle()
+    }
+
+    private fun tap(y: Dp) {
+        compose.onRoot().performTouchInput { click(Offset(100f, y.toPx())) }
+        settle()
+    }
+
+    @Test fun aHiddenCardTakesNoTapAndFocusStillReachesIt() {
+        set { WholeCardsColumn(Modifier.width(300.dp).height(250.dp), spacing = 0.dp, padding = 0.dp) { repeat(4) { row(it)() } } }
+        tap(150.dp)
+        assertEquals(listOf(1), clicks)
+        tap(225.dp)
+        assertEquals("the third row isn't drawn", listOf(1), clicks)
+        assertTrue("a row that shows is read out", readOut(nodes("Item 0").single()))
+        assertTrue("a hidden one isn't", !readOut(nodes("Item 2").single()))
+        focusFirst()
+        down()
+        down()
+        compose.onNodeWithTag("row2").performKeyInput { pressKey(Key.DirectionCenter) }
+        settle()
+        assertEquals("D-pad down reaches it and presses it", listOf(1, 2), clicks)
+        tap(150.dp)
+        assertEquals("and now it takes a tap", listOf(1, 2, 2), clicks)
+    }
+
+    @Test fun aHiddenListRowTakesNoTapAndCanStillBeDragged() {
+        set { WholeRowsList(List(6) { it }, { it }, jump = true, moreText = { "$it more" }, moreStyle = TextStyle(fontSize = 12.sp), modifier = Modifier.width(300.dp).height(250.dp), spacing = 0.dp) { row(it)() } }
+        tap(150.dp)
+        tap(210.dp)
+        assertEquals("the third row isn't drawn", listOf(1), clicks)
+        assertTrue("a hidden one isn't read out", !readOut(nodes("Item 2").single()))
+        focusFirst()
+        down()
+        down()
+        compose.onNodeWithTag("row2").performKeyInput { pressKey(Key.DirectionCenter) }
+        settle()
+        assertEquals(listOf(1, 2), clicks)
+        // A drag that starts on the hidden row below still scrolls.
+        compose.onRoot().performTouchInput { swipe(Offset(100f, 210.dp.toPx()), Offset(100f, 40.dp.toPx()), 300) }
+        settle()
+        tap(150.dp)
+        assertTrue("scrolled past: $clicks", clicks.last() > 2)
+    }
+
+    // ---- 2: measured is drawn ----
+
+    @Test fun aFactStaysOnOneLineWhenItJustFits() {
+        var width by mutableStateOf(500.dp)
+        set { Box(Modifier.width(width)) { SettingFact("A rather long name for a fact", "And its long value") } }
+        fun sizes() = listOf("A rather long name for a fact", "And its long value").map { layout(nodes(it).single()) }
+        val (name, value) = sizes()
+        width = (name.multiParagraph.maxIntrinsicWidth / compose.density.density + value.multiParagraph.maxIntrinsicWidth / compose.density.density + 14f).dp
+        settle()
+        val a = nodes("A rather long name for a fact").single().boundsInRoot
+        val b = nodes("And its long value").single().boundsInRoot
+        assertEquals("one line: $a $b", a.center.y, b.center.y, 2f)
+    }
+
+    @Test fun aChoiceRowStaysOnOneLineWhenItJustFits() {
+        var width by mutableStateOf(500.dp)
+        set { Box(Modifier.width(width)) { SettingChoiceRow("A rather long name for a choice", "And its long value", {}) } }
+        fun at(): Pair<Float, Float> = nodes("A rather long name for a choice").single().boundsInRoot.center.y to nodes("And its long value").single().boundsInRoot.center.y
+        var narrowest = 0
+        for (w in 500 downTo 200) {
+            width = w.dp
+            settle()
+            val (a, b) = at()
+            if (kotlin.math.abs(a - b) > 4) break
+            narrowest = w
+        }
+        val name = layout(nodes("A rather long name for a choice").single())
+        width = narrowest.dp
+        settle()
+        val label = nodes("A rather long name for a choice").single().boundsInRoot
+        val value = nodes("And its long value").single().boundsInRoot
+        // At the narrowest one-line width nothing is left over but the gap: the measure is the drawn text's.
+        val left = value.left - label.left - name.multiParagraph.maxIntrinsicWidth
+        assertTrue("$left px spare at $narrowest dp", left <= 14 * compose.density.density)
+    }
+}

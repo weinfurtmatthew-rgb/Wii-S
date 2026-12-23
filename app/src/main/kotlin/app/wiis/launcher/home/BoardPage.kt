@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.em
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -626,10 +625,9 @@ internal fun ClockFace(p: PlacedTile) {
     val big = p.h > 1
     val size = when { big -> 52; p.w > 1 -> 36; else -> 24 }
     val dated = p.w > 1
-    val base = LocalTextStyle.current
-    val dateStyle = base.merge(style.label.copy(color = style.glassTextMuted))
+    val dateStyle = style.label.copy(color = style.glassTextMuted)
     val short = if (dated) regionalDate("EEEMMMd", now) else ""
-    val timeStyle = base.merge(titleStyle(style, size).copy(fontWeight = FontWeight(style.spec.type.wordmarkWeight.coerceIn(100, 900))))
+    val timeStyle = titleStyle(style, size).copy(fontWeight = FontWeight(style.spec.type.wordmarkWeight.coerceIn(100, 900)))
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (big) 10.dp else 4.dp), contentAlignment = Alignment.CenterStart) {

@@ -1,7 +1,6 @@
 package app.wiis.launcher.settings
 
 import app.wiis.launcher.ui.WholeCardsColumn
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.wiis.launcher.settings.controls.rememberSystemControls
 import android.view.InputDevice
@@ -665,16 +664,15 @@ internal fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean,
         val name = row.title + if (row.handsOff) "\u00a0↗" else ""
         val nameStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = fg)
         val measurer = rememberTextMeasurer()
-        val merged = LocalTextStyle.current.merge(nameStyle)
         BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
             // A name is never cut: its longest word has the row, the icon going first and the letters getting smaller last.
-            val word = name.split(' ').maxOf { measurer.measure(it, merged, softWrap = false, maxLines = 1).size.width }
+            val word = name.split(' ').maxOf { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width }
             val across = constraints.maxWidth - with(LocalDensity.current) { 24.dp.roundToPx() }
             val icon = word <= across - with(LocalDensity.current) { 30.dp.roundToPx() }
             val shrink = if (word > across) across * 0.97f / word else 1f
             val beside = across - if (icon) with(LocalDensity.current) { 30.dp.roundToPx() } else 0
             // Without its icon the name has no room to share either.
-            val wraps = !icon || measurer.measure(name, merged, softWrap = false, maxLines = 1).size.width > beside
+            val wraps = !icon || measurer.measure(name, nameStyle, softWrap = false, maxLines = 1).size.width > beside
             // The row whose controls are open wears its card's colour as a small bar at the left edge.
             if (showing) Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).width(4.dp).height(20.dp).clip(CircleShape).background(cardAccent()))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
