@@ -498,8 +498,8 @@ sequenceDiagram
     H->>H: The animation reverses, start is never called
     H-->>U: Show fix-it dialog (install / pick emulator / re-grant folder)
   else ready
-    H->>L: start(ready, animated) at the click (or when prepare finishes, if later; with no animation, at once)
-    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0)); animated launches use makeCustomAnimation(0, 0) so the emulator appears under the black hold
+    H->>L: start(ready, animated) at the click (or when prepare finishes, if later, with no animation, at once)
+    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0)), animated launches use makeCustomAnimation(0, 0) so the emulator appears under the black hold
     A->>E: Start on top display
     L->>C: Session(gameId, emulatorId, startedAt)
     C->>C: Show "Now Playing" + controls (T3 if available)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -114,7 +116,13 @@ fun SettingsPopupView(
 ) {
     Box(Modifier.fillMaxSize().then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier)) {
         when (popup) {
-            is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss, balloon, hintTop)
+            is SettingsPopup.Choice -> {
+                // Opened again while still deflating, the popup starts fresh: at the row's end, with the current card focused.
+                val opening = remember { IntArray(1) }
+                val closed = remember { BooleanArray(1) }
+                if (closing) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
+                key(opening[0]) { ChoicePopup(popup.id, onDismiss, balloon, hintTop) }
+            }
             is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
             is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
         }
@@ -179,11 +187,14 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 val scroll = rememberScrollState()
                 val scope = rememberCoroutineScope()
                 val step = with(density) { SCROLL_STEP.toPx() }
+                // Set once Up or Down has scrolled the row: from then on a newly focused card leaves the row where it is.
+                val moved = remember { BooleanArray(1) }
                 // The row of cards scrolls when the popup is capped (the controller's Up and Down move it: the cards are side by side, so focus cannot).
                 Column(
                     Modifier.then(if (popupCap == Dp.Unspecified) Modifier else Modifier.heightIn(max = (popupCap - 36.dp).coerceAtLeast(0.dp))).onPreviewKeyEvent { e ->
                         val down = e.key == Key.DirectionDown
                         if (e.type == KeyEventType.KeyDown && (down || e.key == Key.DirectionUp) && (if (down) scroll.canScrollForward else scroll.canScrollBackward)) {
+                            moved[0] = true
                             scope.launch { scroll.animateScrollBy(if (down) step else -step) }; true
                         } else false
                     },
@@ -195,7 +206,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                     // The scrolling area is itself clipped, so the content keeps room above and below for a focused card's ring, growth, lift and bob; a soft fade
                     // shows on each edge that has more beyond it.
                     Box(Modifier.weight(1f, fill = false).bleed(CARD_ROW_ROOM - 4.dp).scrollFade(scroll).verticalScroll(scroll)) {
-                        Row(Modifier.fillMaxWidth().keepRoomInView(CARD_ROW_ROOM) { scroll.viewportSize }.padding(CARD_ROW_ROOM), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth().keepRoomInView(CARD_ROW_ROOM, scroll, moved).padding(CARD_ROW_ROOM), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             choice.options.forEachIndexed { i, o ->
                                 ChoiceCard(o, o.id == choice.current, enlarged, tallest, { tallest = maxOf(tallest, it) }, Modifier.weight(1f).focusRequester(requesters[i])) { pick(o.id) }
                             }
@@ -310,16 +321,18 @@ internal fun choicePictureFit(cardWidth: Dp, size: Dp): Float = ((cardWidth - CH
 /**
  * A card brought into view by focus brings [room] below it with it (the ring's room). A card taller than the row ([viewport] px, with [room] on
  * both sides) is asked for as the row-high strip ending there: the row then goes to its very end, where Down does nothing. Asking for the whole
- * card would leave the row near the card's top whenever that is the shorter way to scroll.
+ * card would leave the row near the card's top whenever that is the shorter way to scroll. Once the user has [moved] the row, the strip asked
+ * for is the one already showing, so focus moving along the cards does not scroll it.
  */
 @OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.keepRoomInView(room: Dp, viewport: () -> Int): Modifier = composed {
+private fun Modifier.keepRoomInView(room: Dp, scroll: ScrollState, moved: BooleanArray): Modifier = composed {
     val px = with(LocalDensity.current) { room.toPx() }
-    bringIntoViewResponder(remember(px) {
+    bringIntoViewResponder(remember(px, scroll, moved) {
         object : BringIntoViewResponder {
             override fun calculateRectForParent(localRect: Rect): Rect {
+                val height = scroll.viewportSize
+                if (moved[0]) return Rect(localRect.left, scroll.value.toFloat(), localRect.right, (scroll.value + height).toFloat())
                 val bottom = localRect.bottom + px
-                val height = viewport()
                 val top = if (height > 0 && localRect.height + 2 * px > height) bottom - height else localRect.top
                 return Rect(localRect.left, top, localRect.right, bottom)
             }
