@@ -312,6 +312,8 @@ fun GameStatsPage(stats: GameStats, color: Color) {
         ),
         week = stats.week,
         side = { RecentSessions(stats.recent, color, it) },
+        // With nothing recorded the card is only its title and one line about why: it goes when that line doesn't fit.
+        sideOnlyIfItFits = stats.recent.isEmpty(),
     )
 }
 
@@ -339,7 +341,7 @@ fun SystemStatsPage(stats: SystemStats, name: String, color: Color) {
 }
 
 @Composable
-private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: (@Composable (Modifier) -> Unit)?) {
+private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: (@Composable (Modifier) -> Unit)?, sideOnlyIfItFits: Boolean = false) {
     // Past 1.3x the total and the facts don't fit side by side: each gets the page's width, and the list below a little more of it.
     val large = LocalDensity.current.fontScale > LARGE_TEXT
     val style = LocalWiis.current
@@ -360,16 +362,28 @@ private fun StatsLayout(total: Long, history: History, color: Color, facts: List
                 StatFacts(facts, Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp))
             }
         }
-        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            // With large text the chart keeps its height by dropping its title: the range says what it shows.
-            PlayChart(
-                week, history, color, range,
-                Modifier.weight(if (large) 1f else 1.55f).fillMaxHeight(),
-                title = !large,
-                onRange = { menu = !menu },
-                onButtonPlaced = { button = it },
-            )
-            side?.invoke(Modifier.weight(if (large) 1.2f else 1f).fillMaxHeight())
+        val chartShare = if (large) 1f else 1.55f
+        val sideShare = if (large) 1.2f else 1f
+        val below: @Composable (Boolean) -> Unit = { withSide ->
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // With large text the chart keeps its height by dropping its title: the range says what it shows.
+                PlayChart(
+                    week, history, color, range,
+                    Modifier.weight(chartShare).fillMaxHeight(),
+                    title = !large,
+                    onRange = { menu = !menu },
+                    onButtonPlaced = { button = it },
+                )
+                if (withSide) side?.invoke(Modifier.weight(sideShare).fillMaxHeight())
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            val sideWidth = (maxWidth - 10.dp) * (sideShare / (chartShare + sideShare))
+            if (side != null && sideOnlyIfItFits) {
+                IfFits(probe = { side(Modifier.width(sideWidth)) }, modifier = Modifier.fillMaxSize(), fits = { below(true) }, otherwise = { below(false) })
+            } else {
+                below(true)
+            }
         }
     }
         if (menu) RangeMenu(range, button.translate(-origin), onPick = { range = it; menu = false }, onClose = { menu = false })
@@ -743,7 +757,9 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
     TwoColumns(
         side = sideCards(facts, fraction, "$earned of ${p.achievements.size}", "unlocked", color),
         main = { tail ->
-            val head: @Composable () -> Unit = { HeaderCard(
+            // [less]: what large text puts away so that a whole achievement shows, the line about the counts first, then the source chip.
+            val head: @Composable (Int) -> Unit = { less -> HeaderCard(
+                chip = less < 2,
                 art = { if (game != null) MiniArt(game, 76.dp, 96.dp, 10.dp) else RemoteImage(p.iconUrl, 76.dp, RoundedCornerShape(10.dp)) },
                 title = game?.title ?: p.title,
             ) {
@@ -758,7 +774,7 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
                         }
                     }
                     // What the three counts are.
-                    Text("Unlocked of total, by rarity", style = TextStyle(fontFamily = style.fonts.body, fontSize = 10.5.sp, color = style.glassTextMuted))
+                    if (less < 1) Text("Unlocked of total, by rarity", style = TextStyle(fontFamily = style.fonts.body, fontSize = 10.5.sp, color = style.glassTextMuted))
                 }
                 if (!c.achievementsRing) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -816,7 +832,8 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
     TwoColumns(
         side = sideCards(facts, if (max > 0) got.toFloat() / max else 0f, "$got of $max", "in ${games.size} games", color),
         main = { tail ->
-            val head: @Composable () -> Unit = { HeaderCard(
+            val head: @Composable (Int) -> Unit = { less -> HeaderCard(
+                chip = less < 2,
                 art = {
                     Box(
                         Modifier.size(76.dp, 96.dp).clip(RoundedCornerShape(10.dp))
@@ -871,15 +888,16 @@ private fun SystemAchievementRow(g: RaCompletionEntry, color: Color) {
  * with "N more" under them. When not even one row and its "N more" fit under the chips (large text),
  * the whole column is one list instead: header, chips and rows scroll together. The same list takes
  * [tail], the side cards that found no room beside it, after the rows. [subject] (the game or console
- * and the filter) starts the list from the top again.
+ * and the filter) starts the list from the top again. In that one list the header gives up what it
+ * can so that a whole row shows when the page opens.
  */
 @Composable
-private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composable () -> Unit, rows: List<T>, key: (T) -> Any, subject: Any, probe: T?, tail: List<@Composable () -> Unit>, row: @Composable (T) -> Unit) {
+private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: @Composable () -> Unit, rows: List<T>, key: (T) -> Any, subject: Any, probe: T?, tail: List<@Composable () -> Unit>, row: @Composable (T) -> Unit) {
     val style = LocalWiis.current
     val jump = app.wiis.launcher.settings.rememberMotionLevel() == MotionLevel.Off
     val more = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted)
     val nothing: @Composable () -> Unit = { Text("Nothing here", style = style.label) }
-    val together: @Composable () -> Unit = {
+    val list: @Composable (Int) -> Unit = { less ->
         val items = listOf<ColumnItem<T>>(ColumnItem.Head, ColumnItem.Chips) +
             (if (rows.isEmpty()) listOf(ColumnItem.Empty) else rows.map { ColumnItem.Entry(it) }) +
             tail.indices.map { ColumnItem.Tail(it) }
@@ -894,7 +912,7 @@ private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composab
                 modifier = Modifier.fillMaxSize(),
             ) { item ->
                 when (item) {
-                    ColumnItem.Head -> Box(Modifier.padding(bottom = 4.dp)) { head() }
+                    ColumnItem.Head -> Box(Modifier.padding(bottom = 4.dp)) { head(less) }
                     ColumnItem.Chips -> Box(Modifier.padding(bottom = 4.dp)) { chips() }
                     ColumnItem.Empty -> nothing()
                     is ColumnItem.Entry -> row(item.value)
@@ -902,6 +920,23 @@ private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composab
                 }
             }
         }
+    }
+    // What the page opens on: header, chips, the first row and the line under it.
+    val opening: @Composable (Int) -> Unit = { less ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.padding(bottom = 4.dp)) { head(less) }
+            Box(Modifier.padding(bottom = 4.dp)) { chips() }
+            rows.firstOrNull()?.let { row(it) }
+            Text("0 more", style = more.copy(lineHeight = 1.3.em), modifier = Modifier.padding(top = 4.dp).heightIn(min = 18.dp))
+        }
+    }
+    val together: @Composable () -> Unit = {
+        IfFits(
+            probe = { opening(0) },
+            modifier = Modifier.fillMaxSize(),
+            fits = { list(0) },
+            otherwise = { IfFits(probe = { opening(1) }, modifier = Modifier.fillMaxSize(), fits = { list(1) }, otherwise = { list(2) }) },
+        )
     }
     if (tail.isNotEmpty()) {
         together()
@@ -911,7 +946,7 @@ private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composab
         probe = {
             // The tallest a row can be, with the line under it.
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                head()
+                head(0)
                 chips()
                 Column {
                     probe?.let { row(it) }
@@ -922,7 +957,7 @@ private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composab
         modifier = Modifier.fillMaxSize(),
         fits = {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                head()
+                head(0)
                 chips()
                 if (rows.isEmpty()) {
                     nothing()
@@ -1022,23 +1057,23 @@ private fun TwoColumns(side: SideCards?, main: @Composable (tail: List<@Composab
 }
 
 @Composable
-private fun HeaderCard(art: @Composable () -> Unit, title: String, line: @Composable ColumnScope.() -> Unit) {
+private fun HeaderCard(art: @Composable () -> Unit, title: String, chip: Boolean = true, line: @Composable ColumnScope.() -> Unit) {
     val style = LocalWiis.current
     val measurer = rememberTextMeasurer()
-    val chip = LocalTextStyle.current.merge(chipStyle(style))
+    val chipText = LocalTextStyle.current.merge(chipStyle(style))
     BoxWithConstraints {
     // The source chip's word is one piece: where it doesn't fit beside the art it takes the card's width under it.
-    val beside = with(LocalDensity.current) { measurer.measure("RetroAchievements", chip, softWrap = false, maxLines = 1).size.width.toDp() } + 18.dp <= maxWidth - 108.dp
+    val beside = with(LocalDensity.current) { measurer.measure("RetroAchievements", chipText, softWrap = false, maxLines = 1).size.width.toDp() } + 18.dp <= maxWidth - 108.dp
     Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         art()
         Column(Modifier.weight(1f).heightIn(min = 96.dp), verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
             Text(title, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 19.5.sp, color = style.glassText), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (beside) SourceChip()
+            if (chip && beside) SourceChip()
             line()
         }
     }
-    if (!beside) SourceChip()
+    if (chip && !beside) SourceChip()
     }
     }
 }

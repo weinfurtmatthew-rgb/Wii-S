@@ -255,8 +255,8 @@ fun WholeRowsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, content:
  * everything fits, "[moreText] of the number below" stands under the rows ("9 more"); at the end the
  * line is blank but keeps its place. [jump]: no settle animation (Motion Off). A list with any row too
  * tall to fit above the line (a row that could never come to rest whole) scrolls like any other, so no
- * row is ever out of reach. Where a row is more than half the room, any drag moves on to the next row in
- * its direction: a drag of less than half such a row would otherwise always come back. [row] draws item
+ * row is ever out of reach. Where a row is large (more than half the room, or [LONG_ROW]), any drag moves
+ * on to the next row in its direction: a drag of less than half such a row would otherwise always come back. [row] draws item
  * [rows] of the list.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -281,7 +281,8 @@ fun <T> WholeRowsList(
     val gap = with(density) { spacing.roundToPx() }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val height = constraints.maxHeight
-        val fit = remember(state, rows, height) { RowFit(height, line, above, gap) }
+        val long = with(density) { LONG_ROW.roundToPx() }
+        val fit = remember(state, rows, height) { RowFit(height, line, above, gap, long) }
         // Worked out from the laid-out rows: how much of the height holds rows, the padding that lets
         // the last rows come to rest at the top, and what is left below.
         val look by remember(fit) { derivedStateOf { fit.look(state.layoutInfo, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.isScrollInProgress) } }
@@ -341,6 +342,7 @@ fun IfFits(probe: @Composable () -> Unit, modifier: Modifier = Modifier, fits: @
 
 private val MORE_LINE = 18.dp
 private val MORE_ABOVE = 10.dp
+private val LONG_ROW = 120.dp
 
 /**
  * What [WholeRowsList] shows now. [window] is the height that holds rows; [lineAt] where "N more"
@@ -348,7 +350,7 @@ private val MORE_ABOVE = 10.dp
  */
 private data class RowLook(val overflows: Boolean, val window: Int, val lineAt: Int, val below: Int, val endPadding: Int, val tall: Boolean = false)
 
-private class RowFit(private val height: Int, line: Int, private val above: Int, private val gap: Int) {
+private class RowFit(private val height: Int, line: Int, private val above: Int, private val gap: Int, private val long: Int) {
     private val window = height - line - above
     private var overflows = false
     private var lineAt = 0
@@ -356,7 +358,7 @@ private class RowFit(private val height: Int, line: Int, private val above: Int,
     private var endPadding = 0
     /** Some row doesn't fit above the line: an ordinary list from then on. */
     private var none = false
-    /** Some row is more than half the room. */
+    /** Some row is large: see [WholeRowsList]. */
     private var tall = false
 
     fun look(info: LazyListLayoutInfo, first: Int, offset: Int, scrolling: Boolean): RowLook {
@@ -369,7 +371,7 @@ private class RowFit(private val height: Int, line: Int, private val above: Int,
         if (!overflows) overflows = !(top && lastItem.index == total - 1 && lastItem.offset + lastItem.size <= height + 1)
         // Any row, not only the first: a taller one further down is found when it comes into the list.
         if (overflows && items.any { it.size > window + 1 }) none = true
-        if (items.any { it.size > window / 2 }) tall = true
+        if (items.any { it.size > minOf(window / 2, long) }) tall = true
         if (!overflows || none) return whole
         val last = items.lastOrNull { it.offset >= -1 && it.offset + it.size <= window + 1 }
         if (last != null) {

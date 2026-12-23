@@ -186,7 +186,19 @@ class ClippingScreenshots {
         dragged("clip-achievements-2x-end", 14)
         assertWhole("clip-achievements-2x-end", nodes("6 of 12").single())
     }
-    @Test fun achievements2xDark() { achievements(2f, true, "clip-achievements-2x-dark"); dragged("clip-achievements-2x-dark-dragged", 2) }
+    /** The page as it opens: one whole achievement over the "N more" line. */
+    private fun firstRowWhole(name: String, first: String = "Achievement 1") {
+        val row = nodes(first).single()
+        val more = compose.onAllNodesWithText(" more", substring = true, useUnmergedTree = true).fetchSemanticsNodes().first()
+        // The title, two lines of description under it and the card's own edge: all above the line.
+        val description = nodes("Deliver a parcel in a thunderstorm").first()
+        assertTrue("$name: '$first' is at ${row.boundsInRoot}, its text ends at ${description.boundsInRoot.bottom}, the line starts at ${more.boundsInRoot.top}",
+            row.boundsInRoot.height >= row.size.height - 1 && description.boundsInRoot.bottom + 8 * compose.density.density <= more.boundsInRoot.top)
+    }
+
+    @Test fun achievements2xOpensOnARow() { achievements(2f, false, "clip-achievements-2x-first"); firstRowWhole("2x") }
+
+    @Test fun achievements2xDark() { achievements(2f, true, "clip-achievements-2x-dark"); firstRowWhole("2x dark"); dragged("clip-achievements-2x-dark-dragged", 2) }
 
     @Test fun achievementsConsole2x() {
         val games = RaResult.OfSystem("Nintendo DS", List(8) { RaCompletionEntry(it, "Game number ${it + 1}", null, 18, "Nintendo DS", 12, it, 0, "2026-11-10 10:00:00", highestAwardKind = null) })
@@ -245,4 +257,17 @@ class ClippingScreenshots {
     @Test fun rangeMenu13xDark() = rangeMenu(1.3f, true, "clip-range-1.3x-dark")
     @Test fun rangeMenu2x() = rangeMenu(2f, false, "clip-range-2x")
     @Test fun rangeMenu2xDark() = rangeMenu(2f, true, "clip-range-2x-dark")
+
+    // ---- Stats with nothing recorded ----
+
+    private fun noSessions(scale: Float, name: String, card: Boolean) {
+        val stats = GameStats(3_600_000L * 20, 9, 3_600_000L, 3_600_000L, 0, 0, Week(listOf(0L, 0, 0, 0, 0, 0, 0), 0), History.EMPTY, emptyList())
+        show(scale, false, three, 1) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
+        shot(name)
+        assertTrue("$name: the card", nodes("Recent sessions").isNotEmpty() == card)
+        if (card) assertWhole(name, nodes("Sessions are counted from Wii-S 0.4.0 on.").single())
+    }
+
+    @Test fun noSessions1x() = noSessions(1f, "clip-stats-none-1x", true)
+    @Test fun noSessions2x() = noSessions(2f, "clip-stats-none-2x", false)
 }

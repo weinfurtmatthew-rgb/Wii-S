@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings
 
+import app.wiis.launcher.ui.WholeCardsColumn
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import app.wiis.launcher.settings.controls.rememberSystemControls
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -598,22 +601,21 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
     DisposableEffect(Unit) { onDispose { focus.inDetail = false; focus.rows.clear() } }
     Row(Modifier.fillMaxSize()) {
         // The rows, in a glass column; only whole rows show, and the list scrolls a row at a time.
-        BoxWithConstraints(
+        Box(
             Modifier
                 .width(324.dp)
                 .fillMaxHeight()
                 .glassBox(LocalWiis.current, RoundedCornerShape(24.dp))
                 .padding(8.dp),
         ) {
-            val fit = floor((maxHeight + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)).toInt().coerceAtLeast(1)
-            Column(
+            // A name on two lines makes its row taller, so the rows are not counted: each shows whole or not at all.
+            WholeCardsColumn(
                 Modifier
-                    .fillMaxWidth()
-                    .height((ROW_HEIGHT + ROW_GAP) * fit - ROW_GAP)
+                    .fillMaxSize()
                     .focusRestorer(focus.row(rowId))
-                    .focusGroup()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(ROW_GAP),
+                    .focusGroup(),
+                spacing = ROW_GAP,
+                padding = 0.dp,
             ) {
                 card.rows.forEach { row ->
                     SettingsRowItem(
@@ -657,22 +659,31 @@ internal fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean,
         grow = false,
         clickSound = null,
         // The value is read from the row itself (title, then value), so it is announced once, shown or hidden.
-        modifier = modifier.fillMaxWidth().height(ROW_HEIGHT).semantics(mergeDescendants = true) { if (value != null) stateDescription = value },
+        modifier = modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT).semantics(mergeDescendants = true) { if (value != null) stateDescription = value },
     ) {
-        Box(Modifier.fillMaxSize()) {
+        // The arrow stays with the last word.
+        val name = row.title + if (row.handsOff) "\u00a0↗" else ""
+        val nameStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = fg)
+        val measurer = rememberTextMeasurer()
+        val merged = LocalTextStyle.current.merge(nameStyle)
+        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT), contentAlignment = Alignment.CenterStart) {
+            // A name is never cut: its longest word has the row, the icon going first and the letters getting smaller last.
+            val word = name.split(' ').maxOf { measurer.measure(it, merged, softWrap = false, maxLines = 1).size.width }
+            val across = constraints.maxWidth - with(LocalDensity.current) { 24.dp.roundToPx() }
+            val icon = word <= across - with(LocalDensity.current) { 30.dp.roundToPx() }
+            val shrink = if (word > across) across * 0.97f / word else 1f
             // The row whose controls are open wears its card's colour as a small bar at the left edge.
             if (showing) Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).width(4.dp).height(20.dp).clip(CircleShape).background(cardAccent()))
-            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TileIcon(row.icon, 20.dp, fg)
-                Spacer(Modifier.width(10.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (icon) {
+                    TileIcon(row.icon, 20.dp, fg)
+                    Spacer(Modifier.width(10.dp))
+                }
                 // The title comes first and keeps what it needs; the value is right-aligned in what is
                 // left, and shows whole or not at all (never cut off with "…" mid-word).
-                Text(
-                    row.title + if (row.handsOff) " ↗" else "",
-                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = fg),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+                val density = LocalDensity.current
+                Text(name, style = if (shrink < 1f) with(density) { nameStyle.copy(fontSize = (nameStyle.fontSize.toPx() * shrink).toSp()) } else nameStyle)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     if (value != null) {
                         // Shown whole or not at all, decided in layout so a too-long value never draws a frame.
                         Text(

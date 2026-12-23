@@ -625,11 +625,15 @@ From the review of every screen for anything that looks generated or unfinished.
 | Achievements when a row and "N more" don't fit | The header, the filters and the rows (and those cards) are one list that scrolls as a whole, in whole rows. "N more" counts rows while any is left, then the cards. Replaces "Achievements at large text" above | **Lead's choice** 2026-12-23 |
 | The ring's percentage | Stops growing with the font past 1.3x, to stay inside the ring | **Lead's choice** 2026-12-23 |
 | Buttons with long labels | A button's label takes up to two lines and the button grows from 48 dp; its arrow stays beside it. Every Settings button, and Play and Pin | **Lead's choice** 2026-12-23 |
-| Lists of whole rows | A list with any row too tall to come to rest whole scrolls like any list. Where a row is more than half the room, any drag moves on to the next row in its direction. "N more" is as tall as its words | **Lead's choice** 2026-12-23 |
+| Lists of whole rows | A list with any row too tall to come to rest whole scrolls like any list. Where a row is more than half the room or 120 dp, any drag moves on to the next row in its direction. "N more" is as tall as its words | **Lead's choice** 2026-12-23 |
 | Play time range menu | Opens over the Stats page, under its button and inside the screen; all three ranges whole, each at least 44 dp; a tap anywhere else closes it | **Lead's choice** 2026-12-23 |
 | Settings facts | A name and value that don't fit on one line go on two, the value right-aligned; neither is cut | **Lead's choice** 2026-12-23 |
 | Settings explanations | No three-line limit; the pane scrolls | **Lead's choice** 2026-12-23 |
 | Clock widget, AM/PM | A long word is never cut: the time shrinks to make room, then the word | **Lead's choice** 2026-12-23 |
+| Settings row names | Never cut: a name takes a second line and its row grows; the list shows whole rows only. The value goes first. A name whose longest word has no room loses the icon, then gets smaller letters | **Lead's choice** 2026-12-23 |
+| Switch, slider and choice row names | Wrap, and the row grows. "On" and the switch stay whole; where a choice's value or a slider's track has no room beside the name, it goes under it | **Lead's choice** 2026-12-23 |
+| Achievements' header when the page opens | With large text the header drops the "Unlocked of total, by rarity" line, and if that is not enough the RetroAchievements chip, so that one whole achievement shows | **Lead's choice** 2026-12-23 |
+| Stats with no sessions | The "Recent sessions" card is left out, and the chart takes the width, when the card's one line doesn't fit | **Lead's choice** 2026-12-23 |
 
 ### Production polish, round 2 (2026-12-22)
 

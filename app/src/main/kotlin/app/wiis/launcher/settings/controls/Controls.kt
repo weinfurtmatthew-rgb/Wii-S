@@ -138,9 +138,9 @@ fun SettingSwitch(
     icon: String? = null,
 ) {
     val style = LocalWiis.current
-    ControlRow(onClick = { onChange(!on) }, modifier = modifier, enabled = enabled) {
+    ControlRow(onClick = { onChange(!on) }, modifier = modifier, enabled = enabled, grows = true) {
         RowIcon(icon)
-        Text(label, style = rowLabel(style), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(label, style = rowLabel(style), modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         Text(if (on) "On" else "Off", style = rowValue(style), maxLines = 1)
         Spacer(Modifier.width(10.dp))
@@ -170,6 +170,9 @@ fun SwitchPill(on: Boolean, modifier: Modifier = Modifier) {
  * A slider 0..1 with [valueText]; Left/Right move it by [step] (held: repeats every 120 ms), or
  * drag it. On top it keeps Left and Right, so focus doesn't move off it sideways.
  */
+/** The shortest a slider's track gets beside its name. */
+private val MIN_TRACK = 80.dp
+
 @Composable
 fun SettingSlider(
     label: String,
@@ -234,20 +237,44 @@ fun SettingSlider(
     }
 
     val spoken = if (showValue) Modifier else Modifier.semantics(mergeDescendants = true) { stateDescription = valueText }
-    ControlRow(onClick = {}, modifier = modifier.then(keys).then(spoken), enabled = enabled, clickSound = null) { focused ->
+    val base = LocalTextStyle.current
+    val measurer = rememberTextMeasurer()
+    val valueStyle = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.SemiBold)
+    ControlRow(onClick = {}, modifier = modifier.then(keys).then(spoken), enabled = enabled, clickSound = null, grows = true) { focused ->
         RowIcon(icon)
-        Text(label, style = rowLabel(style), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = if (touch) 92.dp else 82.dp))
-        Spacer(Modifier.width(12.dp))
-        SliderTrack(
-            shown,
-            enabled = enabled,
-            focused = focused,
-            onDrag = if (touch && enabled) ({ v -> if (abs(v - shown) > 1e-4f) { shown = v; change(v) } }) else null,
-            modifier = Modifier.weight(1f),
-        )
-        if (showValue) {
-            Spacer(Modifier.width(12.dp))
-            Text(valueText, style = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.SemiBold), maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(44.dp))
+        BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            fun width(text: String, s: TextStyle) = measurer.measure(text, base.merge(s), softWrap = false, maxLines = 1).size.width
+            val density = LocalDensity.current
+            val labelMin = if (touch) 92.dp else 82.dp
+            // The widest the number gets, so the track doesn't change length while it moves.
+            val number = with(density) { maxOf(44.dp.roundToPx(), if (showValue) width("100%", valueStyle) else 0).toDp() }
+            val beside = with(density) { maxOf(width(label, rowLabel(style)).toDp(), labelMin) } + 12.dp + MIN_TRACK + (if (showValue) 12.dp + number else 0.dp) <= maxWidth
+            val track: @Composable RowScope.() -> Unit = {
+                SliderTrack(
+                    shown,
+                    enabled = enabled,
+                    focused = focused,
+                    onDrag = if (touch && enabled) ({ v -> if (abs(v - shown) > 1e-4f) { shown = v; change(v) } }) else null,
+                    modifier = Modifier.weight(1f),
+                )
+                if (showValue) {
+                    Spacer(Modifier.width(12.dp))
+                    Text(valueText, style = valueStyle, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(number))
+                }
+            }
+            if (beside) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, style = rowLabel(style), modifier = Modifier.widthIn(min = labelMin))
+                    Spacer(Modifier.width(12.dp))
+                    track()
+                }
+            } else {
+                // Large text: the name has its own lines over the track.
+                Column {
+                    Text(label, style = rowLabel(style))
+                    Row(verticalAlignment = Alignment.CenterVertically, content = track)
+                }
+            }
         }
     }
 }
@@ -363,17 +390,39 @@ fun SettingChoiceRow(
     enabled: Boolean = true,
 ) {
     val style = LocalWiis.current
-    ControlRow(onClick = onClick, modifier = modifier, enabled = enabled) {
+    val base = LocalTextStyle.current
+    val measurer = rememberTextMeasurer()
+    ControlRow(onClick = onClick, modifier = modifier, enabled = enabled, grows = true) {
         RowIcon(icon)
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = rowLabel(style), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (handsOff) {
-                Spacer(Modifier.width(6.dp))
-                ControlIcon("handsOff", 13.dp, style.glassTextMuted)
+        BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            fun width(text: String, s: TextStyle) = measurer.measure(text, base.merge(s), softWrap = false, maxLines = 1).size.width
+            val density = LocalDensity.current
+            val extra = with(density) { (10.dp + if (handsOff) 19.dp else 0.dp).roundToPx() }
+            val beside = width(label, rowLabel(style)) + minOf(width(value, rowValue(style)), with(density) { 170.dp.roundToPx() }) + extra <= constraints.maxWidth
+            val name: @Composable (Modifier) -> Unit = { m ->
+                Row(m, verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, style = rowLabel(style), modifier = Modifier.weight(1f, fill = false))
+                    if (handsOff) {
+                        Spacer(Modifier.width(6.dp))
+                        ControlIcon("handsOff", 13.dp, style.glassTextMuted)
+                    }
+                }
+            }
+            val shown: @Composable (Modifier) -> Unit = { m -> Text(value, style = rowValue(style), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = m) }
+            if (beside) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    name(Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    shown(Modifier.widthIn(max = 170.dp))
+                }
+            } else {
+                // Large text: the value goes under the name, which then has the row.
+                Column {
+                    name(Modifier.fillMaxWidth())
+                    shown(Modifier.fillMaxWidth())
+                }
             }
         }
-        Spacer(Modifier.width(10.dp))
-        Text(value, style = rowValue(style), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 170.dp))
         Spacer(Modifier.width(4.dp))
         ControlIcon("chevron", 16.dp, style.glassTextMuted)
     }
