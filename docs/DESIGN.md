@@ -624,9 +624,9 @@ From looking at the menus and the pages inside Settings. Mocked up in the workbe
 
 | Detail | Value | Status |
 |---|---|---|
-| Menus (Select) | A 20 dp line icon before every line, chosen by what the line does; a tile's size sits at the right ("1 x 1") instead of in the label; no "..." on lines that stay in Wii-S; under a tile's name only "Below Home" | **Proposed** |
-| Add a tile, inside a kind | "Add a tile" under the title instead of "B to go back" | **Proposed** |
-| Choose sounds | The workbench's page: the sounds in a list, the highlighted one's buttons (Play, Use my file, Use the theme's sound) in a pane beside it, instead of a button floating beside every row | **Proposed** |
-| Box art sources | The workbench's page: full-width rows with the value, switch or arrow inside the row | **Proposed** |
-| Wi-Fi networks | The workbench's page: the mint ring on the focused row, "Connected" in the card's colour and a tick | **Proposed** |
-| Report | The workbench's page: the report first, Share and Save to Downloads as two equal buttons under it | **Proposed** |
+| Menus (Select) | A 20 dp line icon before every line, chosen by what the line does; a tile's size sits at the right ("1 x 1") instead of in the label; no "..." on lines that stay in Wii-S; under a tile's name only "Below Home" | **Approved** by the user 2026-12-22, as shown |
+| Add a tile, inside a kind | "Add a tile" under the title instead of "B to go back" | **Approved** by the user 2026-12-22, as shown |
+| Choose sounds | The workbench's page: the sounds in a list, the highlighted one's buttons (Play, Use my file, and Use the theme's sound once you have picked your own file) in a pane beside it, instead of a button floating beside every row | **Approved** by the user 2026-12-22, as shown |
+| Box art sources | The workbench's page: full-width rows with the value, switch or arrow inside the row; no small lines under the names and no key note | **Approved** by the user 2026-12-22, as shown |
+| Wi-Fi networks | The workbench's page: the mint ring on the focused row, "Connected" in the card's colour and a tick; the line "Saved and hidden networks are in Android's Wi-Fi panel." stays under the list | **Approved** by the user 2026-12-22, as shown |
+| Report | The workbench's page: the report first, Share and Save to Downloads as two equal buttons under it | **Approved** by the user 2026-12-22, as shown |

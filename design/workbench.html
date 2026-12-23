@@ -4718,7 +4718,7 @@ function stPage(page) {
     if (!d.access.nearby) return { title: "Wi-Fi networks", explain: { art: "wifi", text: "To list networks and scan, Android needs two things from Wii-S: “Nearby devices” and your precise location. Android asks in two dialogs. Wii-S uses them only to show this list." }, items: [d.denied >= 2 ? Btn("appsettings", "Open app settings", () => stAndroid("appSettings"), { ext: true }) : Btn("allow", "Allow", () => stAndroid("nearby:wifi"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
     if (!d.wifi.on || d.wifi.airplane) return { title: "Wi-Fi networks", explain: { art: "wifi", text: d.wifi.airplane ? "Airplane mode is on." : "Wi-Fi is off." }, items: [Btn("panel", "Wi-Fi on/off…", () => stAndroid("internet"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
     return { title: "Wi-Fi networks", status: mock.stScanning ? "Scanning…" : "Updated just now",
-      items: stNetworks().map((n) => ({ k: `net:${n.ssid}`, kind: "net", net: n, run: () => stJoin(n) })), hints: [["A", "Join"], ["Y", "Scan"], ["B", "Back"]] };
+      items: stNetworks().map((n) => ({ k: `net:${n.ssid}`, kind: "net", net: n, run: () => stJoin(n) })).concat([{ kind: "note", text: "Saved and hidden networks are in Android's Wi-Fi panel." }]), hints: [["A", "Join"], ["Y", "Scan"], ["B", "Back"]] };
   }
   if (page === "devices") {
     if (!d.access.nearby) return { title: "Bluetooth devices", explain: { art: "bluetooth", text: "To find devices, Android needs Wii-S to have “Nearby devices”." }, items: [Btn("allow", "Allow", () => stAndroid("nearby"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
@@ -4731,7 +4731,7 @@ function stPage(page) {
   if (page === "events") {
     const ev = Object.keys(SOUND_NAMES);
     return { title: "Menu sounds", items: ev.map((e) => Item(`ev:${e}`, SOUND_NAMES[e], PREF.sounds[e] || "The theme's", () => playSound(e, true), { icon: "music" })),
-      side: (item) => { const e = (item || `ev:${ev[0]}`).split(":")[1]; return { title: SOUND_NAMES[e], text: PREF.sounds[e] ? `Your file: ${PREF.sounds[e]}` : "The theme's sound. Choose your own file (OGG, MP3 or WAV) to use instead.", controls: [Btn(`play:${e}`, "Play", () => playSound(e, true)), Btn(`file:${e}`, "Use my file…", () => stAndroid(`soundFile:${e}`)), Btn(`theme:${e}`, "Use the theme's sound", () => { delete PREF.sounds[e]; stGo(); })] }; },
+      side: (item) => { const e = (item || `ev:${ev[0]}`).split(":")[1]; return { title: SOUND_NAMES[e], text: PREF.sounds[e] ? `Your file: ${PREF.sounds[e]}` : "The theme's sound. Choose your own file (OGG, MP3 or WAV) to use instead.", controls: [Btn(`play:${e}`, "Play", () => playSound(e, true)), Btn(`file:${e}`, "Use my file…", () => stAndroid(`soundFile:${e}`)), ...(PREF.sounds[e] ? [Btn(`theme:${e}`, "Use the theme's sound", () => { delete PREF.sounds[e]; mock.settings.ctl = `file:${e}`; stGo(); })] : [])] }; },
       hints: [["A", "Play"], ["B", "Back"]] };
   }
   if (page === "sources") {
@@ -5199,6 +5199,7 @@ function renderSettingsTop() {
 }
 function pageItemTopHtml(it, w, c, idx, r) {
   if (it.kind === "label") return `<div style="${txt(12, 600, c.muted, "padding:8px 14px 2px;text-transform:none")}">${esc(it.text)}</div>`;
+  if (it.kind === "note") return `<div style="${txt(12, 500, c.muted, "padding:6px 4px 2px")}">${esc(it.text)}</div>`;
   if (it.kind === "net") {
     const n = it.net, sub = [n.connected ? (DEV.wifi.internet ? "Connected" : "Connected · no internet") : { open: "Open", personal: "Secured", wpa3: "Secured (WPA3)", enterprise: "Work login" }[n.sec], n.band].join(" · ");
     const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${barsSvg(n.bars, 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(n.ssid)}</span><span style="${txt(12, 500, n.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:10px">${n.sec !== "open" ? tileIcon("lock", 18, c.muted) : ""}${n.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
