@@ -1266,6 +1266,8 @@ internal fun room(style: WiisStyle, size: Int): Int {
 
 /** Games across in a system's, All games' and a collection's grid. */
 private const val GAME_COLUMNS = 6
+/** How far the Collections grid's focus room may reach past its area, above and below. */
+private const val ROOM_PAST = 8
 /** A cover never gets smaller than this to fit two rows. */
 private const val MIN_COVER = 72
 
@@ -1910,11 +1912,14 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
         // Four cards across, edge to edge with the title and the status pill; two rows of them fit with their focus room, which lies outside those edges.
         val width = floor((maxWidth.value - 3 * gap) / COLLECTION_COLUMNS).toInt()
         val pad = max(room(style, width), gap + 1)
-        val height = ((constraints.maxHeight / density - gap - 2 * pad) / 2f).toInt().coerceIn(96, 136)
+        // The rows' focus room may reach a little past this area (into the gaps above and below), so two full-height cards fit on the Thor.
+        val area = constraints.maxHeight / density
+        val height = ((area + 2 * ROOM_PAST - gap - 2 * pad) / 2f).toInt().coerceIn(96, 136)
+        val past = ceil((2 * height + gap + 2 * pad - area) / 2f).toInt().coerceIn(0, ROOM_PAST)
         val room = room(style, width).dp
-        WholeRowsGrid(state.collections, { HomeViewModel.colKey(it.id) }, "collections", width.dp, height.dp, room, gridState, Modifier.bleed(room, 0.dp), { HomeViewModel.colKey(it.id) == target?.key }, GridCells.Fixed(COLLECTION_COLUMNS)) { entry, whole ->
+        Box(Modifier.fillMaxSize().bleed(0.dp, past.dp)) { WholeRowsGrid(state.collections, { HomeViewModel.colKey(it.id) }, "collections", width.dp, height.dp, room, gridState, Modifier.bleed(room, 0.dp), { HomeViewModel.colKey(it.id) == target?.key }, GridCells.Fixed(COLLECTION_COLUMNS)) { entry, whole ->
             CollectionCard(entry, width.dp, height.dp, target, actions, whole) { onFocused(Focused.Collection(entry)) }
-        }
+        } }
     }
 }
 
