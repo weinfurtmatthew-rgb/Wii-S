@@ -98,8 +98,8 @@ Open design questions from this iteration are in `docs/DESIGN.md` (marked "Propo
 
 | Piece | State in 0.4.1-i4 |
 |---|---|
-| Crash report | Any uncaught error is written to `files/last-crash.txt`. The next start shows it on the top screen (plain Android views, nothing from the theme) with Share report, Copy, Save to Downloads, Start Wii-S and Top screen only; the bottom screen points to it |
-| Top screen only | Starts without the bottom screen until a newer version is installed, in case the bottom screen is what fails |
+| Crash report | Any uncaught error is written to `files/last-crash.txt`. The next start shows it on the top screen (plain Android views, nothing from the theme) with Start Wii-S, "Start with the top screen only", and the report card (Share, Copy, Save); the bottom screen points to it |
+| Start with the top screen only | Starts without the bottom screen until a newer version is installed, in case the bottom screen is what fails |
 | Readable reports | Release builds keep class names and line numbers (`-dontobfuscate`), about 0.3 MB larger |
 | Start-up tests | `LaunchSmokeTest` opens the real top and bottom screens (opt-in with the screenshot tests): empty and full libraries, a controller walk through every section, every bottom page by swipe, every saved theme in both modes, four screen densities, and the crash report |
 
@@ -111,7 +111,7 @@ The Thor's report: `PatternSyntaxException` in the font loader. Its pattern for 
 |---|---|
 | Fonts | The stylesheet is read with plain text matching, no pattern (`FontCssTest` covers subsets, quotes and weight ranges). Poppins (400, 500, 600, 700; SIL Open Font License, `assets/licenses/Poppins-OFL.txt`) is built into the app, so it shows from the first frame, offline too. Any other theme font downloads on the first start with internet and is cached; until then the device font shows |
 | Pattern check | `RegexPortabilityTest` reads every `Regex(...)` in the app's source and rejects braces ICU would refuse |
-| Crash report | A report from an older version is dropped after an update, so a fix doesn't open on the old crash. Top screen only also ends with the update |
+| Crash report | A report from an older version is dropped after an update, so a fix doesn't open on the old crash. "Start with the top screen only" also ends with the update |
 
 ### 0.4.3-i4: bottom screen placement
 
@@ -181,7 +181,7 @@ The owner found one row of covers inside a console and All games, and holding Do
 
 | Piece | State in 0.5.5-i5 |
 |---|---|
-| Covers inside a system | `twoRowCover`: the theme's size or smaller, so two whole rows and their focus room fit (about 121 dp on the Thor) |
+| Covers in a game grid | `gridCover`: six across, lined up with the title and the status pill (about 114 dp on the Thor), smaller so two whole rows and their focus room fit, never under 72 dp |
 | Held buttons | `WiisTile` puts its key handling and focus target outside the layer that grows, lifts and bobs the focused tile. Focus search used the lifted rectangle, which put the row's other tiles "below" it |
 | Up and Down | `VerticalNav` on the top screen: the next row inside a grid (same column, or the row's last tile), else the nearest element above or below that overlaps sideways. Left and Right keep Compose's search |
 | Lazy grids | The rows just outside the window reach 1 px into the grid, so they are laid out (not drawn) and Up and Down find the same column there |

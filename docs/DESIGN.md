@@ -142,7 +142,7 @@ New settings the launcher draws from 0.5.0: `companion.sparklines`, `companion.c
 | Overflow | Only rows that fit completely are drawn, nothing cut and no sliver (or shadow) of the next row; moving past the last row scrolls one whole row in. Systems stay 3 × 2, the third row slides in when you move down. Also the Apps grid, a system's games and the pinned row | **Your answer** (whole rows only) |
 | System pages | Whole cards only: a card that doesn't fit waits below until focus moves into it, then the page scrolls so it sits at the top. A card taller than the page (the Report text, the RetroAchievements sign-in) can't fit whole and stays cut | Proposed, how your answer applies to the settings cards |
 | Focus near hidden rows | From outside a grid, only the rows it shows take focus, so Up from the pinned row or the dock never lands on a row out of sight | Proposed |
-| A system's games | Covers shrink from the theme's 132 dp just enough for two whole rows: about 121 dp on the Thor (`layout.gridTileSize` stays the largest size) | **Your report** (one row was an issue); the size rule is proposed |
+| A system's games | Covers shrink from the theme's 132 dp just enough for two whole rows: about 121 dp on the Thor (`layout.gridTileSize` stays the largest size). **Superseded** by round 2: six a row, about 114 dp; the token is gone | **Your report** (one row was an issue); the size rule is proposed |
 | Dock place | Its left edge lines up with the content above and never moves; the hints follow it, 18 dp after the dock and 14 dp apart | **Your answer** (dock fixed left); the gaps are proposed |
 | Hints that don't fit | Left out whole from the last one back (in a system's games, "B Back" goes first; the B badge stays in the header) | Proposed |
 | Bottom row | Games you pin, newest first; no limit (it scrolls a whole tile at a time). Jump back in still shows the last game played | **Your answer** (only pins); the order is proposed |
@@ -209,7 +209,7 @@ Your answers: keep pressing Down to reach it, a grid of sized tiles like Cocoon 
 | Moving | One cell per press; a cell it can't take is skipped. Into empty cells it simply goes; otherwise the arrangement that moves the fewest other tiles wins (a swap on a full page, a big tile pushed along) | Proposed |
 | Removing | Leaves its cells empty; nothing else moves. While arranging the cells show "+" | Proposed |
 | Adding | "Add a tile here…" (Select) or A on "+": Apps…, Games…, Collections…, Widgets…, Shortcuts…, then the one you want. It goes in that cell (or before the tile), at its kind's size, smaller where that doesn't fit; "There's no room on this page" when it is full | Proposed |
-| Empty page | One card: "Add tiles to this page", A opens Add | Proposed |
+| Empty page | One card: "Add tiles to this page", A opens Add | **Superseded** by Production polish, round 2 |
 | Bottom screen | Follows the tile: a game, an app, a collection. This week and Recent achievements show All games' stats and achievements | Proposed |
 | Hints | A tile: its buttons, then "Hold A Arrange" and "Select Menu". Arranging: A Pick up, Y Size, B Done. Carrying: D-pad Move, Y Size, A Drop | Proposed |
 | Nameplate | A widget says "Widget" under its name (it said "Clock Clock"); This week shows its total, Recent achievements how many | Proposed |
@@ -254,7 +254,7 @@ Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts
 | Scrolling | Detail panes and lists scroll to the focused item and fade at the bottom (28 dp) when more is below | Proposed |
 | Choice popup | Option cards 176 dp wide (was 150); the unfocused cards at 75 percent (was 55) | Proposed |
 | Quick panel | Rows 7 dp apart (was 4) so the focus ring never touches the next row; a row without permission says "Allow" | Proposed |
-| Quick tiles | A tile that needs a permission looks off, with a 15 dp lock and its subtitle | Proposed |
+| Quick tiles | A tile that needs a permission looks off, with a 15 dp lock and its subtitle | **Superseded** by round 2 (your answer: the workbench's look, words only, no lock) |
 | Bottom screen in Settings | Replaces the touch twin (2026-12-15, your answer): the breadcrumb and page title, a card with one line on what the controller does and its button hints, a 56 dp Back ("Close Settings" on the landing page) and a Done 0.6 times its width; no copy of the lists or switches; the keyboard fills it while a text popup is open | **Superseded** by Settings feel (2026-12-16): the card, large |
 | Bottom tabs | With more than three pages only the open tab shows its label; the strip is 44 dp tall | Proposed |
 | Quick button (art dock) | A round 40 dp glass button at the top right under the clock opens the Quick page | Proposed |
@@ -647,7 +647,7 @@ From the review of every screen for anything that looks generated or unfinished.
 
 ### Production polish, round 2 (2026-12-22)
 
-From the second review (quick panel, Quick page, grids, empty pages, keyboard, bottom screen in Settings, Add a tile, error screen). Mocked up in the workbench; not built yet.
+From the second review (quick panel, Quick page, grids, empty pages, keyboard, bottom screen in Settings, Add a tile, error screen). Built in 0.8.6, app and workbench.
 
 | Detail | Value | Status |
 |---|---|---|
@@ -661,6 +661,19 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Bottom screen in Settings: the lines | One for each of the 3 cards and 20 rows (`ST_HELP` in the workbench) | **Approved** by the user 2026-12-22, from the full list |
 | Add a tile | An icon and a count on every line, Games first, no "..." (nothing leaves Wii-S) | **Approved** by the user 2026-12-22, as shown |
 | Error screen | "Start Wii-S" is the one light button, "Start with the top screen only" under it with "Leaves the bottom screen off until the next update."; the report in its own card with Share, Copy and Save. Text: "Something went wrong last time. Start it again, and share the report if it keeps happening." | **Approved** by the user 2026-12-22, as shown |
+| Large text: choice popups | When the row of cards would overflow by more than 60 dp (opening at its end would hide the titles), the plain list instead, decided before focus. A list row's caption shows only where it fits whole; rows 4 dp apart; the list's last 28 dp fade while more is below | **Lead's choice** 2026-12-23 |
+| Settings detail panes | The top 28 dp fade while there is more above (the bottom already did); the focused control is never under a fade | **Lead's choice** 2026-12-23 |
+| Game grids, short screens | Covers shrink so two whole rows fit, never under 72 dp; then six columns stay, left aligned | Proposed |
+| Collections grid, height | 136 dp at 833 x 468: the rows' focus room reaches up to 8 dp past the grid's area | Proposed |
+| Empty collections, small or large text | The art hides when the words would get less than 330 dp; the title grows to 1.3x at most; the body gives up first (full, then only how, then none); the pill is always whole | Proposed |
+| Empty page, small or large text | The card takes 3 places instead of 2 when two are under 240 dp or the text is over 1.3x; the title grows to 1.3x at most, the line under it takes two lines | Proposed |
+| Quick page heights | Slider and Allow cards 44 dp, battery 48, All settings 48 (the mock-up's 382 dp page, no scrolling at 538 x 468) | Proposed |
+| Quick page, large text | Tiles grow from 74 dp, their state takes two lines, names grow to 1.3x at most, the page scrolls | Proposed |
+| Quick panel sliders | The row keeps its 20 dp icon; track 6 dp, thumb 14 to 18 dp | Proposed |
+| Keyboard, short screens | Keys shrink to 40 dp at least; the field is 48 dp when the keys are under 44 | Proposed |
+| Keyboard, large text | Letters scale within their key; Cancel, Show, ?123/ABC, the action and the title grow to 1.3x at most, the action takes two lines; Cancel and Show keep a 44 dp touch height | Proposed |
+| Bottom screen in Settings, large text | The drawing shrinks to 48 dp, then hides; the title grows to 1.3x at most; hints wrap | Proposed |
+| Error screen, sizes | The report card is 45% of the width, at most 400 dp; under 600 dp one scrolling column; the focus ring (3 dp mint, 1 dp off) also goes round the report | Proposed |
 
 ### Production polish, round 3 (2026-12-22)
 
