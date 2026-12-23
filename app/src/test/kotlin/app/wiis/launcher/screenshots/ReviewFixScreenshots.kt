@@ -78,6 +78,8 @@ import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.settings.SettingsRowItem
 import app.wiis.launcher.settings.controls.SettingChoiceRow
 import app.wiis.launcher.settings.controls.SettingFact
+import app.wiis.launcher.settings.controls.SettingSlider
+import app.wiis.launcher.settings.controls.LocalTouchScreen
 import app.wiis.launcher.stats.GameStats
 import app.wiis.launcher.stats.History
 import app.wiis.launcher.stats.Played
@@ -529,6 +531,28 @@ class ReviewFixScreenshots {
         }
         assertEquals("rows of 100 dp in 300: the last two rest at the top", 100.dp.value * compose.density.density, seen.last().single(), 1f)
         assertTrue("${seen.distinct()}", seen.distinct().size <= 2)
+    }
+
+    /** A slider is the one control in a row that drags sideways: hidden, it mustn't. */
+    @Test fun aHiddenSliderTakesNoDrag() {
+        var values by mutableStateOf(listOf(0.5f, 0.5f))
+        set {
+            CompositionLocalProvider(LocalTouchScreen provides true) {
+                WholeCardsColumn(Modifier.width(500.dp).height(90.dp), spacing = 0.dp, padding = 0.dp) {
+                    values.forEachIndexed { i, v ->
+                        Box(Modifier.fillMaxWidth().height(60.dp)) { SettingSlider("Level $i", v, { new -> values = values.toMutableList().also { it[i] = new } }, "${(v * 100).toInt()}%") }
+                    }
+                }
+            }
+        }
+        fun drag(y: Dp) {
+            compose.onRoot().performTouchInput { swipe(Offset(150.dp.toPx(), y.toPx()), Offset(420.dp.toPx(), y.toPx()), 200) }
+            settle()
+        }
+        drag(80.dp)
+        assertEquals("the second row isn't drawn", listOf(0.5f, 0.5f), values)
+        drag(24.dp)
+        assertTrue("the one that shows drags: $values", values[0] > 0.5f && values[1] == 0.5f)
     }
 }
 

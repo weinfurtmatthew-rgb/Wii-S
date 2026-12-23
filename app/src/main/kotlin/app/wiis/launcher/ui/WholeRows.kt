@@ -65,7 +65,6 @@ import kotlin.math.max
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import kotlin.math.roundToInt
 
 /*
@@ -341,30 +340,14 @@ fun <T> WholeRowsList(
 }
 
 /**
- * A touch that starts where [hidden] says nothing is drawn is no tap, long press or sideways drag:
- * what isn't drawn mustn't act. A drag up or down still scrolls, and controller focus is not touched.
+ * A touch that starts where [hidden] says nothing is drawn is no tap, long press or drag of what is
+ * there: only the finger's arrival is taken, which is what those wait for. Scrolling the list and
+ * swiping the page don't mind, and controller focus is not touched.
  */
 private fun Modifier.noTouchWhere(key: Any, hidden: (Offset) -> Boolean): Modifier = pointerInput(key) {
     awaitPointerEventScope {
-        var dead = false
-        var moved = Offset.Zero
-        // Sideways or up and down: decided once per touch, when it has gone far enough to be a drag.
-        var sideways: Boolean? = null
         while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            event.changes.forEach {
-                if (it.changedToDown()) {
-                    dead = hidden(it.position)
-                    moved = Offset.Zero
-                    sideways = null
-                    if (dead) it.consume()
-                } else if (dead) {
-                    moved += it.positionChange()
-                    if (sideways == null && moved.getDistance() >= viewConfiguration.touchSlop) sideways = abs(moved.x) > abs(moved.y)
-                    // Only a sideways drag is taken: a consumed change would end a scroll that follows the finger.
-                    if (sideways == true) it.consume()
-                }
-            }
+            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { if (it.changedToDown() && hidden(it.position)) it.consume() }
         }
     }
 }
