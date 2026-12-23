@@ -4466,7 +4466,7 @@ function stValue(id) {
     case "bottom": return PREF.bottom ? "On" : "Off";
     case "homeapp": return PREF.homeApp ? "Wii-S" : "Another app";
     case "ra": return PREF.ra ? PREF.ra.user : "Signed out";
-    case "about": return "Wii-S 0.7.0";
+    case "about": return "Wii-S 0.8.4";
     default: return "";
   }
 }
@@ -4611,7 +4611,7 @@ function stDetail(id) {
         extra: `<div style="${txt(13, 500, c.muted, "line-height:1.5")}">It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys.</div>`,
         controls: [Btn("create", "Create the report", () => stOpenPage("report"))] };
     case "about":
-      return { title: "About", lead: { value: "AYN Thor", caption: "Wii-S 0.7.0" }, facts: [["Device", "AYN Thor"], ["Android", "13"], ["Security patch", "5 September 2025"], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"], ["Wii-S", "0.7.0"], ["Theme", theme.name]],
+      return { title: "About", lead: { value: "AYN Thor", caption: "Wii-S 0.8.4" }, facts: [["Device", "AYN Thor"], ["Android", "13"], ["Security patch", "5 September 2025"], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"], ["Wii-S", "0.8.4"], ["Theme", theme.name]],
         controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
     case "android":
       return { title: "Android settings", text: "Language, accounts, apps, security and the rest.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
@@ -4656,7 +4656,7 @@ function stPage(page) {
   return { title: page, items: [] };
 }
 function stSgdbKey() { stText("sources.sgdb.key", "SteamGridDB API key", true, "Save and test", () => { PREF.sgdb = "saved"; stNote("Key works: saved"); }); }
-const REPORT = `Wii-S 0.7.0 report · ${new Date().toISOString().slice(0, 10)}
+const REPORT = `Wii-S 0.8.4 report · ${new Date().toISOString().slice(0, 10)}
 Device: AYN Thor · Android 13 (SDK 33)
 Build: Thor_13.0_20251020 · patch 2025-09-05
 Chip: Snapdragon 8 Gen 2 · 16 GB

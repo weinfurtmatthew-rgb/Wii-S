@@ -3,7 +3,9 @@ package app.wiis.launcher.controller
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
+import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
 import android.os.Looper
@@ -32,6 +34,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowContextImpl
 import org.robolectric.shadows.ShadowInputDevice
 import org.robolectric.util.ReflectionHelpers
 import org.xmlpull.v1.XmlPullParser
@@ -77,7 +80,40 @@ class HomeButtonServiceTest {
 
     private fun drainStarted() { while (started() != null) Unit }
 
+    private fun holdHomeRole() = shadowOf(app.getSystemService(RoleManager::class.java)).addHeldRole(RoleManager.ROLE_HOME)
+
+    /** Wii-S opened from another launcher's app drawer lives in an ordinary task: only a launcher intent finds it. */
+    private fun assertBringsTheOpenCopyForward(intent: Intent) {
+        assertEquals(Intent.ACTION_MAIN, intent.action)
+        assertEquals(setOf(Intent.CATEGORY_LAUNCHER), intent.categories)
+        assertEquals(ComponentName(app, HomeActivity::class.java), intent.component)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, app.packageManager.getActivityInfo(intent.component!!, 0).launchMode)
+    }
+
+    @Test fun withoutTheHomeRoleTheAppItselfIsBroughtForwardOnTheTopScreen() {
+        val service = service()
+        val before = graph.shared.topDisplayId
+        graph.shared.topDisplayId = 4
+        service.goHome()
+        val next = shadowOf(app).nextStartedActivityForResult
+        assertBringsTheOpenCopyForward(next.intent)
+        assertEquals(4, next.options!!.getInt("android.activity.launchDisplayId", -1))
+        graph.shared.topDisplayId = before
+    }
+
+    @Test fun withNoRoleServiceTheAppItselfIsBroughtForward() {
+        val service = service()
+        Shadow.extract<ShadowContextImpl>(service.baseContext).removeSystemService(Context.ROLE_SERVICE)
+        assertNull(service.getSystemService(RoleManager::class.java))
+        drainStarted()
+        service.goHome()
+        assertBringsTheOpenCopyForward(started()!!)
+        assertTrue(shadowOf(service).globalActionsPerformed.isEmpty())
+    }
+
     @Test fun aHoldStartsWiisHomeOnTheTopScreen() {
+        holdHomeRole()
         val service = service()
         graph.shared.topDisplayId = 0
         drainStarted()
