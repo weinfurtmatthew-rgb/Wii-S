@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -553,6 +554,55 @@ class ReviewFixScreenshots {
         assertEquals("the second row isn't drawn", listOf(0.5f, 0.5f), values)
         drag(24.dp)
         assertTrue("the one that shows drags: $values", values[0] > 0.5f && values[1] == 0.5f)
+    }
+
+    /** Every short and long drag with a flick on it, both ways: a row at the top, never back where it started. */
+    @Test fun motionOffNeverSwallowsAFlick() {
+        val state = LazyListState()
+        set { WholeRowsList(List(20) { it }, { it }, jump = true, moreText = { "$it more" }, moreStyle = TextStyle(fontSize = 12.sp), modifier = Modifier.width(300.dp).height(300.dp), state = state, spacing = 6.dp) { row(it)() } }
+        fun flick(dp: Int, millis: Long) {
+            compose.onRoot().performTouchInput { swipe(Offset(100f, 200.dp.toPx()), Offset(100f, (200 - dp).dp.toPx()), millis) }
+            settle()
+        }
+        /** The row at the top, which must be exactly there. */
+        fun top(what: String): Int {
+            assertEquals("$what: on a row", 0, state.firstVisibleItemScrollOffset)
+            return state.firstVisibleItemIndex
+        }
+        // Rows of 100 in 300: the last two rest at the top at the end.
+        val last = 18
+        for (dp in listOf(30, 40, 60, 90, 150)) for (millis in listOf(50L, 90L, 150L)) {
+            var at = top("start")
+            var steps = 0
+            while (at < last) {
+                flick(dp, millis)
+                val now = top("$dp dp in $millis ms from $at")
+                assertTrue("$dp dp in $millis ms stayed at $at (now $now)", now > at)
+                at = now
+                assertTrue(++steps < 30)
+            }
+            flick(dp, millis)
+            assertEquals("no further than the end", last, top("at the end"))
+            while (at > 0) {
+                flick(-dp, millis)
+                val now = top("back $dp dp in $millis ms from $at")
+                assertTrue("back $dp dp in $millis ms stayed at $at (now $now)", now < at)
+                at = now
+            }
+            flick(-dp, millis)
+            assertEquals(0, top("at the top"))
+        }
+        // A drag one way with a flick back the other way returns, and goes no further.
+        flick(150, 90)
+        val from = top("from")
+        compose.onRoot().performTouchInput {
+            down(Offset(100f, 200.dp.toPx()))
+            repeat(10) { moveBy(Offset(0f, -8.dp.toPx()), 100) }
+            repeat(3) { moveBy(Offset(0f, 10.dp.toPx()), 16) }
+            up()
+        }
+        settle()
+        assertTrue("drag on, flick back from $from: ${state.firstVisibleItemIndex}", top("flick back") >= from)
     }
 }
 

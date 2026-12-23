@@ -304,11 +304,19 @@ fun <T> WholeRowsList(
         val fast = with(density) { FLING.toPx() }
         val decay = rememberSplineBasedDecay<Float>()
         // Motion Off: nothing glides, a slow release and a fling alike.
-        val jumpTo = remember(state, decay, fast) { StepOrFling(StepToRow(state, animate = false), JumpToRow(state, decay), fast) }
+        val land = remember(state, decay) { JumpToRow(state, decay) }
+        val jumpTo = remember(land, fast) { StepOrFling(StepToRow(state, animate = false), land, fast) }
         val stepTo = remember(state, snap, fast) { StepOrFling(StepToRow(state, animate = true), snap, fast) }
         val usual = ScrollableDefaults.flingBehavior()
         LazyColumn(
-            Modifier.fillMaxSize(),
+            // The row the list rested at when the finger arrived, for [JumpToRow].
+            Modifier.fillMaxSize().pointerInput(land) {
+                awaitPointerEventScope {
+                    while (true) {
+                        if (awaitPointerEvent(PointerEventPass.Initial).changes.all { it.changedToDown() }) land.from = state.firstVisibleItemIndex
+                    }
+                }
+            },
             state = state,
             contentPadding = PaddingValues(bottom = with(density) { look.endPadding.toDp() }),
             verticalArrangement = Arrangement.spacedBy(spacing),
@@ -431,16 +439,36 @@ private class StepOrFling(private val step: FlingBehavior, private val fling: Fl
 
 /**
  * A fling with Motion Off: at once to the whole row nearest to where it would have carried the list,
- * stopping at either end.
+ * stopping at either end. A short one never lands back on the row the drag started from ([from]): it
+ * goes on one row. A fling back the other way may, which undoes the drag.
  */
 private class JumpToRow(private val state: LazyListState, private val decay: DecayAnimationSpec<Float>) : FlingBehavior {
+    var from = 0
+
     override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        val down = initialVelocity > 0f
+        // Whether the drag went the way the fling goes.
+        val onward = if (down) state.firstVisibleItemIndex >= from else state.firstVisibleItemIndex < from || (state.firstVisibleItemIndex == from && state.firstVisibleItemScrollOffset == 0)
         move(decay.calculateTargetValue(0f, initialVelocity))
+        nearest()
+        if (onward && state.firstVisibleItemIndex == from) {
+            if (down) {
+                state.layoutInfo.visibleItemsInfo.getOrNull(1)?.let { move(it.offset.toFloat()) }
+            } else if (from > 0) {
+                // A pixel back brings the row above into the list, and its top is where to go.
+                scrollBy(-1f)
+                state.layoutInfo.visibleItemsInfo.firstOrNull()?.let { scrollBy(it.offset.toFloat()) }
+            }
+        }
+        return 0f
+    }
+
+    /** To the row top closest to here. */
+    private suspend fun ScrollScope.nearest() {
         val items = state.layoutInfo.visibleItemsInfo
-        val first = items.firstOrNull() ?: return 0f
+        val first = items.firstOrNull() ?: return
         val next = items.getOrNull(1)
         move((if (next != null && -first.offset > next.offset) next.offset else first.offset).toFloat())
-        return 0f
     }
 
     /** Scrolls [by]. Short of it going down, the room that lets the last rows rest at the top comes with the next layouts. */
