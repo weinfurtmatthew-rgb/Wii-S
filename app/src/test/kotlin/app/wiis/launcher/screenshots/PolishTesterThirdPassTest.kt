@@ -44,9 +44,6 @@ import app.wiis.launcher.settings.LocalSettingsMotion
 import app.wiis.launcher.theme.MotionLevel
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
-import java.util.Locale
-import java.util.SimpleTimeZone
-import java.util.TimeZone
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -54,7 +51,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Tester, third pass of production polish round 1: swipes, flicks, Motion Off, the header and the dated clock. */
+/** Tester, third pass of production polish round 1: swipes, flicks, Motion Off, the header (the dated clock is in the fourth pass). */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w538dp-h468dp-land-xhdpi", application = Application::class)
@@ -243,92 +240,5 @@ class PolishTesterThirdPassTest {
             }
         }
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
-    }
-
-    // ---- The dated clock gives way to the tabs ----
-
-    @Test fun datedClockLeavesEveryTabAFingersWidth() {
-        val localeBefore = Locale.getDefault()
-        val zoneBefore = TimeZone.getDefault()
-        val day = 86_400_000L
-        TimeZone.setDefault(SimpleTimeZone((day / 2 - System.currentTimeMillis() % day).toInt(), "noon"))
-        try {
-            var count by mutableStateOf(4)
-            var h24 by mutableStateOf(false)
-            var locale by mutableStateOf(Locale.US)
-            set({ ThemeSpec().let { it.copy(header = it.header.copy(showDate = true, clock24h = h24)) } }) {
-                val n = count
-                key(subject, n) {
-                    val pages = CompanionPage.entries.take(n)
-                    CompanionPager(pages, rememberPagerState { pages.size }, showClock = true) { }
-                }
-            }
-            val bad = mutableListOf<String>()
-            val shown = mutableListOf<String>()
-            for (l in listOf(Locale.US, Locale.GERMANY, Locale("pt", "BR"), Locale.JAPAN, Locale("fil", "PH"), Locale("es", "ES"), Locale.FRANCE, Locale("ru", "RU"))) for (h in listOf(false, true))
-                for (n in 2..4) for (s in listOf(1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f)) {
-                    Locale.setDefault(l)
-                    locale = l
-                    h24 = h
-                    count = n
-                    scale = s
-                    subject++
-                    settle()
-                    val name = "$l 24h=$h pages=$n ${s}x"
-                    val px = compose.density.density
-                    val tabs = compose.onAllNodes(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick)).fetchSemanticsNodes()
-                        .filter { it.boundsInRoot.top < 70 * px && it.boundsInRoot.width > 0 }
-                    if (tabs.size != n) bad += "$name: ${tabs.size} tabs"
-                    tabs.filter { it.size.width < 44 * px - 1 }.forEach { bad += "$name: a tab is ${it.size.width / px} dp" }
-                    val clock = texts().single { text(it).contains(if (h) "12:" else "12:") }
-                    val clockLayout = layout(clock)
-                    if (clock.size.width < clockLayout.multiParagraph.intrinsics.maxIntrinsicWidth - 1 || clock.boundsInRoot.right > 538 * px) bad += "$name: clock cut, '${text(clock)}'"
-                    for (t in texts().filter { n2 -> CompanionPage.entries.any { it.label == text(n2) } }) {
-                        if (t.size.width < layout(t).multiParagraph.intrinsics.maxIntrinsicWidth - 1) bad += "$name: label ${text(t)} cut"
-                    }
-                    if (s == 1f && !text(clock).contains("2026")) bad += "$name: 1x lost the full date, '${text(clock)}'"
-                    shown += "$name: ${text(clock)}"
-                    if (l == Locale.US && !h && n == 4) shot("tester3-clock-$s")
-                }
-            println(shown.filter { " 24h=false pages=4" in it }.joinToString("\n"))
-            assertTrue(bad.joinToString("\n"), bad.isEmpty())
-        } finally {
-            Locale.setDefault(localeBefore)
-            TimeZone.setDefault(zoneBefore)
-        }
-    }
-
-    /** The same over ten dates: how wide a long date is depends on its digits. */
-    @Test fun datedClockOverTenDaysInPortuguese() {
-        val localeBefore = Locale.getDefault()
-        val zoneBefore = TimeZone.getDefault()
-        val day = 86_400_000L
-        Locale.setDefault(Locale("pt", "BR"))
-        try {
-            set({ ThemeSpec().let { it.copy(header = it.header.copy(showDate = true)) } }) {
-                key(subject) {
-                    val pages = CompanionPage.entries
-                    CompanionPager(pages, rememberPagerState { pages.size }, showClock = true) { }
-                }
-            }
-            val bad = mutableListOf<String>()
-            scale = 1.15f
-            for (k in 0..9) {
-                TimeZone.setDefault(SimpleTimeZone((day / 2 - System.currentTimeMillis() % day + k * day).toInt(), "noon$k"))
-                subject++
-                settle()
-                val px = compose.density.density
-                val widths = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes()
-                    .filter { it.boundsInRoot.top < 70 * px && it.boundsInRoot.width > 0 }.map { it.size.width / px }
-                val clock = texts().map { text(it) }.single { it.contains("12:00") }
-                println("day $k: '$clock' tabs $widths")
-                if (widths.any { it < 44 - 0.5f }) bad += "'$clock': tabs $widths"
-                if (k == 0) shot("tester3-clock-pt-1.15x")
-            }
-            assertTrue(bad.joinToString("\n"), bad.isEmpty())
-        } finally {
-            Locale.setDefault(localeBefore)
-            TimeZone.setDefault(zoneBefore)
-        }
     }
 }
