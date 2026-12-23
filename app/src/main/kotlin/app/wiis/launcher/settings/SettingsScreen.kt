@@ -672,6 +672,9 @@ internal fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean,
             val across = constraints.maxWidth - with(LocalDensity.current) { 24.dp.roundToPx() }
             val icon = word <= across - with(LocalDensity.current) { 30.dp.roundToPx() }
             val shrink = if (word > across) across * 0.97f / word else 1f
+            val beside = across - if (icon) with(LocalDensity.current) { 30.dp.roundToPx() } else 0
+            // Without its icon the name has no room to share either.
+            val wraps = !icon || measurer.measure(name, merged, softWrap = false, maxLines = 1).size.width > beside
             // The row whose controls are open wears its card's colour as a small bar at the left edge.
             if (showing) Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).width(4.dp).height(20.dp).clip(CircleShape).background(cardAccent()))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -693,7 +696,8 @@ internal fun SettingsRowItem(row: SettingsRow, value: String?, showing: Boolean,
                             modifier = Modifier
                                 .layout { measurable, constraints ->
                                     val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-                                    if (p.width > constraints.maxWidth) layout(0, 0) {} else layout(p.width, p.height) { p.place(0, 0) }
+                                    // A name on two lines has taken the row: the value went first, and stays away.
+                                    if (wraps || p.width > constraints.maxWidth) layout(0, 0) {} else layout(p.width, p.height) { p.place(0, 0) }
                                 }
                                 .padding(start = 8.dp)
                                 .clearAndSetSemantics { testTag = "rowValue" },

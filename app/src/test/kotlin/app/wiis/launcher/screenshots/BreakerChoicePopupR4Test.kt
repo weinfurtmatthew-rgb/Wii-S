@@ -79,7 +79,8 @@ class BreakerChoicePopupR4Test {
     private fun settle() { repeat(10) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() } }
     private fun popup() = compose.onNode(hasTestTag("popup"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     private fun hintTop(): Float = compose.onAllNodes(hasText("Back"), useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.boundsInRoot.top }
-    private fun cards(): List<SemanticsNode> = compose.onAllNodes(isFocusable(), useUnmergedTree = true).fetchSemanticsNodes().filter { it.boundsInRoot.height >= 150f }.sortedBy { it.boundsInRoot.left }
+    // In the popup only: at large text a row of the list behind it takes two lines and is as tall as a card.
+    private fun cards(): List<SemanticsNode> = compose.onAllNodes(isFocusable().and(hasAnyAncestor(hasTestTag("popup"))), useUnmergedTree = true).fetchSemanticsNodes().filter { it.boundsInRoot.height >= 150f }.sortedBy { it.boundsInRoot.left }
     private fun scrollBox() = compose.onNode(hasScrollAction().and(hasAnyAncestor(hasTestTag("popup"))), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     /** Control: right-to-left. Four equal cards, the popup clear of the hint bar. */
