@@ -263,10 +263,10 @@ fun WholeRowsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, content:
  * everything fits, "[moreText] of the number below" stands under the rows ("9 more"); at the end the
  * line is blank but keeps its place. [jump]: no settle animation (Motion Off). A list with any row too
  * tall to fit above the line (a row that could never come to rest whole) scrolls like any other, so no
- * row is ever out of reach. Where a row is large (more than half the room, or [LONG_ROW]), any drag
- * moves on to the next row in its direction: a drag of less than half such a row would otherwise
- * always come back. [whole] false: an ordinary list, for a first view in which no row would otherwise
- * show. [row] draws each of [rows].
+ * row is ever out of reach. Where a row is large (more than half the room, or [LONG_ROW]), or with
+ * [stepSlow], a drag released slowly moves on to the next row in its direction (a drag of less than
+ * half a row would otherwise come back); a fling carries on as usual. [whole] false: an ordinary list, for a first view in which no row would otherwise show. [row]
+ * draws each of [rows].
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -280,12 +280,13 @@ fun <T> WholeRowsList(
     state: LazyListState = rememberLazyListState(),
     spacing: Dp = 6.dp,
     whole: Boolean = true,
+    stepSlow: Boolean = false,
     row: @Composable (T) -> Unit,
 ) {
     val density = LocalDensity.current
     // The line is as tall as its words: large text needs more than 18 dp.
     val wordStyle = moreStyle.copy(lineHeight = 1.3.em)
-    val words = rememberTextMeasurer().measure(moreText(0), wordStyle, maxLines = 1).size.height
+    val words = rememberTextMeasurer().measure(moreText(1), wordStyle, maxLines = 1).size.height
     val line = maxOf(with(density) { MORE_LINE.roundToPx() }, words)
     val above = with(density) { MORE_ABOVE.roundToPx() }
     val gap = with(density) { spacing.roundToPx() }
@@ -298,7 +299,8 @@ fun <T> WholeRowsList(
         val look by remember(fit) { derivedStateOf { fit.look(state.layoutInfo, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.isScrollInProgress) } }
         val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
         val jumpTo = remember(state) { StepToRow(state, animate = false) }
-        val stepTo = remember(state) { StepToRow(state, animate = true) }
+        val fast = with(density) { FLING.toPx() }
+        val stepTo = remember(state, snap, fast) { StepOrFling(StepToRow(state, animate = true), snap, fast) }
         val usual = ScrollableDefaults.flingBehavior()
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -308,7 +310,7 @@ fun <T> WholeRowsList(
             flingBehavior = when {
                 !look.overflows -> usual
                 jump -> jumpTo
-                look.tall -> stepTo
+                stepSlow || look.tall -> stepTo
                 else -> snap
             },
         ) {
@@ -339,12 +341,23 @@ fun <T> WholeRowsList(
 private fun Modifier.noTouchWhere(key: Any, hidden: (Offset) -> Boolean): Modifier = pointerInput(key) {
     awaitPointerEventScope {
         var dead = false
+        var moved = Offset.Zero
+        // Sideways or up and down: decided once per touch, when it has gone far enough to be a drag.
+        var sideways: Boolean? = null
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
             event.changes.forEach {
-                if (it.changedToDown()) dead = hidden(it.position)
-                val moved = it.positionChange()
-                if (dead && (it.changedToDown() || abs(moved.x) > abs(moved.y))) it.consume()
+                if (it.changedToDown()) {
+                    dead = hidden(it.position)
+                    moved = Offset.Zero
+                    sideways = null
+                    if (dead) it.consume()
+                } else if (dead) {
+                    moved += it.positionChange()
+                    if (sideways == null && moved.getDistance() >= viewConfiguration.touchSlop) sideways = abs(moved.x) > abs(moved.y)
+                    // Only a sideways drag is taken: a consumed change would end a scroll that follows the finger.
+                    if (sideways == true) it.consume()
+                }
             }
         }
     }
@@ -369,6 +382,8 @@ fun IfFits(probe: @Composable () -> Unit, modifier: Modifier = Modifier, fits: @
 private val MORE_LINE = 18.dp
 private val MORE_ABOVE = 10.dp
 private val LONG_ROW = 120.dp
+/** A release faster than this, per second, is a fling. */
+private val FLING = 400.dp
 
 /**
  * What [WholeRowsList] shows now. [window] is the height that holds rows; [lineAt] where "N more"
@@ -417,6 +432,12 @@ private class RowFit(private val height: Int, line: Int, private val above: Int,
         }
         return RowLook(true, window, lineAt, below, endPadding, tall)
     }
+}
+
+/** A fling carries on and settles on a row ([snap]); a slower release goes to the next row ([step]). */
+private class StepOrFling(private val step: FlingBehavior, private val snap: FlingBehavior, private val fast: Float) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
+        with(if (abs(initialVelocity) > fast) snap else step) { performFling(initialVelocity) }
 }
 
 /** A drag or fling ends with the next row in its direction (the nearest, if it just stopped) at the top; at once with Motion Off. */

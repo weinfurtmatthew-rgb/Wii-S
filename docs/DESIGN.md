@@ -620,12 +620,13 @@ From the review of every screen for anything that looks generated or unfinished.
 | Detail | Value | Status |
 |---|---|---|
 | Bottom screen tabs | Every label when each fits whole in an equal tab (measured). Otherwise only the open tab keeps its label, at least the width the four-tab row gives it and more if it needs it (the others at least 44 dp), and the others show their icon alone. If even the open label doesn't fit, its icon alone. Icon-only tabs keep their spoken names; every tab takes taps over its whole 44 dp. The clock is never cut | **Lead's choice** 2026-12-23 |
+| Bottom screen clock with the date | Where the date would leave a page tab under 44 dp, the clock gives way: the full date, then the date without the year, then the time alone. At 1x nothing changes | **Lead's choice** 2026-12-23 |
 | Achievements: header and filters | Shown whole or not at all. "RetroAchievements" drops its cup before it would be cut, and moves under the box art where it can't sit beside it. "Unlocked of total, by rarity", the counts and the filter chips wrap | **Lead's choice** 2026-12-23 |
 | Achievements: facts beside the list | Labels and values wrap (the second line close under the first); the icons go before a word would be cut. When facts and ring don't both fit, the lines close up; if that is still too tall, the list takes the whole width and the facts and the ring are its last cards | **Lead's choice** 2026-12-23 |
-| Achievements when a row and "N more" don't fit | The header, the filters and the rows (and those cards) are one list that scrolls as a whole, in whole rows. "N more" counts rows while any is left, then the cards. Replaces "Achievements at large text" above | **Lead's choice** 2026-12-23 |
+| Achievements when a row and "N more" don't fit | The header, the filters and the rows (and those cards) are one list that scrolls as a whole, in whole rows. "N more" counts rows only; where only the cards are left below, the line is blank. Replaces "Achievements at large text" above | **Lead's choice** 2026-12-23 |
 | The ring's percentage | Stops growing with the font past 1.3x, to stay inside the ring | **Lead's choice** 2026-12-23 |
 | Buttons with long labels | A button's label takes up to two lines and the button grows from 48 dp; its arrow stays beside it. Every Settings button, and Play and Pin | **Lead's choice** 2026-12-23 |
-| Lists of whole rows | A list with any row too tall to come to rest whole scrolls like any list. Where a row is more than half the room or 120 dp, any drag moves on to the next row in its direction. "N more" is as tall as its words | **Lead's choice** 2026-12-23 |
+| Lists of whole rows | A list with any row too tall to come to rest whole scrolls like any list. Where a row is more than half the room or 120 dp, and in the one-list form of Achievements, a drag released slowly moves on to the next row in its direction; a fling (over 400 dp a second) carries on and settles on a row. "N more" is as tall as its words | **Lead's choice** 2026-12-23 |
 | Play time range menu | Opens over the Stats page, under its button and inside the screen; all three ranges whole, each at least 44 dp; a tap anywhere else closes it | **Lead's choice** 2026-12-23 |
 | Settings facts | A name and value that don't fit on one line go on two, the value right-aligned; neither is cut | **Lead's choice** 2026-12-23 |
 | Settings explanations | No three-line limit; the pane scrolls | **Lead's choice** 2026-12-23 |
@@ -635,7 +636,7 @@ From the review of every screen for anything that looks generated or unfinished.
 | Achievements' header when the page opens | With large text the header drops the "Unlocked of total, by rarity" line, and if that is not enough the RetroAchievements chip, so that one whole achievement shows | **Lead's choice** 2026-12-23 |
 | Stats: an empty "Recent sessions" card | Left out, the chart taking the width, when it would be only its title: not one session fits, or with no sessions its one line doesn't | **Lead's choice** 2026-12-23 |
 | Session times | A session's time is whole, AM or PM with it, on a second line where it must be | **Lead's choice** 2026-12-23 |
-| Tab padding | A tab's padding is 5 dp a side (34 dp around its label, was 36), so three labels fit beside "12:00 PM" | **Lead's choice** 2026-12-23 |
+| Tab padding | A tab's padding is 4 dp a side inside its glass line (34 dp around its label, was 36), so three labels fit beside "12:00 PM" | **Lead's choice** 2026-12-23 |
 | Session length on its own line | Where it can't sit beside the day and time, it goes under them, at the right | **Lead's choice** 2026-12-23 |
 | Stats facts | Never less than 4 dp between two facts | **Lead's choice** 2026-12-23 |
 | Top games titles | Up to two lines, then "…" | **Lead's choice** 2026-12-23 |

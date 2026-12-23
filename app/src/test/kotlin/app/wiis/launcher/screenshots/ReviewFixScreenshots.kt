@@ -36,6 +36,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
@@ -185,7 +186,9 @@ class ReviewFixScreenshots {
             page(pages, current) {}
             shot(name)
             assertEquals(1, nodes("12:0", substring = true).size)
-            for (p in pages) assertEquals("$name: ${p.label}'s label", 1, nodes(p.label).size)
+            for (p in pages) nodes(p.label).single().let { n ->
+                assertTrue("$name: ${p.label} has ${n.size.width} px", n.size.width >= layout(n).multiParagraph.intrinsics.maxIntrinsicWidth)
+            }
         } finally {
             TimeZone.setDefault(before)
         }
@@ -382,4 +385,53 @@ class ReviewFixScreenshots {
         val left = value.left - label.left - name.multiParagraph.maxIntrinsicWidth
         assertTrue("$left px spare at $narrowest dp", left <= 14 * compose.density.density)
     }
+
+    // ---- "N more" counts achievements only ----
+
+    @Test fun nMoreCountsOnlyTheRowsOfTheFilter() {
+        val some = progress.copy(achievements = progress.achievements.mapIndexed { i, a -> if (i < 5) a.copy(dateEarned = "2026-11-01 18:00:00") else a })
+        page(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, 1.6f) {
+            AchievementsPage(RaResult.OfGame(some), LocalWiis.current.systemColor("nds"), {}, {}, facts = facts)
+        }
+        compose.onAllNodesWithText("Unlocked")[0].performClick()
+        settle()
+        shot("fix-achievements-filter-1.6x")
+        // Rows of the five that lie whole on the page, and the number said to be below.
+        val line = nodes(" more", substring = true).single { layout(it).layoutInput.text.text != "0 more" }
+        // Rows of the five that lie above the line: with the number on it, all five and no card.
+        val whole = (1..5).count { i -> nodes("Row $i").any { it.boundsInRoot.height > 0 && it.boundsInRoot.bottom <= line.boundsInRoot.top } }
+        val more = layout(line).layoutInput.text.text
+        assertEquals("$whole whole, then $more", 5, whole + more.substringBefore(' ').toInt())
+    }
+
+    // ---- The clock gives way to the tabs ----
+
+    private fun dated(scale: Float, locale: java.util.Locale, name: String) {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(locale)
+        try {
+            val spec = ThemeSpec().let { it.copy(header = it.header.copy(showDate = true)) }
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
+                    WiisTheme(spec = spec, fonts = settingsFonts(), feedback = UiFeedback.None) {
+                        Box(Modifier.fillMaxSize().wiisBackground(LocalWiis.current)) {
+                            val pages = CompanionPage.entries
+                            CompanionPager(pages, rememberPagerState { pages.size }, showClock = true) { }
+                        }
+                    }
+                }
+            }
+            settle()
+            shot(name)
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
+    @Test fun datedTabs1x() = dated(1f, java.util.Locale.US, "fix-tabs-date-1x")
+    @Test fun datedTabs16x() = dated(1.6f, java.util.Locale.US, "fix-tabs-date-1.6x")
+    @Test fun datedTabs2x() = dated(2f, java.util.Locale.US, "fix-tabs-date-2x")
+    @Test fun datedTabs16xPortuguese() = dated(1.6f, java.util.Locale("pt", "BR"), "fix-tabs-date-1.6x-pt")
 }

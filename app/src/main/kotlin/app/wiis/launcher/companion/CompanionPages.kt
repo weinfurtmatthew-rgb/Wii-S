@@ -76,7 +76,7 @@ import app.wiis.launcher.ui.WholeRowsColumn
 import app.wiis.launcher.ui.WholeRowsList
 import app.wiis.launcher.stats.SystemStats
 import app.wiis.launcher.stats.Week
-import app.wiis.launcher.ui.ClockText
+import app.wiis.launcher.ui.rememberClockForms
 import app.wiis.launcher.ui.LocalImageSource
 import app.wiis.launcher.ui.regionalDate
 import app.wiis.launcher.ui.rememberArt
@@ -143,9 +143,17 @@ fun CompanionPager(
     val tabs = style.spec.companion.pageStyle != "dots" && pages.size > 1
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (tabs || showClock) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (tabs) PageTabs(pages, pagerState, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
-                if (showClock) ClockText(style.clock.copy(color = style.text))
+            BoxWithConstraints {
+                // The clock gives way to the tabs: the longest form that leaves every tab a finger's width.
+                val clock = style.clock.copy(color = style.text)
+                val room = constraints.maxWidth - with(LocalDensity.current) { if (tabs) (TOUCH * pages.size + 6.dp * (pages.size - 1) + 16.dp).roundToPx() else 0 }
+                val measurer = rememberTextMeasurer()
+                val forms = if (showClock) rememberClockForms() else emptyList()
+                val time = forms.firstOrNull { measurer.measure(it, clock, softWrap = false, maxLines = 1).size.width <= room } ?: forms.lastOrNull()
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (tabs) PageTabs(pages, pagerState, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                    if (time != null) Text(time, style = clock, maxLines = 1)
+                }
             }
         }
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth(), pageSpacing = 24.dp, beyondViewportPageCount = 1) { i ->
@@ -194,7 +202,7 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
                         .clickable { scope.launch { state.animateScrollToPage(i) } }
                         .then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
                         .semantics { if (!label) contentDescription = p.label }
-                        .padding(horizontal = 5.dp),
+                        .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -208,7 +216,7 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
 
 private val TOUCH = 44.dp
 private val SIDE_WIDTH = 150.dp
-/** A 17 dp icon, 6 dp after it, 5 dp of padding at each side, and a dp for rounding. */
+/** A 17 dp icon, 6 dp after it, 4 dp of padding and the glass line at each side, and a dp for rounding. */
 private val TAB_AROUND_LABEL = 34.dp
 
 @Composable
@@ -820,7 +828,7 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
     }
     TwoColumns(
         side = sideCards(facts, fraction, "$earned of ${p.achievements.size}", "unlocked", color),
-        shortest = { Opening({ head(2) }, chips, shown.takeIf { it.isNotEmpty() }?.let { { AchievementRow(probe, players) } }) },
+        shortest = { Opening({ head(2) }, chips) { AchievementRow(probe, players) } },
         main = { tail ->
             AchievementColumn(head, chips, shown, { it.id }, p.id to filter, probe, tail) { a -> AchievementRow(a, players) }
         },
@@ -887,7 +895,7 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
     val probe = games.first().copy(title = "M")
     TwoColumns(
         side = sideCards(facts, if (max > 0) got.toFloat() / max else 0f, "$got of $max", "in ${games.size} games", color),
-        shortest = { Opening({ head(2) }, chips, shown.takeIf { it.isNotEmpty() }?.let { { SystemAchievementRow(probe, color) } }) },
+        shortest = { Opening({ head(2) }, chips) { SystemAchievementRow(probe, color) } },
         main = { tail ->
             AchievementColumn(head, chips, shown, { it.gameId }, result.consoleName to filter, probe, tail) { g -> SystemAchievementRow(g, color) }
         },
@@ -930,7 +938,7 @@ private fun SystemAchievementRow(g: RaCompletionEntry, color: Color) {
  * can so that a whole row shows when the page opens.
  */
 @Composable
-private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: @Composable () -> Unit, rows: List<T>, key: (T) -> Any, subject: Any, probe: T?, tail: List<@Composable () -> Unit>, row: @Composable (T) -> Unit) {
+private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: @Composable () -> Unit, rows: List<T>, key: (T) -> Any, subject: Any, probe: T, tail: List<@Composable () -> Unit>, row: @Composable (T) -> Unit) {
     val style = LocalWiis.current
     val jump = app.wiis.launcher.settings.rememberMotionLevel() == MotionLevel.Off
     val more = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted)
@@ -946,8 +954,10 @@ private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: 
                 { item -> if (item is ColumnItem.Entry) key(item.value) else item.toString() },
                 jump,
                 whole = whole,
-                // The header and the chips are above every row. Rows are counted while any is left, then the cards.
-                moreText = { "${if (it > tail.size) minOf(it - tail.size, rows.size) else it} more" },
+                // The one list is the large-text form: its rows and header are tall, so a slow drag steps.
+                stepSlow = true,
+                // Only rows are counted: the header and the chips are above them all, the side cards after.
+                moreText = { val left = (it - tail.size).coerceIn(0, rows.size); if (left > 0) "$left more" else "" },
                 moreStyle = more,
                 modifier = Modifier.fillMaxSize(),
             ) { item ->
@@ -962,7 +972,8 @@ private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: 
         }
     }
     val opening: @Composable (Int) -> Unit = { less ->
-        Opening({ head(less) }, chips, probe?.takeIf { rows.isNotEmpty() }?.let { { row(it) } })
+        // The probe row whatever the filter shows: choosing one must not change the header under the finger.
+        Opening({ head(less) }, chips) { row(probe) }
     }
     val together: @Composable () -> Unit = {
         IfFits(
@@ -990,7 +1001,7 @@ private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: 
                 head(0)
                 chips()
                 Column {
-                    probe?.let { row(it) }
+                    row(probe)
                     Text("0 more", style = more, modifier = Modifier.padding(top = 10.dp).heightIn(min = 18.dp))
                 }
             }
@@ -1015,12 +1026,12 @@ private fun <T> AchievementColumn(head: @Composable (less: Int) -> Unit, chips: 
 
 /** What the Achievements list opens on: header, chips, the first [row] and the line under it. Only measured. */
 @Composable
-private fun Opening(head: @Composable () -> Unit, chips: @Composable () -> Unit, row: (@Composable () -> Unit)?) {
+private fun Opening(head: @Composable () -> Unit, chips: @Composable () -> Unit, row: @Composable () -> Unit) {
     val style = LocalWiis.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.padding(bottom = 4.dp)) { head() }
         Box(Modifier.padding(bottom = 4.dp)) { chips() }
-        row?.invoke()
+        row()
         Text("0 more", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 1.3.em), modifier = Modifier.padding(top = 4.dp).heightIn(min = 18.dp))
     }
 }
