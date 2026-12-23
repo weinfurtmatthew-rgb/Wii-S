@@ -78,6 +78,9 @@ data class TextEntry(
     val done: Boolean = false,
 )
 
+/** A password or a key: it starts hidden, and both screens offer a Show switch. */
+val TextEntry.secret: Boolean get() = id.contains("password") || id.endsWith(".key")
+
 /**
  * Something only the top screen can do (it hosts the Activity): Android's screens and panels,
  * permission questions, file pickers. The bottom screen sends these through SharedState.

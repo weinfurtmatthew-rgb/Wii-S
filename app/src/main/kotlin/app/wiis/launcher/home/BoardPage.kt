@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
@@ -234,7 +235,7 @@ internal fun BoardPage(
         val cellH = (maxHeight.value - (rows - 1) * gap) / rows
         val geometry = Geometry(cellW, cellH, gap)
         if (placed.isEmpty() && edit?.sticky != true) {
-            EmptyBoard(geometry, state, actions, onFocused, onAdd)
+            EmptyBoard(geometry, rows, state, actions, onFocused, onAdd)
             return@BoxWithConstraints
         }
         free.forEach { (c, r) ->
@@ -438,30 +439,48 @@ private fun PlusCell(
     }
 }
 
-/** No tiles at all: one card that says how to add some. */
+/** The empty page's card is widened to three places when two are narrower than this, or the font is large. */
+private val EMPTY_CARD_MIN_WIDTH = 240.dp
+private const val EMPTY_OUTLINE_ALPHA = 0.32f
+
+/** No tiles at all: the page as it will be, every place drawn faintly, and one card over the first two that adds a tile. */
 @Composable
-private fun EmptyBoard(g: Geometry, state: HomeUiState, actions: HeroActions, onFocused: (Focused) -> Unit, onAdd: (AddTarget) -> Unit) {
+private fun EmptyBoard(g: Geometry, rows: Int, state: HomeUiState, actions: HeroActions, onFocused: (Focused) -> Unit, onAdd: (AddTarget) -> Unit) {
     val style = LocalWiis.current
     val spec = style.spec
     val key = "board:empty"
+    val cols = state.board.cols
+    val fontScale = LocalDensity.current.fontScale
+    val span = min(cols, if (g.w(2) < EMPTY_CARD_MIN_WIDTH || fontScale > 1.3f) 3 else 2)
+    val outline = style.glassText.copy(alpha = EMPTY_OUTLINE_ALPHA)
+    // Only a drawing: no focus, no tap, nothing to announce.
+    for (r in 0 until rows) for (c in (if (r == 0) span else 0) until cols) {
+        Box(Modifier.offset(g.x(c), g.y(r)).size(g.w(1), g.h(1)).dashed(outline, spec.glass.radius.toFloat()))
+    }
+    val shape = RoundedCornerShape(spec.glass.radius.dp)
     WiisTile(
         onClick = { onAdd(AddTarget()) },
-        shape = RoundedCornerShape(spec.glass.radius.dp),
+        shape = shape,
         fill = style.glassFill,
         fillFocused = style.glassFill,
         ringRadius = spec.glass.radius.dp,
         modifier = Modifier
-            .size(g.w(min(3, state.board.cols)), g.h(1))
+            .size(g.w(span), g.h(1))
             .navSpot(key, "board", page = 1, within = { null })
             .focusTarget(key, state.heroFocus, actions)
             .onFocusChanged { if (it.isFocused) onFocused(Focused.Cell(-1, -1)) },
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(style.hintBadge, CircleShape), contentAlignment = Alignment.Center) { TileIcon("plus", 22.dp, style.hintBadgeText, strokeUnits = 2.4f) }
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Add tiles to this page", style = titleStyle(style, spec.type.tileTitleSize), maxLines = 1)
-                Text("Apps, games, collections, widgets and shortcuts. Press A.", style = style.label.copy(color = style.glassTextMuted), maxLines = 2)
+        Box(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).background(style.hintBadge, CircleShape), contentAlignment = Alignment.Center) { TileIcon("plus", 24.dp, style.hintBadgeText, strokeUnits = 2.4f) }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // The title is large already: it stops growing past 1.3x.
+                    val titleSize = 20f * if (fontScale > 1.3f) 1.3f / fontScale else 1f
+                    Text("Add a tile", style = titleStyle(style, 20).copy(fontSize = titleSize.sp, fontWeight = FontWeight.Bold, lineHeight = 1.2.em), maxLines = 1)
+                    Text("Game, app or widget", style = style.label.copy(color = style.glassTextMuted, lineHeight = 1.3.em), maxLines = 2)
+                }
             }
+            if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
         }
     }
 }
@@ -791,6 +810,9 @@ private fun Unlock(a: RaRecent, badge: Int, label: String? = null) {
 
 private data class AddEntry(val kind: String, val ref: String, val label: String, val detail: String? = null, val icon: (@Composable () -> Unit)? = null)
 
+private val CATEGORY_ICON = 20.dp
+private val CATEGORY_ICONS = mapOf("games" to "gamepad", "widgets" to "widget", "html" to "code", "android" to "phone", "shortcuts" to "settings")
+
 /** A row in Add that opens a settings page instead of adding a tile. */
 internal const val SETTINGS_ENTRY = "settings"
 
@@ -828,9 +850,16 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
         else -> emptyList()
     }
     val categories = listOf(
-        "apps" to "Apps", "games" to "Games", "collections" to "Collections", "widgets" to "Widgets",
+        "games" to "Games", "apps" to "Apps", "collections" to "Collections", "widgets" to "Widgets",
         "html" to "Your own widgets", "android" to "Android widgets", "shortcuts" to "Shortcuts",
     )
+    // Each line's drawing: a tab's own icon where there is one.
+    fun categoryIcon(id: String): @Composable () -> Unit = {
+        when (id) {
+            "apps", "collections" -> SectionIcon(id, CATEGORY_ICON, style.glassText)
+            else -> TileIcon(CATEGORY_ICONS.getValue(id), CATEGORY_ICON, style.glassText)
+        }
+    }
     PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp) {
         Column {
             val open = category
@@ -838,8 +867,9 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
                 PopupTitle("Add a tile", "Below Home")
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     categories.forEachIndexed { i, (id, label) ->
-                        val n = entries(id).size
-                        MenuRow("$label…", null, if (id == last || (last == null && i == 0)) Modifier.focusRequester(first) else Modifier, detail = if (id in setOf("widgets", "shortcuts") || (id == "html" && !state.widgetsFolderSet)) null else "$n") { category = id }
+                        // With no folder chosen there is nothing to count.
+                        val n = if (id == "html" && !state.widgetsFolderSet) null else entries(id).size.toString()
+                        MenuRow(label, null, if (id == last || (last == null && i == 0)) Modifier.focusRequester(first) else Modifier, detail = n, leading = categoryIcon(id)) { category = id }
                     }
                 }
             } else {

@@ -211,6 +211,8 @@ interface HeroActions {
     fun cycleSection(delta: Int)
     fun onStart()
     fun openSystem(id: String)
+    /** As [openSystem]; B comes back to [back] instead of the system's tile. */
+    fun openSystemFrom(id: String, back: String) = openSystem(id)
     fun closeView(): Boolean
     fun openCollection(id: String)
     fun focusCollection(entry: CollectionEntry)
@@ -280,6 +282,7 @@ fun HeroHomeRoute(vm: HomeViewModel, onPickFolder: () -> Unit) {
             override fun cycleSection(delta: Int) = vm.cycleSection(delta)
             override fun onStart() = vm.onStart()
             override fun openSystem(id: String) = vm.openSystem(id)
+            override fun openSystemFrom(id: String, back: String) = vm.openSystem(id, back)
             override fun closeView() = vm.closeView()
             override fun openCollection(id: String) = vm.openCollection(id)
             override fun focusCollection(entry: CollectionEntry) = vm.focusCollection(entry)
@@ -343,6 +346,8 @@ internal sealed interface Focused {
     data class DockApp(val app: AppEntry) : Focused
     data class AppTile(val app: AppEntry) : Focused
     data class Collection(val entry: CollectionEntry) : Focused
+    /** The "Make your first collection" card: A shows all games. */
+    data object SeeAll : Focused
     /** A tile below Home, with what it shows. */
     data class Tile(val tile: BoardTile, val game: Game? = null, val app: AppEntry? = null, val collection: CollectionEntry? = null, val title: String = "") : Focused
     /** An empty cell below Home while arranging ("+"). */
@@ -553,7 +558,7 @@ fun HeroHomeScreen(
                         if (e.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
                         feedback.emit(UiEvent.Select)
                         when (focused) {
-                            is Focused.Nav, Focused.Other, Focused.None -> openPopup { actions.openSettings(null) }
+                            is Focused.Nav, Focused.SeeAll, Focused.Other, Focused.None -> openPopup { actions.openSettings(null) }
                             else -> openPopup { menu = focused }
                         }
                         true
@@ -561,7 +566,8 @@ fun HeroHomeScreen(
                     // X pins the highlighted game to the bottom row, or unpins it (not while arranging).
                     Key.ButtonX -> {
                         val game = gameOf(focused)
-                        if (editing != null) true else if (game == null || state.section != Section.Games) false else {
+                        // Any game on Home, and any game in a system's or a collection's grid, whichever section it is in.
+                        if (editing != null) true else if (game == null || (state.section != Section.Games && state.view == HomeView.Home)) false else {
                             feedback.emit(if (state.isPinned(game)) UiEvent.Back else UiEvent.Select)
                             actions.togglePin(game, fromRow = focused is Focused.Pinned)
                             true
@@ -1036,6 +1042,7 @@ private fun captionFor(f: Focused, state: HomeUiState, style: WiisStyle): Captio
             val at = state.apps.indexOfFirst { it.key == f.app.key }
             CaptionInfo("Apps", if (at >= 0) "${at + 1} of ${state.apps.size}" else "", "", style.accent, listOf("A" to "Open", "Select" to "Menu"))
         }
+        Focused.SeeAll -> CaptionInfo("", "", "", style.accent, listOf("A" to "Select", "B" to "Home"))
         is Focused.Collection -> CaptionInfo(
             "Collection", "", "",
             style.accent, listOf("A" to "Open", "Select" to "Menu"),
@@ -1152,6 +1159,8 @@ private fun HeroBody(
             Section.Apps -> GlassApps(state.apps, actions, onFocused)
             Section.Collections -> when (val view = key.view) {
                 is HomeView.InCollection -> CollectionGames(view.id, state, actions, onFocused)
+                // All games, from the empty page's "See all games".
+                is HomeView.InSystem -> SystemGames(view.systemId, state, actions, onFocused)
                 else -> CollectionsHome(state, actions, onFocused)
             }
         }
@@ -1255,15 +1264,20 @@ internal fun room(style: WiisStyle, size: Int): Int {
     return ceil(size * (m.focusScale - 1f) / 2f).toInt() + m.focusLift + m.idleBobAmplitude + 4
 }
 
+/** Games across in a system's, All games' and a collection's grid. */
+private const val GAME_COLUMNS = 6
+/** A cover never gets smaller than this to fit two rows. */
+private const val MIN_COVER = 72
+
 /**
- * Cover size inside a system: the theme's (layout.gridTileSize), or smaller so that two whole rows
- * and their focus room fit in [heightPx]. 132 dp covers leave room for one row on the Thor.
+ * Cover size in the game grids: six across [width] dp, lined up with the title and the status pill, or smaller so that two whole rows and
+ * their focus room fit in [heightPx]; never under [MIN_COVER] (a very short screen then shows one row).
  */
-private fun twoRowCover(style: WiisStyle, heightPx: Int, density: Float): Int {
+private fun gridCover(style: WiisStyle, width: Float, heightPx: Int, density: Float): Int {
     fun px(dp: Int) = (dp * density).roundToInt()
     val gap = style.spec.spacing.tileGap
-    var size = style.spec.layout.gridTileSize
-    while (size > 72 && 2 * px(size) + px(gap) + 2 * px(room(style, size)) > heightPx) size--
+    var size = floor((width - (GAME_COLUMNS - 1) * gap) / GAME_COLUMNS).toInt().coerceAtLeast(MIN_COVER)
+    while (size > MIN_COVER && 2 * px(size) + px(gap) + 2 * px(room(style, size)) > heightPx) size--
     return size
 }
 
@@ -1844,16 +1858,31 @@ private fun ColumnScope.GamesGrid(games: List<Game>, state: HomeUiState, actions
         val i = target?.let { t -> games.indexOfFirst { HomeViewModel.gridKey(it) == t.key } } ?: -1
         if (i >= 0) gridState.scrollToItem(i)
     }
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-        // Whole rows only, and at least two of them: the covers shrink from the theme's size just enough.
-        val size = twoRowCover(style, constraints.maxHeight, LocalDensity.current.density)
-        WholeRowsGrid(games, { HomeViewModel.gridKey(it) }, "games", size.dp, size.dp, room(style, size).dp, gridState, Modifier, { HomeViewModel.gridKey(it) == target?.key }) { game, whole ->
-            ArtTile(game, size, HomeViewModel.gridKey(game), target, actions, whole) { onFocused(Focused.InGrid(game)) }
+    // Clipped above and below only: the focus room of the first and sixth column lies past the sides.
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().drawWithContent { clipRect(left = -size.width, right = 2 * size.width) { this@drawWithContent.drawContent() } }) {
+        // Whole rows only, and at least two of them: six across the width, shrunk just enough to fit two rows.
+        val density = LocalDensity.current
+        val cover = gridCover(style, maxWidth.value, constraints.maxHeight, density.density)
+        val gapDp = style.spec.spacing.tileGap.dp
+        // The full width, or (when height limits the covers) just six of them, kept on the title's edge.
+        val gridWidth = if (cover >= floor((maxWidth.value - (GAME_COLUMNS - 1) * style.spec.spacing.tileGap) / GAME_COLUMNS).toInt()) {
+            maxWidth
+        } else {
+            with(density) { (GAME_COLUMNS * cover.dp.roundToPx() + (GAME_COLUMNS - 1) * gapDp.roundToPx()).toDp() }
+        }
+        val room = room(style, cover).dp
+        Box(Modifier.width(gridWidth).fillMaxHeight()) {
+            WholeRowsGrid(games, { HomeViewModel.gridKey(it) }, "games", cover.dp, cover.dp, room, gridState, Modifier.bleed(room, 0.dp), { HomeViewModel.gridKey(it) == target?.key }, GridCells.Fixed(GAME_COLUMNS)) { game, whole ->
+                ArtTile(game, cover, HomeViewModel.gridKey(game), target, actions, whole) { onFocused(Focused.InGrid(game)) }
+            }
         }
     }
 }
 
 // ---- Collections --------------------------------------------------------------------------
+
+/** Collection cards across. */
+private const val COLLECTION_COLUMNS = 4
 
 /**
  * The Collections section: a card per collection (four of its covers, its name and count), yours
@@ -1864,18 +1893,9 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
     val style = LocalWiis.current
     val spec = style.spec
     if (state.collections.isEmpty()) {
-        Box(Modifier.fillMaxSize().onFocusEvent { if (it.hasFocus) onFocused(Focused.Other) }, contentAlignment = Alignment.TopStart) {
-            Column(
-                Modifier.padding(top = 8.dp).widthIn(max = 520.dp).glassBox(style, RoundedCornerShape(spec.glass.radius.dp)).padding(horizontal = 24.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("No collections yet", style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(spec.type.tabWeight.coerceIn(100, 900)), fontSize = spec.type.tileTitleSize.sp, color = style.glassText))
-                Text(
-                    "Wii-S looks for series in your games' titles, like Sonic or Pokémon, and offers them here. To make your own, press Select on a game and choose Add to collection.",
-                    style = style.label.copy(color = style.glassTextMuted),
-                )
-            }
-        }
+        // See all games only when there are games to see; otherwise the card is only words.
+        val canOpen = state.library == LibraryStatus.Ready && state.games.isNotEmpty()
+        EmptyCollections(canOpen, state.heroFocus, actions, onFocused)
         return
     }
     val gridState = rememberLazyGridState()
@@ -1887,11 +1907,12 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gap = spec.spacing.tileGap
         val density = LocalDensity.current.density
-        // Four cards across; two rows of them fit with their focus room.
-        val width = ((maxWidth.value - 2 * room(style, 160) - 3 * gap) / 4f).toInt().coerceAtLeast(120)
+        // Four cards across, edge to edge with the title and the status pill; two rows of them fit with their focus room, which lies outside those edges.
+        val width = floor((maxWidth.value - 3 * gap) / COLLECTION_COLUMNS).toInt()
         val pad = max(room(style, width), gap + 1)
-        val height = ((constraints.maxHeight / density - gap - 2 * pad) / 2f).toInt().coerceIn(96, 160)
-        WholeRowsGrid(state.collections, { HomeViewModel.colKey(it.id) }, "collections", width.dp, height.dp, room(style, width).dp, gridState, Modifier, { HomeViewModel.colKey(it.id) == target?.key }) { entry, whole ->
+        val height = ((constraints.maxHeight / density - gap - 2 * pad) / 2f).toInt().coerceIn(96, 136)
+        val room = room(style, width).dp
+        WholeRowsGrid(state.collections, { HomeViewModel.colKey(it.id) }, "collections", width.dp, height.dp, room, gridState, Modifier.bleed(room, 0.dp), { HomeViewModel.colKey(it.id) == target?.key }, GridCells.Fixed(COLLECTION_COLUMNS)) { entry, whole ->
             CollectionCard(entry, width.dp, height.dp, target, actions, whole) { onFocused(Focused.Collection(entry)) }
         }
     }
@@ -2021,6 +2042,7 @@ private fun <T> WholeRowsGrid(
     state: LazyGridState,
     modifier: Modifier,
     targeted: (T) -> Boolean,
+    columns: GridCells = GridCells.FixedSize(cellW),
     tile: @Composable (T, Modifier) -> Unit,
 ) {
     val gap = LocalWiis.current.spec.spacing.tileGap.dp
@@ -2041,7 +2063,7 @@ private fun <T> WholeRowsGrid(
         CompositionLocalProvider(LocalBringIntoViewSpec provides edge) {
             LazyVerticalGrid(
                 state = state,
-                columns = GridCells.FixedSize(cellW),
+                columns = columns,
                 contentPadding = PaddingValues(start = room, end = room, top = pad, bottom = pad),
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap),
