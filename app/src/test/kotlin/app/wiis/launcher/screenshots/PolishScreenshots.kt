@@ -45,6 +45,9 @@ import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.settings.controls.LocalSystemControls
 import app.wiis.launcher.settings.rows.BigValue
 import app.wiis.launcher.theme.MotionLevel
+import app.wiis.system.controls.Access
+import app.wiis.system.controls.BatteryHealth
+import app.wiis.system.controls.PowerState
 import app.wiis.system.controls.PreviewSystemControls
 import app.wiis.system.controls.SystemControls
 import app.wiis.system.controls.WifiConnection
@@ -144,6 +147,30 @@ class PolishScreenshots {
     @Test fun settingsLargeText() = settings(dark = false, scale = 1.3f, tag = "1.3x")
     @Test fun settingsLargestText() = settings(dark = false, scale = 2f, tag = "2x")
     @Test fun settingsLargestTextDark() = settings(dark = true, scale = 2f, tag = "2x-dark")
+
+    // ---- Home app when another app holds Home, and the battery on charge ----
+
+    private fun anotherHomeAndCharging(scale: Float, tag: String) {
+        graph.shared.openSettings(SettingsRoute("wiis", "homeapp"))
+        val controls = PreviewSystemControls(
+            access = Access(nearby = true, writeSettings = true, home = false),
+            power = PowerState(percent = 76, charging = true, temperatureC = 31.5f, health = BatteryHealth.Good),
+        )
+        show(false, scale, controls) {
+            val r by graph.shared.settings.collectAsState()
+            r?.let { SettingsScreen(it, onClose = {}, onPickRomFolder = {}) }
+        }
+        shot("polish-settings-$tag-homeapp-other")
+        val value = compose.onNodeWithText("Another app").getUnclippedBoundsInRoot()
+        val caption = compose.onNodeWithText("is the home app now").getUnclippedBoundsInRoot()
+        assertTrue("the value and its caption don't overlap", caption.top >= value.bottom || caption.left >= value.right)
+        graph.shared.moveSettings { SettingsRoute("thor", "battery") }
+        shot("polish-settings-$tag-battery-charging")
+    }
+
+    @Test fun anotherHomeApp() = anotherHomeAndCharging(1f, "1x")
+    @Test fun anotherHomeAppLargeText() = anotherHomeAndCharging(1.3f, "1.3x")
+    @Test fun anotherHomeAppLargestText() = anotherHomeAndCharging(2f, "2x")
 
     // ---- The one big value ----
 
