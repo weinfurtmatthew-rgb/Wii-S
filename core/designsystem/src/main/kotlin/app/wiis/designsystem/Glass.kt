@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -55,7 +57,10 @@ fun Modifier.glass(style: WiisStyle, shape: Shape = style.glassShape): Modifier 
  * workbench (CSS border-box), the border adds to the box's size instead of covering the content.
  */
 fun Modifier.glassBox(style: WiisStyle, shape: Shape = style.glassShape): Modifier =
-    glass(style, shape).padding(style.spec.glass.borderWidth.coerceAtLeast(0f).dp)
+    glass(style, shape).padding(style.glassEdge)
+
+/** What [glassBox] keeps clear at each side for its line. Whoever works out the room inside from outside takes it off twice. */
+val WiisStyle.glassEdge: Dp get() = spec.glass.borderWidth.coerceAtLeast(0f).dp
 
 /**
  * CSS `line-height: <multiplier>` between lines of a wrapped text (for a single line, see [lineBox]).
@@ -66,10 +71,13 @@ fun TextStyle.cssLineHeight(multiplier: Float): TextStyle =
 /**
  * CSS `line-height` for one line of text: the box is [lineHeight] tall and the text's own box is
  * centred in it, overflowing when the font is taller, exactly as a browser lays out one line.
+ * A text that did lay out as more than one line (its first and last baselines differ) keeps its
+ * own height, so it never lies over its neighbours.
  */
 fun Modifier.lineBox(lineHeight: TextUnit): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-    val h = lineHeight.toPx().roundToInt()
+    val one = placeable[FirstBaseline] == placeable[LastBaseline]
+    val h = if (one) lineHeight.toPx().roundToInt() else placeable.height
     layout(placeable.width, h) { placeable.place(0, (h - placeable.height) / 2) }
 }
 

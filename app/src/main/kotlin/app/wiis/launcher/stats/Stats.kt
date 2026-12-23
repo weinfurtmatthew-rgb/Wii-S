@@ -120,7 +120,7 @@ object Stats {
             lastPlayed = maxOf(storedLast, mine.maxOfOrNull { it.end } ?: 0).takeIf { it > 0 },
             week = week(mine, now, zone),
             history = history(mine, now, zone),
-            recent = mine.sortedByDescending { it.start }.take(4),
+            recent = mine.sortedByDescending { it.start }.take(6),
         )
     }
 

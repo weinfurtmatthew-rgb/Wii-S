@@ -132,6 +132,7 @@ On 0.4.2 the Thor's bottom screen showed something other than Wii-S. Placement h
 | Play history | `Stats.history`: logged play per week and month, sessions and games per week; weekly averages count from the first logged week |
 | Achievements for a game | Cover, title, trophy counts by rarity (gold under 1 in 10 players, silver under 1 in 3), All / Locked / Unlocked, rows with unlock date and time or how many players have it, play time and a progress ring beside the list |
 | Achievements for a console | Console tile, mastered and beaten counts, All / In progress / Finished, each game's progress and award, play time and a ring over every game |
+| Since "Production polish, round 1" | Stats leads with one big total (played in total, with its trend line) and three plain facts in the console's colour, then the chart and up to 6 recent sessions or the top games. Achievement lists show whole rows only, with "N more" under them. Dates follow the device's region |
 | RetroAchievements data | Each achievement's unlock count and the set's player count (rarity); each game's highest award (mastered, completed, beaten) |
 | Style | Option 1 (calm) as chosen; settings for the numbers' colours, trophy colours, chart range, ring and play time |
 | Tests | 82 unit tests (history, rarity, awards, regex portability among them); screenshot tests for every new page in light and dark, and the chart on this week |

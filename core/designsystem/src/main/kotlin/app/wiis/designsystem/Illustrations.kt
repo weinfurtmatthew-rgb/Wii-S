@@ -71,6 +71,11 @@ val ILLUSTRATIONS: Map<String, LineArt> = mapOf(
         "M33 38h82a11 11 0 0 1 11 11v26a11 11 0 0 1-11 11h-82a11 11 0 0 1-11-11v-26a11 11 0 0 1 11-11zM126 52h3a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5h-3M38 52v20M50 52v20M62 52v20M74 52v20",
         "M104 42l-14 22h12l-6 18 16-24h-12l6-16z",
     ),
+    // not charging: no bolt, the charge drawn as bars
+    "battery_idle" to LineArt(
+        "M33 38h82a11 11 0 0 1 11 11v26a11 11 0 0 1-11 11h-82a11 11 0 0 1-11-11v-26a11 11 0 0 1 11-11zM126 52h3a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5h-3",
+        "M40 52v20M56 52v20M72 52v20M88 52v20",
+    ),
     // an SD card and a drive
     "storage" to LineArt(
         "M36 24h28l12 12v62a5 5 0 0 1-5 5H36a5 5 0 0 1-5-5V29a5 5 0 0 1 5-5zM41 31v10M48 31v10M55 31v10M62 31v10M42 88h22M97 30h32a9 9 0 0 1 9 9v56a9 9 0 0 1-9 9h-32a9 9 0 0 1-9-9v-56a9 9 0 0 1 9-9zM110 60a3 3 0 1 0 6 0a3 3 0 1 0-6 0zM128 92l-11-21M97 96h.01",

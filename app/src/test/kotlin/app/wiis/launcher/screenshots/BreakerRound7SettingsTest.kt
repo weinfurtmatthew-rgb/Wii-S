@@ -121,8 +121,9 @@ class BreakerRound7SettingsTest {
         vm = HomeViewModel(graph)
         val watch = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).also { it.launch { vm!!.state.collect {} } }
         // A quick scan can be over between two looks at the screen: the words are watched as they change, not only looked for.
+        // Unconfined: told inside the call that says them. A watcher that waits for its turn can find them already gone.
         val said = java.util.concurrent.CopyOnWriteArrayList<String?>()
-        val sayings = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { graph.settingsSession.messages.collect { said += it["games"] } }
+        val sayings = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch { graph.settingsSession.messages.collect { said += it["games"] } }
         show()
         assertTrue(waitFor { shown("Look for new games") })
         compose.onAllNodesWithText("Look for new games")[0].performClick()
@@ -130,7 +131,8 @@ class BreakerRound7SettingsTest {
         sayings.cancel()
         assertTrue("the scan ended and saved", waitFor { graph.libraryStore.saves.value >= 2 })
         // The words go in the scan's finally, a moment after the save: wait for them to go (a fixed 2 s is not enough on a busy machine).
-        assertTrue("the page still says it is looking after the scan ended", waitFor(20_000) { !shown("Looking for new games") })
+        // The page itself shows "Looking…" (the sentence is only the message behind it), so both are looked at.
+        assertTrue("the page still says it is looking after the scan ended", waitFor(20_000) { graph.settingsSession.messages.value["games"] == null && !shown("Looking") })
         watch.cancel()
     }
 }

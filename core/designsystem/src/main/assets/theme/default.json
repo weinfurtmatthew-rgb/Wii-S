@@ -1,6 +1,6 @@
 {
   "schema": 4,
-  "name": "Draft 4",
+  "name": "Wii-S",
   "appearance": "system",
   "layout": {
     "games": "hero",
@@ -263,12 +263,6 @@
     "chartRange": "12w",
     "achievementsRing": true,
     "achievementsPlaytime": true,
-    "statColors": [
-      "#2F86F6",
-      "#1FA968",
-      "#8A5CF6",
-      "#F28C28"
-    ],
     "trophyGold": "#E9AE25",
     "trophySilver": "#A3AEBE",
     "trophyBronze": "#C9773D"

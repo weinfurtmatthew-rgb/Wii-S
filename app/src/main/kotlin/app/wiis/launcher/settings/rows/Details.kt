@@ -28,11 +28,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.SOUND_EVENTS
+import app.wiis.designsystem.title
 import app.wiis.designsystem.TileIcon
 import app.wiis.launcher.BuildConfigInfo
 import app.wiis.launcher.controller.HOME_MODE_PRESS
 import app.wiis.launcher.controller.HomeButtonService
 import app.wiis.launcher.home.HomeViewModel
+import app.wiis.launcher.ui.regionalDay
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.settings.SettingsCommand
 import app.wiis.launcher.settings.SettingsPopup
@@ -66,7 +69,15 @@ import kotlin.math.roundToInt
 fun RowDetail(rowId: String, modifier: Modifier = Modifier) {
     if (SettingsTree.rowById(rowId) == null) return
     val (explanation, art) = DETAIL_TEXT[rowId] ?: (null to null)
-    DetailPane(explanation, art ?: rowId, modifier, lead = leadFor(rowId)) {
+    // What both the lead and the facts below it show is read once.
+    val games = if (rowId == "games") rememberGamesInfo() else null
+    val widgets = if (rowId == "widgets") rememberWidgets() else null
+    val lead: (@Composable ColumnScope.() -> Unit)? = when (rowId) {
+        "games" -> games?.let { info -> { GamesLead(info) } }
+        "widgets" -> widgets?.let { found -> { WidgetsLead(found) } }
+        else -> leadFor(rowId)
+    }
+    DetailPane(explanation, art ?: rowId, modifier, lead = lead) {
         when (rowId) {
             "wifi" -> WifiDetail()
             "bluetooth" -> BluetoothDetail()
@@ -80,8 +91,8 @@ fun RowDetail(rowId: String, modifier: Modifier = Modifier) {
             "clock" -> ClockDetail()
             "sounds" -> MenuSoundsDetail()
             "art" -> ArtDetail()
-            "widgets" -> WidgetsDetail()
-            "games" -> GamesDetail()
+            "widgets" -> widgets?.let { WidgetsDetail(it) }
+            "games" -> GamesDetail(games)
             "bottom" -> BottomDetail()
             "homeapp" -> HomeAppDetail()
             "ra" -> AchievementsDetail()
@@ -107,18 +118,18 @@ private val DETAIL_TEXT: Map<String, Pair<String?, String>> = mapOf(
     "battery" to (null to "battery"),
     "storage" to (null to "storage"),
     "time" to ("Android sets the time from the network. Wii-S chooses how its clock looks." to "time"),
-    "theme" to ("Colours, fonts and sounds come from the theme. Make one in the Design Workbench." to "theme"),
-    "clock" to ("These win over the theme on this Thor; the theme itself stays as it is." to "theme"),
-    "sounds" to (null to "sound"),
+    "theme" to ("Colours, fonts and sounds come from the theme." to "theme"),
+    "clock" to ("These win over the theme on this Thor; the theme itself stays as it is." to "hints"),
+    "sounds" to (null to "sounds"),
     "art" to (null to "art"),
     "widgets" to (null to "widgets"),
     "games" to (null to "games"),
-    "bottom" to (null to "bottom"),
-    "homeapp" to ("Wii-S opens when you press Home once it is Android's home app." to "about"),
+    "bottom" to ("Turning it on also undoes the crash screen's “Top screen only”." to "bottom"),
+    "homeapp" to (null to "home"),
     "ra" to ("Achievements for the highlighted game on the bottom screen." to "ra"),
     "report" to (null to "report"),
     "about" to (null to "about"),
-    "android" to (null to "about"),
+    "android" to (null to "android"),
 )
 
 /** The big value a status pane leads with (null for panes whose first thing is a control or a list). */
@@ -133,6 +144,11 @@ private fun leadFor(rowId: String): (@Composable ColumnScope.() -> Unit)? = when
     "ra" -> ({ AchievementsLead() })
     "storage" -> ({ StorageLead() })
     "about" -> ({ AboutLead() })
+    "theme" -> ({ ThemeLead() })
+    "sounds" -> ({ MenuSoundsLead() })
+    "art" -> ({ ArtLead() })
+    "bottom" -> ({ BottomLead() })
+    "homeapp" -> ({ HomeAppLead() })
     else -> null
 }
 
@@ -345,6 +361,7 @@ private fun ScreenDetail() {
         "Brightness", screen.brightness,
         onChange = { host.controls.setBrightness(it) },
         valueText = percent(screen.brightness),
+        showValue = false,
         enabled = access.writeSettings && !screen.auto,
     )
     SettingSwitch("Auto-brightness", screen.auto, onChange = { host.controls.setAutoBrightness(it) }, enabled = access.writeSettings)
@@ -368,6 +385,7 @@ private fun SoundDetail() {
         "Media volume", sound.volume.toFloat() / max,
         onChange = { host.controls.setVolume((it * max).roundToInt()) },
         valueText = percent(sound.volume.toFloat() / max),
+        showValue = false,
         step = 1f / max,
     )
     if (sound.muted) Note("The Thor is set to silent or vibrate.")
@@ -428,8 +446,8 @@ private fun StorageLead() {
 private fun AboutLead() {
     val host = LocalSettingsHost.current
     val d = host.controls.device
-    val name = listOf(d.manufacturer, d.model).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "This Thor" }
-    BigValue(name, "Wii-S " + BuildConfigInfo.versionName(LocalContext.current))
+    val name = listOf(d.manufacturer, d.model).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "this Thor" }
+    BigValue("Wii-S " + BuildConfigInfo.versionName(LocalContext.current), "on $name")
 }
 
 @Composable
@@ -485,17 +503,28 @@ private fun TimeDetail() {
 // ---- Wii-S ------------------------------------------------------------------------------------
 
 @Composable
+private fun ThemeLead() {
+    val graph = LocalSettingsHost.current.graph
+    val theme by graph.themes.theme.collectAsStateWithLifecycle()
+    BigValue(theme.title, if (graph.themes.isImported) "imported" else "built in")
+}
+
+@Composable
 private fun ThemeDetail() {
     val host = LocalSettingsHost.current
     val graph = host.graph
     val theme by graph.themes.theme.collectAsStateWithLifecycle()
     val fonts by graph.fonts.status.collectAsStateWithLifecycle()
+    SettingFact("Font", listOf(theme.type.displayFont, theme.type.bodyFont).distinct().joinToString(" and "))
+    // A font that could not be had is said, not silently replaced.
+    if (fontFailed(fonts)) Note(fonts)
     ChoiceControl("theme.appearance", "Appearance")
-    SettingFact("Active theme", theme.name + if (graph.themes.isImported) " (imported)" else " (built in)")
-    SettingFact("Fonts", fonts.ifEmpty { "loading…" })
     SettingButton("Import a theme file…", onClick = { host.command(SettingsCommand.PickFile("theme")) }, primary = true)
     if (graph.themes.isImported) SettingButton("Use the built-in theme", onClick = { host.popup(SettingsPopup.Confirm("theme.builtIn")) })
 }
+
+/** Whether FontRepository's status says a family could not be had. */
+internal fun fontFailed(status: String): Boolean = "couldn't download" in status || "not found on Google Fonts" in status
 
 @Composable
 private fun ClockDetail() {
@@ -507,6 +536,13 @@ private fun ClockDetail() {
     Note("Separate from Motion. Short skips the unboxing.")
     SettingSwitch("Show the date", spec.header.showDate, onChange = { on -> graph.themes.setLook { it.copy(showDate = on) } })
     Note("12- or 24-hour is in My Thor › Date & time.")
+}
+
+@Composable
+private fun MenuSoundsLead() {
+    val custom by LocalSettingsHost.current.graph.sounds.custom.collectAsStateWithLifecycle()
+    // With any sound of your own, "from the theme" would not be true.
+    BigValue("${SOUND_EVENTS.size} sounds", "from the theme".takeIf { custom.isEmpty() })
 }
 
 @Composable
@@ -523,33 +559,68 @@ private fun MenuSoundsDetail() {
 }
 
 @Composable
+private fun ArtLead() {
+    val graph = LocalSettingsHost.current.graph
+    val on by graph.artEnabledFlow.collectAsStateWithLifecycle()
+    val status by graph.art.status.collectAsStateWithLifecycle()
+    when {
+        status.running -> BigValue("Fetching…", "${status.checked} of ${status.total}")
+        status.total == 0 -> BigValue("No games yet")
+        else -> BigValue("${status.found} of ${status.total}", if (status.total == 1) "game has art" else "games have art")
+    }
+    if (!on) Note("Off: covers already fetched are hidden too.")
+}
+
+@Composable
 private fun ArtDetail() {
     val host = LocalSettingsHost.current
     val graph = host.graph
     val on by graph.artEnabledFlow.collectAsStateWithLifecycle()
     val status by graph.art.status.collectAsStateWithLifecycle()
-    SettingSwitch("Box art", on, onChange = { graph.artEnabled = it; host.say("art", if (it) "Box art is on." else "Box art is off; covers already fetched are hidden too.") })
-    Note(artSummary(status))
+    SettingSwitch("Box art", on, onChange = { graph.artEnabled = it; host.say("art", if (it) "Box art is on." else null) })
     status.lastError?.let { Note("Last problem: $it") }
     if (on) SettingButton("Fetch missing art now", onClick = { graph.art.prefetch(graph.currentGames(), force = true) }, primary = true)
     SettingButton("Sources", onClick = { host.openPage("sources") })
 }
 
+/** The widgets folder and what is in it; [list] is null while the folder is being read. */
+private data class Widgets(val folder: android.net.Uri?, val list: List<app.wiis.launcher.home.HtmlWidgetEntry>?)
+
 @Composable
-private fun WidgetsDetail() {
-    val host = LocalSettingsHost.current
-    val graph = host.graph
+private fun rememberWidgets(): Widgets {
+    val graph = LocalSettingsHost.current.graph
     val context = LocalContext.current
     val folder by graph.widgetsFolderFlow.collectAsStateWithLifecycle()
     val found by produceState<List<app.wiis.launcher.home.HtmlWidgetEntry>?>(null, folder) {
+        value = null
         value = folder?.let { f -> withContext(Dispatchers.IO) { runCatching { app.wiis.launcher.home.WidgetFolder(context.contentResolver, f).widgets() }.getOrDefault(emptyList()) } }
     }
-    SettingFact("Folder", folderName(folder) ?: "None")
-    found?.let { list -> SettingFact("In it", if (list.isEmpty()) "No widgets yet" else list.joinToString { it.name }) }
+    return Widgets(folder, found)
+}
+
+@Composable
+private fun WidgetsLead(widgets: Widgets) {
+    val n = widgets.list?.size
+    when {
+        widgets.folder == null -> BigValue("No folder yet")
+        n == null -> BigValue("Looking…")
+        n == 0 -> BigValue("No widgets yet")
+        else -> BigValue(if (n == 1) "1 widget" else "$n widgets", "of your own")
+    }
+}
+
+@Composable
+private fun WidgetsDetail(widgets: Widgets) {
+    val host = LocalSettingsHost.current
+    val folder = widgets.folder
+    if (folder != null) {
+        SettingFact("Folder", folderName(folder) ?: "None")
+        widgets.list?.takeIf { it.isNotEmpty() }?.let { list -> SettingFact("Widgets", list.joinToString { it.name }) }
+    }
     SettingButton(if (folder == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("widgets")) }, primary = folder == null)
     if (folder != null) SettingButton("Remove folder", onClick = { host.popup(SettingsPopup.Confirm("widgets.removeFolder")) })
-    Note("HTML widgets: each .html file (or folder with an index.html) is one, offline and on its own. Add them below Home: Select › Add a tile here….")
-    Note("Android widgets: Select › Add a tile here… › Android widgets. Android asks once whether Wii-S may show them.")
+    Note("Your own widgets are web pages: each .html file, or folder with an index.html, is one.")
+    Note("Add any widget below Home: Select › Add a tile here…")
 }
 
 private data class GamesInfo(val folder: String?, val games: Int, val systems: Int, val truncated: Boolean, val unreadable: List<String> = emptyList(), val kept: Int = 0, val scanned: Boolean = true)
@@ -568,8 +639,9 @@ internal fun unreadableNote(folders: List<String>): String {
     return "Couldn't read $names, so some games may be missing. Try Look for new games again."
 }
 
+/** What the Games folder page shows; null until the saved library has been read. */
 @Composable
-private fun GamesDetail() {
+private fun rememberGamesInfo(): GamesInfo? {
     val host = LocalSettingsHost.current
     val graph = host.graph
     val messages by host.session.messages.collectAsStateWithLifecycle()
@@ -590,10 +662,37 @@ private fun GamesDetail() {
             GamesInfo(root?.let { folderName(android.net.Uri.parse(it)) }, mine?.games?.size ?: 0, mine?.games?.map { it.systemId }?.toSet()?.size ?: 0, mine?.truncated == true, mine?.unreadable.orEmpty(), mine?.keptIds?.size ?: 0, scanned = mine != null)
         }
     }
-    info?.let { (folder, games, systems, truncated, unreadable, kept, scanned) ->
-        SettingFact("Folder", folder ?: "None yet")
-        if (folder != null && !scanned) SettingFact("Found", "Not scanned yet")
-        else if (folder != null) SettingFact("Found", "$games game${if (games == 1) "" else "s"} for $systems system${if (systems == 1) "" else "s"}")
+    return info
+}
+
+@Composable
+private fun GamesLead(info: GamesInfo) {
+    val session = LocalSettingsHost.current.session
+    val messages by session.messages.collectAsStateWithLifecycle()
+    val busy by session.busy.collectAsStateWithLifecycle()
+    val nothingNew by session.nothingNew.collectAsStateWithLifecycle()
+    when {
+        info.folder == null -> BigValue("No folder yet")
+        "games" in busy || messages["games"] == HomeViewModel.LOOKING_MESSAGE -> BigValue("Looking…")
+        !info.scanned -> BigValue("Not scanned yet")
+        else -> BigValue(
+            if (info.games == 1) "1 game" else "${info.games} games",
+            if (nothingNew) "nothing new" else "on ${if (info.systems == 1) "1 console" else "${info.systems} consoles"}",
+        )
+    }
+}
+
+@Composable
+private fun GamesDetail(info: GamesInfo?) {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    // "nothing new" is said until the page is left.
+    DisposableEffect(Unit) {
+        host.session.nothingNew.value = false
+        onDispose { host.session.nothingNew.value = false }
+    }
+    info?.let { (folder, _, _, truncated, unreadable, kept) ->
+        if (folder != null) SettingFact("Folder", folder)
         if (folder != null && unreadable.isNotEmpty()) Note(unreadableNote(unreadable))
         else if (folder != null && truncated) Note("The folder is very big, so some games may be missing. Pick a folder closer to your games.")
         if (folder != null && kept > 0) Note(keptGamesLine(kept))
@@ -604,8 +703,17 @@ private fun GamesDetail() {
     val kept = info?.kept
     LaunchedEffect(kept) { if (dropAsked && kept == 0) { dropAsked = false; look.requestFocus() } }
     SettingButton(if (info?.folder == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("roms")) }, primary = info?.folder == null)
-    if (info?.folder != null) SettingButton("Look for new games", onClick = { graph.shared.requestRescan(); host.say("games", HomeViewModel.LOOKING_MESSAGE) }, modifier = Modifier.focusRequester(look), primary = true)
+    // Said before it is asked for: a scan that ends at once takes the message down again, never before it is up.
+    if (info?.folder != null) SettingButton("Look for new games", onClick = { host.say("games", HomeViewModel.LOOKING_MESSAGE); graph.shared.requestRescan() }, modifier = Modifier.focusRequester(look), primary = true)
     if (info?.folder != null && (kept ?: 0) > 0) SettingButton("Drop them", onClick = { dropAsked = true; host.popup(SettingsPopup.Confirm("games.dropKept")) })
+}
+
+@Composable
+private fun BottomLead() {
+    val graph = LocalSettingsHost.current.graph
+    val shown by graph.bottomShown.collectAsStateWithLifecycle()
+    val companion by graph.shared.companion.collectAsStateWithLifecycle()
+    BigValue(if (!shown) "Off" else if (companion != null) "Showing" else "Not showing")
 }
 
 @Composable
@@ -619,19 +727,26 @@ private fun BottomDetail() {
         graph.setBottomShown(it, from = context)
         host.say("bottom", if (it) "The bottom screen is on." else "The bottom screen goes off the next time Wii-S starts.")
     })
-    ChoiceControl("bottom.method", "Method")
+    ChoiceControl("bottom.method", "Drawn by")
     if (method == "app") SettingButton("Re-place it", onClick = { graph.companionPlacer.ensurePlaced(force = true, from = context); host.say("bottom", "Placed again.") })
-    val companion by graph.shared.companion.collectAsStateWithLifecycle()
-    SettingFact("Now", companion?.let { "On display ${it.displayId}" } ?: "Not showing")
+}
+
+@Composable
+private fun HomeAppLead() {
+    val access by LocalSettingsHost.current.controls.access.collectAsStateWithLifecycle()
+    if (access.home) BigValue("Wii-S", "is the home app")
+    else {
+        BigValue("Another app", "is the home app now")
+        Note("Wii-S opens when you press Home once it is Android's home app.")
+    }
 }
 
 @Composable
 private fun HomeAppDetail() {
     val host = LocalSettingsHost.current
     val access by host.controls.access.collectAsStateWithLifecycle()
-    SettingFact("Home app", if (access.home) "Wii-S" else "Another app")
     if (!access.home) SettingButton("Make Wii-S the home app", onClick = { host.android(AndroidScreen.HomeRole) }, primary = true, handsOff = true)
-    else Note("Wii-S is Android's home app. To change it, use Android's settings › Apps › Default apps.")
+    else Note("To use another home app, choose it in Android's settings.")
 }
 
 // ---- Accounts & help --------------------------------------------------------------------------
@@ -669,16 +784,11 @@ private fun ReportDetail() {
 @Composable
 private fun AboutDetail() {
     val host = LocalSettingsHost.current
-    val context = LocalContext.current
     val d = host.controls.device
-    val theme by host.graph.themes.theme.collectAsStateWithLifecycle()
-    SettingFact("Device", listOf(d.manufacturer, d.model).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "Unknown" })
-    SettingFact("Android", d.android + if (d.sdk > 0) " (API ${d.sdk})" else "")
-    if (d.securityPatch.isNotEmpty()) SettingFact("Security patch", d.securityPatch)
+    SettingFact("Android", d.android)
+    if (d.securityPatch.isNotEmpty()) SettingFact("Security patch", regionalDay(d.securityPatch))
     d.chip?.let { SettingFact("Chip", it) }
     if (d.memoryBytes > 0) SettingFact("Memory", formatBytes(d.memoryBytes))
-    SettingFact("Wii-S", BuildConfigInfo.versionName(context))
-    SettingFact("Theme", theme.name)
     val update = androidx.compose.runtime.remember(host.controls) { host.controls.androidScreen(AndroidScreen.SystemUpdate) != null }
     if (update) SettingButton("System update…", onClick = { host.android(AndroidScreen.SystemUpdate) }, handsOff = true)
 }

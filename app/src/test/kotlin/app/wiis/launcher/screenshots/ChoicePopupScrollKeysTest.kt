@@ -104,14 +104,19 @@ class ChoicePopupScrollKeysTest {
         assertEquals("Up", 120f, at(), 2f)
     }
 
-    /** Accepted by the user 2026-12-22: at 2x the focused card is taller than the row, which opens at the card's end; the top fade covers the card's top until Up. */
+    /**
+     * Accepted by the user 2026-12-22: at 2x a focused card taller than the row opens at the card's end; the top fade covers the card's top until Up.
+     * Shown on a lower screen: since the theme's name left the first card, these cards fit whole at 468 dp.
+     */
+    @Config(qualifiers = "w833dp-h400dp-land-xhdpi")
     @Test fun `at 2x the row opens at the card's end and Up brings its top back`() {
         open(2f, "theme.appearance", "dark")
         val before = range().last()
         assertTrue("the row scrolls at 2x", before.maxValue() > 0f)
         assertEquals("it opens at the card's end (its bottom and ring in view), so the top fade is on", before.maxValue(), before.value(), 0.5f)
+        val was = before.value()
         press(Key.DirectionUp)
-        assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, before.value() - 120f), range().last().value(), 2f)
+        assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, was - 120f), range().last().value(), 2f)
     }
 
     /** What Up has uncovered stays uncovered while focus moves along the cards. */
@@ -129,7 +134,7 @@ class ChoicePopupScrollKeysTest {
     }
 
     @Test fun `after Up, Right leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h468dp", "launch.anim", "on", Key.DirectionRight)
-    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h468dp", "theme.appearance", "light", Key.DirectionLeft)
+    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h400dp", "theme.appearance", "light", Key.DirectionLeft)
 
     private fun reopened(afterMs: Int) {
         open(2f)
