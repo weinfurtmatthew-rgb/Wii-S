@@ -152,11 +152,8 @@ class LibraryStore(private val file: File) {
         return next.games.isNotEmpty() || old == null || old.games.isEmpty() || asked
     }
 
-    /** What [keepFromIncomplete] decided: the library to save, and which of its games are only kept (not seen by this scan). */
+    /** What [keepFromIncompleteResult] decided: the library to save, and which of its games are only kept (not seen by this scan). */
     class Kept(val games: List<Game>, val keptIds: List<String>)
-
-    /** [keepFromIncompleteResult]'s games only. */
-    fun keepFromIncomplete(old: LibrarySnapshot?, next: ScanResult): List<Game> = keepFromIncompleteResult(old, next).games
 
     /**
      * [next]'s games plus the saved games under a folder the scan could not finish reading (unreadable, or cut off by an error or

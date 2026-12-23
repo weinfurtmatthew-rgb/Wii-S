@@ -446,7 +446,7 @@ class WidgetRenderers(
             android = { id, modifier -> AndroidWidgetLive(id, modifier) },
         )
         val StandIn = WidgetRenderers(
-            html = { ref, _, _, modifier -> WidgetStandIn("html", WidgetPaths.name(ref), "HTML widget", modifier) },
+            html = { ref, _, _, modifier -> WidgetStandIn("html", WidgetPaths.name(ref), "Your own widget", modifier) },
             android = { _, modifier -> WidgetStandIn("widget", "Android widget", "Shown live on the Thor", modifier) },
         )
     }

@@ -230,6 +230,6 @@ class BreakerLaunchR6OcclusionTest {
     /** Control: the same harness on the Short timeline (no unbox) keeps the renderer. */
     @Test fun `control - a healthy Short launch keeps the renderer`() {
         assertEquals(null, play(run(LaunchMode.Short, LaunchFamily.Cart, tile), 120))
-        assertEquals("ok", LaunchGlReport.readback)
+        assertEquals("ok", LaunchGlReport.drawCheck)
     }
 }

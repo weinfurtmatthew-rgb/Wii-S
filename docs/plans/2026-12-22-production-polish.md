@@ -1,5 +1,7 @@
 # Production polish, round 1: build plan (2026-12-22)
 
+Shipped as 0.8.5 on 2026-12-23.
+
 ## Decisions after the plan was written (these win over the text below)
 
 - **Q1, clearer colours: yes, as shown in the picture.** Light mode only; dark mode is unchanged. Copy the workbench: `clearOn`, `atLightness`, `tileInk`, `tabInk` and the 20 dp header in `systemViewHtml`. Home tiles: the drawing's first colour is the console colour lowered in lightness (hue and saturation kept) until 3:1, the second is 18% darker. Corner tabs: a dark drawing (#23212D) where white is under 3:1. Tiles, edges and tabs keep their colours.

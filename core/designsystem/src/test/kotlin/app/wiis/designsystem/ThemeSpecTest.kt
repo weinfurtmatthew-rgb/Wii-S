@@ -148,3 +148,19 @@ class WorkbenchParityTest {
         }
     }
 }
+
+class ThemeTitleTest {
+    @Test fun `the drafts read Wii-S and other names are kept`() {
+        assertEquals("Wii-S", ThemeSpec().title)
+        assertEquals("Wii-S", ThemeSpec(name = "Draft 4").title)
+        assertEquals("Wii-S", ThemeSpec(name = "Draft 4, neon dark").title)
+        assertEquals("Drafty", ThemeSpec(name = "Drafty").title)
+        assertEquals("My Draft 4", ThemeSpec(name = "My Draft 4").title)
+    }
+
+    @Test fun `a theme that still has statColors parses`() {
+        val spec = ThemeSpec.parse("""{"schema":4,"name":"Draft 4","companion":{"statColors":["#2F86F6"],"sparklines":false}}""")
+        assertEquals(false, spec.companion.sparklines)
+        assertEquals("Wii-S", spec.title)
+    }
+}

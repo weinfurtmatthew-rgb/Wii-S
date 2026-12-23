@@ -236,6 +236,37 @@ class HeroScreenshots {
 
     @Test fun boardPage() = shoot("top-24-board", withBoard(boardKey(Board.CLOCK)))
 
+    /** The clock's date at both sizes in German at the largest text: the short form if the long one doesn't fit, never cut. */
+    @Test fun clockDateNeverCutInGermanAtLargestText() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+de-rDE")
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        try {
+            val tiles = Board.normalize(listOf(BoardTile(1, Board.CLOCK, "", "2x1"), BoardTile(2, Board.CLOCK, "", "2x2")), 6, 3)
+            shoot("top-24b-clock-de-2x", withBoard(HomeViewModel.boardKey(1)).copy(board = sampleBoard.copy(tiles = tiles)))
+            val now = System.currentTimeMillis()
+            val short = app.wiis.launcher.ui.regionalDate("EEEMMMd", now)
+            val long = app.wiis.launcher.ui.regionalDate("EEEEMMMMd", now)
+            var seen = 0
+            for (text in listOf(short, long)) {
+                compose.onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().forEach { node ->
+                    val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+                    val l = layout.first()
+                    check(l.getLineRight(0) <= l.size.width + 1 && !l.didOverflowHeight) { "'$text' is cut: ${l.getLineRight(0)} in ${l.size}" }
+                    val bottom = node.boundsInRoot.bottom - node.positionInRoot.y
+                    check(bottom >= node.size.height - 1) { "'$text' is clipped by its tile" }
+                    seen++
+                }
+            }
+            check(seen == 2) { "expected two dates, saw $seen" }
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+            java.util.Locale.setDefault(before)
+        }
+    }
+
     @Test fun boardPageDark() = shoot("top-25-board-dark", withBoard(boardKey(Board.WEEK)), dark = true)
 
     @Test fun boardEmpty() = shoot("top-26-board-empty", withBoard("board:empty").copy(board = BoardUi()))
@@ -645,14 +676,35 @@ class HeroScreenshots {
         }
     }
 
-    private fun render(state: () -> HomeUiState, actions: HeroActions) {
+    // ---- Tester, polish round 1: every console's drawing on a Home tile (check 1) ----------------
+
+    private fun allConsoles(dark: Boolean, tag: String) {
+        val ids = spec.systemColors.keys.toList() - "recent"
+        val entries = ids.map { SystemEntry(it, names[it] ?: it, 3) }
+        val games = ids.map { game(it, "Sample $it") }
+        val live = Live(home(focus = HomeViewModel.sysKey(ids.first())).copy(systems = entries, systemSamples = ids.zip(games).toMap()))
+        render({ live.state }, live, dark)
+        compose.onRoot().captureRoboImage(File(outDir, "polish-home-consoles-$tag-0.png").path)
+        // Walk down the grid a page at a time, so that all eighteen are drawn in one of the frames.
+        for ((n, id) in listOf(ids[8], ids[14], ids.last()).withIndex()) {
+            live.state = live.state.copy(heroFocus = HeroFocus(HomeViewModel.sysKey(id), 500L + n))
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "polish-home-consoles-$tag-${n + 1}.png").path)
+        }
+    }
+
+    @Test fun polishAllConsolesLight() = allConsoles(false, "light")
+    @Test fun polishAllConsolesDark() = allConsoles(true, "dark")
+
+    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false) {
+        val theme = spec.resolve(dark)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val inputMode = LocalInputModeManager.current
             var ready by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
             if (ready) {
-                WiisTheme(spec = spec, fonts = fonts(), feedback = UiFeedback.None) {
+                WiisTheme(spec = theme, fonts = fonts(), feedback = UiFeedback.None) {
                     CompositionLocalProvider(LocalImageSource provides images) {
                         HeroHomeScreen(state(), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
                     }
@@ -735,7 +787,9 @@ class HeroScreenshots {
         paint.color = android.graphics.Color.WHITE
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         paint.textSize = top * 0.55f
-        c.drawText(game.systemId.uppercase(), w * 0.06f, top * 0.72f, paint)
+        // Inside the middle square, which is what a square tile shows of a wide picture.
+        val inset = (w - h).coerceAtLeast(0) / 2f
+        c.drawText(game.systemId.uppercase(), inset + w * 0.06f, top * 0.72f, paint)
         paint.textSize = min(max(w / 9f, 22f), w / 6f)
         paint.setShadowLayer(0f, 0f, paint.textSize * 0.12f, 0x59000000)
         val words = game.title.split(" ")
@@ -743,10 +797,10 @@ class HeroScreenshots {
         val lines = mutableListOf<String>()
         for (word in words) {
             val next = if (line.isEmpty()) word else "$line $word"
-            if (paint.measureText(next) > w * 0.86f && line.isNotEmpty()) { lines += line; line = word } else line = next
+            if (paint.measureText(next) > min(w, h) * 0.86f && line.isNotEmpty()) { lines += line; line = word } else line = next
         }
         lines += line
-        lines.reversed().forEachIndexed { i, text -> c.drawText(text, w * 0.07f, h * 0.92f - i * paint.textSize * 1.05f, paint) }
+        lines.reversed().forEachIndexed { i, text -> c.drawText(text, inset + w * 0.07f, h - (h - w).coerceAtLeast(0) / 2f - min(w, h) * 0.12f - i * paint.textSize * 1.05f, paint) }
         return bmp
     }
 

@@ -29,6 +29,9 @@ class SettingsSession {
     val busy: StateFlow<Set<String>> = _busy.asStateFlow()
     fun setBusy(id: String, on: Boolean) = _busy.update { if (on) it + id else it - id }
 
+    /** "Look for new games" just found nothing new: said on the Games folder page until it is left. */
+    val nothingNew = MutableStateFlow(false)
+
     /** The report made by "Create the report" (null until then). */
     val report = MutableStateFlow<String?>(null)
 

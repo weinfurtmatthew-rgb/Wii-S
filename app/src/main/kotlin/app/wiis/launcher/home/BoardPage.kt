@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.em
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,6 +79,7 @@ import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
 import app.wiis.emulator.Game
 import app.wiis.emulator.ra.RaRecent
+import app.wiis.launcher.ui.regionalDate
 import app.wiis.launcher.formatPlaytime
 import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ConsoleMark
@@ -607,7 +610,7 @@ private fun ShortcutFace(ref: String, app: AppEntry?, wide: Boolean) {
 
 /** The time, updated on the minute; the date under it on bigger tiles. */
 @Composable
-private fun ClockFace(p: PlacedTile) {
+internal fun ClockFace(p: PlacedTile) {
     val style = LocalWiis.current
     val header = style.spec.header
     val now by produceState(System.currentTimeMillis()) {
@@ -621,15 +624,55 @@ private fun ClockFace(p: PlacedTile) {
     val ampm = if (header.clock24h) "" else SimpleDateFormat("a", Locale.getDefault()).format(date)
     val big = p.h > 1
     val size = when { big -> 52; p.w > 1 -> 36; else -> 24 }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.Center) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(time, style = titleStyle(style, size).copy(fontWeight = FontWeight(style.spec.type.wordmarkWeight.coerceIn(100, 900))), maxLines = 1, softWrap = false)
-            if (ampm.isNotEmpty() && p.w > 1) Text(ampm, style = style.label.copy(color = style.glassTextMuted), maxLines = 1, modifier = Modifier.padding(start = 6.dp, bottom = (size * 0.18f).dp))
+    val dated = p.w > 1
+    val dateStyle = style.label.copy(color = style.glassTextMuted)
+    val short = if (dated) regionalDate("EEEMMMd", now) else ""
+    val timeStyle = titleStyle(style, size).copy(fontWeight = FontWeight(style.spec.type.wordmarkWeight.coerceIn(100, 900)))
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (big) 10.dp else 4.dp), contentAlignment = Alignment.CenterStart) {
+        fun height(text: String, s: TextStyle) = measurer.measure(text, s, maxLines = 1).size.height
+        // The date is never cut: on a one-row tile with large text the lines close up and the time gives up the height the date needs.
+        val tight = dated && height(time, timeStyle) + height(short, dateStyle) > constraints.maxHeight
+        val dateFit = if (tight) dateStyle.copy(lineHeight = 1.3.em) else dateStyle
+        val timeFit = if (tight) timeStyle.copy(lineHeight = 1.3.em) else timeStyle
+        val room = constraints.maxHeight - if (dated) height(short, dateFit) else 0
+        val wanted = height(time, timeFit)
+        val low = if (tight && wanted > room) room.coerceAtLeast(0).toFloat() / wanted else 1f
+        // AM/PM is a whole word in some languages, never cut: the time gives up the width it needs, and the word too if that isn't enough.
+        fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
+        val beside = ampm.isNotEmpty() && dated
+        val wordWidth = if (beside) width(ampm, dateFit) else 0
+        val gap = if (beside) with(density) { 6.dp.roundToPx() } else 0
+        val timeWidth = width(time, timeFit)
+        val across = constraints.maxWidth - gap
+        var shrink = if (beside) minOf(low, ((across - wordWidth).toFloat() / timeWidth).coerceAtLeast(0.5f)) else low
+        var wordShrink = if (beside) minOf(low, ((across - timeWidth * shrink) / wordWidth).coerceAtMost(1f)) else 1f
+        // Shrunk in pixels and turned back: large font sizes don't scale in a straight line.
+        fun TextStyle.shrunk(by: Float) = if (by < 1f) with(density) { copy(fontSize = (fontSize.toPx() * by).toSp()) } else this
+        // Text doesn't narrow exactly with its size: a little more where the two still don't fit.
+        while (beside && shrink > 0.3f && width(time, timeFit.shrunk(shrink)) + gap + width(ampm, dateFit.shrunk(wordShrink)) > constraints.maxWidth) {
+            shrink *= 0.97f
+            wordShrink *= 0.97f
         }
-        if (p.w > 1) {
-            val pattern = if (big) "EEEE, d MMMM" else "EEE, d MMM"
-            Text(SimpleDateFormat(pattern, Locale.getDefault()).format(date), style = style.label.copy(color = style.glassTextMuted), maxLines = 1)
+        Column {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(time, style = timeFit.shrunk(shrink), maxLines = 1, softWrap = false)
+                // Beside a shrunk time, AM/PM shrinks with it so that it can't make the row taller.
+                if (ampm.isNotEmpty() && dated) Text(ampm, style = dateFit.shrunk(wordShrink), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp, bottom = (size * shrink * if (tight) 0.08f else 0.18f).dp))
+            }
+            if (dated) FittingText(if (big) regionalDate("EEEEMMMMd", now) else short, short, dateFit)
         }
+    }
+}
+
+/** [long] if it fits on one line here, else [short]; never cut. */
+@Composable
+private fun FittingText(long: String, short: String, textStyle: TextStyle) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val fits = measurer.measure(long, textStyle, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
+        Text(if (fits) long else short, style = textStyle, maxLines = 1, softWrap = false)
     }
 }
 
@@ -786,7 +829,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
     }
     val categories = listOf(
         "apps" to "Apps", "games" to "Games", "collections" to "Collections", "widgets" to "Widgets",
-        "html" to "HTML widgets", "android" to "Android widgets", "shortcuts" to "Shortcuts",
+        "html" to "Your own widgets", "android" to "Android widgets", "shortcuts" to "Shortcuts",
     )
     PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp) {
         Column {

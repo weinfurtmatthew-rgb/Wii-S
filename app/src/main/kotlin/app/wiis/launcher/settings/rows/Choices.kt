@@ -43,7 +43,7 @@ fun rememberChoice(id: String): Choice? {
             Choice(
                 "Appearance",
                 listOf(
-                    ChoiceOption("theme", "As the theme says", "${theme.name}: $says", "palette", short = "Theme", preview = ChoicePreview.LightAndDark),
+                    ChoiceOption("theme", "As the theme says", says, "palette", short = "Theme", preview = ChoicePreview.LightAndDark),
                     ChoiceOption("system", "Follow Android", "Now $android", "settings", short = "Android", preview = ChoicePreview.LightAndDark),
                     ChoiceOption("light", "Light", "Always light", "sun", preview = ChoicePreview.Light),
                     ChoiceOption("dark", "Dark", "Always dark", "moon", preview = ChoicePreview.Dark),
@@ -104,10 +104,10 @@ fun rememberChoice(id: String): Choice? {
         "bottom.method" -> {
             val method by graph.bottomMethod.collectAsStateWithLifecycle()
             Choice(
-                "How the bottom screen is shown",
+                "Drawn by",
                 listOf(
-                    ChoiceOption("window", "Window", "A window of Wii-S's home screen", "screens"),
-                    ChoiceOption("app", "App", "Its own app, placed on the bottom screen", "screens"),
+                    ChoiceOption("window", "Wii-S", "Recommended", "screens"),
+                    ChoiceOption("app", "A separate app", "Try this if the bottom screen stays empty", "external"),
                 ),
                 method,
             ) { graph.setBottomMethod(it) }
@@ -169,7 +169,7 @@ fun rememberConfirm(id: String): Confirm? {
             // The view model says "Dropped…" itself once the smaller list is saved.
             graph.shared.requestDropKept()
         }
-        "widgets.removeFolder" -> Confirm("Remove the widgets folder?", "HTML widgets on the page below Home stop showing. Your files stay where they are.", "Remove folder") {
+        "widgets.removeFolder" -> Confirm("Remove the widgets folder?", "Your own widgets on the page below Home stop showing. Your files stay where they are.", "Remove folder") {
             graph.widgetsFolder = null
             host.say("widgets", "Widgets folder removed.")
         }

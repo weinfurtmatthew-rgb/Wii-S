@@ -16,6 +16,14 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 
+private val DRAFT_NAME = Regex("^Draft \\d")
+
+/** The theme's name as it is shown: the built-in proposal and themes exported from its drafts read "Wii-S". */
+val ThemeSpec.title: String get() = if (DRAFT_NAME.containsMatchIn(name)) "Wii-S" else name
+
+/** The prefix that asks for a system colour kept readable on the glass (see [ThemeSpec.systemColor]). */
+const val CARD_COLOUR_PREFIX = "card:"
+
 /**
  * Every visual and audio decision in the launcher, as data.
  *
@@ -25,14 +33,11 @@ import kotlinx.serialization.json.jsonObject
  *
  * Nothing here is final until approved in the workbench: see docs/DESIGN.md.
  */
-/** The prefix that asks for a system colour kept readable on the glass (see [ThemeSpec.systemColor]). */
-const val CARD_COLOUR_PREFIX = "card:"
-
 @Immutable
 @Serializable
 data class ThemeSpec(
     val schema: Int = 4,
-    val name: String = "Draft 4",
+    val name: String = "Wii-S",
     /** "system" follows Android's dark theme; "light" or "dark" fixes one. The Thor can override it. */
     val appearance: String = "system",
     val layout: LayoutTokens = LayoutTokens(),
@@ -525,8 +530,6 @@ data class CompanionTokens(
     val achievementsRing: Boolean = true,
     /** Achievements page: total time, sessions and last played beside the list. */
     val achievementsPlaytime: Boolean = true,
-    /** One colour per number on the Stats page; the first is also the chart's. */
-    val statColors: List<String> = listOf("#2F86F6", "#1FA968", "#8A5CF6", "#F28C28"),
     /** RetroAchievements rarity: gold under 1 in 10 players, silver under 1 in 3, bronze the rest. */
     val trophyGold: String = "#E9AE25",
     val trophySilver: String = "#A3AEBE",

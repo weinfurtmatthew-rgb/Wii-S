@@ -187,7 +187,7 @@ class LibraryFlowTest {
     // ---- a folder that could not be read in full keeps its saved games ----
 
     private fun oldSnapshot(vararg docs: String) = LibrarySnapshot("t", 1L, docs.map { d -> val sys = d.substringBefore('/'); Game("content://flow.docs/tree/root/document/${d.replace("/", "%2F")}", "flow.docs", d, "T", d.substringAfterLast('/'), sys, 1) })
-    private fun merged(old: LibrarySnapshot, r: app.wiis.emulator.ScanResult) = app.graph.libraryStore.keepFromIncomplete(old, r).map { it.documentId }.sorted()
+    private fun merged(old: LibrarySnapshot, r: app.wiis.emulator.ScanResult) = app.graph.libraryStore.keepFromIncompleteResult(old, r).games.map { it.documentId }.sorted()
 
     @Test fun `a folder cut off partway keeps the saved games it did not get to`() {
         val tree = setUp()

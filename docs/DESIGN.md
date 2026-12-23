@@ -7,7 +7,7 @@
 ## How it works
 
 - **Theme as data.** Every visual and audio detail is a token in one theme file (`theme.json`, schema 1). The launcher draws only from it; nothing visual is hard-coded in screens. The proposal lives in `core/designsystem/src/main/assets/theme/default.json`.
-- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 358 details editable, and each detail has an **Approve** button.
+- **Design Workbench** (`design/workbench.html`, published privately at https://claude.ai/artifact/VPcG1tqcsKakm9WAkhXM5s). It shows a live mockup of both Thor screens at true proportions (top 833×468 dp, bottom 538×468 dp) with all 359 details editable, and each detail has an **Approve** button.
   - Changing an approved value un-approves it.
   - Notes to Claude can be left per group.
   - Choices save to the workbench's store, where I read them.
@@ -95,7 +95,7 @@ New setting values (workbench only until you choose; the launcher draws them onc
 | Dark palette | Background #15141C → #1D1C26, surfaces #23222D, text #ECEAF3 / #A9A5B9, light active tab and hint badges, mint ring kept | Proposed |
 | Light or dark | Follows Android's dark theme (setting `appearance`); System → Theme → Appearance on the Thor overrides | Proposed |
 | Bottom screen pages | Details, Stats, RetroAchievements, swiped by touch, labels at the top (`companion.pageStyle`, or dots) | **Your request**; page designs proposed |
-| Stats page | Total time, sessions, average, longest, first played, this week Monday to Sunday with today in the console colour; for a console: total, games played, top three, this week | Proposed |
+| Stats page | Total time, sessions, average, longest, first played, this week Monday to Sunday with today in the console colour; for a console: total, games played, top three, this week | Replaced by "Production polish, round 1" (2026-12-22) |
 | Achievements page | Unlocked count, points and a progress bar, then each achievement (earned first, locked dimmed with RetroAchievements' grey badge); for a console: every game with progress, most recent first | Proposed |
 | Draft 4 | All of the above, now the proposal in `default.json` (`design/themes/draft-4-2026-11-14.json`) | **Draft, open to change** |
 
@@ -107,12 +107,12 @@ Your answers: tabs on top with Stats on one screen, gold/silver/bronze by rarity
 |---|---|---|
 | Layout | Page tabs with icons across the top (Details, Stats, Achievements); Stats fits one screen; the achievement list scrolls | **Your answer** |
 | Trophies | By rarity on RetroAchievements: gold if fewer than 1 in 10 players have it, silver under 1 in 3, bronze the rest | **Your answer**; the thresholds are proposed |
-| Extras | Trend line under each number, progress ring, play time on Achievements, chart range switch | **Your answer** |
+| Extras | Trend line under each number, progress ring, play time on Achievements, chart range switch | **Your answer**; since "Production polish, round 1" (2026-12-22) only the total has a trend line |
 | Style | Option 1, calm: Draft 4's dark, no glow | **Your answer**; built into the launcher in 0.5.0 |
-| Stats for a game | Total time, sessions, average session, average per week; beside the chart, recent sessions | Proposed |
-| Stats for a console | Total time, games played, average per week, plays per week; beside the chart, Top games with covers and bars in each game's console colour | Proposed |
+| Stats for a game | Total time, sessions, average session, average per week; beside the chart, recent sessions | Replaced by "Production polish, round 1" (2026-12-22) |
+| Stats for a console | Total time, games played, average per week, plays per week; beside the chart, Top games with covers and bars in each game's console colour | Replaced by "Production polish, round 1" (2026-12-22) |
 | Big numbers | Hours with one decimal ("3.2 h"), minutes under an hour ("48 min"), as in the mock | Proposed |
-| Colour per number | Blue #2F86F6, green #1FA968, purple #8A5CF6, orange #F28C28 (the chart uses the blue) | Proposed |
+| Colour per number | Blue #2F86F6, green #1FA968, purple #8A5CF6, orange #F28C28 (the chart uses the blue) | Replaced by "Production polish, round 1" (2026-12-22) |
 | Trophy colours | Gold #E9AE25, silver #A3AEBE, bronze #C9773D | Proposed |
 | Chart | Bars with dashed guides; the current week (or day, or month) in full colour, the rest at half; opens on the last 12 weeks; a menu switches to this week or the last 12 months | Proposed |
 | Achievements for a game | Cover, title, RetroAchievements tag, trophy counts; All / Locked / Unlocked; each row: badge, name, two lines of description, then "Unlocked" with date and time, or "Locked" with how many players have it; ring in the console colour; play time box above it | Proposed |
@@ -120,7 +120,7 @@ Your answers: tabs on top with Stats on one screen, gold/silver/bronze by rarity
 | Left out from the mocks | The side rail, A/B hints and selection outline (touch-only screen), the repeated percentage bar, the info footer | Proposed |
 | Neon dark (option 3) | Navy #090D24 → #121A45, cards #121937 with glowing blue edges, electric-blue active items #2F7BFF with glow, cyan focus ring #4CC3FF with glow, a blue-to-magenta line around both screens | To compare |
 
-New settings the launcher draws from 0.5.0: `companion.sparklines`, `companion.chartRange`, `companion.achievementsRing`, `companion.achievementsPlaytime`, `companion.statColors`, `companion.trophyGold/Silver/Bronze`. The glow settings (`colors.activeGlow`, `edgeGlow`, `frameGlow`) and the neon look stay in the workbench only, for reference: you chose calm, so the launcher doesn't draw glows.
+New settings the launcher draws from 0.5.0: `companion.sparklines`, `companion.chartRange`, `companion.achievementsRing`, `companion.achievementsPlaytime`, `companion.trophyGold/Silver/Bronze`. The glow settings (`colors.activeGlow`, `edgeGlow`, `frameGlow`) and the neon look stay in the workbench only, for reference: you chose calm, so the launcher doesn't draw glows.
 
 ### Bottom-screen cover and dock motion (2026-11-15)
 
@@ -546,12 +546,17 @@ Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in r
 | Choice popup: width | A card popup is at most the screen's width less 64 dp (32 dp each side) wide; its cards (up to four) share the width evenly, never a fixed 176 dp, so on a narrow screen (about 641 dp) every card is still at least 100 dp wide and readable | **Proposed** (chosen by the user 2026-12-20; the 64 dp is new) |
 | Choice popup: clear of the hint bar | At a large font size the popup never reaches down onto the A/B hint bar, wherever Settings sits in the window (the bar's place is measured in the Settings screen's own space): it stops 8 dp above the bar and, if its cards are still taller, the row of cards scrolls (the controller's Up and Down scroll it, 60 dp a press; was 120 px). The popup is at least 140 dp tall only when there is room for that above the bar (it is then lifted off the centre to stay clear of it); on a window with less room the bar wins and the popup is as tall as the room | **Proposed** (chosen by the user 2026-12-20; the 8 dp, 140 dp and 60 dp are new) |
 | Choice popup: room for the focus | The scrolling card row has 20 dp on every side of the cards inside the part that scrolls (the part reaches 16 dp beyond the room it takes, so the 4 dp the cards had is unchanged). At 1x and 1.3x the focus ring is never cut, also while the card bobs. At 2x the focused card is taller than the row: the row opens scrolled towards the card's end (its bottom and ring in view) and the top fade covers the card's top until Up is pressed. The cards' spacing and the popup's size are unchanged | **Approved** by the user 2026-12-22 (the 20 dp, was 16; and the 2x behaviour: "accepted by the user 2026-12-22") |
+| Choice popup: a list when words don't fit | A popup of up to four cards becomes the list layout (as for more than four options) when a card is too narrow for its longest word, measured at the current font size: at 641 dp and 2x, Appearance. At the Thor's 833 dp every popup keeps its cards at 1x, 1.3x and 2x | **Your answer** (2026-12-22: "switch to a list") |
+| Choice popup: what counts as not fitting | Any word of a card's title or caption (broken at spaces and after hyphens) wider than the card less its 12 dp on each side, with no spare margin | **Proposed** |
+| Choice popup: the list in that case | 380 dp wide, as the other list; a row's caption shows only when it fits whole beside the title, and is left out otherwise; the popup stops 8 dp above the hint bar and its rows scroll | **Proposed** |
 | Choice card text lines above 1x | With the system font larger than 1x, an option card's caption has no line limit, so its text is always whole (at 1x it stays at 4 lines). This is what makes a popup tall at 2x; its card row then scrolls | **Approved** by the user 2026-12-21 |
 | Choice card: narrow cards | On a card narrower than 144 dp (the check mark's 22 dp, its 12 dp inset and 34 dp each side leave less than the 76 dp picture), the picture or icon shrinks about its centre to the card's width less 68 dp (never under 0.4 of its size) so the check mark sits clear of it. The 50 dp band, the title, the caption and the check do not move. Cards 144 dp or wider are unchanged | **Approved** by the user 2026-12-22 (the 144 dp threshold; chosen 2026-12-21). The 68 dp clearance is Proposed |
 | Choice popup: edge fade | A card row that scrolls fades 28 dp at each edge that has more beyond it (top when scrolled down, bottom when more is below), the same 28 dp fade as the Settings detail pane's bottom fade | **Proposed** (chosen by the user 2026-12-21; reuses the 28 dp fade, now on both edges) |
 | Choice card check mark: drawing | The check inside the 22 dp circle is a 14 dp mark drawn with a 2.6 stroke | **Proposed** |
 | Launch card corner: Play | A launch from the bottom screen's Play button has no tile to copy a corner from: the stand-in card's corner is 18 dp | **Proposed** (was a code constant) |
 | Console-colour edge on game cards | The edge in the console's colour on every game card is 2 dp: the Home tiles and the bottom-screen cover (`tile.systemRing`, was 5 dp), the Settings landing card and the bottom screen's Settings card (`shape.cardEdgeWidth`, new, was the focus ring's 3 dp). The mint focus ring stays 3 dp with its 1 dp gap | **Approved** by the user 2026-12-22 (2 dp) |
+| Launch message: preparing failed | `Couldn't get it ready`, when checking the game before a launch breaks off or never comes back | **Proposed** (wording in use) |
+| Launch spoken announcement | `Starting {title}`, read by a screen reader when a launch animation begins | **Proposed** (wording in use) |
 
 ### Controller Home button (2026-12-22)
 
@@ -586,7 +591,7 @@ From the review of every screen for anything that looks generated or unfinished.
 | Detail | Value | Status |
 |---|---|---|
 | Console drawings | One original line drawing for each of the 18 consoles, on a 24-unit grid. From 28 dp up (Home's tiles, the bottom screen): outline 1.6, details 1.05 (screens, D-pads, sticks, buttons). Smaller (the corner tabs): a simple version, line 2.4. Was four shared shapes for eleven consoles | **Your answer** (a drawing for each, then "not recognisable" for DS, 3DS, both Game Boys, PSP, Switch, N64, Wii and Wii U, which were redrawn; the other nine got the same line weights); the second set is **Approved** by the user 2026-12-22, as shown |
-| Console drawings: colours, light mode | On Home tiles the drawing uses the console colour lowered in lightness until 3:1 on the tile, 18% darker at the other end of the gradient; in the corner tabs a dark drawing (#23212D) where white is under 3:1 (DS, Game Boy, N64, Wii, Wii U, PlayStation, Xbox 360); in a console page's title the same 3:1 rule. Tiles, edges and tabs keep their colours; dark mode is unchanged | **Approved** by the user 2026-12-22, as shown (tiles and tabs); the page title is **Proposed** |
+| Console drawings: colours, light mode | On Home tiles the drawing uses the console colour lowered in lightness until 3:1 on the tile, 18% darker at the other end of the gradient; in the corner tabs a dark drawing (#23212D) where white is under 3:1 (DS, Game Boy, N64, Wii, Wii U, PlayStation, Xbox 360); in a console page's title the same 3:1 rule. Tiles, edges and tabs keep their colours; dark mode is unchanged | **Approved** by the user 2026-12-22, as shown (tiles, tabs, and dark mode unchanged); the page title at 3:1 in light mode is **Lead's choice** 2026-12-23 |
 | Menu sounds with your own files | "10 sounds" with nothing beside it once any sound is your own | **Your answer** |
 | Look for new games, none found | "22 games, nothing new" until the page is left | **Your answer** |
 | Stats: lead | The total in 36 sp bold with "Played in total", its trend line beside it (44 dp tall), never under the words; replaces the four equal boxes | **Your answer** (one lead); the values are **Approved** by the user 2026-12-22, as shown |
@@ -602,6 +607,43 @@ From the review of every screen for anything that looks generated or unfinished.
 | Settings: said once | A slider has no number of its own when the big value shows it; About leads with "Wii-S 0.8.3, on AYN Thor" and lists only Android, Security patch, Chip and Memory. The list on the left keeps its short values | **Approved** by the user 2026-12-22, as shown |
 | Dates | Follow the device's region everywhere ("Dec 14" or "14 Dec") | **Your answer** |
 | Plain words | "HTML widgets" is "Your own widgets"; "Method: Window / App" is "Drawn by: Wii-S / A separate app"; the theme's name "Draft 4" is "Wii-S"; "13 (API 33)" is "13" | **Approved** by the user 2026-12-22, as shown |
+| Big value and its caption | The caption drops under the value when the two don't fit on one line | **Proposed** |
+| Stats at large text: top cards | The total stops growing past 1.3x; fact names wrap and values are never cut; the two cards grow past 88 dp. Past 1.3x the total and the facts are stacked, each the page's width, with 8 dp above and below | **Proposed** |
+| Stats at large text: below them | Past 1.3x the chart drops its "Play time" title and its guide numbers (the range button stays) and is as wide as 1 to the list's 1.2. A console's "Top games" is left out, since not one of its rows fits, and the chart takes the width | **Proposed** |
+| Achievements at large text | If not one whole row fits, the list scrolls like any list, with no "9 more" | Replaced by "Achievements when a row and \"N more\" don't fit" below |
+| Achievements with Motion off | Nothing glides: a slow release jumps to the row, and a fling (over 400 dp a second) jumps to the whole row nearest to where it would have carried the list, and at least one row on from where the drag started (a fling back the other way may return there), stopping at either end. One exception: a list that scrolls like any list (a row too tall to come to rest whole, or the first row drawn cut) still glides | **Proposed** |
+| Clock widget | The short date where the long one doesn't fit. On a one-row tile with large text the lines close up and the time and AM/PM shrink, so the date is never cut | **Proposed** |
+| State wording | "No games yet", "1 game has art", "No folder yet" (Games folder), "No widgets yet" and "Looking…" (Widgets), "on this Thor" (About, when the model is unknown), "Not showing" (Bottom screen) | **Proposed** |
+| Your own widgets: wording | The confirmation text now says "Your own widgets"; one of them is "Your own widget" | **Proposed** |
+| Font that could not be loaded | The line saying so stays on the Theme page | **Proposed** |
+
+**Fixes for text that was cut** (the user gave the lead free range over design details on 2026-12-23):
+
+| Detail | Value | Status |
+|---|---|---|
+| Bottom screen tabs | Every label when each fits whole in an equal tab (measured). Otherwise only the open tab keeps its label, at least the width the four-tab row gives it and more if it needs it, but never so wide that another tab is under 44 dp, and the others show their icon alone. If even the open label doesn't fit, its icon alone. Icon-only tabs keep their spoken names; every tab takes taps over its whole 44 dp. The clock is never cut | **Lead's choice** 2026-12-23 |
+| Bottom screen clock with the date | Where the date would leave a page tab under 44 dp, the clock gives way: the full date, then the date without the year, then the time alone. At 1x nothing changes | **Lead's choice** 2026-12-23 |
+| Achievements: header and filters | Shown whole or not at all. "RetroAchievements" drops its cup before it would be cut, and moves under the box art where it can't sit beside it. "Unlocked of total, by rarity", the counts and the filter chips wrap | **Lead's choice** 2026-12-23 |
+| Achievements: facts beside the list | Labels and values wrap (the second line close under the first); the icons go before a word would be cut, and a word still too wide gets smaller letters. A label and its value are never shown apart: where they would need letters under 11 sp at 1x, both are left out. When facts and ring don't both fit, the lines close up; if that is still too tall, the list takes the whole width and the facts and the ring are its last cards | **Lead's choice** 2026-12-23 |
+| Achievements when a row and "N more" don't fit | The header, the filters and the rows (and those cards) are one list that scrolls as a whole, in whole rows. "N more" counts rows only; where only the cards are left below, the line is blank. Replaces "Achievements at large text" above | **Lead's choice** 2026-12-23 |
+| The ring's percentage | Stops growing with the font past 1.3x, to stay inside the ring | **Lead's choice** 2026-12-23 |
+| Buttons with long labels | A button's label takes up to two lines and the button grows from 48 dp; its arrow stays beside it. Every Settings button, and Play and Pin | **Lead's choice** 2026-12-23 |
+| Lists of whole rows | A list with any row too tall to come to rest whole scrolls like any list. Where a row is more than half the room or 120 dp, and in the one-list form of Achievements, a drag released slowly moves on to the next row in its direction; a fling (over 400 dp a second) carries on and settles on a row (with Motion off it jumps there at once). "N more" is as tall as its words | **Lead's choice** 2026-12-23 |
+| Play time range menu | Opens over the Stats page, under its button and inside the screen; all three ranges whole, each at least 44 dp; a tap anywhere else closes it | **Lead's choice** 2026-12-23 |
+| Line heights on the bottom screen | As the design workbench draws them: the Stats total on a 39.6 dp line (so both top cards are 88 dp; they were 94.5), play-time facts on 14.3 and 18 dp lines, the ring's percentage on a 22 dp line 1 dp under its trophy. The range menu has no shadow, as in the app | Proposed |
+| Settings facts | A name and value that don't fit on one line go on two, the value right-aligned; neither is cut | **Lead's choice** 2026-12-23 |
+| Settings explanations | No three-line limit; the pane scrolls | **Lead's choice** 2026-12-23 |
+| Clock widget, AM/PM | A long word is never cut: the time shrinks to make room, then the word | **Lead's choice** 2026-12-23 |
+| Settings row names | Never cut: a name takes a second line and its row grows; the list shows whole rows only. The value goes first. A name whose longest word has no room loses the icon, then gets smaller letters | **Lead's choice** 2026-12-23 |
+| Switch, slider and choice row names | Wrap, and the row grows. "On" and the switch stay whole; where a choice's value or a slider's track has no room beside the name, it goes under it | **Lead's choice** 2026-12-23 |
+| Achievements' header when the page opens | With large text the header drops the "Unlocked of total, by rarity" line, and if that is not enough the RetroAchievements chip, so that one whole achievement shows | **Lead's choice** 2026-12-23 |
+| Stats: an empty "Recent sessions" card | Left out, the chart taking the width, when it would be only its title: not one session fits, or with no sessions its one line doesn't | **Lead's choice** 2026-12-23 |
+| Session times | A session's time is whole, AM or PM with it, on a second line where it must be | **Lead's choice** 2026-12-23 |
+| Tab padding | A tab's padding is 4 dp a side inside its glass line (34 dp around its label, was 36), so three labels fit beside "12:00 PM" | **Lead's choice** 2026-12-23 |
+| Session length on its own line | Where it can't sit beside the day and time, it goes under them, at the right | **Lead's choice** 2026-12-23 |
+| Stats facts | Never less than 4 dp between two facts | **Lead's choice** 2026-12-23 |
+| Top games titles | Up to two lines, then "…" | **Lead's choice** 2026-12-23 |
+| Achievements: no whole row beside the ring | The ring (and the facts) go to the end of the list, which takes the whole width. If even then no row can show, the list scrolls like any list and the first row is drawn cut | **Lead's choice** 2026-12-23 |
 
 ### Production polish, round 2 (2026-12-22)
 

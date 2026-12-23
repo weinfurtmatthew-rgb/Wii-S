@@ -278,7 +278,7 @@ private fun DetailsFor(subject: CompanionSubject, style: WiisStyle) {
             val games = remember(subject.id) { graph.currentGames().filter { subject.id == "all" || it.systemId == subject.id } }
             val played = games.count { graph.playtime.lastPlayed(it.stableKey) > 0 }
             val emulator = graph.launcher.choicesFor(subject.id).firstOrNull()?.let { graph.registry.emulator(it.emulator)?.name }
-            SystemDetailsPage(subject.id, subject.name, games.size, played, if (subject.id == "all") null else emulator ?: "None set up")
+            SystemDetailsPage(subject.id, subject.name, games.size, played, if (subject.id == "all") null else emulator ?: "None set up", allColor = rememberAllColor(style))
         }
         is CompanionSubject.OfCollection -> CollectionDetailsPage(subject.name, subject.games, subject.games.count { graph.playtime.lastPlayed(it.stableKey) > 0 })
     }
@@ -295,7 +295,7 @@ private fun StatsFor(subject: CompanionSubject, style: WiisStyle) {
                     Stats.game(game.stableKey, graph.sessions.all(), graph.playtime.totalMillis(game.stableKey), graph.playtime.lastPlayed(game.stableKey), System.currentTimeMillis())
                 }
             }
-            stats?.let { GameStatsPage(it, style.systemColor(game.systemId)) }
+            stats?.let { GameStatsPage(it, style.spec.readableOnGlass(style.systemColor(game.systemId))) }
         }
         is CompanionSubject.OfSystem -> {
             val stats by produceState<SystemStats?>(null, subject.id) {
@@ -304,7 +304,7 @@ private fun StatsFor(subject: CompanionSubject, style: WiisStyle) {
                 }
             }
             val color = if (subject.id == "all") style.accent else style.systemColor(subject.id)
-            stats?.let { SystemStatsPage(it, if (subject.id == "all") "all systems" else subject.name, color) }
+            stats?.let { SystemStatsPage(it, if (subject.id == "all") "all systems" else subject.name, style.spec.readableOnGlass(color)) }
         }
         // A collection's numbers are its games' together, like a console's.
         is CompanionSubject.OfCollection -> {
@@ -313,7 +313,7 @@ private fun StatsFor(subject: CompanionSubject, style: WiisStyle) {
                     Stats.system("all", subject.games, graph.sessions.all(), graph.playtime::totalMillis, System.currentTimeMillis(), storedLast = graph.playtime::lastPlayed)
                 }
             }
-            stats?.let { SystemStatsPage(it, subject.name, style.accent) }
+            stats?.let { SystemStatsPage(it, subject.name, style.spec.readableOnGlass(style.accent)) }
         }
     }
 }
@@ -340,7 +340,7 @@ private fun AchievementsFor(subject: CompanionSubject, style: WiisStyle, visible
     }
     val color = when (subject) {
         is CompanionSubject.OfGame -> style.systemColor(subject.game.systemId)
-        is CompanionSubject.OfSystem -> if (subject.id == "all") style.accent else style.systemColor(subject.id)
+        is CompanionSubject.OfSystem -> if (subject.id == "all") rememberAllColor(style) else style.systemColor(subject.id)
         is CompanionSubject.OfCollection -> style.accent
     }
     // Play time beside the list: the same numbers as the Stats page.
@@ -351,17 +351,17 @@ private fun AchievementsFor(subject: CompanionSubject, style: WiisStyle, visible
                 is CompanionSubject.OfGame -> {
                     val s = Stats.game(subject.game.stableKey, graph.sessions.all(), graph.playtime.totalMillis(subject.game.stableKey), graph.playtime.lastPlayed(subject.game.stableKey), now)
                     listOf(
-                        PlayFact(PageIcon.Clock, 0, "Total time", hours(s.totalMillis)),
-                        PlayFact(PageIcon.Play, 1, "Sessions", if (s.sessions == 0) "–" else "${s.sessions}"),
-                        PlayFact(PageIcon.Calendar, 3, "Last played", s.lastPlayed?.let(::formatLastPlayed) ?: "Never"),
+                        PlayFact(PageIcon.Clock, "Total time", hours(s.totalMillis)),
+                        PlayFact(PageIcon.Play, "Sessions", if (s.sessions == 0) "–" else "${s.sessions}"),
+                        PlayFact(PageIcon.Calendar, "Last played", s.lastPlayed?.let(::formatLastPlayed) ?: "Never"),
                     )
                 }
                 is CompanionSubject.OfSystem -> {
                     val s = Stats.system(subject.id, graph.currentGames(), graph.sessions.all(), graph.playtime::totalMillis, now, storedLast = graph.playtime::lastPlayed)
                     listOf(
-                        PlayFact(PageIcon.Clock, 0, "Total time", hours(s.totalMillis)),
-                        PlayFact(PageIcon.Games, 1, "Games played", "${s.gamesPlayed} of ${s.gamesTotal}"),
-                        PlayFact(PageIcon.Calendar, 3, "Last played", s.lastPlayed?.let(::formatLastPlayed) ?: "Never"),
+                        PlayFact(PageIcon.Clock, "Total time", hours(s.totalMillis)),
+                        PlayFact(PageIcon.Games, "Games played", "${s.gamesPlayed} of ${s.gamesTotal}"),
+                        PlayFact(PageIcon.Calendar, "Last played", s.lastPlayed?.let(::formatLastPlayed) ?: "Never"),
                     )
                 }
                 is CompanionSubject.OfCollection -> emptyList()
@@ -424,7 +424,7 @@ private fun PlayAndPin(game: Game) {
             if (launchable) {
                 app.wiis.launcher.settings.controls.SettingButton("Play", onClick = { graph.shared.requestLaunch(game) }, modifier = Modifier.weight(1f), primary = true, fullWidth = false)
             }
-            app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false)
+            app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false, outlined = true)
         }
     }
 }
@@ -515,7 +515,7 @@ internal fun ArtDockScreen(
 
     Box(Modifier.fillMaxSize().background(style.background)) {
         when {
-            systemId != null -> Pool(style.systemColorOrAccent(systemId)) {
+            systemId != null -> Pool(if (systemId == "all") rememberAllColor(style) else style.systemColor(systemId)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     ConsoleIcon(systemId, if (systemId == "all") 150.dp else 170.dp, Color.White.copy(alpha = 0.92f), strokeUnits = 1.2f)
                     Text(
@@ -618,4 +618,12 @@ private fun DrawerGlyph(size: Dp, color: Color) {
     }
 }
 
-private fun WiisStyle.systemColorOrAccent(id: String): Color = if (id == "all") accent else systemColor(id)
+/**
+ * "All games" has no colour of its own: on the bottom screen it takes the last played console's, as
+ * the workbench does (the accent is near white in dark mode, where a white drawing vanishes on it).
+ */
+@Composable
+private fun rememberAllColor(style: WiisStyle): Color {
+    val graph = LocalContext.current.graph
+    return remember(style) { graph.currentGames().maxByOrNull { graph.playtime.lastPlayed(it.stableKey) }?.let { style.systemColor(it.systemId) } ?: style.accent }
+}

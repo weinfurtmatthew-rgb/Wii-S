@@ -57,7 +57,7 @@
 
 | Piece | State in 0.2.0-i2 |
 |---|---|
-| Theme as data | Every visual and audio detail is a token in `theme.json` (358 details). The launcher draws only from it |
+| Theme as data | Every visual and audio detail is a token in `theme.json` (359 details). The launcher draws only from it |
 | Design Workbench | Published privately. Live mockup of both screens, every token editable with per-detail approval. Choices save where Claude reads them |
 | Theme import on device | System → Theme → Import theme file. Google Fonts download once and are cached |
 | Sounds | 10 events synthesised from the theme, same samples as the workbench. Per-event custom files: System → Sounds |
@@ -132,6 +132,7 @@ On 0.4.2 the Thor's bottom screen showed something other than Wii-S. Placement h
 | Play history | `Stats.history`: logged play per week and month, sessions and games per week; weekly averages count from the first logged week |
 | Achievements for a game | Cover, title, trophy counts by rarity (gold under 1 in 10 players, silver under 1 in 3), All / Locked / Unlocked, rows with unlock date and time or how many players have it, play time and a progress ring beside the list |
 | Achievements for a console | Console tile, mastered and beaten counts, All / In progress / Finished, each game's progress and award, play time and a ring over every game |
+| Since "Production polish, round 1" | Stats leads with one big total (played in total, with its trend line) and three plain facts in the console's colour, then the chart and up to 6 recent sessions or the top games. Achievement lists show whole rows only, with "N more" under them. Dates follow the device's region |
 | RetroAchievements data | Each achievement's unlock count and the set's player count (rarity); each game's highest award (mastered, completed, beaten) |
 | Style | Option 1 (calm) as chosen; settings for the numbers' colours, trophy colours, chart range, ring and play time |
 | Tests | 82 unit tests (history, rarity, awards, regex portability among them); screenshot tests for every new page in light and dark, and the chart on this week |
@@ -485,18 +486,21 @@ sequenceDiagram
   participant C as CompanionActivity (bottom)
 
   U->>H: Press A on game
-  H->>L: prepare(gameId)
-  L->>R: resolve(system, overrides)
-  R-->>L: EmulatorProfile
-  L->>L: Pre-flight: installed? version ok? ROM readable?
-  opt Launch animation On or Short, and the renderer works, and pre-flight passed
+  par Prepare, in the background
+    H->>L: prepare(gameId)
+    L->>R: resolve(system, overrides)
+    R-->>L: EmulatorProfile
+    L->>L: Pre-flight: installed? version ok? ROM readable?
+    L-->>H: ready, or refused
+  and Launch animation On or Short, and the renderer works
     H->>H: LaunchSequence plays the unboxing (350 ms pre-roll, cartridge flies to the slot), keys locked, B cancels before the click
   end
-  H->>L: start(ready, animated) at the click moment
-  alt pre-flight fails
-    L-->>H: Effect: show fix-it dialog (install / pick emulator / re-grant folder)
-  else ok
-    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0)); animated launches use makeCustomAnimation(0, 0) so the emulator appears under the black hold
+  alt pre-flight refuses
+    H->>H: The animation reverses, start is never called
+    H-->>U: Show fix-it dialog (install / pick emulator / re-grant folder)
+  else ready
+    H->>L: start(ready, animated) at the click (or when prepare finishes, if later, with no animation, at once)
+    L->>A: startActivity(intent, ActivityOptions.setLaunchDisplayId(0)), animated launches use makeCustomAnimation(0, 0) so the emulator appears under the black hold
     A->>E: Start on top display
     L->>C: Session(gameId, emulatorId, startedAt)
     C->>C: Show "Now Playing" + controls (T3 if available)

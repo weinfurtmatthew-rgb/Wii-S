@@ -23,11 +23,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +38,7 @@ import app.wiis.designsystem.ILLUSTRATIONS
 import app.wiis.designsystem.Illustration
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.glassBox
+import app.wiis.launcher.home.HomeViewModel
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.settings.SettingsPopup
 import app.wiis.launcher.settings.cardAccent
@@ -81,11 +84,13 @@ fun DetailPane(
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         lead?.invoke(this)
-                        if (!explanation.isNullOrEmpty()) Text(explanation, style = muted(13), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (!explanation.isNullOrEmpty()) Text(explanation, style = muted(13))
                     }
                     if (showArt && art != null) {
                         Spacer(Modifier.width(12.dp))
-                        Illustration(art, Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
+                        // The battery has its bolt only while charging.
+                        val power by LocalSettingsHost.current.controls.power.collectAsStateWithLifecycle()
+                        Illustration(if (art == "battery" && !power.charging) "battery_idle" else art, Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
                     }
                 }
             }
@@ -94,7 +99,7 @@ fun DetailPane(
     }
 }
 
-/** The one big value a status pane leads with ("76%", a network's name), its small caption beside it and an optional [leading] mark (signal bars). */
+/** The one big value a status pane leads with ("76%", a network's name), its small caption beside it (under it when both don't fit on one line) and an optional [leading] mark (signal bars). */
 @Composable
 fun BigValue(value: String, caption: String? = null, leading: (@Composable () -> Unit)? = null) {
     // A name is never cut with "…": a long one gets a smaller size, may wrap to two lines, and the caption drops under it.
@@ -102,16 +107,40 @@ fun BigValue(value: String, caption: String? = null, leading: (@Composable () ->
     // A long name steps down (and stops growing with the font past 1.3x), then wraps as many lines as it needs: nothing is cut.
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val size = if (long) 22f * (if (fontScale > 1.3f) 1.3f / fontScale else 1f) else if (LocalTouchScreen.current) 26f else 32f
-    Column {
+    val valueRow: @Composable () -> Unit = {
         Row(verticalAlignment = if (long) Alignment.CenterVertically else Alignment.Bottom) {
             if (leading != null) { Box(Modifier.padding(bottom = 4.dp)) { leading() }; Spacer(Modifier.width(12.dp)) }
             Text(value, style = strong(1, FontWeight.Bold).copy(fontSize = size.sp, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph), modifier = Modifier.weight(1f, fill = long))
-            if (caption != null && !long) {
-                Spacer(Modifier.width(10.dp))
-                Text(caption, style = muted(14), modifier = Modifier.padding(bottom = 5.dp))
+        }
+    }
+    if (caption == null) valueRow()
+    else BesideOrUnder(beside = !long, value = valueRow) { Text(caption, style = muted(14)) }
+}
+
+/** [caption] at the foot of [value]'s line when [beside] and both fit whole on one line, else under it. */
+@Composable
+private fun BesideOrUnder(beside: Boolean, value: @Composable () -> Unit, caption: @Composable () -> Unit) {
+    Layout(contents = listOf(value, caption)) { (values, captions), constraints ->
+        val gap = 10.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val v = values.first()
+        val c = captions.first()
+        val fits = beside && v.maxIntrinsicWidth(Constraints.Infinity) + gap + c.maxIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth
+        val placedValue = v.measure(loose)
+        val placedCaption = c.measure(loose)
+        if (fits) {
+            val width = placedValue.width + gap + placedCaption.width
+            layout(width.coerceAtLeast(constraints.minWidth), placedValue.height) {
+                placedValue.placeRelative(0, 0)
+                placedCaption.placeRelative(placedValue.width + gap, placedValue.height - placedCaption.height - 5.dp.roundToPx())
+            }
+        } else {
+            val under = 2.dp.roundToPx()
+            layout(maxOf(placedValue.width, placedCaption.width, constraints.minWidth), placedValue.height + under + placedCaption.height) {
+                placedValue.placeRelative(0, 0)
+                placedCaption.placeRelative(0, placedValue.height + under)
             }
         }
-        if (caption != null && long) Text(caption, style = muted(14), modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -140,7 +169,8 @@ fun SubHeading(text: String) = Text(text, style = strong(13), modifier = Modifie
 fun RowMessage(rowId: String) {
     val host = LocalSettingsHost.current
     val messages by host.session.messages.collectAsStateWithLifecycle()
-    messages[rowId]?.let { Text(it, style = strong(13, FontWeight.Medium)) }
+    // While a scan runs, Games folder says so in its lead.
+    messages[rowId]?.takeIf { it != HomeViewModel.LOOKING_MESSAGE }?.let { Text(it, style = strong(13, FontWeight.Medium)) }
 }
 
 /**

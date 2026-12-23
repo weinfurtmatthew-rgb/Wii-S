@@ -122,7 +122,11 @@ fun ClockText(textStyle: TextStyle = LocalWiis.current.clock) {
 
 /** The time as the theme formats it, updated on the minute. */
 @Composable
-fun rememberClockText(): String {
+fun rememberClockText(): String = rememberClockForms().first()
+
+/** [rememberClockText] and, when it shows the date, the shorter ways to say it: no year, then the time alone. */
+@Composable
+fun rememberClockForms(): List<String> {
     val header = LocalWiis.current.spec.header
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -131,7 +135,8 @@ fun rememberClockText(): String {
         }
     }
     val time = SimpleDateFormat(if (header.clock24h) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(now))
-    return if (header.showDate) "${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(now))}  $time" else time
+    if (!header.showDate) return listOf(time)
+    return listOf("${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(now))}  $time", "${regionalDate("MMMd", now)}  $time", time)
 }
 
 /** Controller legend, styled by the theme's hint tokens. */

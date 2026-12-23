@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import app.wiis.designsystem.title
 import app.wiis.launcher.settings.controls.rememberSystemControls
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -172,7 +173,7 @@ fun rememberSettingsValues(): SettingsValues {
         hints = spec.hints.show,
         motion = graph.themes.motion.collectAsStateWithLifecycle().value,
         launch = app.wiis.launcher.launch.LaunchSetting.effective(graph.launchAnimation.collectAsStateWithLifecycle().value, graph.themes.systemAnimationsOff),
-        themeName = spec.name,
+        themeName = spec.title,
         dark = isDark(appearance, spec.appearance, isSystemInDarkTheme()),
         menuSounds = graph.sounds.menuSoundsOn(spec.sounds.enabled, muted, forceOn),
         artOn = artOn,
