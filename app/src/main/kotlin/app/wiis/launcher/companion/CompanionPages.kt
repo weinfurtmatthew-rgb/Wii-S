@@ -1239,7 +1239,8 @@ private val FACT_ICON_GAP = 10.dp
 
 /**
  * Play time beside the achievements. A label wraps before anything else; if a word still doesn't fit
- * beside the icons they all go; a text whose longest word doesn't fit even then is left out, never cut.
+ * beside the icons they all go; a word that doesn't fit even then gets smaller letters. A label and its
+ * value are one thing: where that would take letters under the label's size at 1x, both are left out.
  */
 @Composable
 internal fun FactsCard(facts: List<PlayFact>, close: Boolean = false) {
@@ -1253,8 +1254,22 @@ internal fun FactsCard(facts: List<PlayFact>, close: Boolean = false) {
         val inside = maxWidth - (FACT_PAD + style.glassEdge) * 2
         val icons = facts.all { maxOf(widest(it.label, labelStyle), widest(it.value, valueStyle)) <= inside - FACT_ICON - FACT_ICON_GAP }
         val room = if (icons) inside - FACT_ICON - FACT_ICON_GAP else inside
+        // [s] with letters small enough for the longest word of [text]; null under the label's size at 1x.
+        val least = with(density) { labelStyle.fontSize.value.dp.toPx() }
+        fun fitted(text: String, s: TextStyle): TextStyle? {
+            var px = with(density) { s.fontSize.toPx() }
+            var out = s
+            while (widest(text, out) > room) {
+                px *= 0.97f
+                if (px < least) return null
+                out = s.copy(fontSize = with(density) { px.toSp() })
+            }
+            return out
+        }
         Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(horizontal = FACT_PAD, vertical = if (close) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (close) 6.dp else 11.dp)) {
             facts.forEach { f ->
+                val label = fitted(f.label, labelStyle) ?: return@forEach
+                val value = fitted(f.value, valueStyle) ?: return@forEach
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FACT_ICON_GAP)) {
                     if (icons) PageIconView(f.icon, FACT_ICON, style.glassTextMuted, strokeUnits = 2.1f)
                     Column {
@@ -1266,8 +1281,9 @@ internal fun FactsCard(facts: List<PlayFact>, close: Boolean = false) {
                             val wraps = with(density) { measurer.measure(text, s, softWrap = false, maxLines = 1).size.width.toDp() } > room
                             Text(text, style = if (wraps) s.copy(lineHeight = 1.3.em) else s, modifier = Modifier.lineBox(height))
                         }
-                        if (widest(f.label, labelStyle) <= room) line(f.label, labelStyle, 14.3.sp)
-                        if (widest(f.value, valueStyle) <= room) line(f.value, valueStyle, 18.sp)
+                        // Smaller letters take a line that much shorter.
+                        line(f.label, label, 14.3.sp * (label.fontSize.value / labelStyle.fontSize.value))
+                        line(f.value, value, 18.sp * (value.fontSize.value / valueStyle.fontSize.value))
                     }
                 }
             }

@@ -76,7 +76,11 @@ class FactsDatesTest {
     private fun check(what: String, bad: MutableList<String>) {
         val px = compose.density.density
         val nodes = texts()
-        if (nodes.none { layout(it).layoutInput.text.text == last }) bad += "$what: left out"
+        val shown = nodes.map { layout(it).layoutInput.text.text }
+        for ((label, value) in listOf("Total time" to "3.2 h", "Sessions" to "9", "Last played" to last)) {
+            if (label in shown && value !in shown) bad += "$what: '$label' is shown without '$value'"
+            if (value !in shown || label !in shown) bad += "$what: '$label' or '$value' left out"
+        }
         var boxBottom = 0f
         var inkBottom = 0f
         for (n in nodes) {
@@ -108,7 +112,8 @@ class FactsDatesTest {
         // 1 January 2026, noon UTC.
         val first = 1_767_268_800_000L
         for (locale in listOf(Locale.US, Locale.UK, Locale.FRANCE, Locale("es", "ES"), Locale.GERMANY, Locale("pt", "BR"), Locale("th", "TH"))) {
-            val dates = (0 until 365).map { regionalDate("yMMMd", first + it * 86_400_000L, locale) }.distinct()
+            // The words for a recent day are English in every locale.
+            val dates = listOf("Today", "Yesterday", "6 days ago", "Never") + (0 until 365).map { regionalDate("yMMMd", first + it * 86_400_000L, locale) }.distinct()
             for (s in listOf(0.85f, 1f, 1.15f, 1.3f, 1.6f, 2f)) {
                 scale = s
                 for (date in dates) {
@@ -123,7 +128,7 @@ class FactsDatesTest {
 
     @Test fun picturesAtTheDatesThatLayOverTheirLabel() {
         show()
-        for ((date, name) in listOf("Dec 20, 2026" to "dec-20", "Aug 20, 2026" to "aug-20")) for (s in listOf(1f, 1.3f, 2f)) {
+        for ((date, name) in listOf("Dec 20, 2026" to "dec-20", "Aug 20, 2026" to "aug-20", "Yesterday" to "yesterday")) for (s in listOf(1f, 1.3f, 2f)) {
             last = date
             scale = s
             compose.waitForIdle()
