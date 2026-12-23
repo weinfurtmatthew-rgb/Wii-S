@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -53,6 +55,7 @@ import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.ui.regionalDate
+import app.wiis.launcher.settings.LocalCardColour
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.balloonLayer
 import app.wiis.launcher.settings.rememberMotionLevel
@@ -71,7 +74,12 @@ import kotlin.math.roundToInt
 
 /** The panel's width and its gap to the screen's edges (docs: 320 dp, full height minus 16 dp). */
 private val PanelWidth = 320.dp
-private val PanelMargin = 8.dp
+private val PanelMargin = 16.dp
+private val PanelPadding = 16.dp
+/** The focus ring reaches 4 dp out of its row: 6 dp between rows keeps it off the next one. */
+private val PanelGap = 6.dp
+private val PanelRow = 42.dp
+private val PanelValueWidth = 34.dp
 
 /**
  * Quick settings on the top screen: hold Start. B, Back or Start closes it ([onClose]);
@@ -122,6 +130,8 @@ fun QuickPanel(
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
 
+    // Sliders and switches fill with the pill colour, whatever the theme's accent.
+    CompositionLocalProvider(LocalCardColour provides style.tabActiveFill) {
     Box(
         Modifier
             .fillMaxSize()
@@ -146,15 +156,15 @@ fun QuickPanel(
                 .glassBox(style, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            // The focus ring reaches 4 dp out of its row: 7 dp between rows keeps it off the next one.
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+                .padding(PanelPadding),
+            verticalArrangement = Arrangement.spacedBy(PanelGap),
         ) {
-            PanelHeader(power.percent, QuickValues.battery(power), Modifier.padding(start = 4.dp, end = 4.dp))
+            PanelHeader(power.percent, QuickValues.battery(power), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp))
             if (access.writeSettings) {
                 SettingSlider(
                     "Brightness", screen.brightness, { controls.setBrightness(it) }, QuickValues.percent(screen.brightness),
                     modifier = Modifier.focusRequester(first), icon = "display",
+                    showLabel = false, ringThumb = true, height = PanelRow, valueWidth = PanelValueWidth,
                 )
             } else {
                 // Android has to allow Wii-S to change the brightness; its page opens over Wii-S
@@ -163,20 +173,22 @@ fun QuickPanel(
                 SettingChoiceRow(
                     "Brightness", if (allow != null) "Allow" else "Not allowed",
                     onClick = { allow?.let { runCatching { context.startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } },
-                    modifier = Modifier.focusRequester(first), icon = "display", handsOff = allow != null, enabled = allow != null,
+                    modifier = Modifier.focusRequester(first), icon = "display", handsOff = allow != null, enabled = allow != null, height = PanelRow,
                 )
             }
             val volume = QuickValues.volume(sound)
             SettingSlider(
                 "Volume", volume, { controls.setVolume((it * sound.max).roundToInt()) }, QuickValues.percent(volume),
                 step = 1f / sound.max.coerceAtLeast(1), icon = "sound",
+                showLabel = false, ringThumb = true, height = PanelRow, valueWidth = PanelValueWidth,
             )
-            SettingChoiceRow("Wi-Fi", QuickValues.wifi(wifi), { onOpenSettings(SettingsRoute("thor", "wifi", page = "networks")) }, icon = "wifi")
-            SettingChoiceRow("Bluetooth", QuickValues.bluetooth(bluetooth), { onOpenSettings(SettingsRoute("thor", "bluetooth", page = "devices")) }, icon = "bluetooth")
-            SettingChoiceRow("Light/Dark", QuickValues.appearanceLabel(appearance), { host.setAppearance(QuickValues.nextAppearance(appearance)) }, icon = "moon")
-            SettingSwitch("Menu sounds", soundsOn, { on -> host.setMenuSounds(on) }, icon = "music")
-            SettingButton("All settings", { onOpenSettings(SettingsRoute()) }, primary = true)
+            SettingChoiceRow("Wi-Fi", QuickValues.wifi(wifi), { onOpenSettings(SettingsRoute("thor", "wifi", page = "networks")) }, icon = "wifi", height = PanelRow)
+            SettingChoiceRow("Bluetooth", QuickValues.bluetooth(bluetooth), { onOpenSettings(SettingsRoute("thor", "bluetooth", page = "devices")) }, icon = "bluetooth", height = PanelRow)
+            SettingChoiceRow("Light or dark", QuickValues.appearanceLabel(appearance), { host.setAppearance(QuickValues.nextAppearance(appearance)) }, icon = "moon", height = PanelRow)
+            SettingSwitch("Menu sounds", soundsOn, { on -> host.setMenuSounds(on) }, icon = "music", height = PanelRow)
+            SettingButton("All settings", { onOpenSettings(SettingsRoute()) }, primary = true, modifier = Modifier.padding(top = 4.dp))
         }
+    }
     }
 }
 
@@ -187,23 +199,23 @@ private fun PanelHeader(percent: Int?, battery: String, modifier: Modifier = Mod
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(60_000 - value % 60_000) }
     }
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Text(
                 rememberClockText().substringAfterLast("  "),
-                style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = style.glassText),
+                style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 1.05.em, color = style.glassText),
                 maxLines = 1,
             )
             Text(
                 regionalDate("EEEEMMMMd", now),
-                style = TextStyle(fontFamily = style.fonts.body, fontSize = 13.sp, color = style.glassTextMuted),
-                maxLines = 1,
+                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = style.glassTextMuted),
             )
         }
+        Spacer(Modifier.width(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             BatteryIcon(22.dp, style.glassText, percent)
             Spacer(Modifier.width(6.dp))
-            Text(battery, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText))
+            Text(battery, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = style.glassText))
         }
     }
 }

@@ -68,6 +68,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -135,9 +136,11 @@ fun SettingSwitch(
     enabled: Boolean = true,
     /** A line icon before the label (TILE_ICON_PATHS or [ControlIcon]'s own). */
     icon: String? = null,
+    /** The row's least height (the panels' rows are lower than a Settings page's). */
+    height: Dp? = null,
 ) {
     val style = LocalWiis.current
-    ControlRow(onClick = { onChange(!on) }, modifier = modifier, enabled = enabled, grows = true) {
+    ControlRow(onClick = { onChange(!on) }, modifier = modifier, enabled = enabled, height = height, grows = true) {
         RowIcon(icon)
         Text(label, style = rowLabel(style), modifier = Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
@@ -191,6 +194,18 @@ fun SettingSlider(
     icon: String? = null,
     /** False: no number beside the track (a big value above already shows it); [valueText] is still spoken. */
     showValue: Boolean = true,
+    /** False: no name beside the track (the icon says it); [label] is then spoken. */
+    showLabel: Boolean = true,
+    /** A white thumb with a 2 dp ring in the fill colour, instead of a filled one. */
+    ringThumb: Boolean = false,
+    height: Dp? = null,
+    /** The row's fill; a card of its own (the Quick page) passes a clear one and draws behind. */
+    fill: Color? = null,
+    radius: Int = ROW_RADIUS,
+    /** The least room for the name beside the track. */
+    labelMin: Dp? = null,
+    labelStyle: TextStyle? = null,
+    valueWidth: Dp = 44.dp,
 ) {
     val style = LocalWiis.current
     val touch = LocalTouchScreen.current
@@ -242,18 +257,28 @@ fun SettingSlider(
             }
     }
 
-    val spoken = if (showValue) Modifier else Modifier.semantics(mergeDescendants = true) { stateDescription = valueText }
+    val spoken = if (showValue && showLabel) Modifier else Modifier.semantics(mergeDescendants = true) {
+        if (!showLabel) contentDescription = label
+        stateDescription = valueText
+    }
     val measurer = rememberTextMeasurer()
     val valueStyle = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.SemiBold)
-    ControlRow(onClick = {}, modifier = modifier.then(keys).then(spoken), enabled = enabled, clickSound = null, grows = true) { focused ->
+    val name = labelStyle ?: rowLabel(style)
+    ControlRow(
+        onClick = {}, modifier = modifier.then(keys).then(spoken), enabled = enabled, clickSound = null, grows = true,
+        radius = radius, fill = fill, fillFocused = fill, height = height,
+        // A set height is the whole touch area: the track takes all of it.
+        inset = if (height != null && touch) 0.dp else 4.dp,
+    ) { focused ->
         RowIcon(icon)
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
             val density = LocalDensity.current
-            val labelMin = if (touch) 92.dp else 82.dp
+            val least = labelMin ?: if (touch) 92.dp else 82.dp
             // The widest the number gets, so the track doesn't change length while it moves.
-            val number = with(density) { maxOf(44.dp.roundToPx(), if (showValue) width("100%", valueStyle) else 0).toDp() }
-            val beside = with(density) { maxOf(width(label, rowLabel(style)).toDp(), labelMin) } + TRACK_GAP + MIN_TRACK + (if (showValue) TRACK_GAP + number else 0.dp) <= maxWidth
+            val number = with(density) { maxOf(valueWidth.roundToPx(), if (showValue) width("100%", valueStyle) else 0).toDp() }
+            val named = if (showLabel) with(density) { maxOf(width(label, name).toDp(), least) } + TRACK_GAP else 0.dp
+            val beside = named + MIN_TRACK + (if (showValue) TRACK_GAP + number else 0.dp) <= maxWidth
             val track: @Composable RowScope.() -> Unit = {
                 SliderTrack(
                     shown,
@@ -261,22 +286,26 @@ fun SettingSlider(
                     focused = focused,
                     onDrag = if (touch && enabled) ({ v -> if (abs(v - shown) > 1e-4f) { shown = v; change(v) } }) else null,
                     modifier = Modifier.weight(1f),
+                    ringThumb = ringThumb,
+                    height = height,
                 )
                 if (showValue) {
                     Spacer(Modifier.width(TRACK_GAP))
                     Text(valueText, style = valueStyle, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(number))
                 }
             }
-            if (beside) {
+            if (beside || !showLabel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, style = rowLabel(style), modifier = Modifier.widthIn(min = labelMin))
-                    Spacer(Modifier.width(TRACK_GAP))
+                    if (showLabel) {
+                        Text(label, style = name, modifier = Modifier.widthIn(min = least))
+                        Spacer(Modifier.width(TRACK_GAP))
+                    }
                     track()
                 }
             } else {
                 // Large text: the name has its own lines over the track.
                 Column {
-                    Text(label, style = rowLabel(style))
+                    Text(label, style = name)
                     Row(verticalAlignment = Alignment.CenterVertically, content = track)
                 }
             }
@@ -286,16 +315,16 @@ fun SettingSlider(
 
 /** The track: filled with the card's colour (else the accent) up to [value], a round thumb at its end; dragged or tapped on the bottom screen. */
 @Composable
-private fun SliderTrack(value: Float, enabled: Boolean, focused: Boolean, onDrag: ((Float) -> Unit)?, modifier: Modifier) {
+private fun SliderTrack(value: Float, enabled: Boolean, focused: Boolean, onDrag: ((Float) -> Unit)?, modifier: Modifier, ringThumb: Boolean = false, height: Dp? = null) {
     val style = LocalWiis.current
     val touch = onDrag != null
     val fill = if (enabled) cardAccent() else style.glassTextMuted
     val trackH = if (touch) 8.dp else 6.dp
-    val thumb = if (touch) 22.dp else if (focused) 18.dp else 14.dp
+    val thumb = if (touch) { if (ringThumb) 24.dp else 22.dp } else if (focused) 18.dp else 14.dp
     val drag by rememberUpdatedState(onDrag)
     BoxWithConstraints(
         modifier
-            .height(if (touch) TouchRow else 28.dp)
+            .height(if (touch) height ?: TouchRow else 28.dp)
             .then(
                 if (!touch) Modifier else Modifier.pointerInput(Unit) {
                     // Tap anywhere on the track, or drag along it; the pager doesn't get this swipe.
@@ -331,8 +360,8 @@ private fun SliderTrack(value: Float, enabled: Boolean, focused: Boolean, onDrag
             Modifier
                 .offset(x = width * value.coerceIn(0f, 1f))
                 .size(thumb)
-                .background(fill, CircleShape)
-                .border(if (touch) 3.dp else 2.dp, style.glassFill, CircleShape),
+                .background(if (ringThumb) style.glassFill.copy(alpha = 1f) else fill, CircleShape)
+                .border(if (ringThumb) 2.dp else if (touch) 3.dp else 2.dp, if (ringThumb) fill else style.glassFill, CircleShape),
         )
     }
 }
@@ -393,10 +422,11 @@ fun SettingChoiceRow(
     /** The row hands off to an Android (or AYN) screen: the small arrow after the label. */
     handsOff: Boolean = false,
     enabled: Boolean = true,
+    height: Dp? = null,
 ) {
     val style = LocalWiis.current
     val measurer = rememberTextMeasurer()
-    ControlRow(onClick = onClick, modifier = modifier, enabled = enabled, grows = true) {
+    ControlRow(onClick = onClick, modifier = modifier, enabled = enabled, height = height, grows = true) {
         RowIcon(icon)
         BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
@@ -535,17 +565,20 @@ private fun ControlRow(
     outline: BorderStroke? = null,
     /** [height] is the least: the row is taller when its content is (a label on two lines). */
     grows: Boolean = false,
+    /** A growing row's room above and below its content. */
+    inset: Dp = 4.dp,
     content: @Composable RowScope.(focused: Boolean) -> Unit,
 ) {
     val style = LocalWiis.current
     val touch = LocalTouchScreen.current
     val feedback = LocalUiFeedback.current
     val shape = RoundedCornerShape(radius.dp)
-    val h = height?.let { if (touch) maxOf(it, 48.dp) else it } ?: if (touch) TouchRow else TopRow
+    // A set height is taken as given (at least the 44 dp a finger needs below).
+    val h = height?.let { if (touch) maxOf(it, 44.dp) else it } ?: if (touch) TouchRow else TopRow
     val arrangement = if (center) Arrangement.Center else Arrangement.Start
     val dim = if (enabled) Modifier else Modifier.alpha(0.5f)
     val tall = if (grows) Modifier.heightIn(min = h) else Modifier.height(h)
-    val inside = if (grows) Modifier.padding(vertical = 4.dp) else Modifier
+    val inside = if (grows) Modifier.padding(vertical = inset) else Modifier
     if (touch) {
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()

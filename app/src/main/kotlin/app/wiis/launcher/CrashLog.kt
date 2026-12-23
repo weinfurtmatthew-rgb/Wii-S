@@ -79,7 +79,7 @@ object CrashLog {
     }
 
     /**
-     * The bottom screen stays off: chosen on the crash report ("Top screen only", until the next
+     * The bottom screen stays off: chosen on the crash report ("Start with the top screen only", until the next
      * update) or turned off in Settings › Wii-S › Bottom screen.
      */
     fun bottomScreenPaused(context: Context): Boolean {
@@ -89,7 +89,7 @@ object CrashLog {
 
     /**
      * Settings › Bottom screen › Show the bottom screen. Turning it on also undoes the crash
-     * report's "Top screen only".
+     * report's "Start with the top screen only".
      */
     fun setBottomScreenShown(context: Context, shown: Boolean) {
         context.getSharedPreferences("wiis", Context.MODE_PRIVATE).edit().apply {

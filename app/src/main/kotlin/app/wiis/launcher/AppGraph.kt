@@ -225,10 +225,10 @@ class AppGraph(val context: Application) {
 
     private val _bottomShown by lazy { MutableStateFlow(!CrashLog.bottomScreenPaused(context)) }
 
-    /** Settings › Bottom screen › Show the bottom screen (false also while the crash report's "Top screen only" lasts). */
+    /** Settings › Bottom screen › Show the bottom screen (false also while the crash report's "Start with the top screen only" lasts). */
     val bottomShown: StateFlow<Boolean> get() = _bottomShown
 
-    /** Shows or hides the bottom screen; showing it also undoes the crash report's "Top screen only". */
+    /** Shows or hides the bottom screen; showing it also undoes the crash report's "Start with the top screen only". */
     fun setBottomShown(shown: Boolean, from: Context? = null) {
         CrashLog.setBottomScreenShown(context, shown)
         _bottomShown.value = shown
