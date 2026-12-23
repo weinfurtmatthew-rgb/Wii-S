@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.em
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -623,14 +625,31 @@ private fun ClockFace(p: PlacedTile) {
     val ampm = if (header.clock24h) "" else SimpleDateFormat("a", Locale.getDefault()).format(date)
     val big = p.h > 1
     val size = when { big -> 52; p.w > 1 -> 36; else -> 24 }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.Center) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(time, style = titleStyle(style, size).copy(fontWeight = FontWeight(style.spec.type.wordmarkWeight.coerceIn(100, 900))), maxLines = 1, softWrap = false)
-            if (ampm.isNotEmpty() && p.w > 1) Text(ampm, style = style.label.copy(color = style.glassTextMuted), maxLines = 1, modifier = Modifier.padding(start = 6.dp, bottom = (size * 0.18f).dp))
-        }
-        if (p.w > 1) {
-            val short = regionalDate("EEEMMMd", now)
-            FittingText(if (big) regionalDate("EEEEMMMMd", now) else short, short, style.label.copy(color = style.glassTextMuted))
+    val dated = p.w > 1
+    val base = LocalTextStyle.current
+    val dateStyle = base.merge(style.label.copy(color = style.glassTextMuted))
+    val short = if (dated) regionalDate("EEEMMMd", now) else ""
+    val timeStyle = base.merge(titleStyle(style, size).copy(fontWeight = FontWeight(style.spec.type.wordmarkWeight.coerceIn(100, 900))))
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (big) 10.dp else 4.dp), contentAlignment = Alignment.CenterStart) {
+        fun height(text: String, s: TextStyle) = measurer.measure(text, s, maxLines = 1).size.height
+        // The date is never cut: on a one-row tile with large text the lines close up and the time gives up the height the date needs.
+        val tight = dated && height(time, timeStyle) + height(short, dateStyle) > constraints.maxHeight
+        val dateFit = if (tight) dateStyle.copy(lineHeight = 1.3.em) else dateStyle
+        val timeFit = if (tight) timeStyle.copy(lineHeight = 1.3.em) else timeStyle
+        val room = constraints.maxHeight - if (dated) height(short, dateFit) else 0
+        val wanted = height(time, timeFit)
+        val shrink = if (tight && wanted > room) room.coerceAtLeast(0).toFloat() / wanted else 1f
+        // Shrunk in pixels and turned back: large font sizes don't scale in a straight line.
+        fun TextStyle.shrunk() = if (shrink < 1f) with(density) { copy(fontSize = (fontSize.toPx() * shrink).toSp()) } else this
+        Column {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(time, style = timeFit.shrunk(), maxLines = 1, softWrap = false)
+                // Beside a shrunk time, AM/PM shrinks with it so that it can't make the row taller.
+                if (ampm.isNotEmpty() && dated) Text(ampm, style = dateFit.shrunk(), maxLines = 1, modifier = Modifier.padding(start = 6.dp, bottom = (size * shrink * if (tight) 0.08f else 0.18f).dp))
+            }
+            if (dated) FittingText(if (big) regionalDate("EEEEMMMMd", now) else short, short, dateFit)
         }
     }
 }

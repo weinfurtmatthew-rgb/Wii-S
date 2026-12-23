@@ -236,6 +236,37 @@ class HeroScreenshots {
 
     @Test fun boardPage() = shoot("top-24-board", withBoard(boardKey(Board.CLOCK)))
 
+    /** The clock's date at both sizes in German at the largest text: the short form if the long one doesn't fit, never cut. */
+    @Test fun clockDateNeverCutInGermanAtLargestText() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("+de-rDE")
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        try {
+            val tiles = Board.normalize(listOf(BoardTile(1, Board.CLOCK, "", "2x1"), BoardTile(2, Board.CLOCK, "", "2x2")), 6, 3)
+            shoot("top-24b-clock-de-2x", withBoard(HomeViewModel.boardKey(1)).copy(board = sampleBoard.copy(tiles = tiles)))
+            val now = System.currentTimeMillis()
+            val short = app.wiis.launcher.ui.regionalDate("EEEMMMd", now)
+            val long = app.wiis.launcher.ui.regionalDate("EEEEMMMMd", now)
+            var seen = 0
+            for (text in listOf(short, long)) {
+                compose.onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().forEach { node ->
+                    val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+                    val l = layout.first()
+                    check(l.getLineRight(0) <= l.size.width + 1 && !l.didOverflowHeight) { "'$text' is cut: ${l.getLineRight(0)} in ${l.size}" }
+                    val bottom = node.boundsInRoot.bottom - node.positionInRoot.y
+                    check(bottom >= node.size.height - 1) { "'$text' is clipped by its tile" }
+                    seen++
+                }
+            }
+            check(seen == 2) { "expected two dates, saw $seen" }
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+            java.util.Locale.setDefault(before)
+        }
+    }
+
     @Test fun boardPageDark() = shoot("top-25-board-dark", withBoard(boardKey(Board.WEEK)), dark = true)
 
     @Test fun boardEmpty() = shoot("top-26-board-empty", withBoard("board:empty").copy(board = BoardUi()))

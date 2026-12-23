@@ -99,7 +99,7 @@ class StatsTest {
     @Test fun `game stats keep the latest sessions, newest first`() {
         val log = (1..6).map { Played("a", "nds", at(2026, 11, 8 + it, 18), at(2026, 11, 8 + it, 18) + 10 * it * minute) }
         val s = Stats.game("a", log, 0, 0, now, zone)
-        assertEquals(listOf(14, 13, 12, 11), s.recent.map { Instant.ofEpochMilli(it.start).atZone(zone).dayOfMonth })
+        assertEquals(listOf(14, 13, 12, 11, 10, 9), s.recent.map { Instant.ofEpochMilli(it.start).atZone(zone).dayOfMonth })
     }
 
     @Test fun `session log survives a reload`() {

@@ -46,6 +46,19 @@ import app.wiis.system.AppEntry
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Density
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,7 +96,7 @@ class CompanionScreenshots {
         RaAchievement(i, n, d, listOf(5, 10, 10, 25, 5, 10, 25, 50, 10, 25, 10, 50)[i], "b$i", i, if (i in listOf(0, 1, 4, 5, 10, 2)) String.format(java.util.Locale.US, "2026-11-%02d %02d:%02d:00", 10 - i % 9, 18 + i % 4, (i * 7) % 60) else null, null, numAwarded = rate * 2)
     }, numDistinctPlayers = 200)
     private val facts = listOf(
-        PlayFact(PageIcon.Clock, 0, "Total time", "3.2 h"), PlayFact(PageIcon.Play, 1, "Sessions", "9"), PlayFact(PageIcon.Calendar, 3, "Last played", "Today"),
+        PlayFact(PageIcon.Clock, "Total time", "3.2 h"), PlayFact(PageIcon.Play, "Sessions", "9"), PlayFact(PageIcon.Calendar, "Last played", "Today"),
     )
     private fun game(t: String, s: String) = Game("sample:$s/$t", "sample", t, t, "$t.rom", s, 1)
 
@@ -102,7 +115,7 @@ class CompanionScreenshots {
                 RaCompletionEntry(i, t, null, 18, "Nintendo DS", 12, n, 0, "2026-11-1${4 - i} 10:00:00", highestAwardKind = award)
             }),
             LocalWiis.current.systemColor("nds"), {}, {}, systemId = "nds",
-            facts = listOf(PlayFact(PageIcon.Clock, 0, "Total time", "6.1 h"), PlayFact(PageIcon.Games, 1, "Games played", "4 of 6"), PlayFact(PageIcon.Calendar, 3, "Last played", "Today")),
+            facts = listOf(PlayFact(PageIcon.Clock, "Total time", "6.1 h"), PlayFact(PageIcon.Games, "Games played", "4 of 6"), PlayFact(PageIcon.Calendar, "Last played", "Today")),
         )
     }
 
@@ -110,10 +123,106 @@ class CompanionScreenshots {
         SystemStatsPage(SystemStats(366 * min, 4, 6, listOf(game("Star Courier", "nds") to 192 * min, game("Puzzle Parade", "nds") to 95 * min, game("Garden Days", "nds") to 41 * min), gameStats.week, history, 18, now), "Nintendo DS", LocalWiis.current.systemColor("nds"))
     }
 
-    private fun shoot(name: String, page: Int, dark: Boolean = false, spec: ThemeSpec = this.spec, content: @androidx.compose.runtime.Composable () -> Unit) {
+    // ---- Polish round 1: large text, long values, every state ----
+
+    private val hour = 60 * min
+    private val manyRecent = (0 until 8).map { i -> val start = now - (i * 26L + 3) * 3_600_000L; Played("sample:nds/Star Courier", "nds", start, start + (95 + i * 7) * min) }
+    private val bigGame = gameStats.copy(totalMillis = 1234 * hour + 30 * min, sessions = 1234, averageMillis = hour, recent = manyRecent.take(6))
+    private val bigSystem = SystemStats(
+        1234 * hour, 128, 4000,
+        listOf(game("The Extraordinarily Long Adventures of the Night Courier", "nds") to 612 * hour, game("Puzzle Parade", "nds") to 95 * min, game("Garden Days", "nds") to 41 * min),
+        gameStats.week, history, 1800, now,
+    )
+
+    private fun tinted(id: String, content: @androidx.compose.runtime.Composable (Color) -> Unit): @androidx.compose.runtime.Composable () -> Unit = {
+        val style = LocalWiis.current
+        content(style.spec.readableOnGlass(if (id == "all") style.accent else style.systemColor(id)))
+    }
+
+    private fun statsShots(tag: String, dark: Boolean, scale: Float) {
+        shoot("polish-stats-game-$tag", 1, dark, scale = scale, content = tinted("nds") { GameStatsPage(bigGame, it) })
+    }
+
+    @Test fun statsGameLarge13() = statsShots("1.3x-light", false, 1.3f)
+    @Test fun statsGameLarge2() = statsShots("2x-light", false, 2f)
+    @Test fun statsGameLarge2Dark() = statsShots("2x-dark", true, 2f)
+    @Test fun statsGameBig() = statsShots("big-light", false, 1f)
+    @Test fun statsConsole13() = shoot("polish-stats-console-1.3x", 1, scale = 1.3f, content = tinted("n64") { SystemStatsPage(bigSystem, "Nintendo 64", it) })
+    @Test fun statsConsole2() = shoot("polish-stats-console-2x", 1, scale = 2f, content = tinted("wii") { SystemStatsPage(bigSystem, "Wii", it) })
+    @Test fun statsAllDark() = shoot("polish-stats-all-dark", 1, dark = true, content = tinted("all") { SystemStatsPage(bigSystem, "all systems", it) })
+    @Test fun statsNotPlayed() = shoot("polish-stats-not-played", 1, content = tinted("nds") { GameStatsPage(gameStats.copy(totalMillis = 0, sessions = 0, recent = emptyList()), it) })
+    @Test fun statsNotPlayedDark() = shoot("polish-stats-not-played-dark", 1, dark = true, content = tinted("nds") { GameStatsPage(gameStats.copy(totalMillis = 0, sessions = 0, recent = emptyList()), it) })
+    /** Played before sessions were logged: a total, and nothing to count. */
+    @Test fun statsNoSessions() = shoot("polish-stats-no-sessions", 1, content = tinted("gb") { GameStatsPage(gameStats.copy(sessions = 0, averageMillis = 0, history = History.EMPTY, recent = emptyList()), it) })
+    @Test fun statsOneSession() = shoot("polish-stats-one-session", 1, content = tinted("psx") { GameStatsPage(gameStats.copy(sessions = 1, recent = recent.take(1)), it) })
+    @Test fun statsNoLine() = shoot("polish-stats-no-sparkline", 1, spec = ThemeSpec().let { it.copy(companion = it.companion.copy(sparklines = false)) }, content = tinted("nds") { GameStatsPage(bigGame, it) })
+
+    private val longProgress = progress.copy(
+        achievements = progress.achievements.mapIndexed { i, a -> if (i == 1) a.copy(title = "A very long achievement title that goes on and on past the end of the row", description = "And a description long enough to take its two lines and still want more room than that.") else a },
+    )
+
+    private fun gameList(name: String, dark: Boolean = false, scale: Float = 1f, p: RaGameProgress = progress, after: () -> Unit = {}) =
+        shoot(name, 2, dark, scale = scale, after = after) { AchievementsPage(RaResult.OfGame(p), LocalWiis.current.systemColor("nds"), {}, {}, game("Star Courier", "nds"), facts = facts) }
+
+    private fun more(): Int = compose.onAllNodesWithText(" more", substring = true).fetchSemanticsNodes().singleOrNull()
+        ?.config?.getOrNull(SemanticsProperties.Text)?.first()?.text?.substringBefore(' ')?.toInt() ?: 0
+
+    private fun swipe(dy: Float) {
+        compose.onNodeWithText("Night Flight", substring = true, useUnmergedTree = true).assertExists()
+        compose.onRoot().performTouchInput { swipe(Offset(300f, 800f), Offset(300f, 800f - dy), 300) }
+        repeat(20) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+    }
+
+    @Test fun achievementsTopAndScrolled() {
+        var atTop = 0
+        var moved = 0
+        gameList("polish-achievements-scrolled", after = {
+            atTop = more()
+            compose.onRoot().captureRoboImage(File(outDir, "polish-achievements-top.png").path)
+            swipe(300f)
+            moved = more()
+        })
+        assertTrue("rows left out at the top: $atTop", atTop > 0)
+        assertTrue("fewer below after scrolling: $atTop then $moved", moved < atTop)
+    }
+
+    @Test fun achievementsEnd() {
+        var left = -1
+        gameList("polish-achievements-end", after = {
+            repeat(8) { compose.onRoot().performTouchInput { swipe(Offset(300f, 850f), Offset(300f, 350f), 100) }; repeat(10) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() } }
+            left = more()
+        })
+        assertEquals(0, left)
+    }
+
+    @Test fun achievements13() = gameList("polish-achievements-1.3x", scale = 1.3f, p = longProgress)
+    @Test fun achievements2() = gameList("polish-achievements-2x", scale = 2f, p = longProgress)
+    @Test fun achievements2Dark() = gameList("polish-achievements-2x-dark", dark = true, scale = 2f, p = longProgress)
+    @Test fun achievementsNothingHere() = gameList("polish-achievements-empty-filter", p = progress.copy(achievements = progress.achievements.map { it.copy(dateEarned = null, dateEarnedHardcore = null) }), after = {
+        compose.onNodeWithText("Unlocked").performClick()
+        repeat(10) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        compose.onNodeWithText("Nothing here").assertExists()
+    })
+
+    private val manyGames = RaResult.OfSystem("all systems", (0 until 12).map { RaCompletionEntry(it, "Game number ${it + 1}", null, 18, "Nintendo DS", 12, it, 0, "2026-11-10 10:00:00", highestAwardKind = null) })
+
+    @Test fun achievementsConsoleLong() = shoot("polish-achievements-console", 2) {
+        AchievementsPage(manyGames, LocalWiis.current.systemColor("gb"), {}, {}, systemId = "all", facts = facts)
+    }
+    @Test fun achievementsConsoleLongDark2() = shoot("polish-achievements-console-2x-dark", 2, dark = true, scale = 2f) {
+        AchievementsPage(manyGames, LocalWiis.current.systemColor("gb"), {}, {}, systemId = "all", facts = facts)
+    }
+
+    @Test fun detailsAllDark() = shoot("polish-details-all-dark", 0, dark = true) { SystemDetailsPage("all", "All games", 22, 6, null, allColor = LocalWiis.current.systemColor("gba")) }
+
+    private fun shoot(
+        name: String, page: Int, dark: Boolean = false, spec: ThemeSpec = this.spec, scale: Float = 1f, after: () -> Unit = {},
+        content: @androidx.compose.runtime.Composable () -> Unit,
+    ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            WiisTheme(spec = spec.resolve(dark), fonts = fonts(), feedback = UiFeedback.None) {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) { WiisTheme(spec = spec.resolve(dark), fonts = fonts(), feedback = UiFeedback.None) {
                 CompositionLocalProvider(LocalImageSource provides images) {
                     val style = LocalWiis.current
                     Box(Modifier.fillMaxSize().wiisBackground(style)) {
@@ -121,9 +230,10 @@ class CompanionScreenshots {
                         CompanionPager(pages, state, showClock = true) { p -> if (pages.indexOf(p) == page) content() }
                     }
                 }
-            }
+            } }
         }
         repeat(20) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle(); Thread.sleep(10) }
+        after()
         compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
     }
 

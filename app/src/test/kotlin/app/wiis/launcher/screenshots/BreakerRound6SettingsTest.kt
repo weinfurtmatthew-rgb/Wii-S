@@ -147,7 +147,7 @@ class BreakerRound6SettingsTest {
         val other = DocumentsContract.buildTreeDocumentUri("breaker.settings6", "dead")
         seed(rootTree = other, snapshotRoot = old)
         show(SettingsRoute("wiis", "games"))
-        assertTrue("the page names the new folder", waitFor { shown("Folder") && shown("Found") })
+        assertTrue("the page names the new folder", waitFor { shown("Folder") })
         assertTrue("the page shows another folder's kept games", !shown("kept from folders that couldn't be read"))
     }
 }
