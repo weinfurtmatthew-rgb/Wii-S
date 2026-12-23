@@ -1,6 +1,10 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -261,7 +265,7 @@ fun WholeRowsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, content:
 /**
  * A touch list that shows whole rows only and always comes to rest with a row at its top. When not
  * everything fits, "[moreText] of the number below" stands under the rows ("9 more"); at the end the
- * line is blank but keeps its place. [jump]: no settle animation (Motion Off). A list with any row too
+ * line is blank but keeps its place. [jump]: nothing glides (Motion Off). A list with any row too
  * tall to fit above the line (a row that could never come to rest whole) scrolls like any other, so no
  * row is ever out of reach. Where a row is large (more than half the room, or [LONG_ROW]), or with
  * [stepSlow], a drag released slowly moves on to the next row in its direction (a drag of less than
@@ -298,8 +302,10 @@ fun <T> WholeRowsList(
         // the last rows come to rest at the top, and what is left below.
         val look by remember(fit) { derivedStateOf { fit.look(state.layoutInfo, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.isScrollInProgress) } }
         val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
-        val jumpTo = remember(state) { StepToRow(state, animate = false) }
         val fast = with(density) { FLING.toPx() }
+        val decay = rememberSplineBasedDecay<Float>()
+        // Motion Off: nothing glides, a slow release and a fling alike.
+        val jumpTo = remember(state, decay, fast) { StepOrFling(StepToRow(state, animate = false), JumpToRow(state, decay), fast) }
         val stepTo = remember(state, snap, fast) { StepOrFling(StepToRow(state, animate = true), snap, fast) }
         val usual = ScrollableDefaults.flingBehavior()
         LazyColumn(
@@ -434,10 +440,35 @@ private class RowFit(private val height: Int, line: Int, private val above: Int,
     }
 }
 
-/** A fling carries on and settles on a row ([snap]); a slower release goes to the next row ([step]). */
-private class StepOrFling(private val step: FlingBehavior, private val snap: FlingBehavior, private val fast: Float) : FlingBehavior {
+/** A fling carries on and settles on a row ([fling]); a slower release goes to the next row ([step]). */
+private class StepOrFling(private val step: FlingBehavior, private val fling: FlingBehavior, private val fast: Float) : FlingBehavior {
     override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
-        with(if (abs(initialVelocity) > fast) snap else step) { performFling(initialVelocity) }
+        with(if (abs(initialVelocity) > fast) fling else step) { performFling(initialVelocity) }
+}
+
+/**
+ * A fling with Motion Off: at once to the whole row nearest to where it would have carried the list,
+ * stopping at either end.
+ */
+private class JumpToRow(private val state: LazyListState, private val decay: DecayAnimationSpec<Float>) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        move(decay.calculateTargetValue(0f, initialVelocity))
+        val items = state.layoutInfo.visibleItemsInfo
+        val first = items.firstOrNull() ?: return 0f
+        val next = items.getOrNull(1)
+        move((if (next != null && -first.offset > next.offset) next.offset else first.offset).toFloat())
+        return 0f
+    }
+
+    /** Scrolls [by]. Short of it going down, the room that lets the last rows rest at the top comes with the next layouts. */
+    private suspend fun ScrollScope.move(by: Float) {
+        var left = by - scrollBy(by)
+        repeat(2) {
+            if (left < 1f) return
+            withFrameNanos {}
+            left -= scrollBy(left)
+        }
+    }
 }
 
 /** A drag or fling ends with the next row in its direction (the nearest, if it just stopped) at the top; at once with Motion Off. */

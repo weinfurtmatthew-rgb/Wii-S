@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
@@ -71,7 +72,9 @@ import app.wiis.launcher.home.Board
 import app.wiis.launcher.home.BoardTile
 import app.wiis.launcher.home.ClockFace
 import app.wiis.launcher.home.PlacedTile
+import app.wiis.launcher.settings.LocalSettingsMotion
 import app.wiis.launcher.settings.SettingsRow
+import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.settings.SettingsRowItem
 import app.wiis.launcher.settings.controls.SettingChoiceRow
 import app.wiis.launcher.settings.controls.SettingFact
@@ -434,4 +437,98 @@ class ReviewFixScreenshots {
     @Test fun datedTabs16x() = dated(1.6f, java.util.Locale.US, "fix-tabs-date-1.6x")
     @Test fun datedTabs2x() = dated(2f, java.util.Locale.US, "fix-tabs-date-2x")
     @Test fun datedTabs16xPortuguese() = dated(1.6f, java.util.Locale("pt", "BR"), "fix-tabs-date-1.6x-pt")
+
+    // ---- Motion Off: a fling lands at once ----
+
+    /** The rows below, as the line under the list says; 0 where it is blank. */
+    private fun below(): Int = nodes(" more", substring = true).map { layout(it).layoutInput.text.text }.filter { it != "0 more" }.singleOrNull()?.substringBefore(' ')?.toInt() ?: 0
+
+    private fun positions(): List<Pair<String, Float>> = nodes("Row ", substring = true).map { layout(it).layoutInput.text.text to it.positionInRoot.y }
+
+    /** 75 dp up in 60 ms from the lower part of the page, without waiting for what follows. */
+    private fun flick() {
+        compose.onRoot().performTouchInput { swipe(Offset(300f, 430.dp.toPx()), Offset(300f, 355.dp.toPx()), 60) }
+    }
+
+    /** Where the rows were after each frame following a release. */
+    private fun frames(): List<List<Pair<String, Float>>> = List(30) {
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        positions()
+    }
+
+    /** The topmost row is whole, at the top of the list: no part of one above it shows. */
+    private fun assertOnAWholeRow(what: String) {
+        val top = nodes("Row ", substring = true).filter { it.boundsInRoot.height > 0 }.minByOrNull { it.positionInRoot.y } ?: return
+        assertTrue("$what: ${top.boundsInRoot} of ${top.size}", top.boundsInRoot.height >= top.size.height - 1)
+    }
+
+    private fun flickWithMotionOff(scale: Float) {
+        var motion by mutableStateOf(MotionLevel.Normal)
+        val many = progress.copy(achievements = List(60) { i ->
+            RaAchievement(i, "Row ${i + 1}", "Deliver a parcel.", 10, "b$i", i, null, null, numAwarded = 100)
+        })
+        var subject by mutableStateOf(many)
+        set(scale) {
+            CompositionLocalProvider(LocalSettingsMotion provides motion) {
+                val pages = listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements)
+                CompanionPager(pages, rememberPagerState(2) { 3 }, showClock = true) { p ->
+                    if (p == CompanionPage.Achievements) AchievementsPage(RaResult.OfGame(subject), Color.Red, {}, {}, facts = facts)
+                }
+            }
+        }
+        fun passed(): Int {
+            val before = below()
+            flick()
+            settle()
+            return before - below()
+        }
+        val normal = passed()
+        motion = MotionLevel.Off
+        // Another game: the list from the top again.
+        subject = many.copy(id = 2)
+        settle()
+        val start = below()
+        flick()
+        val after = frames()
+        val off = start - below()
+        shot("fix-motion-off-flick-$scale")
+        assertTrue("at ${scale}x a flick passed $off rows with Motion Off, $normal with Normal", off > 2 && kotlin.math.abs(off - normal) <= 2)
+        // At once: it is there with the first frame and stays.
+        assertEquals("no frame in between", 1, after.distinct().size)
+        assertOnAWholeRow("after a flick")
+        // On to the end: it stops at the last row.
+        repeat(30) { flick(); settle() }
+        assertEquals(0, below())
+        // The last row, or past it the side cards where those are the end of the list.
+        assertTrue("${positions()}", nodes("Row 60").size == 1 || nodes("unlocked").isNotEmpty())
+        assertOnAWholeRow("at the end")
+        val end = positions()
+        flick()
+        settle()
+        assertEquals("no further", end, positions())
+        // And back: it stops at the top.
+        repeat(30) {
+            compose.onRoot().performTouchInput { swipe(Offset(300f, 330.dp.toPx()), Offset(300f, 440.dp.toPx()), 60) }
+            settle()
+        }
+        assertEquals(1, nodes("Row 1").size)
+    }
+
+    @Test fun motionOffFlickAt1x() = flickWithMotionOff(1f)
+    @Test fun motionOffFlickAt2x() = flickWithMotionOff(2f)
+
+    /** A fling from near the end stops at the last row, on a whole row, in no more than the one layout the end needs. */
+    @Test fun motionOffStopsAtTheLastRow() {
+        set { WholeRowsList(List(12) { it }, { it }, jump = true, moreText = { "$it more" }, moreStyle = TextStyle(fontSize = 12.sp), modifier = Modifier.width(300.dp).height(300.dp), spacing = 0.dp) { row(it)() } }
+        compose.onRoot().performTouchInput { swipe(Offset(100f, 180.dp.toPx()), Offset(100f, 20.dp.toPx()), 30) }
+        val seen = List(30) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            nodes("Item 11").map { it.positionInRoot.y }
+        }
+        assertEquals("rows of 100 dp in 300: the last two rest at the top", 100.dp.value * compose.density.density, seen.last().single(), 1f)
+        assertTrue("${seen.distinct()}", seen.distinct().size <= 2)
+    }
 }
+
