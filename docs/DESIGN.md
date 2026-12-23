@@ -632,6 +632,9 @@ From looking at the menus and the pages inside Settings. Mocked up in the workbe
 | Box art sources | The workbench's page: full-width rows with the value, switch or arrow inside the row; no small lines under the names and no key note | **Approved** by the user 2026-12-22, as shown |
 | Wi-Fi networks | The workbench's page: the mint ring on the focused row, "Connected" in the card's colour and a tick; the line "Saved and hidden networks are in Android's Wi-Fi panel." stays under the list | **Approved** by the user 2026-12-22, as shown |
 | Report | The workbench's page: the report first, Share and Save to Downloads as two equal buttons under it | **Approved** by the user 2026-12-22, as shown |
+| Menu lines not in the mock-up | "Remove from <collection>": the collection card with a minus. "Change app": the four-squares Apps icon | **Lead's choice** 2026-12-23 |
+| SteamGridDB popup | "Fills: Games the others miss" (it is asked for any game the others don't have); "Get a key" stays once a key is saved | **Lead's choice** 2026-12-23 |
+| Bluetooth devices | The same row look as Wi-Fi networks | **Lead's choice** 2026-12-23 |
 
 ### Production polish, round 4 (2026-12-23)
 
