@@ -251,7 +251,7 @@ class PolishTesterThirdPassTest {
         val localeBefore = Locale.getDefault()
         val zoneBefore = TimeZone.getDefault()
         val day = 86_400_000L
-        TimeZone.setDefault(SimpleTimeZone((Math.floorMod(day / 2 - System.currentTimeMillis(), day)).toInt(), "noon"))
+        TimeZone.setDefault(SimpleTimeZone((day / 2 - System.currentTimeMillis() % day).toInt(), "noon"))
         try {
             var count by mutableStateOf(4)
             var h24 by mutableStateOf(false)
@@ -291,6 +291,40 @@ class PolishTesterThirdPassTest {
                     if (l == Locale.US && !h && n == 4) shot("tester3-clock-$s")
                 }
             println(shown.filter { " 24h=false pages=4" in it }.joinToString("\n"))
+            assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        } finally {
+            Locale.setDefault(localeBefore)
+            TimeZone.setDefault(zoneBefore)
+        }
+    }
+
+    /** The same over ten dates: how wide a long date is depends on its digits. */
+    @Test fun datedClockOverTenDaysInPortuguese() {
+        val localeBefore = Locale.getDefault()
+        val zoneBefore = TimeZone.getDefault()
+        val day = 86_400_000L
+        Locale.setDefault(Locale("pt", "BR"))
+        try {
+            set({ ThemeSpec().let { it.copy(header = it.header.copy(showDate = true)) } }) {
+                key(subject) {
+                    val pages = CompanionPage.entries
+                    CompanionPager(pages, rememberPagerState { pages.size }, showClock = true) { }
+                }
+            }
+            val bad = mutableListOf<String>()
+            scale = 1.15f
+            for (k in 0..9) {
+                TimeZone.setDefault(SimpleTimeZone((day / 2 - System.currentTimeMillis() % day + k * day).toInt(), "noon$k"))
+                subject++
+                settle()
+                val px = compose.density.density
+                val widths = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes()
+                    .filter { it.boundsInRoot.top < 70 * px && it.boundsInRoot.width > 0 }.map { it.size.width / px }
+                val clock = texts().map { text(it) }.single { it.contains("12:00") }
+                println("day $k: '$clock' tabs $widths")
+                if (widths.any { it < 44 - 0.5f }) bad += "'$clock': tabs $widths"
+                if (k == 0) shot("tester3-clock-pt-1.15x")
+            }
             assertTrue(bad.joinToString("\n"), bad.isEmpty())
         } finally {
             Locale.setDefault(localeBefore)
