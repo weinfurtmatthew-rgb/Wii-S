@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings.controls
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -423,21 +426,28 @@ fun SettingChips(options: List<Pair<String, String>>, selected: String?, onPick:
     }
 }
 
-/** A label and a value on one line (status facts in a detail pane). [wrap]: a long value takes more lines instead of being cut. */
+/** A fact: the name and its value on one line, the value under the name when they don't both fit. Both wrap; neither is cut. */
 @Composable
-fun SettingFact(label: String, value: String, modifier: Modifier = Modifier, wrap: Boolean = false) {
+fun SettingFact(label: String, value: String, modifier: Modifier = Modifier) {
     val style = LocalWiis.current
-    Row(modifier.fillMaxWidth().heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = rowValue(style), maxLines = 1, modifier = if (wrap) Modifier else Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Text(
-            value,
-            style = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.Medium),
-            maxLines = if (wrap) Int.MAX_VALUE else 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = if (wrap) Modifier.weight(1f) else Modifier,
-        )
+    val labelStyle = rowValue(style)
+    val valueStyle = rowValue(style).copy(color = style.glassText, fontWeight = FontWeight.Medium)
+    val base = LocalTextStyle.current
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier.fillMaxWidth().heightIn(min = 26.dp), contentAlignment = Alignment.CenterStart) {
+        fun width(text: String, s: TextStyle) = measurer.measure(text, base.merge(s), softWrap = false, maxLines = 1).size.width
+        if (width(label, labelStyle) + width(value, valueStyle) + with(LocalDensity.current) { 12.dp.roundToPx() } <= constraints.maxWidth) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = labelStyle, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                Text(value, style = valueStyle)
+            }
+        } else {
+            Column {
+                Text(label, style = labelStyle, modifier = Modifier.fillMaxWidth())
+                Text(value, style = valueStyle, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 

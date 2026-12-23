@@ -1,5 +1,11 @@
 package app.wiis.launcher.companion
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import app.wiis.launcher.ui.CoverMosaic
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.Image
@@ -336,6 +342,13 @@ fun SystemStatsPage(stats: SystemStats, name: String, color: Color) {
 private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: (@Composable (Modifier) -> Unit)?) {
     // Past 1.3x the total and the facts don't fit side by side: each gets the page's width, and the list below a little more of it.
     val large = LocalDensity.current.fontScale > LARGE_TEXT
+    val style = LocalWiis.current
+    var range by rememberSaveable { mutableStateOf(style.spec.companion.chartRange) }
+    var menu by remember { mutableStateOf(false) }
+    // Where the chart's range button is, within this page: the menu opens under it, over the page.
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var button by remember { mutableStateOf(Rect.Zero) }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (large) {
             StatLead(total, history, color, Modifier.fillMaxWidth(), pad = 8.dp)
@@ -349,9 +362,17 @@ private fun StatsLayout(total: Long, history: History, color: Color, facts: List
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // With large text the chart keeps its height by dropping its title: the range says what it shows.
-            PlayChart(week, history, color, Modifier.weight(if (large) 1f else 1.55f).fillMaxHeight(), title = !large)
+            PlayChart(
+                week, history, color, range,
+                Modifier.weight(if (large) 1f else 1.55f).fillMaxHeight(),
+                title = !large,
+                onRange = { menu = !menu },
+                onButtonPlaced = { button = it },
+            )
             side?.invoke(Modifier.weight(if (large) 1.2f else 1f).fillMaxHeight())
         }
+    }
+        if (menu) RangeMenu(range, button.translate(-origin), onPick = { range = it; menu = false }, onClose = { menu = false })
     }
 }
 
@@ -421,10 +442,8 @@ private val RANGES = listOf("week" to "This week", "12w" to "Last 12 weeks", "ye
 /** Play time as bars: this week by day, the last 12 weeks, or the last 12 months, picked from a menu. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlayChart(week: Week, history: History, color: Color, modifier: Modifier, title: Boolean = true) {
+private fun PlayChart(week: Week, history: History, color: Color, range: String, modifier: Modifier, title: Boolean, onRange: () -> Unit, onButtonPlaced: (Rect) -> Unit) {
     val style = LocalWiis.current
-    var range by rememberSaveable { mutableStateOf(style.spec.companion.chartRange) }
-    var menu by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
     val locale = Locale.getDefault()
     val (values, labels, current) = remember(range, week, history) {
@@ -444,7 +463,7 @@ private fun PlayChart(week: Week, history: History, color: Color, modifier: Modi
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (title) CardTitle("Play time", Modifier.align(Alignment.CenterVertically))
                 Row(
-                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp)).clickable { menu = !menu }.padding(start = 12.dp, end = 8.dp),
+                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp)).clickable(onClick = onRange).onGloballyPositioned { onButtonPlaced(it.boundsInRoot()) }.padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -454,12 +473,21 @@ private fun PlayChart(week: Week, history: History, color: Color, modifier: Modi
             }
             Bars(values.map { it / 60_000f }, labels, current, color, Modifier.weight(1f).fillMaxWidth())
         }
-        if (menu) {
-            // Tapping anywhere else on the card closes the menu.
-            Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null) { menu = false })
+    }
+}
+
+/** The chart's ranges, each whole and 44 dp: under [anchor] (the button), moved up if the page ends first. */
+@Composable
+private fun RangeMenu(range: String, anchor: Rect, onPick: (String) -> Unit, onClose: () -> Unit) {
+    val style = LocalWiis.current
+    // Tapping anywhere else on the page closes the menu.
+    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onClose))
+    Layout(
+        content = {
             Column(
-                Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 14.dp).width(150.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(style.glassFill.copy(alpha = 1f)).glassBox(style, RoundedCornerShape(12.dp)).padding(4.dp),
+                Modifier.width(IntrinsicSize.Max).widthIn(min = 150.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(style.glassFill.copy(alpha = 1f)).glassBox(style, RoundedCornerShape(12.dp))
+                    .verticalScroll(rememberScrollState()).padding(4.dp),
             ) {
                 RANGES.forEach { (key, label) ->
                     val on = key == range
@@ -467,11 +495,22 @@ private fun PlayChart(week: Week, history: History, color: Color, modifier: Modi
                         label,
                         style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = if (on) style.tabActiveText else style.glassText),
                         maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).background(if (on) style.tabActiveFill else Color.Transparent)
-                            .clickable { range = key; menu = false }.padding(horizontal = 10.dp).wrapContentHeight(Alignment.CenterVertically),
+                            .clickable { onPick(key) }.padding(horizontal = 10.dp).wrapContentHeight(Alignment.CenterVertically),
                     )
                 }
             }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val menu = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val gap = 4.dp.roundToPx()
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            menu.place(
+                (anchor.right.roundToInt() - menu.width).coerceIn(0, (constraints.maxWidth - menu.width).coerceAtLeast(0)),
+                (anchor.bottom.roundToInt() + gap).coerceAtMost(constraints.maxHeight - menu.height).coerceAtLeast(0),
+            )
         }
     }
 }
@@ -702,7 +741,8 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
     // The tallest a row gets: two lines of description.
     val probe = list.first().copy(description = "Deliver every parcel in town before the post office closes for the night")
     TwoColumns(
-        main = {
+        side = sideCards(facts, fraction, "$earned of ${p.achievements.size}", "unlocked", color),
+        main = { tail ->
             val head: @Composable () -> Unit = { HeaderCard(
                 art = { if (game != null) MiniArt(game, 76.dp, 96.dp, 10.dp) else RemoteImage(p.iconUrl, 76.dp, RoundedCornerShape(10.dp)) },
                 title = game?.title ?: p.title,
@@ -730,9 +770,8 @@ private fun GameAchievements(result: RaResult.OfGame, color: Color, game: Game?,
             val chips: @Composable () -> Unit = {
                 FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("locked", "Locked", PageIcon.Lock), Triple("unlocked", "Unlocked", PageIcon.Check)), filter) { filter = it }
             }
-            AchievementColumn(head, chips, shown, { it.id }, p.id to filter, probe) { a -> AchievementRow(a, players) }
+            AchievementColumn(head, chips, shown, { it.id }, p.id to filter, probe, tail) { a -> AchievementRow(a, players) }
         },
-        side = sideColumn(facts, fraction, "$earned of ${p.achievements.size}", "unlocked", color),
     )
 }
 
@@ -775,7 +814,8 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
     val got = games.sumOf { it.unlocked }
     val max = games.sumOf { it.maxPossible }
     TwoColumns(
-        main = {
+        side = sideCards(facts, if (max > 0) got.toFloat() / max else 0f, "$got of $max", "in ${games.size} games", color),
+        main = { tail ->
             val head: @Composable () -> Unit = { HeaderCard(
                 art = {
                     Box(
@@ -794,9 +834,8 @@ private fun SystemAchievements(result: RaResult.OfSystem, color: Color, systemId
             val chips: @Composable () -> Unit = {
                 FilterChips(listOf(Triple("all", "All", PageIcon.Star), Triple("progress", "In progress", PageIcon.Trend), Triple("finished", "Finished", PageIcon.Check)), filter) { filter = it }
             }
-            AchievementColumn(head, chips, shown, { it.gameId }, result.consoleName to filter, games.first()) { g -> SystemAchievementRow(g, color) }
+            AchievementColumn(head, chips, shown, { it.gameId }, result.consoleName to filter, games.first(), tail) { g -> SystemAchievementRow(g, color) }
         },
-        side = sideColumn(facts, if (max > 0) got.toFloat() / max else 0f, "$got of $max", "in ${games.size} games", color),
     )
 }
 
@@ -830,15 +869,44 @@ private fun SystemAchievementRow(g: RaCompletionEntry, color: Color) {
 /**
  * The column beside the side cards: [head] (the header card), [chips] and the list, in whole rows
  * with "N more" under them. When not even one row and its "N more" fit under the chips (large text),
- * the whole column is one list instead: header, chips and rows scroll together. [subject] (the game
- * or console and the filter) starts the list from the top again.
+ * the whole column is one list instead: header, chips and rows scroll together. The same list takes
+ * [tail], the side cards that found no room beside it, after the rows. [subject] (the game or console
+ * and the filter) starts the list from the top again.
  */
 @Composable
-private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composable () -> Unit, rows: List<T>, key: (T) -> Any, subject: Any, probe: T?, row: @Composable (T) -> Unit) {
+private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composable () -> Unit, rows: List<T>, key: (T) -> Any, subject: Any, probe: T?, tail: List<@Composable () -> Unit>, row: @Composable (T) -> Unit) {
     val style = LocalWiis.current
     val jump = app.wiis.launcher.settings.rememberMotionLevel() == MotionLevel.Off
     val more = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted)
     val nothing: @Composable () -> Unit = { Text("Nothing here", style = style.label) }
+    val together: @Composable () -> Unit = {
+        val items = listOf<ColumnItem<T>>(ColumnItem.Head, ColumnItem.Chips) +
+            (if (rows.isEmpty()) listOf(ColumnItem.Empty) else rows.map { ColumnItem.Entry(it) }) +
+            tail.indices.map { ColumnItem.Tail(it) }
+        androidx.compose.runtime.key(subject) {
+            WholeRowsList(
+                items,
+                { item -> if (item is ColumnItem.Entry) key(item.value) else item.toString() },
+                jump,
+                // The header and the chips are above every row. Rows are counted while any is left, then the cards.
+                moreText = { "${if (it > tail.size) minOf(it - tail.size, rows.size) else it} more" },
+                moreStyle = more,
+                modifier = Modifier.fillMaxSize(),
+            ) { item ->
+                when (item) {
+                    ColumnItem.Head -> Box(Modifier.padding(bottom = 4.dp)) { head() }
+                    ColumnItem.Chips -> Box(Modifier.padding(bottom = 4.dp)) { chips() }
+                    ColumnItem.Empty -> nothing()
+                    is ColumnItem.Entry -> row(item.value)
+                    is ColumnItem.Tail -> tail[item.index]()
+                }
+            }
+        }
+    }
+    if (tail.isNotEmpty()) {
+        together()
+        return
+    }
     IfFits(
         probe = {
             // The tallest a row can be, with the line under it.
@@ -865,28 +933,7 @@ private fun <T> AchievementColumn(head: @Composable () -> Unit, chips: @Composab
                 }
             }
         },
-        otherwise = {
-            val items = listOf<ColumnItem<T>>(ColumnItem.Head, ColumnItem.Chips) +
-                if (rows.isEmpty()) listOf(ColumnItem.Empty) else rows.map { ColumnItem.Entry(it) }
-            androidx.compose.runtime.key(subject) {
-                WholeRowsList(
-                    items,
-                    { item -> if (item is ColumnItem.Entry) key(item.value) else item.toString() },
-                    jump,
-                    // The header and the chips are above every row: only rows are counted.
-                    moreText = { "${minOf(it, rows.size)} more" },
-                    moreStyle = more,
-                    modifier = Modifier.fillMaxSize(),
-                ) { item ->
-                    when (item) {
-                        ColumnItem.Head -> Box(Modifier.padding(bottom = 4.dp)) { head() }
-                        ColumnItem.Chips -> Box(Modifier.padding(bottom = 4.dp)) { chips() }
-                        ColumnItem.Empty -> nothing()
-                        is ColumnItem.Entry -> row(item.value)
-                    }
-                }
-            }
-        },
+        otherwise = together,
     )
 }
 
@@ -896,6 +943,7 @@ private sealed interface ColumnItem<out T> {
     data object Chips : ColumnItem<Nothing>
     data object Empty : ColumnItem<Nothing>
     data class Entry<T>(val value: T) : ColumnItem<T>
+    data class Tail(val index: Int) : ColumnItem<Nothing>
 }
 
 private enum class Award { Mastered, Completed, Beaten }
@@ -916,65 +964,61 @@ private fun AwardCount(icon: PageIcon, color: Color, text: String, small: Boolea
     }
 }
 
-/** The list on the left; play time and the progress ring in a 150 dp column on the right. */
-@Composable
-private fun TwoColumns(main: @Composable () -> Unit, side: (@Composable () -> Unit)?) {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.weight(1f).fillMaxHeight()) { main() }
-        if (side != null) Box(Modifier.width(150.dp).fillMaxHeight()) { side() }
-    }
-}
+/** Play time and the progress ring: [stack] is the two as a column, [cards] each on its own. */
+private class SideCards(
+    val stack: @Composable (close: Boolean, fill: Boolean) -> Unit,
+    val cards: List<@Composable () -> Unit>,
+)
 
-/** Play time over the ring. When the two don't both fit (large text) they close up, then become whole cards in a list, the same as the rows. */
 @Composable
-private fun sideColumn(facts: List<PlayFact>, fraction: Float, big: String, small: String, color: Color): (@Composable () -> Unit)? {
-    val style = LocalWiis.current
-    val c = style.spec.companion
+private fun sideCards(facts: List<PlayFact>, fraction: Float, big: String, small: String, color: Color): SideCards? {
+    val c = LocalWiis.current.spec.companion
     val showFacts = c.achievementsPlaytime && facts.isNotEmpty()
     if (!showFacts && !c.achievementsRing) return null
-    val jump = app.wiis.launcher.settings.rememberMotionLevel() == MotionLevel.Off
-    val more = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.textMuted)
-    return {
-        IfFits(
-            probe = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (showFacts) FactsCard(facts)
-                    if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier)
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-            fits = {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (showFacts) FactsCard(facts)
-                    if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier.weight(1f))
-                }
-            },
-            otherwise = {
-                // Large text: closer lines first; if that is still too tall, a list with each fact on its own card.
-                IfFits(
-                    probe = {
-                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (showFacts) FactsCard(facts, close = true)
-                            if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier, close = true)
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    fits = {
-                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (showFacts) FactsCard(facts, close = true)
-                            if (c.achievementsRing) RingCard(fraction, big, small, color, Modifier.weight(1f), close = true)
-                        }
-                    },
-                    otherwise = {
-                        val items = (if (showFacts) facts.indices.toList() else emptyList()) + (if (c.achievementsRing) listOf(-1) else emptyList())
-                        WholeRowsList(items, { it }, jump, moreText = { "$it more" }, moreStyle = more, modifier = Modifier.fillMaxSize(), spacing = 10.dp) { i ->
-                            if (i >= 0) FactsCard(facts, close = true, only = i) else RingCard(fraction, big, small, color, Modifier, close = true)
-                        }
-                    },
-                )
-            },
-        )
+    return SideCards(
+        stack = { close, fill ->
+            Column(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (showFacts) FactsCard(facts, close)
+                if (c.achievementsRing) RingCard(fraction, big, small, color, if (fill) Modifier.weight(1f) else Modifier, close)
+            }
+        },
+        cards = listOfNotNull(
+            if (showFacts) ({ FactsCard(facts, close = true) }) else null,
+            if (c.achievementsRing) ({ RingCard(fraction, big, small, color, Modifier, close = true) }) else null,
+        ),
+    )
+}
+
+/**
+ * The list on the left; play time and the progress ring in a 150 dp column on the right. When the two
+ * don't both fit there (large text) they close up, and if that is still too tall [main] gets the whole
+ * width and takes them as its last cards, so there is one list and nothing is left out.
+ */
+@Composable
+private fun TwoColumns(side: SideCards?, main: @Composable (tail: List<@Composable () -> Unit>) -> Unit) {
+    if (side == null) {
+        main(emptyList())
+        return
     }
+    val beside: @Composable (Boolean) -> Unit = { close ->
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.weight(1f).fillMaxHeight()) { main(emptyList()) }
+            Box(Modifier.width(150.dp).fillMaxHeight()) { side.stack(close, true) }
+        }
+    }
+    IfFits(
+        probe = { Box(Modifier.width(150.dp)) { side.stack(false, false) } },
+        modifier = Modifier.fillMaxSize(),
+        fits = { beside(false) },
+        otherwise = {
+            IfFits(
+                probe = { Box(Modifier.width(150.dp)) { side.stack(true, false) } },
+                modifier = Modifier.fillMaxSize(),
+                fits = { beside(true) },
+                otherwise = { main(side.cards) },
+            )
+        },
+    )
 }
 
 @Composable
@@ -1049,7 +1093,7 @@ private fun FilterChips(options: List<Triple<String, String, PageIcon>>, current
  * beside the icons they all go; a text whose longest word doesn't fit even then is left out, never cut.
  */
 @Composable
-private fun FactsCard(facts: List<PlayFact>, close: Boolean = false, only: Int? = null) {
+private fun FactsCard(facts: List<PlayFact>, close: Boolean = false) {
     val style = LocalWiis.current
     val base = LocalTextStyle.current
     val labelStyle = base.merge(TextStyle(fontFamily = style.fonts.body, fontSize = 11.sp, color = style.glassTextMuted))
@@ -1062,7 +1106,7 @@ private fun FactsCard(facts: List<PlayFact>, close: Boolean = false, only: Int? 
         val icons = facts.all { maxOf(widest(it.label, labelStyle), widest(it.value, valueStyle)) <= inside - 30.dp }
         val room = if (icons) inside - 30.dp else inside
         Column(Modifier.fillMaxWidth().glassBox(style, cardShape(style)).padding(horizontal = 12.dp, vertical = if (close) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (close) 6.dp else 11.dp)) {
-            (if (only == null) facts else listOf(facts[only])).forEach { f ->
+            facts.forEach { f ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (icons) PageIconView(f.icon, 20.dp, style.glassTextMuted, strokeUnits = 2.1f)
                     Column {
@@ -1097,7 +1141,10 @@ private fun RingCard(fraction: Float, big: String, small: String, color: Color, 
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 TrophyIcon(16.dp, trophyColor(Tier.Gold))
-                Text("${(fraction * 100).roundToInt()}%", style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 22.sp, color = style.glassText))
+                // Inside the ring, so as a big value it stops growing with the font past 1.3x.
+                val fontScale = LocalDensity.current.fontScale
+                val size = 20f * (if (fontScale > LARGE_TEXT) LARGE_TEXT / fontScale else 1f)
+                Text("${(fraction * 100).roundToInt()}%", style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.1f).sp, color = style.glassText))
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

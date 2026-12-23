@@ -766,7 +766,9 @@ class HeroScreenshots {
         paint.color = android.graphics.Color.WHITE
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         paint.textSize = top * 0.55f
-        c.drawText(game.systemId.uppercase(), w * 0.06f, top * 0.72f, paint)
+        // Inside the middle square, which is what a square tile shows of a wide picture.
+        val inset = (w - h).coerceAtLeast(0) / 2f
+        c.drawText(game.systemId.uppercase(), inset + w * 0.06f, top * 0.72f, paint)
         paint.textSize = min(max(w / 9f, 22f), w / 6f)
         paint.setShadowLayer(0f, 0f, paint.textSize * 0.12f, 0x59000000)
         val words = game.title.split(" ")
@@ -774,10 +776,10 @@ class HeroScreenshots {
         val lines = mutableListOf<String>()
         for (word in words) {
             val next = if (line.isEmpty()) word else "$line $word"
-            if (paint.measureText(next) > w * 0.86f && line.isNotEmpty()) { lines += line; line = word } else line = next
+            if (paint.measureText(next) > min(w, h) * 0.86f && line.isNotEmpty()) { lines += line; line = word } else line = next
         }
         lines += line
-        lines.reversed().forEachIndexed { i, text -> c.drawText(text, w * 0.07f, h * 0.92f - i * paint.textSize * 1.05f, paint) }
+        lines.reversed().forEachIndexed { i, text -> c.drawText(text, inset + w * 0.07f, h - (h - w).coerceAtLeast(0) / 2f - min(w, h) * 0.12f - i * paint.textSize * 1.05f, paint) }
         return bmp
     }
 

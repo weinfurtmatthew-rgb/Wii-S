@@ -2372,7 +2372,7 @@ const RANGES = [["week", "This week"], ["12w", "Last 12 weeks"], ["year", "Last 
 function niceTop(max) { for (const c of [10, 15, 30, 60, 120, 180, 240, 300, 600, 900, 1200, 1800, 3000, 6000, 12000]) if (2 * c >= max) return 2 * c; return Math.ceil(max / 6000) * 6000; }
 function axisLabel(m) { return m < 60 ? `${m}m` : m % 60 === 0 ? `${m / 60}h` : `${(m / 60).toFixed(1)}h`; }
 function chartCardHtml(s, color) {
-  const t = theme, range = mock.chartRange || t.companion.chartRange || "12w", e = glowOf("edgeGlow");
+  const t = theme, range = [mock.chartRange, t.companion.chartRange].find((k) => RANGES.some(([r]) => r === k)) || "12w", e = glowOf("edgeGlow");
   let vals, labels, cur;
   if (range === "week") { vals = s.days; labels = ["M", "T", "W", "T", "F", "S", "S"]; cur = todayIdx(); }
   else if (range === "year") { const m = new Date().getMonth(); vals = s.months; labels = s.months.map((_, i) => MONTHS[(m + 1 + i) % 12][0]); cur = 11; }

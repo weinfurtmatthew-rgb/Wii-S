@@ -157,6 +157,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private var scanning = false
     /** A scan was asked for while another ran (a folder picked meanwhile): it starts as soon as that one is done, so the newest pick is always scanned. */
     private var rescanAgain = false
+    /** What was in the library before you asked, kept until every scan you asked for is over: the queued one reports against it. */
+    private var askedBefore: Set<String>? = null
 
     /** One library change at a time: a scan's keep, save and show, and Drop them's save, never interleave. */
     private val libraryLock = Mutex()
@@ -633,6 +635,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private fun rescan(silent: Boolean) {
         val root = rootUri() ?: return
+        if (!silent && askedBefore == null && games.isNotEmpty()) askedBefore = games.mapTo(HashSet()) { it.stableKey }
         if (scanning) {
             // A quiet scan (a timer) can wait for the next one; one you asked for, or a folder you just picked, is scanned when this one ends.
             if (!silent) rescanAgain = true
@@ -672,7 +675,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 if (!rescanAgain) graph.settingsSession.setBusy("games", false)
                 // "Looking for new games…" under the Games folder row is over.
                 if (!rescanAgain && graph.settingsSession.messages.value["games"] == LOOKING_MESSAGE) graph.settingsSession.say("games", null)
-                if (rescanAgain) { rescanAgain = false; rescan(silent = false) }
+                if (rescanAgain) { rescanAgain = false; rescan(silent = false) } else askedBefore = null
             }
         }
     }
@@ -707,7 +710,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         local.update { it.copy(library = LibraryStatus.Ready) }
         // Asked for, the same folder, everything read and no game that wasn't there: Games folder says so.
         if (!silent && saved && r.unreadable.isEmpty() && old != null && old.rootUri == root.toString()) {
-            val before = old.games.mapTo(HashSet()) { it.stableKey }
+            val before = askedBefore ?: old.games.mapTo(HashSet()) { it.stableKey }
             graph.settingsSession.nothingNew.value = r.games.all { it.stableKey in before }
         }
         when {

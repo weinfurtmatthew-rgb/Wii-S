@@ -1,5 +1,17 @@
 package app.wiis.launcher.screenshots
 
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import app.wiis.launcher.stats.Week
+import app.wiis.launcher.stats.History
+import app.wiis.launcher.stats.GameStats
+import app.wiis.launcher.companion.GameStatsPage
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import app.wiis.launcher.home.PlacedTile
+import app.wiis.launcher.home.ClockFace
+import app.wiis.launcher.home.BoardTile
+import app.wiis.launcher.home.Board
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,7 +104,7 @@ class ClippingScreenshots {
         val l = layout(node)
         val text = l.layoutInput.text.text
         for (i in 0 until l.lineCount) {
-            assertTrue("$what: '$text' line $i runs past its box", l.getLineRight(i) <= l.size.width + 1)
+            assertTrue("$what: '$text' line $i runs past its box", l.getLineRight(i) - l.getLineLeft(i) <= l.size.width + 1)
             assertTrue("$what: '$text' is shortened", !l.isLineEllipsized(i))
             if (i > 0) assertTrue("$what: '$text' breaks inside a word", text[l.getLineStart(i) - 1].isWhitespace() || text[l.getLineStart(i) - 1] == '-')
         }
@@ -100,7 +112,9 @@ class ClippingScreenshots {
         assertTrue("$what: '$text' is clipped by what holds it", node.boundsInRoot.height >= node.size.height - 1 && node.boundsInRoot.width >= node.size.width - 1)
     }
 
+    // Only what is placed: a layout that measures a form to see whether it fits leaves it unplaced.
     private fun nodes(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes()
+        .filter { n -> generateSequence(n.layoutInfo) { it.parentInfo }.all { it.isPlaced } }
 
     // ---- Page tabs ----
 
@@ -168,6 +182,9 @@ class ClippingScreenshots {
         assertTrue("the rows below are counted", compose.onAllNodesWithText(" more", substring = true).fetchSemanticsNodes().isNotEmpty())
         dragged("clip-achievements-2x-dragged", 2)
         dragged("clip-achievements-2x-dragged-more", 3)
+        // To the end of the one list: the facts and the ring, which found no room beside it, are its last cards.
+        dragged("clip-achievements-2x-end", 14)
+        assertWhole("clip-achievements-2x-end", nodes("6 of 12").single())
     }
     @Test fun achievements2xDark() { achievements(2f, true, "clip-achievements-2x-dark"); dragged("clip-achievements-2x-dark-dragged", 2) }
 
@@ -175,5 +192,57 @@ class ClippingScreenshots {
         val games = RaResult.OfSystem("Nintendo DS", List(8) { RaCompletionEntry(it, "Game number ${it + 1}", null, 18, "Nintendo DS", 12, it, 0, "2026-11-10 10:00:00", highestAwardKind = null) })
         achievements(2f, false, "clip-achievements-console-2x", games, listOf(PlayFact(PageIcon.Clock, "Total time", "6.1 h"), PlayFact(PageIcon.Games, "Games played", "12 of 22"), PlayFact(PageIcon.Calendar, "Last played", "Today")))
         dragged("clip-achievements-console-2x-dragged", 2)
+        dragged("clip-achievements-console-2x-end", 12)
     }
+
+    // ---- The Clock widget's AM/PM word ----
+
+    private fun clock(language: java.util.Locale, name: String) {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(language)
+        try {
+            val date = java.util.Date()
+            val word = java.text.SimpleDateFormat("a", language).format(date)
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                val d = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(d.density, 2f)) {
+                    WiisTheme(spec = ThemeSpec().resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                        Box(Modifier.size(230.dp, 200.dp).wiisBackground(LocalWiis.current)) {
+                            ClockFace(PlacedTile(BoardTile(1, Board.CLOCK, size = "2x2"), 0, 0, 2, 2))
+                        }
+                    }
+                }
+            }
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+            val node = nodes(word).single()
+            // Not assertWhole: the layout read back for a word in a fallback font reports a height overflow it doesn't draw.
+            val l = layout(node)
+            assertTrue("$name: '$word' needs ${l.multiParagraph.intrinsics.maxIntrinsicWidth} px and has ${node.size.width}", node.size.width >= l.multiParagraph.intrinsics.maxIntrinsicWidth - 1)
+            assertTrue("$name: '$word' is squeezed", node.boundsInRoot.width >= node.size.width - 1)
+            assertTrue("$name: '$word' ends at ${node.boundsInRoot.right} of ${230 * compose.density.density}", node.boundsInRoot.right <= 230 * compose.density.density)
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
+
+    @Test fun clockWordEnglish2x() = clock(java.util.Locale.US, "clip-clock-en-2x")
+    @Test fun clockWordTamil2x() = clock(java.util.Locale("ta", "IN"), "clip-clock-ta-2x")
+
+    // ---- The play-time chart's range menu ----
+
+    private fun rangeMenu(scale: Float, dark: Boolean, name: String) {
+        val stats = GameStats(3_600_000L * 20, 9, 3_600_000L, 3_600_000L, 0, 0, Week(listOf(0L, 0, 0, 0, 0, 0, 0), 0), History.EMPTY, emptyList())
+        show(scale, dark, three, 1) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
+        compose.onNodeWithText("Last 12 weeks").performClick()
+        settle()
+        shot(name)
+        for (option in listOf("This week", "Last 12 months")) assertWhole(name, nodes(option).single())
+    }
+
+    @Test fun rangeMenu1x() = rangeMenu(1f, false, "clip-range-1x")
+    @Test fun rangeMenu13xDark() = rangeMenu(1.3f, true, "clip-range-1.3x-dark")
+    @Test fun rangeMenu2x() = rangeMenu(2f, false, "clip-range-2x")
+    @Test fun rangeMenu2xDark() = rangeMenu(2f, true, "clip-range-2x-dark")
 }

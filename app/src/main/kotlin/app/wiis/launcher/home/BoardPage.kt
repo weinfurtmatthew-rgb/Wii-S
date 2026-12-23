@@ -611,7 +611,7 @@ private fun ShortcutFace(ref: String, app: AppEntry?, wide: Boolean) {
 
 /** The time, updated on the minute; the date under it on bigger tiles. */
 @Composable
-private fun ClockFace(p: PlacedTile) {
+internal fun ClockFace(p: PlacedTile) {
     val style = LocalWiis.current
     val header = style.spec.header
     val now by produceState(System.currentTimeMillis()) {
@@ -640,14 +640,28 @@ private fun ClockFace(p: PlacedTile) {
         val timeFit = if (tight) timeStyle.copy(lineHeight = 1.3.em) else timeStyle
         val room = constraints.maxHeight - if (dated) height(short, dateFit) else 0
         val wanted = height(time, timeFit)
-        val shrink = if (tight && wanted > room) room.coerceAtLeast(0).toFloat() / wanted else 1f
+        val low = if (tight && wanted > room) room.coerceAtLeast(0).toFloat() / wanted else 1f
+        // AM/PM is a whole word in some languages, never cut: the time gives up the width it needs, and the word too if that isn't enough.
+        fun width(text: String, s: TextStyle) = measurer.measure(text, s, softWrap = false, maxLines = 1).size.width
+        val beside = ampm.isNotEmpty() && dated
+        val wordWidth = if (beside) width(ampm, dateFit) else 0
+        val gap = if (beside) with(density) { 6.dp.roundToPx() } else 0
+        val timeWidth = width(time, timeFit)
+        val across = constraints.maxWidth - gap
+        var shrink = if (beside) minOf(low, ((across - wordWidth).toFloat() / timeWidth).coerceAtLeast(0.5f)) else low
+        var wordShrink = if (beside) minOf(low, ((across - timeWidth * shrink) / wordWidth).coerceAtMost(1f)) else 1f
         // Shrunk in pixels and turned back: large font sizes don't scale in a straight line.
-        fun TextStyle.shrunk() = if (shrink < 1f) with(density) { copy(fontSize = (fontSize.toPx() * shrink).toSp()) } else this
+        fun TextStyle.shrunk(by: Float) = if (by < 1f) with(density) { copy(fontSize = (fontSize.toPx() * by).toSp()) } else this
+        // Text doesn't narrow exactly with its size: a little more where the two still don't fit.
+        while (beside && shrink > 0.3f && width(time, timeFit.shrunk(shrink)) + gap + width(ampm, dateFit.shrunk(wordShrink)) > constraints.maxWidth) {
+            shrink *= 0.97f
+            wordShrink *= 0.97f
+        }
         Column {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(time, style = timeFit.shrunk(), maxLines = 1, softWrap = false)
+                Text(time, style = timeFit.shrunk(shrink), maxLines = 1, softWrap = false)
                 // Beside a shrunk time, AM/PM shrinks with it so that it can't make the row taller.
-                if (ampm.isNotEmpty() && dated) Text(ampm, style = dateFit.shrunk(), maxLines = 1, modifier = Modifier.padding(start = 6.dp, bottom = (size * shrink * if (tight) 0.08f else 0.18f).dp))
+                if (ampm.isNotEmpty() && dated) Text(ampm, style = dateFit.shrunk(wordShrink), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp, bottom = (size * shrink * if (tight) 0.08f else 0.18f).dp))
             }
             if (dated) FittingText(if (big) regionalDate("EEEEMMMMd", now) else short, short, dateFit)
         }

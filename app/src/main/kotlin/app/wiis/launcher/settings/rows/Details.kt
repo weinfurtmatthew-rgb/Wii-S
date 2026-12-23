@@ -515,7 +515,7 @@ private fun ThemeDetail() {
     val graph = host.graph
     val theme by graph.themes.theme.collectAsStateWithLifecycle()
     val fonts by graph.fonts.status.collectAsStateWithLifecycle()
-    SettingFact("Font", listOf(theme.type.displayFont, theme.type.bodyFont).distinct().joinToString(" and "), wrap = true)
+    SettingFact("Font", listOf(theme.type.displayFont, theme.type.bodyFont).distinct().joinToString(" and "))
     // A font that could not be had is said, not silently replaced.
     if (fontFailed(fonts)) Note(fonts)
     ChoiceControl("theme.appearance", "Appearance")
@@ -615,7 +615,7 @@ private fun WidgetsDetail(widgets: Widgets) {
     val folder = widgets.folder
     if (folder != null) {
         SettingFact("Folder", folderName(folder) ?: "None")
-        widgets.list?.takeIf { it.isNotEmpty() }?.let { list -> SettingFact("Widgets", list.joinToString { it.name }, wrap = true) }
+        widgets.list?.takeIf { it.isNotEmpty() }?.let { list -> SettingFact("Widgets", list.joinToString { it.name }) }
     }
     SettingButton(if (folder == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("widgets")) }, primary = folder == null)
     if (folder != null) SettingButton("Remove folder", onClick = { host.popup(SettingsPopup.Confirm("widgets.removeFolder")) })

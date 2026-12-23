@@ -84,7 +84,7 @@ fun DetailPane(
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         lead?.invoke(this)
-                        if (!explanation.isNullOrEmpty()) Text(explanation, style = muted(13), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (!explanation.isNullOrEmpty()) Text(explanation, style = muted(13))
                     }
                     if (showArt && art != null) {
                         Spacer(Modifier.width(12.dp))

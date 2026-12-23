@@ -1,5 +1,6 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.animation.core.animate
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -252,8 +253,11 @@ fun WholeRowsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, content:
 /**
  * A touch list that shows whole rows only and always comes to rest with a row at its top. When not
  * everything fits, "[moreText] of the number below" stands under the rows ("9 more"); at the end the
- * line is blank but keeps its place. [jump]: no settle animation (Motion Off). A list so short that
- * not even one row fits scrolls like any other. [row] draws item [rows] of the list.
+ * line is blank but keeps its place. [jump]: no settle animation (Motion Off). A list with any row too
+ * tall to fit above the line (a row that could never come to rest whole) scrolls like any other, so no
+ * row is ever out of reach. Where a row is more than half the room, any drag moves on to the next row in
+ * its direction: a drag of less than half such a row would otherwise always come back. [row] draws item
+ * [rows] of the list.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -282,7 +286,8 @@ fun <T> WholeRowsList(
         // the last rows come to rest at the top, and what is left below.
         val look by remember(fit) { derivedStateOf { fit.look(state.layoutInfo, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.isScrollInProgress) } }
         val snap = rememberSnapFlingBehavior(state, SnapPosition.Start)
-        val jumpTo = remember(state) { JumpToRow(state) }
+        val jumpTo = remember(state) { StepToRow(state, animate = false) }
+        val stepTo = remember(state) { StepToRow(state, animate = true) }
         val usual = ScrollableDefaults.flingBehavior()
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -292,6 +297,7 @@ fun <T> WholeRowsList(
             flingBehavior = when {
                 !look.overflows -> usual
                 jump -> jumpTo
+                look.tall -> stepTo
                 else -> snap
             },
         ) {
@@ -340,7 +346,7 @@ private val MORE_ABOVE = 10.dp
  * What [WholeRowsList] shows now. [window] is the height that holds rows; [lineAt] where "N more"
  * starts, under the last whole row; [below] the rows under that one.
  */
-private data class RowLook(val overflows: Boolean, val window: Int, val lineAt: Int, val below: Int, val endPadding: Int)
+private data class RowLook(val overflows: Boolean, val window: Int, val lineAt: Int, val below: Int, val endPadding: Int, val tall: Boolean = false)
 
 private class RowFit(private val height: Int, line: Int, private val above: Int, private val gap: Int) {
     private val window = height - line - above
@@ -348,8 +354,10 @@ private class RowFit(private val height: Int, line: Int, private val above: Int,
     private var lineAt = 0
     private var below = 0
     private var endPadding = 0
-    /** Not even one row fits above the line: an ordinary list from then on. */
+    /** Some row doesn't fit above the line: an ordinary list from then on. */
     private var none = false
+    /** Some row is more than half the room. */
+    private var tall = false
 
     fun look(info: LazyListLayoutInfo, first: Int, offset: Int, scrolling: Boolean): RowLook {
         val whole = RowLook(false, height, 0, 0, 0)
@@ -359,7 +367,9 @@ private class RowFit(private val height: Int, line: Int, private val above: Int,
         val top = first == 0 && offset == 0
         val lastItem = items.last()
         if (!overflows) overflows = !(top && lastItem.index == total - 1 && lastItem.offset + lastItem.size <= height + 1)
-        if (overflows && top) none = items.first().size > window + 1
+        // Any row, not only the first: a taller one further down is found when it comes into the list.
+        if (overflows && items.any { it.size > window + 1 }) none = true
+        if (items.any { it.size > window / 2 }) tall = true
         if (!overflows || none) return whole
         val last = items.lastOrNull { it.offset >= -1 && it.offset + it.size <= window + 1 }
         if (last != null) {
@@ -377,12 +387,12 @@ private class RowFit(private val height: Int, line: Int, private val above: Int,
             }
             endPadding = (height - sum).coerceAtLeast(0)
         }
-        return RowLook(true, window, lineAt, below, endPadding)
+        return RowLook(true, window, lineAt, below, endPadding, tall)
     }
 }
 
-/** Motion Off: a drag or fling ends at once with the nearest row (the next one, for a fling) at the top. */
-private class JumpToRow(private val state: LazyListState) : FlingBehavior {
+/** A drag or fling ends with the next row in its direction (the nearest, if it just stopped) at the top; at once with Motion Off. */
+private class StepToRow(private val state: LazyListState, private val animate: Boolean) : FlingBehavior {
     override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
         val items = state.layoutInfo.visibleItemsInfo
         val first = items.firstOrNull() ?: return 0f
@@ -393,7 +403,12 @@ private class JumpToRow(private val state: LazyListState) : FlingBehavior {
             next != null && -first.offset > first.size / 2 -> next.offset
             else -> first.offset
         }
-        scrollBy(to.toFloat())
+        if (animate) {
+            var moved = 0f
+            animate(0f, to.toFloat()) { value, _ -> moved += scrollBy(value - moved) }
+        } else {
+            scrollBy(to.toFloat())
+        }
         return 0f
     }
 }
