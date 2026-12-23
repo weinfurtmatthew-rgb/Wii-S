@@ -20,6 +20,19 @@ Your rule (2026-12-15): every change runs through five agents. Nothing ships unt
 6. Only a reviewer pass ("PASS, zero findings") is merged, pushed and sent to you, together with the reviewer's feedback. Suggestions in the feedback are yours to decide; nothing in it changes without you.
 7. If the loop goes three rounds without a pass, the lead stops and tells you what is stuck instead of going round again.
 
+## How well the tester and breaker catch faults
+
+Since 2026-12-23 the tester and breaker run on a lighter model. Your answer, 2026-12-23: if their results drop by 5 to 10%, the lead switches them back without asking.
+
+- **Measure**: of the app faults found before a version ships, the share that the tester or breaker found. Faults only the reviewer found count as missed. Design and docs mismatches, code style and workbench-only findings don't count.
+- **Before the switch**: design polish round 1 (0.8.5), up to its fourth review: about 16 of 27, or 59%. A rough figure, since some of those faults were added after their last check.
+- **Switch back** (to the model they had before, in `.claude/agents`) when the share for a version is 54% or lower, or at once if they miss a serious fault or report something as tested that wasn't. The lead tells you when it happens.
+- The lead adds one line per version here.
+
+| Version | Found by tester or breaker | Only by the reviewer | Share |
+|---|---|---|---|
+| 0.8.5, before the switch | 16 | 11 | 59% |
+
 ## What no agent may do
 
 - Approve a design value: every new or changed visual value goes in DESIGN.md as **Proposed** until you answer. The reviewer checks it is listed; it never decides it.
