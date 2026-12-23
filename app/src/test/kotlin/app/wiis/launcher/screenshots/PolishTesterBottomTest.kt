@@ -345,9 +345,9 @@ class PolishTesterMoreLineTest {
     @get:Rule val compose = createComposeRule()
     private val graph get() = ApplicationProvider.getApplicationContext<WiisApplication>().graph
 
-    @Test fun `the report names 0_8_5`() {
+    @Test fun `the report names 0_8_6`() {
         val report = app.wiis.launcher.settings.rows.buildReport(ApplicationProvider.getApplicationContext(), graph)
-        assertTrue(report.lines().take(6).joinToString(), "Launcher 0.8.5" in report)
+        assertTrue(report.lines().take(6).joinToString(), "Launcher 0.8.6" in report)
     }
 
     private fun moreLine(scale: Float) {

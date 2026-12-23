@@ -5,8 +5,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -34,8 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * The choice popups' two layouts: cards while every word fits its card, else the list (641 dp wide at 2x, four options). Where the cards
- * stay and are taller than their row, the row opens at its very end.
+ * The choice popups' two layouts: cards while every word fits its card and the row overflows by 60 dp at most, else the list.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -68,9 +65,6 @@ class ChoicePopupFitTest {
 
     /** Cards are tall; a list row is 44 dp (88 px). */
     private fun isList() = compose.onNode(isFocused(), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height < 120f
-
-    private fun range() = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true)
-        .fetchSemanticsNodes().map { it.config[SemanticsProperties.VerticalScrollAxisRange] }.filter { it.maxValue() > 0f }
 
     private fun shot(name: String) {
         val dir = File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
@@ -107,15 +101,13 @@ class ChoicePopupFitTest {
 
     @Test fun `appearance at 641 dp and 1x keeps its cards`() { open("theme.appearance", 1f, "w641dp-h468dp"); assertTrue(!isList()) }
 
-    /** Three cards still fit their words at 641 dp and 2x, and are taller than the row. */
-    private fun opensAtEnd(id: String, dark: Boolean) {
-        open(id, 2f, "w641dp-h468dp", dark)
-        assertTrue("$id keeps its cards", !isList())
-        shot("choice-fit-end-${id.substringBefore('.')}-${if (dark) "dark" else "light"}")
-        val r = range().last()
-        assertEquals("$id opens at the row's very end", r.maxValue(), r.value(), 0.5f)
+    /** Three cards still fit their words at 641 dp and 2x, but their row would open with the titles out of sight: the list instead. */
+    private fun tooTall(dark: Boolean) {
+        open("launch.anim", 2f, "w641dp-h468dp", dark)
+        assertTrue("launch.anim is a list", isList())
+        shot("choice-fit-tall-launch-${if (dark) "dark" else "light"}")
     }
 
-    @Test fun `launch at 641 dp and 2x opens at the card's end, light`() = opensAtEnd("launch.anim", false)
-    @Test fun `launch at 641 dp and 2x opens at the card's end, dark`() = opensAtEnd("launch.anim", true)
+    @Test fun `launch at 641 dp and 2x is a list, light`() = tooTall(false)
+    @Test fun `launch at 641 dp and 2x is a list, dark`() = tooTall(true)
 }

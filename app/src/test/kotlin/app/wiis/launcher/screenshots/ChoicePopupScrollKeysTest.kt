@@ -91,24 +91,18 @@ class ChoicePopupScrollKeysTest {
     private fun range() = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true)
         .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange] }.filter { it.maxValue() > 0f }
 
-    @Config(qualifiers = "w833dp-h320dp-land-xhdpi") @Test fun `one press of Down or Up moves the card row 60 dp`() {
+    /** Round 2: a card row that overflows by more than 60 dp would open with its titles out of sight, so it is the list instead. */
+    @Config(qualifiers = "w833dp-h320dp-land-xhdpi") @Test fun `a row that would overflow by more than 60 dp is a list`() {
         open(2f, "theme.appearance", "light")
-        fun at() = range().last().value()
-        repeat(8) { press(Key.DirectionUp) }
-        assertEquals("at the start", 0f, at(), 0.5f)
-        press(Key.DirectionDown)
-        assertEquals("Down: 60 dp at 2 px a dp", 120f, at(), 2f)
-        press(Key.DirectionDown)
-        assertEquals("again", 240f, at(), 2f)
-        press(Key.DirectionUp)
-        assertEquals("Up", 120f, at(), 2f)
+        val focused = compose.onNode(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("a list row, not a card: $focused", focused.height < 150f)
     }
 
     /**
      * Accepted by the user 2026-12-22: at 2x a focused card taller than the row opens at the card's end; the top fade covers the card's top until Up.
      * Shown on a lower screen: since the theme's name left the first card, these cards fit whole at 468 dp.
      */
-    @Config(qualifiers = "w833dp-h400dp-land-xhdpi")
+    @Config(qualifiers = "w833dp-h410dp-land-xhdpi")
     @Test fun `at 2x the row opens at the card's end and Up brings its top back`() {
         open(2f, "theme.appearance", "dark")
         val before = range().last()
@@ -134,7 +128,7 @@ class ChoicePopupScrollKeysTest {
     }
 
     @Test fun `after Up, Right leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h468dp", "launch.anim", "on", Key.DirectionRight)
-    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h400dp", "theme.appearance", "light", Key.DirectionLeft)
+    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h410dp", "theme.appearance", "light", Key.DirectionLeft)
 
     private fun reopened(afterMs: Int) {
         open(2f)
@@ -225,4 +219,5 @@ class ChoicePopupScrollKeysTest {
         press(Key.DirectionDown); press(Key.DirectionUp)
         assertEquals(top0, cardTop(), 0.5f)
     }
+
 }

@@ -126,6 +126,7 @@ class PolishRound2HomeTest {
         val m = model()
         m.selectSection(Section.Collections)
         m.openSystem(HomeModel.ALL, HomeViewModel.KEY_NO_COLLECTIONS)
+        assertTrue(pump { m.state.value.viewGames.isNotEmpty() })
         val game = m.state.value.viewGames.first()
         app.graph.shared.startSession(Session(game, "Emu", false, System.currentTimeMillis() - 60_000))
         m.onReturnedHome()
