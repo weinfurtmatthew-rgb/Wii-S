@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
 import app.wiis.launcher.settings.SettingsRoute
@@ -988,6 +989,96 @@ class HeroScreenshots {
     /** With the sequence on but idle, Home looks exactly as it did (the 3D layer is parked and draws nothing). */
     @Test fun launchIdleLooksTheSame() = shoot("launch-top-4-idle-hero", home(focus = HomeViewModel.KEY_HERO))
     @Test fun launchIdleLooksTheSameDark() = shoot("launch-top-5-idle-hero-dark", home(focus = HomeViewModel.KEY_HERO), dark = true)
+
+    // ---- Tester, round 2: checks the builder's own tests did not make ------------------------------
+
+    /** The collection cards on screen, in dp. */
+    private fun collectionCards(): List<androidx.compose.ui.geometry.Rect> {
+        val d = compose.density.density
+        return compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+            .map { it.boundsInRoot }
+            .filter { it.width / d in 100f..260f && it.height / d in 90f..160f }
+            .map { androidx.compose.ui.geometry.Rect(it.left / d, it.top / d, it.right / d, it.bottom / d) }
+    }
+
+    /** Four across on the screen's edges (title and status pill), each card [cardWidth] wide; [cardHeight] checked when given. */
+    private fun fourAcross(screenWidth: Float, cardWidth: Float, cardHeight: Float?) {
+        render({ collectionsHome(HomeViewModel.colKey("c:1")) }, NoActions)
+        val cards = collectionCards()
+        check(cards.map { it.left.roundToInt() }.distinct().size == 4) { "columns: ${cards.map { it.left }}" }
+        check(cards.all { kotlin.math.abs(it.width - cardWidth) <= 1f }) { "widths: ${cards.map { it.width }}" }
+        cardHeight?.let { h -> check(cards.all { kotlin.math.abs(it.height - h) <= 1f }) { "heights: ${cards.map { it.height }}" } }
+        check(kotlin.math.abs(cards.minOf { it.left } - 28f) <= 1f) { "first card at ${cards.minOf { it.left }}" }
+        check(kotlin.math.abs(cards.maxOf { it.right } - (screenWidth - 28f)) <= 1f) { "last card ends at ${cards.maxOf { it.right }}" }
+    }
+
+    @Test fun testerCollectionsFourAcrossAt833() { fourAcross(833f, 180f, 136f); compose.onRoot().captureRoboImage(File(outDir, "r2-collections-833-check.png").path) }
+    @Test fun testerCollectionsFourAcrossAt960() { org.robolectric.RuntimeEnvironment.setQualifiers("w960dp-h540dp-land-xhdpi"); fourAcross(960f, 212f, 136f) }
+    @Test fun testerCollectionsFourAcrossAt641() { org.robolectric.RuntimeEnvironment.setQualifiers("w641dp-h360dp-land-xhdpi"); fourAcross(641f, 132f, null) }
+
+    /**
+     * A focused tile in the outer columns and the outer rows lies inside the grid's own bounds, so its focus room is not clipped.
+     * Each step moves the focus with the controller's state, as the app does.
+     */
+    @Test fun testerEdgeTilesAreNotCutByTheirGrid() {
+        val games = HomeModel.gamesFor(HomeModel.ALL, library)
+        var state by mutableStateOf(home(focus = null).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games))
+        render({ state }, NoActions)
+        val d = compose.density.density
+        listOf(5, 6, 11).forEachIndexed { step, index ->
+            state = state.copy(heroFocus = HeroFocus(HomeViewModel.gridKey(games[index]), 500L + step))
+            settle()
+            val f = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+            val grid = compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes()
+                .map { it.boundsInRoot }.filter { it.contains(f.center) }.minByOrNull { it.width * it.height }
+            check(grid != null) { "no grid around focus $f" }
+            val tol = 0.5f * d
+            check(f.left >= grid.left - tol && f.right <= grid.right + tol && f.top >= grid.top - tol && f.bottom <= grid.bottom + tol) {
+                "focused tile ${games[index].title} at $f is outside its grid $grid"
+            }
+            check(f.left >= 0f && f.right <= compose.onRoot().fetchSemanticsNode().size.width.toFloat()) { "focused tile ${games[index].title} off the screen: $f" }
+            if (step == 0) compose.onRoot().captureRoboImage(File(outDir, "r2-grid-833-edge-focus.png").path)
+        }
+    }
+
+    /** Down keeps the column: from column 3 of row 1 to column 3 of row 2 (tile 114 dp, gap 18, left edge 28 dp). */
+    @Test fun testerDownKeepsTheColumn() {
+        val games = HomeModel.gamesFor(HomeModel.ALL, library)
+        var state by mutableStateOf(home(focus = null).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games))
+        render({ state }, NoActions)
+        state = state.copy(heroFocus = HeroFocus(HomeViewModel.gridKey(games[2]), 600L))
+        settle()
+        val d = compose.density.density
+        val before = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        compose.onNode(isFocused()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) }
+        settle()
+        val after = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        check(kotlin.math.abs((after.left - before.left) / d) <= 2f) { "column moved: ${before.left / d} -> ${after.left / d}" }
+        check(after.top > before.top + 100 * d) { "focus did not go down a row: ${before.top / d} -> ${after.top / d}" }
+    }
+
+    /** Every node whose text matches [re] (the test API has no regex matcher here). */
+    private fun textMatching(re: Regex) = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Text), useUnmergedTree = true)
+        .fetchSemanticsNodes().filter { n -> n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].any { re.matches(it.text) } }
+
+    /** Add a tile: every line has its count, except "Your own widgets" with no folder, and its icon. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun testerAddATileLinesHaveCounts() {
+        val live = Live(withBoard("board:empty").copy(board = BoardUi()))
+        render({ live.state }, live)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonA) }
+        settle()
+        val d = compose.density.density
+        val counts = textMatching(Regex("^\\d+$")).map { it.boundsInRoot }
+        for (line in listOf("Games", "Apps", "Collections", "Widgets", "Android widgets", "Shortcuts")) {
+            val label = compose.onAllNodes(androidx.compose.ui.test.hasText(line), useUnmergedTree = true).fetchSemanticsNodes()
+                .map { it.boundsInRoot }.filter { it.width > 0 }.maxBy { it.top }
+            val sameRow = counts.count { kotlin.math.abs((it.center.y - label.center.y) / d) < 12f && it.left > label.left }
+            check(sameRow == 1) { "'$line' has $sameRow counts" }
+        }
+        val own = compose.onAllNodes(androidx.compose.ui.test.hasText("Your own widgets"), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.maxBy { it.top }
+        check(counts.none { kotlin.math.abs((it.center.y - own.center.y) / d) < 12f && it.left > own.left }) { "'Your own widgets' shows a count with no folder" }
+    }
 
     private object NoActions : HeroActions {
         override fun selectSection(section: Section) = Unit

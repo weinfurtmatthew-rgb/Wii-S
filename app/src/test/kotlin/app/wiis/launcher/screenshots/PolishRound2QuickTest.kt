@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
 import android.app.Application
@@ -146,6 +147,107 @@ class PolishRound2QuickTest {
 
     @Config(qualifiers = "w833dp-h468dp-land-xhdpi")
     @Test fun panelAt2x() { RuntimeEnvironment.setFontScale(2f); panel(); shot("r2-quick-panel-2x"); wholeWords("panel 2x") }
+
+    // ---- Tester, round 2 -------------------------------------------------------------------------
+
+    /** The brightness slider takes a drag on its own: swiping back across it leaves the Quick page where it is. */
+    @Test fun testerSwipingBackAcrossASliderDoesNotTurnThePage() {
+        quickPage()
+        val y = compose.onNodeWithText("62%", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center.y
+        compose.onRoot().performTouchInput { swipe(Offset(width * 0.35f, y), Offset(width * 0.75f, y), 200) }
+        settle()
+        assertEquals("the slider turned the page", 3, pager.currentPage)
+    }
+
+    /** The control for the test above: a swipe on the battery card, which takes no drags, does turn the page. */
+    @Test fun testerSwipingOnAPlainCardTurnsThePage() {
+        quickPage()
+        val c = compose.onNodeWithText("76%", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+        compose.onRoot().performTouchInput { swipe(Offset(c.x, c.y), Offset(width * 0.95f, c.y), 200) }
+        settle()
+        assertEquals("the page did not turn", 2, pager.currentPage)
+    }
+
+    @Test fun testerQuickPageAt13xKeepsEveryWordWholeAndAllSettingsThere() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        quickPage()
+        shot("r2-quick-page-13x")
+        wholeWords("quick page 1.3x")
+        compose.onNodeWithText("All settings").assertExists()
+    }
+
+    @Config(qualifiers = "w833dp-h468dp-land-xhdpi")
+    @Test fun testerPanelAt13xKeepsEveryWordWhole() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        panel()
+        shot("r2-quick-panel-13x")
+        wholeWords("panel 1.3x")
+    }
+
+    /** With no nearby or write-settings access (and no SSID to show) the worded rows say "Allow on the top screen", and nothing is a lock. */
+    @Test fun testerWithoutAccessTheRowsSayAllowOnTheTopScreen() {
+        render(controls = PreviewSystemControls(
+            wifi = app.wiis.system.controls.WifiState(enabled = true, connection = null),
+            access = app.wiis.system.controls.Access(nearby = false, writeSettings = false),
+        )) {
+            pager = rememberPagerState(initialPage = 3) { 4 }
+            CompanionPager(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements, CompanionPage.Quick), pager, showClock = true) { p -> if (p == CompanionPage.Quick) QuickPage() }
+        }
+        shot("r2-quick-page-no-access")
+        val allow = textMatching(Regex("Allow on the top screen")).size
+        assertEquals("'Allow on the top screen' shown $allow times (Wi-Fi, Bluetooth, Brightness)", 3, allow)
+        wholeWords("no access")
+    }
+
+    /** The airplane row says what its tap does: it opens Android's panel on the top screen. */
+    @Test fun testerAirplaneWordingAndItsTap() {
+        val host = PreviewSettingsHost()
+        render(host = host) {
+            pager = rememberPagerState(initialPage = 3) { 4 }
+            CompanionPager(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements, CompanionPage.Quick), pager, showClock = true) { p -> if (p == CompanionPage.Quick) QuickPage() }
+        }
+        compose.onNodeWithText("Off · Android's panel").assertExists()
+        compose.onNodeWithText("Airplane mode").performClick()
+        settle()
+        assertEquals(listOf(app.wiis.launcher.settings.SettingsCommand.OpenAndroid(app.wiis.system.controls.AndroidScreen.InternetPanel)), host.commands)
+    }
+
+    @Test fun testerAirplaneOnSaysOn() {
+        render(controls = PreviewSystemControls(wifi = app.wiis.system.controls.WifiState(enabled = false, airplane = true))) {
+            pager = rememberPagerState(initialPage = 3) { 4 }
+            CompanionPager(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements, CompanionPage.Quick), pager, showClock = true) { p -> if (p == CompanionPage.Quick) QuickPage() }
+        }
+        compose.onNodeWithText("On · Android's panel").assertExists()
+    }
+
+    /** Every node whose text matches [re]. */
+    private fun textMatching(re: Regex) = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+        .fetchSemanticsNodes().filter { n -> n.config[SemanticsProperties.Text].any { re.matches(it.text) } }
+
+    /** The clock in the panel follows the 12 or 24 hour setting of the theme. */
+    private fun panelWithClock(clock24h: Boolean) {
+        val spec = ThemeSpec().let { it.copy(header = it.header.copy(clock24h = clock24h)) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                CompositionLocalProvider(LocalSystemControls provides PreviewSystemControls(), LocalSettingsHost provides PreviewSettingsHost()) {
+                    Box(Modifier.fillMaxSize().wiisBackground(LocalWiis.current)) { QuickPanel(onClose = {}, onOpenSettings = {}) }
+                }
+            }
+        }
+        settle()
+    }
+
+    @Test fun testerPanelClockIs24HourWhenTheThemeSaysSo() {
+        panelWithClock(clock24h = true)
+        assertEquals("24-hour clock not shown", 1, textMatching(Regex("^\\d{2}:\\d{2}$")).size)
+        assertEquals("AM/PM shown", 0, textMatching(Regex("[AP]M$")).size)
+    }
+
+    @Test fun testerPanelClockIs12HourWhenTheThemeSaysSo() {
+        panelWithClock(clock24h = false)
+        assertEquals("12-hour clock not shown", 1, textMatching(Regex("^\\d{1,2}:\\d{2} [AP]M$")).size)
+    }
 
     // ---- The keyboard ----------------------------------------------------------------------------
 

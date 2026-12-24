@@ -409,6 +409,38 @@ class LaunchSmokeTest {
     @Config(qualifiers = "w538dp-h468dp-land-night-xhdpi")
     @Test fun `the error screen is one column when narrow`() = errorScreen("r2-crash-narrow", check = ::checkButtons)
 
+    // ---- Tester, round 2: the error screen's controller path, Copy, selection and large text -----
+
+    /** Up from Copy and Save reaches the report; Left from the report reaches Start Wii-S. */
+    @Test fun `tester the report is reached from Copy and Save, and Left from it reaches Start Wii-S`() = errorScreen("r2-crash-nav") { _, button ->
+        val report = button("Share").focusSearch(android.view.View.FOCUS_UP)
+        org.junit.Assert.assertTrue("Up from Share is the report: ${report?.javaClass}", report is android.widget.ScrollView)
+        org.junit.Assert.assertSame("Up from Copy", report, button("Copy").focusSearch(android.view.View.FOCUS_UP))
+        org.junit.Assert.assertSame("Up from Save", report, button("Save").focusSearch(android.view.View.FOCUS_UP))
+        org.junit.Assert.assertSame("Left from the report", button("Start Wii-S"), report!!.focusSearch(android.view.View.FOCUS_LEFT))
+    }
+
+    /** Copy puts the whole report on the clipboard, not just what is on screen. */
+    @Test fun `tester Copy puts the whole report on the clipboard`() = errorScreen("r2-crash-copy") { a, button ->
+        button("Copy").performClick()
+        val text = a.getSystemService(android.content.ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        org.junit.Assert.assertTrue("the last line is missing from the clipboard (${text.length} characters)", "Line80(Source.kt:80)" in text)
+    }
+
+    /** Selectable text takes focus and swallows the arrows, so the report must not be selectable. */
+    @Test fun `tester the report text is not selectable`() = errorScreen("r2-crash-select") { a, _ ->
+        val report = a.window.decorView.views().filterIsInstance<android.widget.TextView>().first { "Line1(Source.kt:1)" in it.text.toString() }
+        org.junit.Assert.assertFalse("the report can be selected", report.isTextSelectable)
+    }
+
+    /** At 2x the focused Start Wii-S is drawn whole on the screen when the error screen opens. */
+    @Test fun `tester Start Wii-S is wholly on screen at 2x when the screen opens`() = errorScreen("r2-crash-2x-start", fontScale = 2f) { _, button ->
+        val start = button("Start Wii-S")
+        val shown = android.graphics.Rect()
+        org.junit.Assert.assertTrue("Start Wii-S has no place on the screen", start.getGlobalVisibleRect(shown))
+        org.junit.Assert.assertEquals("Start Wii-S is cut: ${shown.height()} of ${start.height} px visible", start.height, shown.height())
+    }
+
     @Test fun `a report from an older version is dropped after an update`() {
         File(app.filesDir, "last-crash.txt").writeText("Wii-S 0.4.1-i4 on AYN AYN Thor, Android 13 (API 33)\n\njava.lang.ExceptionInInitializerError")
         org.junit.Assert.assertNull(CrashLog.pending(app))

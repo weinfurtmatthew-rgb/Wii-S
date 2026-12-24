@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,8 +17,11 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -36,6 +40,7 @@ import app.wiis.launcher.settings.SETTINGS_HELP
 import app.wiis.launcher.settings.SettingsBottom
 import app.wiis.launcher.settings.SettingsPopup
 import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.settings.TextEntry
 import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.settings.SettingsTree
 import app.wiis.launcher.settings.controls.LocalSystemControls
@@ -63,7 +68,7 @@ class PolishRound2SettingsTest {
 
     @After fun reset() = RuntimeEnvironment.setFontScale(1f)
 
-    private fun show(route: SettingsRoute, fontScale: Float = 1f, screen: String? = null, bottom: Boolean = false, dark: Boolean = false) {
+    private fun show(route: SettingsRoute, fontScale: Float = 1f, screen: String? = null, bottom: Boolean = false, dark: Boolean = false, settleAfter: Boolean = true) {
         screen?.let(RuntimeEnvironment::setQualifiers)
         RuntimeEnvironment.setFontScale(fontScale)
         graph.setAppearance(if (dark) "dark" else "light")
@@ -83,7 +88,7 @@ class PolishRound2SettingsTest {
                 }
             }
         }
-        settle()
+        if (settleAfter) settle()
     }
 
     private fun settle() = repeat(20) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle(); Thread.sleep(5) }
@@ -150,6 +155,123 @@ class PolishRound2SettingsTest {
             settle()
         }
         assertTrue("the pane never scrolled", scrolled > 0)
+    }
+
+    // ---- Tester, round 2: Motion Off, the fades going both ways, large text, the list's focus ----
+
+    private fun paneFor(focused: androidx.compose.ui.geometry.Rect) = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+        .single { it.config.contains(SemanticsProperties.VerticalScrollAxisRange) && it.boundsInRoot.left <= focused.left && it.boundsInRoot.right >= focused.right }
+
+    /** Motion Off: a popup is in its place a frame after it opens (its cards drawn, its focus taken) and does not move afterwards. */
+    @Test fun testerMotionOffPopupIsFinalAfterOneFrame() {
+        show(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), settleAfter = false)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(50)
+        compose.waitForIdle()
+        val cardsFirst = cards()
+        val first = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        val later = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        assertEquals("cards one frame in", 1, cardsFirst)
+        assertTrue("the popup moved after its first frame: $first -> $later", kotlin.math.abs(first.left - later.left) < 0.5f &&
+            kotlin.math.abs(first.top - later.top) < 0.5f && kotlin.math.abs(first.width - later.width) < 0.5f)
+    }
+
+    /** Show on the bottom keyboard unmasks the shared entry that the top popup's switch reads; a new password starts hidden. */
+    @Test fun testerShowOnTheKeyboardIsTheSharedMaskedValue() {
+        graph.shared.setText(TextEntry("wifi.password:Home-5G", "Password for Home-5G", "correct horse", masked = true, action = "Join"))
+        RuntimeEnvironment.setQualifiers("w538dp-h468dp-land-xhdpi")
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val entry by graph.shared.text.collectAsState()
+            WiisTheme(spec = app.wiis.designsystem.ThemeSpec().resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                CompositionLocalProvider(app.wiis.launcher.settings.controls.LocalSystemControls provides PreviewSystemControls(), app.wiis.launcher.settings.controls.LocalSettingsHost provides app.wiis.launcher.settings.controls.PreviewSettingsHost()) {
+                    entry?.let { app.wiis.launcher.settings.keyboard.KeyboardPanel(it, onEdit = { change -> graph.shared.editText(change) }, onCancel = {}) }
+                }
+            }
+        }
+        settle()
+        compose.onNodeWithText("Show").performClick()
+        settle()
+        assertEquals("the shared entry is still masked", false, graph.shared.text.value?.masked)
+        compose.onNodeWithText("Hide").assertExists()
+        assertEquals("the typed text changed", "correct horse", graph.shared.text.value?.text)
+        graph.shared.setText(TextEntry("wifi.password:Other", "Password for Other", "", masked = true, action = "Join"))
+        assertEquals("a new password starts hidden", true, graph.shared.text.value?.masked)
+        graph.shared.setText(null)
+    }
+
+    /** Motion Off: a scroll that a press starts is already at its place when the press returns. */
+    @Test fun testerMotionOffScrollIsFinalAtOnce() {
+        show(SettingsRoute("thor", "controllers"), fontScale = 2f)
+        var checked = false
+        for (i in 0 until 12) {
+            val before = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+            val scrollBefore = paneFor(before).config[SemanticsProperties.VerticalScrollAxisRange].value()
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+            val scrolledNow = paneFor(compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot).config[SemanticsProperties.VerticalScrollAxisRange].value()
+            if (scrolledNow == scrollBefore) continue
+            val immediate = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.waitForIdle()
+            val settled = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+            assertTrue("the scroll went on after the press: $immediate -> $settled", kotlin.math.abs(immediate.top - settled.top) < 0.5f)
+            checked = true
+            break
+        }
+        assertTrue("the pane never scrolled", checked)
+    }
+
+    /** Walks a long pane down and then up. At every stop the focused control is clear of the top and bottom fades (when more lies that way). */
+    private fun walkTheFades(fontScale: Float) {
+        show(SettingsRoute("thor", "controllers"), fontScale)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonA) }
+        settle()
+        var stops = 0
+        var scrolledDown = 0
+        var scrolledUp = 0
+        for (dir in listOf(Key.DirectionDown, Key.DirectionUp)) {
+            var last: androidx.compose.ui.geometry.Rect? = null
+            var same = 0
+            while (same < 2 && stops < 60) {
+                val focused = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+                val pane = paneFor(focused)
+                val range = pane.config[SemanticsProperties.VerticalScrollAxisRange]
+                if (range.value() > 0f) {
+                    scrolledDown++
+                    assertTrue("under the top fade at stop $stops: ${dp(focused.top - pane.boundsInRoot.top)} dp", dp(focused.top - pane.boundsInRoot.top) >= 28f)
+                }
+                if (range.value() < range.maxValue()) {
+                    assertTrue("under the bottom fade at stop $stops: ${dp(pane.boundsInRoot.bottom - focused.bottom)} dp", dp(pane.boundsInRoot.bottom - focused.bottom) >= 28f)
+                }
+                if (dir == Key.DirectionUp && range.value() > 0f) scrolledUp++
+                same = if (focused == last) same + 1 else 0
+                last = focused
+                compose.onNode(isFocused()).performKeyInput { pressKey(dir) }
+                settle()
+                stops++
+            }
+        }
+        assertTrue("the pane never scrolled down", scrolledDown > 0)
+        assertTrue("the pane never scrolled back up with the focus above the fade", scrolledUp > 0)
+        if (fontScale == 1f) shot("r2-detail-fade-up-1x")
+    }
+
+    @Test fun testerFadesDownAndUpAt1x() = walkTheFades(1f)
+    @Test fun testerFadesDownAndUpAt2x() = walkTheFades(2f)
+
+    @Test fun testerBottomLandingAt13x() = bottomCard("r2-bottom-landing-13x", SettingsRoute(row = "thor"), "My Thor", SETTINGS_HELP.getValue("thor"), fontScale = 1.3f)
+    @Test fun testerBottomRowAt13x() = bottomCard("r2-bottom-row-13x", SettingsRoute("thor", "screen"), "Screen", SETTINGS_HELP.getValue("screen"), fontScale = 1.3f)
+
+    /** The list opens on the row that is on: its mark and its focus. */
+    @Test fun testerTheListFocusesTheRowThatIsOn() {
+        graph.setLaunchAnimation("short")
+        popup("launch.anim", "short", 2f, "w641dp-h468dp-land-xhdpi")
+        assertEquals("cards drawn", 0, cards())
+        val focused = compose.onNode(isFocused()).fetchSemanticsNode()
+        val words = focused.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
+        assertTrue("focus is not on Short with its mark: '$words'", words.startsWith("Short") && "✓" in words)
     }
 
     /** One help line for every card and row, the same words as the workbench's ST_HELP. */
