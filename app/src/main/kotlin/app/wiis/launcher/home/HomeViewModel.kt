@@ -607,7 +607,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun refreshRecent() {
         viewModelScope.launch {
             if (graph.board.value.tiles.none { it.kind == Board.ACHIEVEMENTS } && graph.board.value.seeded) return@launch
-            val result = runCatching { graph.ra.recentUnlocks() }.getOrElse { Result.failure(it) }
+            val result = runCatching { graph.ra.recentUnlocks() }.getOrElse { Result.failure(IllegalStateException("Couldn't load achievements.")) }
             val state = when {
                 result == null -> RecentUnlocks.NotSetUp
                 result.isSuccess -> RecentUnlocks.Ready(result.getOrThrow().take(3))

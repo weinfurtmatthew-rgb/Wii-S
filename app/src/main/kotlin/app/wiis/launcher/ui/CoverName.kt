@@ -205,10 +205,10 @@ internal fun coverNameSize(title: String, style: TextStyle, width: Int, height: 
 /**
  * A game's name where it stands for the cover, or on one: see [fitName]. When no whole line fits,
  * nothing is drawn. A screen reader gets the whole name either way. It is measured again only when
- * the name, its style or its box changes.
+ * the name, its style or its box changes. [instead] is drawn where no name is.
  */
 @Composable
-internal fun CoverName(title: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 4, wholeOnly: Boolean = false, align: Alignment = Alignment.Center, smallest: Float = MIN_SIZE, shrinkFirst: Boolean = false) {
+internal fun CoverName(title: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 4, wholeOnly: Boolean = false, align: Alignment = Alignment.Center, smallest: Float = MIN_SIZE, shrinkFirst: Boolean = false, instead: (@Composable () -> Unit)? = null) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier, contentAlignment = align) {
         val width = constraints.maxWidth
@@ -220,5 +220,6 @@ internal fun CoverName(title: String, style: TextStyle, modifier: Modifier = Mod
         // A line left out takes no height, and is still read out. (A box of a set size, as a cover's, keeps its node.)
         val none = fitted == null && constraints.minHeight == 0
         Text(fitted?.text.orEmpty(), style = fitted?.style ?: style, maxLines = if (fitted == null) 1 else maxLines, overflow = TextOverflow.Ellipsis, modifier = if (none) spoken.height(0.dp) else spoken)
+        if (fitted == null) instead?.invoke()
     }
 }

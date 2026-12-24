@@ -57,6 +57,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.SectionIcon
+import app.wiis.launcher.ui.CoverName
+import app.wiis.launcher.ui.WholeCardsColumn
+import androidx.compose.ui.text.rememberTextMeasurer
 import app.wiis.designsystem.TileIcon
 import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
@@ -97,8 +101,24 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, 
     }
 }
 
-/** One line of the Select menu: what it does, the button that does it directly, and whether a line goes above it. */
-data class MenuEntry(val label: String, val button: String? = null, val lineAbove: Boolean = false, val run: () -> Unit)
+/**
+ * One line of the Select menu: what it does, its icon (a TileIcon id, or "apps" for the tab's four
+ * squares), the button that does it directly, whether a line goes above it, a value at the right
+ * ([detail]), and what to say where [label] can't be shown whole ([short]).
+ */
+data class MenuEntry(
+    val label: String,
+    val icon: String,
+    val button: String? = null,
+    val lineAbove: Boolean = false,
+    val detail: String? = null,
+    val short: String? = null,
+    val run: () -> Unit,
+)
+
+/** A menu line's icon, and the room a tall menu leaves above and below it. */
+private val MENU_ICON = 20.dp
+private val MENU_MARGIN = 12.dp
 
 /**
  * Select on anything: what you can do with it (pin, add to a collection, pick an emulator…), then
@@ -109,12 +129,25 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
     val style = LocalWiis.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    PopupLayer(onDismiss, 380.dp) {
+    PopupLayer(onDismiss, 380.dp, Modifier.padding(vertical = MENU_MARGIN)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             PopupTitle(title, subtitle)
-            entries.forEachIndexed { i, entry ->
-                if (entry.lineAbove) Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(style.glassText.copy(alpha = 0.12f)))
-                MenuRow(entry.label, entry.button, if (i == 0) Modifier.focusRequester(first) else Modifier) { entry.run() }
+            // A menu too tall for the screen keeps its title and scrolls its lines, whole ones only.
+            WholeCardsColumn(Modifier.weight(1f, fill = false), spacing = 4.dp, padding = 0.dp) {
+                entries.forEachIndexed { i, entry ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (entry.lineAbove) Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(style.glassText.copy(alpha = 0.12f)))
+                        MenuRow(
+                            entry.label, entry.button, if (i == 0) Modifier.focusRequester(first) else Modifier,
+                            detail = entry.detail,
+                            short = entry.short,
+                            leading = {
+                                if (entry.icon == "apps") SectionIcon("apps", MENU_ICON, style.glassText)
+                                else TileIcon(entry.icon, MENU_ICON, style.glassText)
+                            },
+                        ) { entry.run() }
+                    }
+                }
             }
         }
     }
@@ -137,7 +170,9 @@ fun PopupTitle(title: String, subtitle: String) {
 
 /**
  * A row in a popup list: the light highlight when focused, like the dock; the button's hint on the
- * right, or a muted [detail]; an icon before the label when [leading] is given.
+ * right, or a muted [detail]; an icon before the label when [leading] is given. A long label takes
+ * two lines and is set smaller before anything of it is lost; where [short] is given, it stands for
+ * a label that can't be shown whole.
  */
 @Composable
 fun MenuRow(
@@ -149,6 +184,7 @@ fun MenuRow(
     leading: (@Composable () -> Unit)? = null,
     /** After the label (a badge), before the detail and the button hint. */
     trailing: (@Composable () -> Unit)? = null,
+    short: String? = null,
     onClick: () -> Unit,
 ) {
     val style = LocalWiis.current
@@ -161,18 +197,16 @@ fun MenuRow(
         ring = false,
         elevated = false,
         grow = false,
-        modifier = modifier.fillMaxWidth().height(44.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 44.dp),
     ) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null) { leading(); Box(Modifier.width(10.dp)) }
+            val nameStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText)
             val name: @Composable (Modifier) -> Unit = { m ->
-                Text(
-                    label,
-                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = m,
-                )
+                Box(m) {
+                    if (short != null) FirstWhole(label, short, nameStyle, maxLines = 2)
+                    else CoverName(label, nameStyle, maxLines = 2, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true)
+                }
             }
             val more: @Composable () -> Unit = { if (detail != null) Text(detail, style = style.label.copy(color = style.glassTextMuted), maxLines = 1) }
             if (trailing != null) {
@@ -180,14 +214,16 @@ fun MenuRow(
                 Box(Modifier.width(8.dp)); trailing(); Box(Modifier.weight(1f))
                 if (detail != null) Box(Modifier.padding(start = 10.dp)) { more() }
             } else {
-                LabelAndDetail({ name(Modifier) }, more, Modifier.weight(1f))
+                val measurer = rememberTextMeasurer()
+                val wide = remember(label, nameStyle, measurer) { measurer.measure(label, nameStyle, softWrap = false, maxLines = 1).size.width }
+                LabelAndDetail(wide, { name(Modifier) }, more, Modifier.weight(1f))
             }
-            if (button != null) HintBadgeOnly(button)
+            if (button != null) { Box(Modifier.width(10.dp)); HintBadgeOnly(button) }
         }
     }
 }
 
-/** Add to collection…: your collections and the series Wii-S offers, then a new one. */
+/** Add to collection: your collections and the series Wii-S offers, then a new one. */
 @Composable
 fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPick: (CollectionEntry) -> Unit, onNew: () -> Unit, onDismiss: () -> Unit, gameUri: String? = null) {
     val style = LocalWiis.current
@@ -198,7 +234,7 @@ fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPi
             PopupTitle("Add to collection", gameTitle)
             val scroll = rememberScrollState()
             Column(Modifier.heightIn(max = 250.dp).verticalScroll(scroll).instantWhenOff(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MenuRow("New collection…", null, Modifier.focusRequester(first), leading = { TileIcon("plus", 16.dp, style.glassText) }, onClick = onNew)
+                MenuRow("New collection", null, Modifier.focusRequester(first), leading = { TileIcon("plus", 16.dp, style.glassText) }, onClick = onNew)
                 collections.forEach { c ->
                     // A check for the collections that already hold the game; suggested ones wear the Collections page's badge.
                     val has = gameUri != null && c.games.any { it.uri == gameUri }
@@ -244,14 +280,16 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
     }
 }
 
-/** The label at the start and the detail at the end; where both don't fit whole, the label alone. */
+/**
+ * The label at the start and the detail at the end; where both don't fit whole, the label alone.
+ * [wide] is the label's width on one line, in px.
+ */
 @Composable
-private fun LabelAndDetail(label: @Composable () -> Unit, detail: @Composable () -> Unit, modifier: Modifier) {
+private fun LabelAndDetail(wide: Int, label: @Composable () -> Unit, detail: @Composable () -> Unit, modifier: Modifier) {
     Layout(listOf(label, detail), modifier) { (first, second), constraints ->
         val free = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = Constraints.Infinity)
         val gap = 10.dp.roundToPx()
         var more = second.map { it.measure(free) }
-        val wide = first.maxOfOrNull { it.maxIntrinsicWidth(constraints.maxHeight) } ?: 0
         if (wide + gap + more.sumOf { it.width } > constraints.maxWidth) more = emptyList()
         val name = first.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
         val height = (name + more).maxOfOrNull { it.height } ?: 0

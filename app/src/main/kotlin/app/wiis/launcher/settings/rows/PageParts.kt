@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,8 +28,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.wiis.designsystem.LocalWiis
@@ -38,81 +35,118 @@ import app.wiis.designsystem.TileIcon
 import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.settings.LocalSettingsHost
-import app.wiis.launcher.settings.controls.LocalTouchScreen
+import app.wiis.launcher.settings.bleed
+import app.wiis.launcher.settings.cardAccent
+import app.wiis.launcher.settings.instantWhenOff
+import app.wiis.launcher.ui.WholeCardsColumn
+import app.wiis.designsystem.Illustration
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.em
 import app.wiis.launcher.settings.controls.SettingButton
 
 /**
- * How a page's items take focus: the top screen gives each item a FocusRequester and follows it
- * into SettingsRoute.item; the bottom screen has no focus and gives nothing.
+ * How a page's items take focus: the top screen gives each item a FocusRequester, follows it into
+ * SettingsRoute.item and forgets it when the item goes.
  */
-val LocalItemFocus = staticCompositionLocalOf<(String) -> Modifier> { { Modifier } }
+val LocalItemFocus = staticCompositionLocalOf<@Composable (String) -> Modifier> { { Modifier } }
 
-/** Page rows: 52 dp on top, 56 dp for fingers. */
+/** The part of a page beside its list: whether focus is in it, and how to take focus back to the list. */
+class PagePane {
+    var inside by mutableStateOf(false)
+    var leave: () -> Unit = {}
+}
+
+/** The room round a page's rows for the focus ring (the ring is 3 dp, 1 dp out). */
+private val RING_ROOM = 6.dp
+private val ITEM_HEIGHT = 52.dp
+
+/** A page's list: whole rows only, 4 dp apart, with room for the focus ring that takes no layout room. */
 @Composable
-internal fun itemHeight(): Dp = if (LocalTouchScreen.current) 56.dp else 52.dp
+internal fun RowList(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    WholeCardsColumn(modifier.bleed(RING_ROOM), spacing = 4.dp, padding = RING_ROOM, content = content)
 
 /**
- * One row of a level-3 page: glass, [leading] (an icon or signal bars), the title with a grey
- * [subtitle], and [trailing] (small buttons or a state) at the right. A or a tap runs [onClick].
+ * One row of a level-3 page: glass, [leading] (an icon or signal bars), the title with a grey (or
+ * [subtitleColor]) [subtitle], a [value] at the right that shows whole or not at all, and [trailing]
+ * marks after it (a chevron, a switch, a lock). A or a tap runs [onClick]. [showing]: the row whose
+ * buttons have focus beside the list, drawn as a dark pill. The row grows with its words.
  */
 @Composable
 fun PageItem(
     id: String,
     title: String,
-    subtitle: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    subtitleColor: Color? = null,
+    value: String? = null,
+    showing: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
-    /** A mark at the end of the row, inside the glass (a lock): every row of a list reserves the same slot, so right edges line up. */
-    badge: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
-    /** On the top screen: the width every row of the list gives [trailing], so the rows' right edges line up. */
-    trailingWidth: Dp? = null,
 ) {
     val style = LocalWiis.current
-    val host = LocalSettingsHost.current
-    val shape = RoundedCornerShape(16.dp)
-    Row(modifier.fillMaxWidth().height(itemHeight()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WiisTile(
-            onClick = {
-                if (host.touch) host.move { it.copy(item = id) }
-                onClick()
-            },
-            shape = shape,
-            fill = style.glassFill,
-            fillFocused = lerpGlass(style.glassFill, style.glassText),
-            ring = false,
-            grow = false,
-            elevated = false,
-            modifier = LocalItemFocus.current(id).weight(1f).fillMaxSize(),
-        ) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (leading != null) { leading(); Spacer(Modifier.width(12.dp)) }
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = strong(15), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (!subtitle.isNullOrEmpty()) Text(subtitle, style = muted(12), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val fill = if (showing) style.tabActiveFill else style.glassFill
+    val fg = if (showing) style.tabActiveText else style.glassText
+    val quiet = if (showing) style.tabActiveText.copy(alpha = 0.72f) else style.glassTextMuted
+    WiisTile(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        fill = fill,
+        fillFocused = fill,
+        grow = false,
+        elevated = false,
+        modifier = LocalItemFocus.current(id).then(modifier).fillMaxWidth().heightIn(min = ITEM_HEIGHT),
+    ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = ITEM_HEIGHT).padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (leading != null) { leading(); Spacer(Modifier.width(12.dp)) }
+            Column(if (value == null) Modifier.weight(1f) else Modifier) {
+                Text(title, style = strong(15).copy(color = fg))
+                if (!subtitle.isNullOrEmpty()) Text(subtitle, style = muted(12).copy(color = subtitleColor ?: quiet))
+            }
+            if (value != null) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    // Whole or not at all, decided in layout so a too-long value never draws a frame.
+                    Text(
+                        value,
+                        style = muted(13).copy(color = quiet),
+                        maxLines = 1, softWrap = false,
+                        modifier = Modifier
+                            .layout { measurable, constraints ->
+                                val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+                                if (p.width > constraints.maxWidth) layout(0, 0) {} else layout(p.width, p.height) { p.place(0, 0) }
+                            }
+                            .padding(start = 12.dp),
+                    )
                 }
-                if (badge != null) { Spacer(Modifier.width(12.dp)); badge() }
             }
-        }
-        if (trailing != null) {
-            if (trailingWidth != null && !LocalTouchScreen.current) {
-                Row(Modifier.width(trailingWidth), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { trailing() }
-            } else {
-                trailing()
-            }
+            if (trailing != null) trailing()
         }
     }
 }
 
-private fun lerpGlass(fill: Color, text: Color): Color = androidx.compose.ui.graphics.lerp(fill, text, 0.12f).copy(alpha = maxOf(fill.alpha, 0.9f))
-
 /**
- * An inline button in a page (Allow, Share, Use my file…): the detail pane's button, as wide as its
- * label. [primary] is the page's main action (the filled one).
+ * An inline button in a page (Allow, Share…): the detail pane's button. [primary] is the page's
+ * main action (the filled one); [handsOff] adds the "opens Android" arrow.
  */
 @Composable
-fun SmallButton(id: String, label: String, primary: Boolean = false, onClick: () -> Unit) {
+fun SmallButton(
+    id: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    handsOff: Boolean = false,
+    fullWidth: Boolean = false,
+    onClick: () -> Unit,
+) {
     val host = LocalSettingsHost.current
     SettingButton(
         label,
@@ -120,9 +154,10 @@ fun SmallButton(id: String, label: String, primary: Boolean = false, onClick: ()
             if (host.touch) host.move { it.copy(item = id) }
             onClick()
         },
-        modifier = LocalItemFocus.current(id),
+        modifier = LocalItemFocus.current(id).then(modifier),
         primary = primary,
-        fullWidth = false,
+        handsOff = handsOff,
+        fullWidth = fullWidth,
     )
 }
 
@@ -140,6 +175,31 @@ fun ExplainerCard(title: String, text: String, buttons: @Composable () -> Unit =
         buttons()
     }
 }
+
+/**
+ * An explainer that fills the page: the drawing [art], [text] and its buttons (up to 300 dp wide)
+ * beside it. The drawing leaves on a narrow page, and the words scroll where they are too tall.
+ */
+@Composable
+fun DrawnExplainer(art: String, text: String, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) {
+    val style = LocalWiis.current
+    BoxWithConstraints(modifier.fillMaxWidth().glassBox(style, RoundedCornerShape(24.dp)), contentAlignment = Alignment.CenterStart) {
+        val drawn = maxWidth >= DRAWING_FROM
+        Row(Modifier.padding(horizontal = if (drawn) 48.dp else 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp - RING_ROOM)) {
+            if (drawn) Illustration(art, Modifier.size(200.dp, 150.dp), style.glassText, cardAccent())
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.widthIn(max = 360.dp + RING_ROOM * 2).bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(horizontal = RING_ROOM, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(text, style = muted(15).copy(color = style.glassText, lineHeight = 1.5.em))
+                Column(Modifier.widthIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+            }
+        }
+    }
+}
+
+private val DRAWING_FROM = 480.dp
 
 /** A section heading in a page list ("Paired", "Found nearby"). */
 @Composable
@@ -171,9 +231,6 @@ fun SignalBars(bars: Int, color: Color, modifier: Modifier = Modifier, size: Dp 
 /** A line icon in the glass text colour, at page-row size. */
 @Composable
 fun RowIcon(id: String) = TileIcon(id, 20.dp, LocalWiis.current.glassText)
-
-@Composable
-internal fun StateText(text: String) = Text(text, style = muted(13).copy(fontWeight = FontWeight.Medium), maxLines = 1)
 
 /**
  * Fades the last [fade] of a scrolling area out while there is more below it, so a cut-off list or

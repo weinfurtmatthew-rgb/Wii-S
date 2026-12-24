@@ -135,7 +135,7 @@ class PolishRound2SettingsTest {
     @Test fun bottomRowDark() = bottomCard("r2-bottom-row-dark", SettingsRoute("thor", "battery"), "Battery", SETTINGS_HELP.getValue("battery"), dark = true)
     @Test fun bottomRowAt13x() = bottomCard("r2-bottom-row-13x", SettingsRoute("wiis", "clock"), "Clock, hints & motion", SETTINGS_HELP.getValue("clock"), fontScale = 1.3f)
     @Test fun bottomPopup() = bottomCard("r2-bottom-popup", SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), "Clock, hints & motion", SETTINGS_HELP.getValue("clock"))
-    @Test fun bottomPage() = bottomCard("r2-bottom-page", SettingsRoute("thor", "wifi", page = "networks"), "Networks", SETTINGS_HELP.getValue("wifi"))
+    @Test fun bottomPage() = bottomCard("r2-bottom-page", SettingsRoute("thor", "wifi", page = "networks"), "Wi-Fi networks", SETTINGS_HELP.getValue("wifi"))
 
     /** Going down a long detail pane: the focused control never sits under either 28 dp fade. */
     @OptIn(ExperimentalTestApi::class)

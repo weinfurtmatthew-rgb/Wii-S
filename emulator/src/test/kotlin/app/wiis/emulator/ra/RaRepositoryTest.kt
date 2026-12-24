@@ -50,6 +50,27 @@ class RaRepositoryTest {
         assertEquals(2, repo.gameList(18, creds).single().id)
     }
 
+    private fun failure(e: Throwable): String = kotlinx.coroutines.runBlocking {
+        repo(tmp()) { url -> throw e.also { check("key" in url) } }.recentUnlocks()!!.exceptionOrNull()!!.message!!
+    }
+
+    @Test fun `a network failure says there is no internet connection`() {
+        for (e in listOf(
+            java.net.UnknownHostException("Unable to resolve host \"retroachievements.org\""),
+            java.net.NoRouteToHostException("No route to host"),
+            java.net.ConnectException("Failed to connect to retroachievements.org/1.2.3.4:443"),
+            java.net.SocketException("Connection reset"),
+            java.net.SocketTimeoutException("timeout"),
+        )) assertEquals(e.javaClass.simpleName, "No internet connection.", failure(e))
+    }
+
+    @Test fun `no other failure shows the exception's words, the address or the key`() {
+        val url = RaRepository.url("API_GetUserRecentAchievements.php", creds, "u" to "me")
+        assertEquals("Couldn't load achievements.", failure(java.io.IOException("unexpected end of stream on $url")))
+        assertEquals("Couldn't load achievements.", failure(IllegalStateException(url)))
+        assertEquals("RetroAchievements is busy. Try again in a minute.", failure(RaHttpException(429)))
+    }
+
     @Test fun `only https retroachievements dot org takes the key`() {
         assertTrue(isRetroAchievementsUrl(RaRepository.url("API_GetUserProfile.php", creds, "u" to "me")))
         assertFalse(isRetroAchievementsUrl("http://retroachievements.org/API/x?y=k"))

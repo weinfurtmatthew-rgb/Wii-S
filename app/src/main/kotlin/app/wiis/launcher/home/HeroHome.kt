@@ -1,8 +1,10 @@
 package app.wiis.launcher.home
 
+import androidx.compose.runtime.key
+import androidx.compose.ui.text.TextMeasurer
+import app.wiis.launcher.ui.coverNameSize
 import app.wiis.launcher.ui.atLeastAsWideAsTall
 import app.wiis.launcher.ui.CoverName
-import app.wiis.launcher.ui.coverNameSize
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.SubcomposeLayout
 import app.wiis.emulator.oneSpaced
@@ -751,7 +753,7 @@ fun HeroHomeScreen(
 }
 
 /** Naming a collection: the popup's title, the name to start from, and what keeps it. */
-private class Naming(val title: String, val initial: String, val save: (String) -> Unit)
+internal class Naming(val title: String, val initial: String, val save: (String) -> Unit)
 
 private fun menuTitle(f: Focused, state: HomeUiState): Pair<String, String> {
     fun systemName(id: String) = state.systems.firstOrNull { it.id == id }?.name ?: id
@@ -763,14 +765,14 @@ private fun menuTitle(f: Focused, state: HomeUiState): Pair<String, String> {
         is Focused.Collection -> f.entry.name to (gamesCount(f.entry.games.size) + if (f.entry.suggested) " · suggested" else "")
         is Focused.DockApp -> f.app.label to "App in the dock"
         is Focused.AppTile -> f.app.label to "App"
-        is Focused.Tile -> f.title.ifEmpty { tileKindName(f.tile) } to "Tile below Home · ${sizeLabel(f.tile.size)}"
+        is Focused.Tile -> f.title.ifEmpty { tileKindName(f.tile) } to "Below Home"
         is Focused.Cell -> "Empty space" to "Below Home"
         else -> "Wii-S" to ""
     }
 }
 
 /** What Select offers for [f], with the button that does it directly; "Wii-S settings" always last. */
-private fun menuFor(
+internal fun menuFor(
     f: Focused,
     state: HomeUiState,
     actions: HeroActions,
@@ -788,50 +790,51 @@ private fun menuFor(
     val inCollection = (state.view as? HomeView.InCollection)?.let { v -> state.collections.firstOrNull { it.id == v.id } }
     val items = buildList {
         if (game != null) {
-            add(MenuEntry(if (state.isPinned(game)) "Unpin from Home" else "Pin to Home", "X") { close(); pin(game) })
-            add(MenuEntry("Add to collection…") { pick(game) })
-            if (inCollection != null && f is Focused.InGrid) add(MenuEntry("Remove from ${inCollection.name}") { close(); actions.removeFromCollection(inCollection.id, game) })
-            add(MenuEntry("Emulator…", if (random) null else "Y") { close(); actions.openPicker(game) })
-            if (random) add(MenuEntry("Another game", "Y") { actions.shuffleRandom() })
+            add(MenuEntry(if (state.isPinned(game)) "Unpin from Home" else "Pin to Home", "pin", "X") { close(); pin(game) })
+            add(MenuEntry("Add to collection", "collectionAdd") { pick(game) })
+            if (inCollection != null && f is Focused.InGrid) add(MenuEntry("Remove from ${inCollection.name}", "collectionRemove", short = "Remove from collection") { close(); actions.removeFromCollection(inCollection.id, game) })
+            add(MenuEntry("Emulator", "gamepad", if (random) null else "Y") { close(); actions.openPicker(game) })
+            if (random) add(MenuEntry("Another game", "dice", "Y") { actions.shuffleRandom() })
         }
         when (f) {
-            is Focused.System -> add(MenuEntry("Open", "A") { close(); actions.openSystem(f.entry.id) })
+            is Focused.System -> add(MenuEntry("Open", "open", "A") { close(); actions.openSystem(f.entry.id) })
             is Focused.Collection -> {
                 val c = f.entry
-                add(MenuEntry("Open", "A") { close(); actions.openCollection(c.id) })
-                if (c.suggested) add(MenuEntry("Keep") { close(); actions.keepCollection(c.id) })
-                add(MenuEntry("Rename…") { name(Naming("Rename collection", c.name) { n -> actions.renameCollection(c.id, n) }) })
-                add(MenuEntry(if (c.id.startsWith("s:")) "Hide" else "Delete") { focusMoves(); close(); actions.hideCollection(c.id) })
+                add(MenuEntry("Open", "open", "A") { close(); actions.openCollection(c.id) })
+                if (c.suggested) add(MenuEntry("Keep", "check") { close(); actions.keepCollection(c.id) })
+                add(MenuEntry("Rename", "rename") { name(Naming("Rename collection", c.name) { n -> actions.renameCollection(c.id, n) }) })
+                val suggested = c.id.startsWith("s:")
+                add(MenuEntry(if (suggested) "Hide" else "Delete", if (suggested) "hide" else "trash") { focusMoves(); close(); actions.hideCollection(c.id) })
             }
             is Focused.DockApp -> {
-                add(MenuEntry("Open", "A") { close(); actions.launchApp(f.app) })
+                add(MenuEntry("Open", "open", "A") { close(); actions.launchApp(f.app) })
                 val slot = state.dock.indexOf(f.app)
-                if (slot >= 0) add(MenuEntry("Change app…", "Y") { close(); actions.openDockPicker(slot) })
+                if (slot >= 0) add(MenuEntry("Change app", "apps", "Y") { close(); actions.openDockPicker(slot) })
             }
-            is Focused.AppTile -> add(MenuEntry("Open", "A") { close(); actions.launchApp(f.app) })
+            is Focused.AppTile -> add(MenuEntry("Open", "open", "A") { close(); actions.launchApp(f.app) })
             is Focused.Tile -> {
                 // The tile as it is now (the size changes while the menu is open).
                 val t = state.board.tiles.firstOrNull { it.id == f.tile.id && !Board.isGap(it) } ?: f.tile
                 when (t.kind) {
-                    Board.APP -> f.app?.let { a -> add(MenuEntry("Open", "A") { close(); actions.launchApp(a) }) }
-                    Board.COLLECTION -> f.collection?.let { c -> add(MenuEntry("Open", "A") { close(); actions.openCollectionFrom(c.id, HomeViewModel.boardKey(t.id)) }) }
-                    Board.SHORTCUT -> add(MenuEntry("Open", "A") { close(); actions.openShortcut(t.ref) })
-                    Board.ACHIEVEMENTS -> add(MenuEntry("RetroAchievements settings", if (state.board.achievements is RecentUnlocks.NotSetUp) "A" else null) { close(); actions.openSettings("ra") })
-                    Board.HTML -> add(MenuEntry("Open full screen", "A") { close(); openHtml(t.ref) })
-                    Board.ANDROID -> t.ref.toIntOrNull()?.let { wid -> add(MenuEntry("Press", "A") { close(); actions.pressAndroidWidget(wid) }) }
+                    Board.APP -> f.app?.let { a -> add(MenuEntry("Open", "open", "A") { close(); actions.launchApp(a) }) }
+                    Board.COLLECTION -> f.collection?.let { c -> add(MenuEntry("Open", "open", "A") { close(); actions.openCollectionFrom(c.id, HomeViewModel.boardKey(t.id)) }) }
+                    Board.SHORTCUT -> add(MenuEntry("Open", "open", "A") { close(); actions.openShortcut(t.ref) })
+                    Board.ACHIEVEMENTS -> add(MenuEntry("RetroAchievements settings", "trophy", if (state.board.achievements is RecentUnlocks.NotSetUp) "A" else null) { close(); actions.openSettings("ra") })
+                    Board.HTML -> add(MenuEntry("Open full screen", "open", "A") { close(); openHtml(t.ref) })
+                    Board.ANDROID -> t.ref.toIntOrNull()?.let { wid -> add(MenuEntry("Press", "open", "A") { close(); actions.pressAndroidWidget(wid) }) }
                 }
-                add(MenuEntry("Move", lineAbove = isNotEmpty()) { close(); actions.boardPickUp(t.id, sticky = false) })
+                add(MenuEntry("Move", "move", lineAbove = isNotEmpty()) { close(); actions.boardPickUp(t.id, sticky = false) })
                 if (Board.sizesFor(t.kind).size > 1 || t.size !in Board.sizesFor(t.kind)) {
-                    add(MenuEntry("Size: ${sizeLabel(t.size)}") { if (!actions.boardResize(t.id)) error() })
+                    add(MenuEntry("Size", "resize", detail = sizeLabel(t.size)) { if (!actions.boardResize(t.id)) error() })
                 }
-                add(MenuEntry("Remove") { focusMoves(); close(); actions.boardRemove(t.id) })
-                add(MenuEntry("Add a tile here…") { add(AddTarget(before = t.id)) })
+                add(MenuEntry("Remove", "trash") { focusMoves(); close(); actions.boardRemove(t.id) })
+                add(MenuEntry("Add a tile here", "plus") { add(AddTarget(before = t.id)) })
             }
-            is Focused.Cell -> add(MenuEntry("Add a tile here…", "A") { add(AddTarget(at = f.col to f.row)) })
+            is Focused.Cell -> add(MenuEntry("Add a tile here", "plus", "A") { add(AddTarget(at = f.col to f.row)) })
             else -> Unit
         }
     }
-    return items + MenuEntry("Wii-S settings", "Start", lineAbove = items.isNotEmpty()) { close(); actions.openSettings(null) }
+    return items + MenuEntry("Wii-S settings", "settings", "Start", lineAbove = items.isNotEmpty()) { close(); actions.openSettings(null) }
 }
 
 /**
@@ -2044,8 +2047,9 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
         val height = ((area + 2 * ROOM_PAST - gap - 2 * pad) / 2f).toInt().coerceIn(96, 136)
         val past = ceil((2 * height + gap + 2 * pad - area) / 2f).toInt().coerceIn(0, ROOM_PAST)
         val room = room(style, width).dp
+        val (count, badge) = cardSmallSizes(state.collections, width.dp)
         Box(Modifier.fillMaxSize().bleed(0.dp, past.dp)) { WholeRowsGrid(state.collections, { HomeViewModel.colKey(it.id) }, "collections", width.dp, height.dp, room, gridState, Modifier.bleed(room, 0.dp), { HomeViewModel.colKey(it.id) == target?.key }, GridCells.Fixed(COLLECTION_COLUMNS)) { entry, whole ->
-            CollectionCard(entry, width.dp, height.dp, target, actions, whole) { onFocused(Focused.Collection(entry)) }
+            CollectionCard(entry, width.dp, height.dp, count, badge, target, actions, whole) { onFocused(Focused.Collection(entry)) }
         } }
     }
 }
@@ -2058,18 +2062,10 @@ internal fun SuggestedBadge(modifier: Modifier = Modifier, most: Float = 10f) {
     // where it still does not fit there is no badge at all: no word, and no pill.
     val words = badgeWords(style)
     val scale = LocalDensity.current.fontScale
-    // [most]: never larger than the name it marks.
-    val top = minOf(10f, most)
-    val floor = minOf(top, 12f / scale)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val room = constraints.maxWidth - with(LocalDensity.current) { 2 * BADGE_SIDE.roundToPx() }
-        val (size, fits) = remember(room, scale, words, top, measurer) {
-            fun wide(size: Float) = measurer.measure("Suggested", words.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width
-            var size = top
-            while (size > floor && wide(size) > room) size = max(floor, size - 0.25f)
-            size to (wide(size) <= room)
-        }
+        val (size, fits) = remember(room, scale, words, most, measurer) { badgeSize(measurer, words, room, scale, most) }
         Text(
             if (fits) "Suggested" else "",
             style = words.copy(fontSize = size.sp),
@@ -2081,14 +2077,59 @@ internal fun SuggestedBadge(modifier: Modifier = Modifier, most: Float = 10f) {
     }
 }
 
+/**
+ * The size "Suggested" is set at in [room] px between its sides, never larger than [most] sp (the name
+ * it marks) nor, to make it fit, under 12 dp; and whether it fits there.
+ */
+private fun badgeSize(measurer: TextMeasurer, words: TextStyle, room: Int, scale: Float, most: Float): Pair<Float, Boolean> {
+    fun wide(size: Float) = measurer.measure("Suggested", words.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width
+    var size = minOf(10f, most)
+    val floor = minOf(size, 12f / scale)
+    while (size > floor && wide(size) > room) size = max(floor, size - 0.25f)
+    return size to (wide(size) <= room)
+}
+
 /** The "Suggested" badge's sides, and its gap from the count. */
 private val BADGE_SIDE = 8.dp
 
 private fun badgeWords(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText)
 
+/** A collection card's name. */
+@Composable
+private fun cardNaming(style: WiisStyle) =
+    TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(style.spec.type.tabWeight.coerceIn(100, 900)), fontSize = 14.sp, color = style.glassText)
+
+/** Between a collection card's sides and its words. */
+private val CARD_WORDS_SIDE = 12.dp
+
+/**
+ * One size in sp for every card's game count, and one for every "Suggested" badge, on cards [width]
+ * wide: neither is larger than any card's name, and the badge fits beside the longest count it has to.
+ */
+@Composable
+private fun cardSmallSizes(collections: List<CollectionEntry>, width: Dp): Pair<Float, Float> {
+    val style = LocalWiis.current
+    val density = LocalDensity.current
+    val naming = cardNaming(style)
+    val room = with(density) { width.roundToPx() - 2 * CARD_WORDS_SIDE.roundToPx() }
+    var smallest = naming.fontSize.value
+    for (entry in collections) {
+        key(entry.id) { smallest = minOf(smallest, coverNameSize(entry.name, naming, room, smallest = 12f / density.fontScale, shrinkFirst = true)) }
+    }
+    val count = minOf(11f, smallest)
+    val measurer = rememberTextMeasurer()
+    val words = badgeWords(style)
+    val counting = style.label.copy(fontSize = count.sp)
+    val badge = remember(collections, room, density, smallest, words, counting, measurer) {
+        val longest = collections.filter { it.suggested }.maxOfOrNull { measurer.measure(gamesCount(it.games.size), counting, maxLines = 1).size.width } ?: 0
+        badgeSize(measurer, words, room - longest - with(density) { 3 * BADGE_SIDE.roundToPx() }, density.fontScale, smallest).first
+    }
+    return count to badge
+}
+
 /** A collection: four covers edge to edge, a glass strip with its name and count; "Suggested" until you keep it. */
 @Composable
-private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, target: HeroFocus?, actions: HeroActions, modifier: Modifier, onFocus: () -> Unit) {
+private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, count: Float, badge: Float, target: HeroFocus?, actions: HeroActions, modifier: Modifier, onFocus: () -> Unit) {
     val style = LocalWiis.current
     val spec = style.spec
     val radius = spec.glass.radius
@@ -2109,24 +2150,21 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, target: HeroFoc
         Column(Modifier.fillMaxSize()) {
             // Its covers above, the name and count below; nothing overlaps.
             CoverMosaic(entry.games, px, Modifier.weight(1f).fillMaxWidth())
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = CARD_WORDS_SIDE, vertical = 7.dp)) {
                 // A long name is set smaller before any "…"; its line keeps the full height, so counts line up.
-                val naming = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(spec.type.tabWeight.coerceIn(100, 900)), fontSize = 14.sp, color = style.glassText)
+                val naming = cardNaming(style)
                 val floor = 12f / LocalDensity.current.fontScale
-                val named = coverNameSize(entry.name, naming, with(LocalDensity.current) { w.roundToPx() - 2 * 12.dp.roundToPx() }, smallest = floor, shrinkFirst = true)
                 Box(Modifier.fillMaxWidth()) {
                     Text("", style = naming, maxLines = 1)
                     CoverName(entry.name, naming, Modifier.matchParentSize(), maxLines = 1, align = Alignment.CenterStart, smallest = floor, shrinkFirst = true)
                 }
                 // The badge sits with the count under the name, never over the covers.
                 Row(horizontalArrangement = Arrangement.spacedBy(BADGE_SIDE), verticalAlignment = Alignment.CenterVertically) {
-                    // Neither the count nor the badge is ever larger than the name.
-                    val count = minOf(11f, named).sp
-                    Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = count), maxLines = 1)
+                    Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = count.sp), maxLines = 1)
                     // With no badge the row is as tall all the same, so names line up from card to card.
                     Box(contentAlignment = Alignment.CenterStart) {
                         Text("", style = badgeWords(style), maxLines = 1, modifier = Modifier.padding(vertical = 3.dp))
-                        if (entry.suggested) SuggestedBadge(most = named)
+                        if (entry.suggested) SuggestedBadge(most = badge)
                     }
                 }
             }

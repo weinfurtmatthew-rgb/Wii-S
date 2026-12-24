@@ -79,7 +79,8 @@ class SettingsRunner internal constructor(
             SettingsCommand.OpenLocation -> launch(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS), "wifi")
             is SettingsCommand.OpenUrl -> runCatching {
                 context.startActivity(Intent(Intent.ACTION_VIEW, command.url.toUri()))
-            }.onFailure { say("ra", "No browser could open ${command.url}.") }
+            // The message goes to the row the link was opened from.
+            }.onFailure { say(graph.shared.settings.value?.row ?: "ra", "No browser could open ${command.url}.") }
             is SettingsCommand.Share -> runCatching {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, command.text)
                 context.startActivity(Intent.createChooser(send, "Share Wii-S report"))

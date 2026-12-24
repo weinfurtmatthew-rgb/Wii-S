@@ -114,8 +114,9 @@ fun LazyGridState.rowShown(index: Int): Boolean {
 
 /**
  * A scrolling column of cards that shows whole cards only. A card that doesn't fit completely
- * isn't drawn; moving focus into it scrolls until it fits, with a card's top edge at the top. A
- * card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
+ * isn't drawn; moving focus into it scrolls until it fits, with a card's top edge [padding] below the
+ * top. A card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
+ * Where all the cards fit, the column is only as tall as they are.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -146,10 +147,10 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
                     bottoms[i] = y + p.height
                     y += p.height + gap
                 }
-                cards.update(tops, bottoms)
+                cards.update(tops, bottoms, pad)
                 val natural = (if (placeables.isEmpty()) pad else y - gap) + pad
                 // Room to scroll the last card's snap to the top, so every snap can be reached.
-                val height = max(natural, cards.lastSnap() + cards.viewport)
+                val height = if (natural <= cards.viewport) natural else max(natural, cards.lastSnap() + cards.viewport)
                 layout(width, height) {
                     placeables.forEachIndexed { i, p -> p.placeWithLayer(pad, tops[i]) { alpha = if (cards.shows(i)) 1f else 0f } }
                 }
@@ -183,17 +184,20 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     private var target = 0
     private var tops = IntArray(0)
     private var bottoms = IntArray(0)
+    /** The room kept above the top card and below the bottom one, for their focus ring. */
+    private var room = 0
 
-    fun update(tops: IntArray, bottoms: IntArray) {
+    fun update(tops: IntArray, bottoms: IntArray, room: Int) {
         this.tops = tops
         this.bottoms = bottoms
+        this.room = room
     }
 
-    private fun tall(i: Int) = bottoms[i] - tops[i] > viewport
-    private fun whole(i: Int, at: Int) = tops[i] >= at - 1 && bottoms[i] <= at + viewport + 1
+    private fun tall(i: Int) = bottoms[i] - tops[i] + 2 * room > viewport
+    private fun whole(i: Int, at: Int) = tops[i] - room >= at - 1 && bottoms[i] + room <= at + viewport + 1
 
     /** The scroll that shows card [i] whole with a card's top at the top: the first card top that does. */
-    private fun snapFor(i: Int): Int = tops.firstOrNull { it >= bottoms[i] - viewport } ?: tops[i]
+    private fun snapFor(i: Int): Int = (tops.firstOrNull { it - room >= bottoms[i] + room - viewport } ?: tops[i]) - room
 
     fun lastSnap(): Int = if (tops.isEmpty() || tall(tops.lastIndex)) 0 else snapFor(tops.lastIndex)
 
@@ -235,7 +239,7 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
         // Decided from where the scroll last rested, so the answer holds while it moves.
         val want = when {
             whole(i, rest) -> rest
-            tops[i] < rest -> tops[i]
+            tops[i] - room < rest -> tops[i] - room
             else -> snapFor(i)
         }.coerceIn(0, scroll.maxValue.coerceAtLeast(0))
         target = want

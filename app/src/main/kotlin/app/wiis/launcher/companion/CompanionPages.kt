@@ -771,7 +771,8 @@ fun AchievementsPage(
             "No achievement set found",
             "RetroAchievements doesn't list this ROM. A No-Intro or Redump copy usually matches." + (result.hash?.let { "\nFingerprint: $it" } ?: ""),
         )
-        is RaResult.Failed -> EmptyPage("Couldn't load achievements", result.message, "Try again", onRetry)
+        // Said once: a failure with no reason to give is the title alone.
+        is RaResult.Failed -> EmptyPage("Couldn't load achievements", result.message.takeUnless { it.startsWith("Couldn't load achievements") }.orEmpty(), "Try again", onRetry)
         is RaResult.OfGame -> GameAchievements(result, color, game, facts)
         is RaResult.OfSystem -> SystemAchievements(result, color, systemId, facts)
     }

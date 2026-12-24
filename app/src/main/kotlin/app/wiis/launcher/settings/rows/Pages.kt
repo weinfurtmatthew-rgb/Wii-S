@@ -1,16 +1,19 @@
 package app.wiis.launcher.settings.rows
 
-import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -18,23 +21,41 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.SOUND_EVENTS
+import app.wiis.designsystem.TileIcon
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.CrashLog
 import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.settings.SettingsCommand
 import app.wiis.launcher.settings.SettingsPopup
-import app.wiis.launcher.settings.controls.LocalTouchScreen
+import app.wiis.launcher.settings.cardAccent
+import app.wiis.launcher.settings.controls.SettingButton
+import app.wiis.launcher.settings.controls.SwitchPill
+import app.wiis.launcher.settings.folderName
+import app.wiis.launcher.settings.instantWhenOff
 import app.wiis.system.controls.AndroidScreen
 import app.wiis.system.controls.ScanBlock
 import app.wiis.system.controls.WifiNetwork
@@ -44,11 +65,11 @@ import kotlinx.coroutines.withContext
 
 /** Titles of the level-3 pages, for the breadcrumb. */
 val PAGE_TITLES = mapOf(
-    "networks" to "Networks",
+    "networks" to "Wi-Fi networks",
     "devices" to "Devices",
     "test" to "Test buttons and sticks",
-    "events" to "Choose sounds",
-    "sources" to "Sources",
+    "events" to "Menu sounds",
+    "sources" to "Box art sources",
     "report" to "Report",
 )
 
@@ -58,33 +79,24 @@ val EVENT_LABELS = mapOf(
     "select" to "Select",
     "back" to "Back",
     "tab" to "Switch tab",
-    "launch" to "Start game",
+    "launch" to "Start a game",
     "error" to "Error",
-    "bump" to "End of row",
+    "bump" to "Edge bump",
     "whoosh" to "Fly",
     "seat" to "Click",
     "hum" to "Power-on",
 )
 
-/**
- * A level-3 page, the same on both screens. [reportScroll] is the report's scroll, which the top
- * screen moves with Up and Down.
- */
+/** A level-3 page. [reportScroll] is the report's scroll, which the controller's Up and Down move. */
 @Composable
-fun SettingsPage(page: String, modifier: Modifier = Modifier, reportScroll: ScrollState = rememberScrollState()) {
-    val scroll = rememberScrollState()
-    if (page == "report") { ReportPage(reportScroll, modifier); return }
-    if (page == "test") { ControllerTestPage(modifier); return }
-    Column(
-        modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(top = 8.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(if (LocalTouchScreen.current) 6.dp else 8.dp),
-    ) {
-        when (page) {
-            "networks" -> NetworksPage()
-            "devices" -> DevicesPage()
-            "events" -> EventsPage()
-            "sources" -> SourcesPage()
-        }
+fun SettingsPage(page: String, modifier: Modifier = Modifier, reportScroll: ScrollState = rememberScrollState(), pane: PagePane = remember { PagePane() }) {
+    when (page) {
+        "report" -> ReportPage(reportScroll, modifier)
+        "test" -> ControllerTestPage(modifier)
+        "networks" -> NetworksPage(modifier)
+        "devices" -> DevicesPage(modifier)
+        "events" -> EventsPage(pane, modifier)
+        "sources" -> SourcesPage(modifier)
     }
 }
 
@@ -94,59 +106,91 @@ fun orderNetworks(networks: List<WifiNetwork>): List<WifiNetwork> =
 
 fun securityLabel(s: WifiSecurity): String = when (s) {
     WifiSecurity.Open -> "Open"
-    WifiSecurity.Personal, WifiSecurity.Wpa3 -> "Secured"
-    WifiSecurity.Enterprise -> "Work or school · set up in Android"
+    WifiSecurity.Personal -> "Secured"
+    WifiSecurity.Wpa3 -> "Secured (WPA3)"
+    WifiSecurity.Enterprise -> "Work login"
     WifiSecurity.Other -> "Set up in Android"
 }
 
+/** A network's second line: its state or its security, and its band. */
+private fun networkFacts(n: WifiNetwork, internet: Boolean): String = listOfNotNull(
+    when {
+        !n.connected -> securityLabel(n.security)
+        internet -> "Connected"
+        else -> "Connected · no internet"
+    },
+    n.band?.label,
+).joinToString(" · ")
+
+private const val NO_PERMISSION =
+    "To list networks and scan, Android needs two things from Wii-S: “Nearby devices” and your precise location. Android asks in two dialogs. Wii-S uses them only to show this list."
+
 @Composable
-private fun NetworksPage() {
+private fun NetworksPage(modifier: Modifier) {
     val host = LocalSettingsHost.current
     val style = LocalWiis.current
     val scan by host.controls.wifiScan.collectAsStateWithLifecycle()
     val wifi by host.controls.wifi.collectAsStateWithLifecycle()
     val access by host.controls.access.collectAsStateWithLifecycle()
     val refusals by host.session.nearbyRefusals.collectAsStateWithLifecycle()
-    // Both screens compose this page; only the top one scans (Android allows 4 scans per 2 minutes).
-    val top = !LocalTouchScreen.current
-    LaunchedEffect(access.nearby, top) { if (access.nearby && top) host.controls.scanWifi() }
+    LaunchedEffect(access.nearby) { if (access.nearby) host.controls.scanWifi() }
     val blocked = if (!access.nearby) ScanBlock.NeedsPermission else scan.blocked
+    val off = wifi.enabled == false || blocked == ScanBlock.WifiOff
     when {
-        wifi.enabled == false || blocked == ScanBlock.WifiOff -> ExplainerCard("Wi-Fi is off", "Android turns Wi-Fi on and off. Its panel opens over Wii-S.") {
-            SmallButton("wifiPanel", "Wi-Fi on/off…", primary = true) { host.android(AndroidScreen.WifiPanel) }
+        blocked == ScanBlock.NeedsPermission -> DrawnExplainer("wifi", NO_PERMISSION, modifier.fillMaxSize()) {
+            if (refusals >= 2) SmallButton("appSettings", "Open app settings", primary = true, handsOff = true, fullWidth = true) { host.android(AndroidScreen.AppDetails) }
+            else SmallButton("allow", "Allow", primary = true, handsOff = true, fullWidth = true) { host.command(SettingsCommand.AskNearby) }
         }
-        blocked == ScanBlock.NeedsPermission -> ExplainerCard(
-            "Allow Wii-S to see networks",
-            "Android shows Wi-Fi networks only to apps allowed \"Nearby devices\" and \"Location\". Allow asks twice: allow Nearby devices, then Location (choose Precise). Wii-S only lists the networks; nothing leaves the Thor.",
+        off -> DrawnExplainer("wifi", if (wifi.airplane) "Airplane mode is on." else "Wi-Fi is off.", modifier.fillMaxSize()) {
+            SmallButton("wifiPanel", "Wi-Fi on/off…", primary = true, handsOff = true, fullWidth = true) { host.android(AndroidScreen.WifiPanel) }
+        }
+        blocked == ScanBlock.LocationOff -> DrawnExplainer(
+            "wifi",
+            "Location is off. Android lists Wi-Fi networks only while Location is on. Turn it on in Android, or pick a network in Android's Wi-Fi panel.",
+            modifier.fillMaxSize(),
         ) {
-            if (refusals >= 2) SmallButton("appSettings", "Open app settings", primary = true) { host.android(AndroidScreen.AppDetails) }
-            else SmallButton("allow", "Allow", primary = true) { host.command(SettingsCommand.AskNearby) }
+            SmallButton("location", "Location settings…", primary = true, handsOff = true, fullWidth = true) { host.command(SettingsCommand.OpenLocation) }
+            SmallButton("wifiPanel", "Wi-Fi panel…", handsOff = true, fullWidth = true) { host.android(AndroidScreen.WifiPanel) }
         }
-        blocked == ScanBlock.LocationOff -> ExplainerCard("Location is off", "Android lists Wi-Fi networks only while Location is on. Turn it on in Android, or pick a network in Android's Wi-Fi panel.") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallButton("location", "Location settings…", primary = true) { host.command(SettingsCommand.OpenLocation) }
-                SmallButton("wifiPanel", "Wi-Fi panel…") { host.android(AndroidScreen.WifiPanel) }
-            }
-        }
-        else -> {
-            // The page's title already says "Networks": only what is happening shows.
-            (if (scan.scanning) "Looking…" else if (blocked == ScanBlock.TooSoon) "Android limits how often; showing the last list" else null)?.let { Text(it, style = muted(12), modifier = Modifier.padding(start = 4.dp, top = 6.dp)) }
+        else -> Column(modifier.fillMaxSize()) {
+            // The breadcrumb says "Scanning…": only a refused rescan needs its own line.
+            if (blocked == ScanBlock.TooSoon) Text("Android limits how often; showing the last list", style = muted(12), modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp))
             JoiningLine()
-            val networks = orderNetworks(scan.networks)
-            if (networks.isEmpty()) Text(if (scan.scanning) "Looking for networks…" else "No networks found.", style = muted(13), modifier = Modifier.padding(4.dp))
-            networks.forEach { n ->
-                val facts = listOfNotNull(if (n.connected) "Connected" else null, securityLabel(n.security), n.band?.label).joinToString(" · ")
-                PageItem(
-                    n.ssid, n.ssid, facts,
-                    onClick = { pickNetwork(host, n) },
-                    leading = { SignalBars(n.bars, style.glassText) },
-                    // Every row reserves the lock's place, so open networks end where the others do.
-                    badge = { if (n.security != WifiSecurity.Open) RowIcon("lock") else Spacer(Modifier.size(20.dp)) },
-                )
+            val networks = remember(scan.networks) { orderNetworks(scan.networks) }
+            // A rescan that drops the highlighted network highlights the first one instead.
+            LaunchedEffect(networks) {
+                val item = host.graph.shared.settings.value?.item
+                if (item != null && networks.isNotEmpty() && networks.none { it.ssid == item }) host.move { it.copy(item = networks.first().ssid) }
             }
-            Text("Saved and hidden networks are in Android's Wi-Fi panel.", style = muted(12), modifier = Modifier.padding(4.dp))
+            RowList(Modifier.weight(1f)) {
+                if (networks.isEmpty()) Text(if (scan.scanning) "Looking for networks…" else "No networks found.", style = muted(13), modifier = Modifier.padding(4.dp))
+                networks.forEach { n ->
+                    // Keyed, so focus stays with its network when a rescan reorders them.
+                    key(n.ssid) {
+                        PageItem(
+                            n.ssid, n.ssid,
+                            onClick = { pickNetwork(host, n) },
+                            subtitle = networkFacts(n, wifi.connection?.internet != false),
+                            subtitleColor = if (n.connected) cardAccent() else null,
+                            leading = { SignalBars(n.bars, style.glassText, size = 22.dp) },
+                            trailing = {
+                                if (n.security != WifiSecurity.Open) { Spacer(Modifier.width(10.dp)); TileIcon("lock", 18.dp, style.glassTextMuted) }
+                                if (n.connected) ConnectedTick()
+                            },
+                        )
+                    }
+                }
+            }
+            Text("Saved and hidden networks are in Android's Wi-Fi panel.", style = muted(12), modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp))
         }
     }
+}
+
+/** The tick at the end of a connected network or device, in the card's colour. */
+@Composable
+private fun ConnectedTick() {
+    Spacer(Modifier.width(10.dp))
+    TileIcon("check", 20.dp, cardAccent(), strokeUnits = 2.2f)
 }
 
 /** A on a network: its facts when connected, Android's sheet when open, the password otherwise. */
@@ -159,7 +203,7 @@ fun pickNetwork(host: app.wiis.launcher.settings.SettingsHost, n: WifiNetwork) =
 }
 
 @Composable
-private fun DevicesPage() {
+private fun DevicesPage(modifier: Modifier) {
     val host = LocalSettingsHost.current
     val bt by host.controls.bluetooth.collectAsStateWithLifecycle()
     val access by host.controls.access.collectAsStateWithLifecycle()
@@ -167,11 +211,9 @@ private fun DevicesPage() {
     val context = LocalContext.current
     val connectAllowed = access.nearby || bt.paired.isNotEmpty() || hasPermission(context, "android.permission.BLUETOOTH_CONNECT")
     val canSearch = bt.on && (access.nearby || hasPermission(context, "android.permission.BLUETOOTH_SCAN"))
-    // Only the top screen searches: only the top screen draws this page now.
-    val searches = canSearch && !LocalTouchScreen.current
-    DisposableEffect(searches) {
-        if (searches) host.controls.startDiscovery()
-        onDispose { if (searches) host.controls.stopDiscovery() }
+    DisposableEffect(canSearch) {
+        if (canSearch) host.controls.startDiscovery()
+        onDispose { if (canSearch) host.controls.stopDiscovery() }
     }
     when {
         !bt.available -> ExplainerCard("No Bluetooth", "This device has no Bluetooth.")
@@ -185,92 +227,156 @@ private fun DevicesPage() {
             if (refusals >= 2) SmallButton("appSettings", "Open app settings", primary = true) { host.android(AndroidScreen.AppDetails) }
             else SmallButton("allow", "Allow", primary = true) { host.command(SettingsCommand.AskNearby) }
         }
-        else -> {
+        else -> RowList(modifier.fillMaxSize()) {
             PageHeading("Paired")
             if (bt.paired.isEmpty()) Text("Nothing paired yet.", style = muted(13), modifier = Modifier.padding(4.dp))
             bt.paired.forEach { d ->
                 val state = listOfNotNull(kindLabel(d.kind), if (d.connected) "Connected" else null, d.battery?.let { "$it%" }).joinToString(" · ")
-                PageItem("paired:${d.address}", d.name, state, onClick = { host.popup(SettingsPopup.Confirm("bluetooth.device:${d.address}")) }, leading = { RowIcon(kindIcon(d.kind)) })
+                key(d.address) {
+                    PageItem(
+                        "paired:${d.address}", d.name,
+                        onClick = { host.popup(SettingsPopup.Confirm("bluetooth.device:${d.address}")) },
+                        subtitle = state,
+                        subtitleColor = if (d.connected) cardAccent() else null,
+                        leading = { RowIcon(kindIcon(d.kind)) },
+                        trailing = if (d.connected) ({ ConnectedTick() }) else null,
+                    )
+                }
             }
             PageHeading("Found nearby", if (bt.discovering) "Searching…" else null)
             if (bt.found.isEmpty()) Text(if (bt.discovering) "Put the device in pairing mode." else "Nothing found. Y searches again.", style = muted(13), modifier = Modifier.padding(4.dp))
             bt.found.forEach { d ->
-                PageItem(
-                    "found:${d.address}", d.name,
-                    if (d.pairing) "Pairing… confirm in Android's message" else kindLabel(d.kind),
-                    onClick = { if (!host.controls.pair(d.address)) host.say("bluetooth", "Couldn't pair with ${d.name}.") },
-                    leading = { RowIcon(kindIcon(d.kind)) },
-                )
+                key(d.address) {
+                    PageItem(
+                        "found:${d.address}", d.name,
+                        onClick = { if (!host.controls.pair(d.address)) host.say("bluetooth", "Couldn't pair with ${d.name}.") },
+                        subtitle = if (d.pairing) "Pairing… confirm in Android's message" else kindLabel(d.kind),
+                        leading = { RowIcon(kindIcon(d.kind)) },
+                    )
+                }
             }
         }
     }
 }
 
+/** The ten sounds, and beside them the highlighted one's buttons. */
 @Composable
-private fun EventsPage() {
+private fun EventsPage(pane: PagePane, modifier: Modifier) {
     val host = LocalSettingsHost.current
     val graph = host.graph
+    val style = LocalWiis.current
     val custom by graph.sounds.custom.collectAsStateWithLifecycle()
     val messages by host.session.messages.collectAsStateWithLifecycle()
-    messages["sounds"]?.let { Text(it, style = strong(13), modifier = Modifier.padding(4.dp)) }
-    SOUND_EVENTS.forEach { event ->
-        PageItem(
-            event, EVENT_LABELS[event] ?: event,
-            custom[event]?.let { "Your file: $it" } ?: "The theme's sound",
-            onClick = { graph.sounds.play(event, force = true) },
-            leading = { RowIcon("music") },
-            trailingWidth = 330.dp,
-            trailing = {
-                SmallButton("$event:file", "Use my file…") { host.command(SettingsCommand.PickFile("sound:$event")) }
-                if (custom.containsKey(event)) SmallButton("$event:theme", "Use the theme's sound") { graph.sounds.clearCustom(event) }
-            },
-        )
+    val route by graph.shared.settings.collectAsStateWithLifecycle()
+    val rows = remember { SOUND_EVENTS.associateWith { FocusRequester() } }
+    val play = remember { FocusRequester() }
+    val useFile = remember { FocusRequester() }
+    val event = route?.item?.takeIf { it in rows } ?: SOUND_EVENTS.first()
+    val name = EVENT_LABELS[event] ?: event
+    SideEffect { pane.leave = { rows.getValue(event).requestFocus() } }
+    DisposableEffect(pane) { onDispose { pane.inside = false } }
+    Column(modifier.fillMaxSize()) {
+        messages["sounds"]?.let { Text(it, style = strong(13), modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp)) }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val listWidth = minOf(300.dp, maxWidth * 0.4f)
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                RowList(Modifier.width(listWidth).fillMaxHeight()) {
+                    SOUND_EVENTS.forEachIndexed { i, e ->
+                        PageItem(
+                            e, EVENT_LABELS[e] ?: e,
+                            onClick = { graph.sounds.play(e, force = true) },
+                            modifier = Modifier.focusRequester(rows.getValue(e)).focusProperties {
+                                right = play
+                                // Past either end, focus stays: it is Right that goes to the buttons.
+                                if (i == 0) up = FocusRequester.Cancel
+                                if (i == SOUND_EVENTS.lastIndex) down = FocusRequester.Cancel
+                            },
+                            value = custom[e] ?: "The theme's",
+                            showing = e == event && pane.inside,
+                            leading = { RowIcon("music") },
+                        )
+                    }
+                }
+                DetailPane(
+                    null, null,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .onFocusChanged { pane.inside = it.hasFocus }
+                        .onPreviewKeyEvent { e ->
+                            val side = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
+                            if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) pane.leave()
+                            side
+                        }
+                        .focusProperties {
+                            onExit = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() }
+                        }
+                        .focusGroup(),
+                    lead = {
+                        Text(name, style = strong(20).copy(fontFamily = style.fonts.display))
+                        Text(
+                            custom[event]?.let { "Your file: $it" } ?: "The theme's sound. Choose your own file (OGG, MP3 or WAV) to use instead.",
+                            style = muted(13),
+                        )
+                    },
+                ) {
+                    SettingButton("Play", onClick = { graph.sounds.play(event, force = true) }, modifier = Modifier.focusRequester(play), primary = true)
+                    SettingButton("Use my file…", onClick = { host.command(SettingsCommand.PickFile("sound:$event")) }, modifier = Modifier.focusRequester(useFile))
+                    if (event in custom) {
+                        SettingButton("Use the theme's sound", onClick = {
+                            // Focus leaves this button before it goes.
+                            useFile.requestFocus()
+                            graph.sounds.clearCustom(event)
+                        })
+                    }
+                }
+            }
+        }
     }
-    Text("A plays a sound. Your files (OGG, WAV or MP3, under 5 MB) stay on this Thor.", style = muted(12), modifier = Modifier.padding(4.dp))
 }
 
+/** The three places box art comes from, in the order they're tried; each row's popup holds its buttons. */
 @Composable
-private fun SourcesPage() {
+private fun SourcesPage(modifier: Modifier) {
     val host = LocalSettingsHost.current
     val graph = host.graph
+    val style = LocalWiis.current
     val messages by host.session.messages.collectAsStateWithLifecycle()
     // Read again after every action (each one leaves a message).
     val folder = remember(messages) { graph.artFolder }
     val libretro = remember(messages) { graph.artLibretro }
     val key = remember(messages) { graph.steamGridKey }
     val busy by host.session.busy.collectAsStateWithLifecycle()
-    messages["art"]?.let { Text(it, style = strong(13), modifier = Modifier.padding(4.dp)) }
-    PageHeading("Tried in this order")
-    PageItem(
-        "folder", "1. Your art folder", folderNameOf(folder)?.let { "$it · images named like your games" } ?: "None · images named like your games (e.g. ES-DE's downloaded_media)",
-        onClick = { host.command(SettingsCommand.PickFolder("art")) },
-        leading = { RowIcon("folder") },
-        trailingWidth = 240.dp,
-        trailing = { if (folder != null) SmallButton("folder:remove", "Remove") { host.popup(SettingsPopup.Confirm("art.removeFolder")) } },
-    )
-    PageItem(
-        "libretro", "2. libretro thumbnails", "Free, no account. Not Switch or Steam",
-        onClick = { graph.artLibretro = !libretro; host.say("art", "libretro thumbnails ${if (!libretro) "on" else "off"}.") },
-        leading = { RowIcon("image") },
-        trailingWidth = 240.dp,
-        trailing = { StateText(if (libretro) "On" else "Off") },
-    )
-    PageItem(
-        "steamgriddb", "3. SteamGridDB",
-        when { "art.key" in busy -> "Checking the key…"; key != null -> "On · your key is saved"; else -> "Needs your free key · every platform" },
-        onClick = { host.askText("art.key", "SteamGridDB API key", masked = true, action = "Save and test") },
-        leading = { RowIcon("image") },
-        trailingWidth = 240.dp,
-        trailing = {
-            SmallButton("steamgriddb:get", "Get a key") { host.command(SettingsCommand.OpenUrl("https://www.steamgriddb.com/profile/preferences/api")) }
-            if (key != null) SmallButton("steamgriddb:remove", "Remove key") { host.popup(SettingsPopup.Confirm("art.removeKey")) }
-        },
-    )
-    Text("SteamGridDB fills what the others miss. Your key stays on this Thor and only goes to steamgriddb.com.", style = muted(12), modifier = Modifier.padding(4.dp))
+    val chevron: @Composable RowScope.() -> Unit = { TileIcon("chevron", 16.dp, style.glassTextMuted, strokeUnits = 2f) }
+    Column(modifier.fillMaxSize()) {
+        messages["art"]?.let { Text(it, style = strong(13), modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp)) }
+        RowList(Modifier.weight(1f)) {
+            PageItem(
+                "folder", "1 Your art folder",
+                onClick = { host.popup(SettingsPopup.Info("art.folder")) },
+                value = folderName(folder) ?: "None",
+                leading = { RowIcon("folder") },
+                trailing = chevron,
+            )
+            PageItem(
+                "libretro", "2 libretro thumbnails",
+                onClick = { graph.artLibretro = !libretro; host.say("art", "libretro thumbnails ${if (!libretro) "on" else "off"}.") },
+                value = if (libretro) "On" else "Off",
+                leading = { RowIcon("image") },
+                trailing = { Spacer(Modifier.width(10.dp)); SwitchPill(libretro) },
+            )
+            PageItem(
+                "steamgriddb", "3 SteamGridDB",
+                onClick = { host.popup(SettingsPopup.Info("art.sgdb")) },
+                value = when { "art.key" in busy -> "Checking the key…"; key != null -> "Key saved"; else -> "No key" },
+                leading = { RowIcon("image") },
+                trailing = chevron,
+            )
+        }
+    }
 }
 
-private fun folderNameOf(uri: android.net.Uri?) = app.wiis.launcher.settings.folderName(uri)
-
+/** The report, and under it Share and Save to Downloads. */
 @Composable
 private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
     val host = LocalSettingsHost.current
@@ -283,25 +389,24 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
             host.session.report.value = withContext(Dispatchers.Default) { runCatching { buildReport(context, host.graph) }.getOrElse { "Couldn't make the report: ${it.message}" } }
         }
     }
-    Column(modifier.fillMaxSize().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            SmallButton("share", "Share", primary = true) { report?.let { host.command(SettingsCommand.Share(it)) } }
-            SmallButton("save", "Save to Downloads") {
-                val text = report ?: return@SmallButton
-                host.say("report", runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(context, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" })
-            }
-            Box(Modifier.weight(1f).padding(start = 6.dp)) {
-                Text(messages["report"] ?: if (LocalTouchScreen.current) "" else "Up and Down scroll the report.", style = muted(12), maxLines = 2)
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth().glassBox(style, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))) {
+    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth().glassBox(style, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))) {
             Text(
                 report ?: "Collecting…",
                 fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
+                lineHeight = 1.55.em,
                 color = style.glassText,
-                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(14.dp),
+                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(horizontal = 20.dp, vertical = 16.dp),
             )
+        }
+        messages["report"]?.let { Text(it, style = muted(12), modifier = Modifier.padding(horizontal = 4.dp)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SmallButton("share", "Share", primary = true, handsOff = true, modifier = Modifier.weight(1f), fullWidth = true) { report?.let { host.command(SettingsCommand.Share(it)) } }
+            SmallButton("save", "Save to Downloads", modifier = Modifier.weight(1f), fullWidth = true) {
+                val text = report ?: return@SmallButton
+                host.say("report", runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(context, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" })
+            }
         }
     }
 }

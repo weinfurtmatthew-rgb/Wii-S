@@ -109,7 +109,7 @@ class BreakerR2Break5Test {
     /** The Select menu's badge letter is whole at the odd sizes too (0.85 and 1.3 as well as 2). */
     private fun menuBadgeLetterWhole(scale: Float, tag: String) {
         RuntimeEnvironment.setFontScale(scale)
-        render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "X") {}), {}) }
+        render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "pin", "X") {}), {}) }
         compose.onRoot().captureRoboImage(File(outDir, "r2-break5-menu-badge-$tag.png").path)
         val letter = drawn("X").single()
         assertTrue("the letter is cut at $tag: ${letter.size} for ${letter.multiParagraph.height}", !letter.didOverflowHeight && letter.size.height >= letter.multiParagraph.height.toInt())

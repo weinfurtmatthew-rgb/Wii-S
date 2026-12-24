@@ -38,6 +38,7 @@ import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.cssLinearGradient
 import app.wiis.designsystem.glass
 import app.wiis.designsystem.mix
+import androidx.compose.ui.platform.testTag
 import app.wiis.emulator.Game
 import kotlin.math.roundToInt
 
@@ -46,10 +47,10 @@ import kotlin.math.roundToInt
 /**
  * Box art cropped to fill, or the system-colour panel (with the title when [titleSize] is set).
  * [marked]: a [ConsoleMark] is drawn over this cover, so the title keeps below the console tab.
- * [wholeOnly]: the title is drawn whole or not at all.
+ * [wholeOnly]: the title is drawn whole or not at all. [untitled] is drawn on the panel where the title isn't.
  */
 @Composable
-internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: Int? = null, marked: Boolean = false, wholeOnly: Boolean = false) {
+internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: Int? = null, marked: Boolean = false, wholeOnly: Boolean = false, untitled: (@Composable () -> Unit)? = null) {
     val style = LocalWiis.current
     val art = rememberArt(game, sizePx)
     if (art != null) {
@@ -71,7 +72,7 @@ internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: In
                     color = Color.White,
                     textAlign = TextAlign.Center,
                 )
-                CoverName(game.title, text, wholeOnly = wholeOnly)
+                CoverName(game.title, text, wholeOnly = wholeOnly, instead = untitled)
             }
         }
     }
@@ -119,6 +120,11 @@ internal fun BoxScope.ConsoleMark(systemId: String) {
     }
 }
 
+/** The faint console icon of a mosaic cell that shows no art and no name. */
+private val CELL_ICON = 24.dp
+private const val CELL_ICON_ALPHA = 0.4f
+internal const val CELL_ICON_TAG = "cell-console"
+
 /**
  * A collection's covers in one box, laid out by how many there are: one fills it, two side by
  * side, three as one tall and two stacked, four in a square. 2 dp lines between them.
@@ -127,7 +133,12 @@ internal fun BoxScope.ConsoleMark(systemId: String) {
 internal fun CoverMosaic(games: List<Game>, sizePx: Int, modifier: Modifier = Modifier) {
     val style = LocalWiis.current
     @Composable
-    fun Cell(game: Game, m: Modifier) = Box(m.clipToBounds()) { Cover(game, sizePx, style.systemColor(game.systemId), titleSize = 11, wholeOnly = true) }
+    fun Cell(game: Game, m: Modifier) = Box(m.clipToBounds()) {
+        // With neither art nor room for its name, a cell still says which console it is.
+        Cover(game, sizePx, style.systemColor(game.systemId), titleSize = 11, wholeOnly = true) {
+            ConsoleIcon(game.systemId, CELL_ICON, Color.White.copy(alpha = CELL_ICON_ALPHA), Modifier.testTag(CELL_ICON_TAG))
+        }
+    }
     val gap = Arrangement.spacedBy(2.dp)
     val g = games.take(4)
     Box(modifier) {

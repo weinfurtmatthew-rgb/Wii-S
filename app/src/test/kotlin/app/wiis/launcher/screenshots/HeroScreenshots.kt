@@ -1283,6 +1283,156 @@ class HeroScreenshots {
     private fun focusedWords() = compose.onNode(isFocused()).fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
     private fun press(key: Key) { compose.onNode(isFocused()).performKeyInput { pressKey(key) }; settle() }
 
+    // ---- The Select menu (production polish, round 3) ----------------------------------------------
+
+    /** Every line of the open menu, top to bottom: focus reaches it, drawn whole inside the popup with its words uncut. */
+    private fun menuLines(): List<String> {
+        val seen = mutableListOf<String>()
+        while (focusedWords() !in seen) {
+            seen += focusedWords()
+            val row = compose.onNode(isFocused()).fetchSemanticsNode()
+            val popup = compose.onNode(androidx.compose.ui.test.hasTestTag("popup")).fetchSemanticsNode().boundsInRoot
+            val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+            check(popup.top >= 0f && popup.bottom <= root.bottom) { "the menu leaves the screen: $popup" }
+            check(row.boundsInRoot.height >= row.size.height - 1 && popup.contains(row.boundsInRoot.center)) { "'${focusedWords()}' is not whole" }
+            val words = compose.onAllNodes(
+                androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) and
+                    androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isFocused()),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes()
+            for (n in words) {
+                val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+                val l = out.first()
+                check((0 until l.lineCount).none(l::isLineEllipsized) && !l.didOverflowHeight) { "cut in '${focusedWords()}'" }
+            }
+            press(Key.DirectionDown)
+        }
+        return seen
+    }
+
+    private fun openMenu(state: HomeUiState, scale: Float, dark: Boolean = false): Live {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        val live = Live(state)
+        render({ live.state }, live, dark = dark)
+        press(Key.ButtonSelect)
+        return live
+    }
+
+    private fun menuShot(name: String) = compose.onRoot().captureRoboImage(File(outDir, "r3-menu-$name.png").path)
+
+    /** A Random game tile has the longest menu: taller than the screen, it scrolls by whole lines under its title. */
+    private fun randomTileMenu(scale: Float, dark: Boolean) {
+        try {
+            openMenu(withBoard(boardKey(Board.RANDOM)), scale, dark)
+            check(has("Below Home")) { "no subtitle" }
+            menuShot("random-${scale}x-${if (dark) "dark" else "light"}")
+            val lines = menuLines()
+            check(lines.size == 9 && lines.last().startsWith("Wii-S settings")) { "$lines" }
+            menuShot("random-end-${scale}x-${if (dark) "dark" else "light"}")
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    @Test fun randomTileMenuAt1x() = randomTileMenu(1f, false)
+    @Test fun randomTileMenuAt13x() = randomTileMenu(1.3f, false)
+    @Test fun randomTileMenuDarkAt13x() = randomTileMenu(1.3f, true)
+
+    @Test fun aShortMenuIsOnlyAsTallAsItsLines() {
+        openMenu(home(focus = HomeViewModel.sysKey("nds")), 1f)
+        val popup = compose.onNode(androidx.compose.ui.test.hasTestTag("popup")).fetchSemanticsNode().size.height / compose.density.density
+        check(popup < 220f) { "Open and Wii-S settings in a $popup dp popup" }
+        menuShot("console-1x-light")
+    }
+
+    /** Size stays in the menu with focus, and its value at the right follows. */
+    @Test fun sizeCyclesInPlace() {
+        // A clock alone on the page, so there is room to grow.
+        val alone = BoardUi(tiles = Board.normalize(listOf(BoardTile(1, Board.CLOCK, "", Board.sizesFor(Board.CLOCK).first())), 6, 3))
+        val live = openMenu(withBoard(HomeViewModel.boardKey(1)).copy(board = alone), 1f)
+        while (!focusedWords().startsWith("Size")) press(Key.DirectionDown)
+        val before = focusedWords()
+        val size = live.state.board.tiles.first { it.kind == Board.CLOCK }.size
+        press(Key.ButtonA)
+        val after = live.state.board.tiles.first { it.kind == Board.CLOCK }.size
+        check(after != size) { "no new size" }
+        check(focusedWords() == "Size ${app.wiis.launcher.home.sizeLabel(after)}") { "was '$before', now '${focusedWords()}'" }
+        menuShot("size-1x-light")
+    }
+
+    /** A game in a collection with the longest name Wii-S allows: the line wraps; one word too wide to show says which list instead. */
+    private fun longCollectionMenu(name: String, scale: Float, says: String, shot: String) {
+        try {
+            val games = sampleCollections.first().games
+            val c = CollectionEntry("c:9", name, games, suggested = false)
+            val state = home(focus = HomeViewModel.gridKey(games.first())).copy(section = Section.Collections, collections = listOf(c), view = HomeView.InCollection(c.id), viewGames = games)
+            openMenu(state, scale)
+            val lines = menuLines()
+            check(lines.any { it == says }) { "no '$says' in $lines" }
+            menuShot(shot)
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    private val longName = "The longest ever collection of my games"
+
+    @Test fun aLongCollectionNameIsWholeAt13x() = longCollectionMenu(longName, 1.3f, "Remove from $longName", "long-collection-1.3x-light")
+
+    @Test fun aCollectionNameOfOneHugeWordIsLeftOutAt13x() =
+        longCollectionMenu("W".repeat(40), 1.3f, "Remove from collection", "one-word-collection-1.3x-light")
+
+    /** The size every text saying [words] is set at, in sp. */
+    private fun sizesOf(words: androidx.compose.ui.test.SemanticsMatcher): List<Float> =
+        compose.onAllNodes(words, useUnmergedTree = true).fetchSemanticsNodes().map { n ->
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+            out.first().layoutInput.style.fontSize.value
+        }
+
+    private fun iconsInCells() = compose.onAllNodes(androidx.compose.ui.test.hasTestTag(app.wiis.launcher.ui.CELL_ICON_TAG), useUnmergedTree = true).fetchSemanticsNodes().size
+
+    /** Cards whose names differ a lot in length, with no art anywhere. */
+    private fun unevenCollections(): HomeUiState {
+        val games = sampleCollections.first().games
+        val names = listOf("Mine", "The longest ever collection of my games", "W".repeat(40), "Racing")
+        return collectionsHome(focus = null).copy(collections = names.mapIndexed { i, n -> CollectionEntry("c:$i", n, games.take(1 + i), suggested = i != 0) })
+    }
+
+    private fun oneSizeAcrossTheGrid(scale: Float, dark: Boolean) {
+        try {
+            org.robolectric.RuntimeEnvironment.setFontScale(scale)
+            val live = Live(unevenCollections())
+            render({ live.state }, live, dark = dark)
+            val counts = sizesOf(androidx.compose.ui.test.hasText("game", substring = true) and androidx.compose.ui.test.hasText("Suggested").not())
+            val badges = sizesOf(androidx.compose.ui.test.hasText("Suggested"))
+            check(counts.size >= 4 && counts.distinct().size == 1) { "count sizes $counts" }
+            check(badges.size >= 2 && badges.distinct().size == 1) { "badge sizes $badges" }
+            compose.onRoot().captureRoboImage(File(outDir, "r3-collections-${scale}x-${if (dark) "dark" else "light"}.png").path)
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    @Test fun collectionSizesAt1x() = oneSizeAcrossTheGrid(1f, false)
+    @Test fun collectionSizesAt13x() = oneSizeAcrossTheGrid(1.3f, false)
+    @Test fun collectionSizesDarkAt13x() = oneSizeAcrossTheGrid(1.3f, true)
+
+    /** A cell with no art shows its title, or, where the title has no room, the console's faint icon; never both, never neither. */
+    private fun mosaicCells(title: String, named: Boolean) {
+        val games = (1..4).map { game("n3ds", "$title$it") }
+        val live = Live(collectionsHome(focus = null).copy(collections = listOf(CollectionEntry("c:1", "Mine", games, suggested = false))))
+        render({ live.state }, live)
+        val shown = games.count { has(it.title) }
+        check(shown == if (named) 4 else 0) { "$shown titles drawn" }
+        check(iconsInCells() == 4 - shown) { "${iconsInCells()} icons beside $shown titles" }
+        compose.onRoot().captureRoboImage(File(outDir, "r3-cells-${if (named) "named" else "icons"}.png").path)
+    }
+
+    @Test fun aCellWithNoNameShowsItsConsole() = mosaicCells("Extraordinarilylongunbrokentitle".repeat(2), named = false)
+    @Test fun aNamedCellShowsNoIcon() = mosaicCells("Go", named = true)
+
     /** Check 7: the card has focus on entering, the hints are A Select and B Home, and B goes Home. (Select: emptyCollectionsKeys.) */
     @Test fun emptyCollectionsHintsAndB() {
         val live = Live(emptyCollections())
@@ -1332,7 +1482,7 @@ class HeroScreenshots {
         press(Key.DirectionDown)
         check(focusedWords().startsWith("Apps")) { focusedWords() }
         press(Key.ButtonA)
-        check(has("B to go back")) { "not inside Apps" }
+        check(has("Add a tile")) { "not inside Apps" }
         press(Key.ButtonB)
         check(focusedWords().startsWith("Apps")) { "B did not return to the Apps line: '${focusedWords()}'" }
         press(Key.ButtonB)

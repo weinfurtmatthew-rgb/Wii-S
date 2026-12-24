@@ -118,7 +118,7 @@ class TesterR2Pass6Test {
      */
     private fun menuBadgeRound(scale: Float, tag: String, dark: Boolean = false) {
         RuntimeEnvironment.setFontScale(scale)
-        render(dark = dark) { QuickMenu("Echo Run", "Nintendo DS", listOf(MenuEntry("Pin", "X") {}), {}) }
+        render(dark = dark) { QuickMenu("Echo Run", "Nintendo DS", listOf(MenuEntry("Pin", "pin", "X") {}), {}) }
         compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-menu-badge-$tag${if (dark) "-dark" else ""}.png").path)
         val letter = compose.onAllNodes(hasText("X"), useUnmergedTree = true).fetchSemanticsNodes().single()
         val badge = letter.layoutInfo.parentInfo!!

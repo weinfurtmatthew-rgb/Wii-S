@@ -167,6 +167,16 @@ val TILE_ICON_PATHS: Map<String, String> = mapOf(
     "moon" to "M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z",
     // Bluetooth device kinds (headphones, keyboard); the other kinds reuse "gamepad", "sound" and "bluetooth".
     "headphones" to "M4.5 15v-3a7.5 7.5 0 0 1 15 0v3M4.5 14.5H7a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H6A1.5 1.5 0 0 1 4.5 18zM19.5 14.5H17a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h1a1.5 1.5 0 0 0 1.5-1.5z",
+    // What a Select menu line does.
+    "pin" to "M9 3.5h6l-1 6 3.5 3.5v2h-11v-2L10 9.5zM12 15v5.5",
+    "collectionAdd" to "M8.5 4H18a2 2 0 0 1 2 2v9.5M4 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM10 11.5v5M7.5 14h5",
+    "collectionRemove" to "M8.5 4H18a2 2 0 0 1 2 2v9.5M4 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM7.5 14h5",
+    "open" to "M5 12h13M12.5 6l6 6-6 6",
+    "move" to "M12 3.5v17M3.5 12h17M9.5 6L12 3.5 14.5 6M9.5 18l2.5 2.5 2.5-2.5M6 9.5L3.5 12 6 14.5M18 9.5l2.5 2.5-2.5 2.5",
+    "resize" to "M4.5 4.5h15v15h-15zM4.5 12H12v7.5M12.5 11.5l4-4M13.5 7.5h3v3",
+    "trash" to "M5 7h14M10 7V4.5h4V7M6.5 7l1 13h9l1-13M10.5 10.5v6M13.5 10.5v6",
+    "rename" to "M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5",
+    "hide" to "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM5 19L19 5",
     "keyboard" to "M4.5 6.5h15A2 2 0 0 1 21.5 8.5v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M8 14h8",
 )
 

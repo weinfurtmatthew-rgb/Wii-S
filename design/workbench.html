@@ -2173,7 +2173,7 @@ function hintsHtml(list) {
 /** The error screen (CrashScreen.kt draws it with plain Android views, so it works when Wii-S doesn't). */
 function crashHtml() {
   const f = "font-family:Roboto,system-ui,sans-serif", pill = (label, primary, h = 48, w = "100%") => `<div style="${f};height:${h}px;width:${w};min-width:0;box-sizing:border-box;border-radius:${h / 2}px;display:flex;align-items:center;justify-content:center;font-size:${h > 40 ? 16 : 14}px;font-weight:600;${primary ? "background:#F4F2FA;color:#23212D" : "background:#34323F;color:#F4F2FA"};flex:${h > 40 ? "none" : "1"}${label === "Start Wii-S" ? ";outline:3px solid #3FD39A;outline-offset:1px" : ""}">${label}</div>`;
-  const log = `Wii-S 0.8.6 on AYN Thor, Android 13\n2026-12-24 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
+  const log = `Wii-S 0.8.7 on AYN Thor, Android 13\n2026-12-24 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
   return `<div class="mock" style="background:#17151F;color:#F4F2FA;${f};padding:32px;box-sizing:border-box;display:flex;gap:28px;width:833px;height:468px"><div style="flex:1;display:flex;flex-direction:column"><div style="font-size:32px;font-weight:700;line-height:1.15">Wii-S stopped</div><div style="font-size:16px;line-height:1.5;color:#B9B6C6;margin-top:10px">Something went wrong last time. Start it again, and share the report if it keeps happening.</div><div style="flex:1"></div>${pill("Start Wii-S", true, 56)}<div style="height:12px"></div>${pill("Start with the top screen only")}<div style="font-size:13px;line-height:1.4;color:#B9B6C6;margin-top:10px;text-align:center">Leaves the bottom screen off until the next update.</div></div><div style="width:${Math.min(400, Math.floor(833 * 0.45))}px;flex:none;background:#211F2B;border-radius:24px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600;padding:0 4px">Report</div><pre style="flex:1;min-height:0;margin:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);font:12px/1.55 monospace;color:#B9B6C6;white-space:pre-wrap;padding:0 4px">${log}</pre><div style="display:flex;gap:8px">${pill("Share", false, 40)}${pill("Copy", false, 40)}${pill("Save", false, 40)}</div></div></div>`;
 }
 function renderTopInner() {
@@ -2959,7 +2959,7 @@ function navDockHtml(next) {
     const focusFill = active || nav.focusGlide ? "#00000000" : `#1F${String(t.colors.text).replace("#", "").slice(-6)}`;
     return focusableHtml({ w: 0, h: 0, rad: 99, idx: next(), data: `data-tab="${id}"`, inner, elevated: false, ring: false, grow: false, fill: "#00000000", fillFocused: focusFill });
   }).join("");
-  const apps = DOCK.slice(0, Math.max(0, nav.apps)).map(([name, col, gl]) => focusableHtml({ w: 40, h: 40, rad: 99, idx: next(), data: `data-app="${esc(name)}"`, inner: dockGlyph(gl, 20), elevated: false, ring: false, grow: false, fill: col, fillFocused: col }));
+  const apps = DOCK.slice(0, Math.max(0, nav.apps)).map(([name, col, gl]) => focusableHtml({ w: 40, h: 40, rad: 99, idx: next(), data: `data-app="${esc(name)}" data-dock="1"`, inner: dockGlyph(gl, 20), elevated: false, ring: false, grow: false, fill: col, fillFocused: col }));
   const divider = apps.length ? `<span style="width:1px;height:28px;background:rgba(${rgb(t.glass.text)},0.18);margin:0 4px;flex:none"></span>` : "";
   const rise = mock.dockRise && nav.riseIn && ms > 0 ? " rise" : "";
   return `<div class="nav-dock${rise}" style="${glassCss("border-radius:99px;")}--dock-ms:${ms}ms"><span class="dock-hl" style="background:rgba(${rgb(t.colors.text)},0.12)"></span><span class="dock-pill" style="background:${css(t.colors.tabActiveFill)};${activeGlowCss(t.colors.tabActiveFill)}"></span>${lb("L1")}${items}${lb("R1")}${divider}${apps.join("")}</div>`;
@@ -3128,7 +3128,7 @@ function collections() {
 }
 /** Covers laid out by count: one fills it, two side by side, three as one tall and two stacked, four in a square. */
 function mosaicHtml(games, w, h) {
-  const g = games.slice(0, 4), plain = (x, cw, ch) => { const c = sysColor(x.sys); return `<div style="width:100%;height:100%;box-sizing:border-box;padding:10px;display:flex;align-items:center;justify-content:center;text-align:center;background:linear-gradient(135deg, ${mix(c, "#ffffff", 0.2)}, ${mix(c, "#000000", 0.45)});font-family:${fontStack(theme.type.bodyFont)};font-weight:${theme.type.tileTitleWeight};color:#fff">${coverName(x.title, cw - 20, ch - 20, 11, true)}</div>`; },
+  const g = games.slice(0, 4), plain = (x, cw, ch) => { const c = sysColor(x.sys); return `<div style="width:100%;height:100%;box-sizing:border-box;padding:10px;display:flex;align-items:center;justify-content:center;text-align:center;background:linear-gradient(135deg, ${mix(c, "#ffffff", 0.2)}, ${mix(c, "#000000", 0.45)});font-family:${fontStack(theme.type.bodyFont)};font-weight:${theme.type.tileTitleWeight};color:#fff">${coverName(x.title, cw - 20, ch - 20, 11, true) || consoleGlyph(x.sys, 24, "rgba(255,255,255,.4)")}</div>`; },
     cell = (x, cw, ch) => `<div style="width:${cw}px;height:${ch}px;overflow:hidden;flex:none">${x.ratio != null ? coverHtml(x.title, x.sys, x.ratio, cw, ch, "cover") : plain(x, cw, ch)}</div>`;
   const hw = (w - 2) / 2, hh = (h - 2) / 2;
   if (g.length === 0) return `<div style="width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center;background:rgba(${rgb(theme.glass.text)},.06)">${tabIcon("collections", 28, css(theme.glass.textMuted))}</div>`;
@@ -3137,11 +3137,11 @@ function mosaicHtml(games, w, h) {
   if (g.length === 3) return `<div style="display:flex;gap:2px">${cell(g[0], hw, h)}<div style="display:flex;flex-direction:column;gap:2px">${cell(g[1], hw, hh)}${cell(g[2], hw, hh)}</div></div>`;
   return `<div style="display:flex;flex-direction:column;gap:2px"><div style="display:flex;gap:2px">${cell(g[0], hw, hh)}${cell(g[1], hw, hh)}</div><div style="display:flex;gap:2px">${cell(g[2], hw, hh)}${cell(g[3], hw, hh)}</div></div>`;
 }
-function collectionCardHtml(c, idx, w, h) {
+function collectionCardHtml(c, idx, w, h, small) {
   const t = theme, nameH = 54;
   const badge = c.suggested ? `<span style="padding:3px 8px;border-radius:99px;font:800 10px/1.2 ${fontStack(t.type.bodyFont)};background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">Suggested</span>` : "";
   const named = namePx(c.name, w - 24, 14, 1);
-  const countRow = `<div style="display:flex;align-items:center;gap:8px;height:18px"><span style="${labelStyle()};font-size:${Math.min(11, named)}px;color:${css(t.glass.textMuted)}">${c.games.length} games</span>${badge}</div>`;
+  const countRow = `<div style="display:flex;align-items:center;gap:8px;height:18px"><span style="${labelStyle()};font-size:${small}px;color:${css(t.glass.textMuted)}">${c.games.length} games</span>${badge}</div>`;
   const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:7px 12px;height:${nameH}px;box-sizing:border-box"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${named}px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>${countRow}</div></div>${edgeOverlay(t.glass.radius)}`;
   return focusableHtml({ w, h, rad: t.glass.radius, idx, data: `data-col="${esc(c.id)}"`, inner, elevated: true, ring: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
 }
@@ -3155,7 +3155,9 @@ function collectionsHtml(next, room, innerW) {
   }
   const rC = room(160), w = (innerW - 3 * gap) / 4, h = 136;
   // The app's first row starts 12 dp down, as the empty card does.
-  return `<div class="m-grid" style="gap:${gap}px;padding:12px 0 ${rC}px">${list.map((c) => collectionCardHtml(c, next(), w, h)).join("")}</div>`;
+  // One count size on every card: never larger than the smallest name on the grid.
+  const small = Math.min(11, ...list.map((c) => namePx(c.name, w - 24, 14, 1)));
+  return `<div class="m-grid" style="gap:${gap}px;padding:12px 0 ${rC}px">${list.map((c) => collectionCardHtml(c, next(), w, h, small)).join("")}</div>`;
 }
 function systemViewHtml(next, room) {
   const t = theme, L = t.layout, gap = t.spacing.tileGap, col = mock.view.startsWith("col:") ? collections().find((c) => `col:${c.id}` === mock.view) : null, id = col ? "all" : mock.view;
@@ -3731,6 +3733,7 @@ function renderHeroTop() {
 const SETTINGS_PAGES = [["theme", "Theme"], ["sounds", "Sounds"], ["art", "Box art"], ["widgets", "Widgets"], ["ra", "RetroAchievements"], ["report", "Report"]];
 /** Every menu line has an icon, chosen by what it does. */
 const MENU_ICONS = [
+  [/^Remove from/, "M8.5 4H18a2 2 0 0 1 2 2v9.5M4 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM7.5 14h5"], [/^Change app/, "apps"],
   [/^(Pin|Unpin)/, "M9 3.5h6l-1 6 3.5 3.5v2h-11v-2L10 9.5zM12 15v5.5"],
   [/^Add to collection/, "M8.5 4H18a2 2 0 0 1 2 2v9.5M4 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM10 11.5v5M7.5 14h5"],
   [/^Emulator/, "gamepad"], [/^Another game/, "dice"], [/^(Open|Press)/, "M5 12h13M12.5 6l6 6-6 6"], [/achievements/i, "trophy"],
@@ -3741,14 +3744,29 @@ const MENU_ICONS = [
 ];
 function menuIcon(label) {
   const c = css(theme.glass.text), hit = (MENU_ICONS.find(([re]) => re.test(label)) || [])[1];
-  return !hit ? "" : TILE_ICONS[hit] ? tileIcon(hit, 20, c) : lineSvg(`<path d="${hit}"/>`, 20, c, 1.8);
+  return !hit ? "" : hit === "apps" ? tabIcon("apps", 20, c) : TILE_ICONS[hit] ? tileIcon(hit, 20, c) : lineSvg(`<path d="${hit}"/>`, 20, c, 1.8);
 }
-function popupRowHtml(idx, data, label, button, w, selected, detail, icon) {
+/**
+ * A menu line's words: up to two lines. Where they don't fit so (a word too wide, or three lines), the [short] ones.
+ */
+function menuWords(label, short, w) {
+  if (!short) return label;
+  const m = document.createElement("canvas").getContext("2d");
+  m.font = `600 15px ${fontStack(theme.type.bodyFont)}`;
+  let lines = 1, line = "";
+  for (const word of label.split(" ")) {
+    if (m.measureText(word).width > w) return short;
+    const next = line ? `${line} ${word}` : word;
+    if (m.measureText(next).width > w) { lines++; line = word; } else line = next;
+  }
+  return lines > 2 ? short : label;
+}
+function popupRowHtml(idx, data, label, button, w, selected, detail, icon, menu) {
   const t = theme, text = String(t.glass.text).replace("#", "").slice(-6);
-  const badge = button ? `<i style="margin-left:auto;font-style:normal;height:22px;min-width:22px;padding:0 7px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:${button.length === 1 ? 11 : 7}px;background:${css(t.colors.hintBadge)};${labelStyle()}color:${css(t.colors.hintBadgeText)}">${esc(button)}</i>` : "";
+  const badge = button ? `<i style="margin-left:auto;flex:none;${menu ? "margin-right:0;" : ""}font-style:normal;height:22px;min-width:22px;padding:0 7px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:${button.length === 1 ? 11 : 7}px;background:${css(t.colors.hintBadge)};${labelStyle()}color:${css(t.colors.hintBadgeText)}">${esc(button)}</i>` : "";
   const more = detail ? `<span style="margin-left:auto;padding-left:10px;${labelStyle()};color:${css(t.glass.textMuted)};white-space:nowrap">${esc(detail)}</span>` : "";
   const lead = icon ? `<span style="display:inline-flex;margin-right:10px">${icon}</span>` : "";
-  const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;font-family:${fontStack(t.type.bodyFont)};font-weight:${selected ? 700 : 600};font-size:15px;color:${css(t.glass.text)};z-index:3">${lead}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(label)}</span>${more}${badge}</div>`;
+  const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;font-family:${fontStack(t.type.bodyFont)};font-weight:${selected ? 700 : 600};font-size:15px;color:${css(t.glass.text)};z-index:3">${lead}<span style="${menu ? "min-width:0;margin-right:10px;line-height:1.25" : "white-space:nowrap;overflow:hidden;text-overflow:ellipsis"}">${esc(label)}</span>${more}${badge}</div>`;
   return focusableHtml({ w, h: 44, rad: 14, idx, data, inner, elevated: false, ring: false, grow: false, fill: selected ? `#14${text}` : "#00000000", fillFocused: `#24${text}` });
 }
 function popupHtml() {
@@ -3768,8 +3786,9 @@ function popupHtml() {
     return pop(ADD_CATS.find((c) => c[0] === ap.category)[1], "Add a tile", `<div class="m-popup-list" style="display:flex;flex-direction:column;gap:4px;max-height:272px;overflow:hidden">${list.map((e, i) => popupRowHtml(n++, `data-additem="${i}"`, e.label, null, 404, false, e.detail, icon(e))).join("")}</div>`);
   }
   if (mock.menu) {
-    const m = mock.menu, rows = m.items.map((it, i) => (it.line ? `<div class="m-line" style="background:rgba(${rgb(t.glass.text)},.12)"></div>` : "") + popupRowHtml(n++, `data-menu="${i}"`, it.label, it.button, 344, false, it.detail, menuIcon(it.label))).join("");
-    return `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:380px">${titleHtml(m.title, m.sub)}${rows}</div></div>`;
+    // The title stays put; the lines scroll under it by whole rows when the screen is too short for them.
+    const m = mock.menu, rows = m.items.map((it, i) => (it.line ? `<div class="m-line" style="background:rgba(${rgb(t.glass.text)},.12)"></div>` : "") + popupRowHtml(n++, `data-menu="${i}"`, menuWords(it.label, it.short, it.button ? 244 : 286), it.button, 344, false, it.detail, menuIcon(it.label), true)).join("");
+    return `<div class="m-scrim" style="${scrim}"><div class="m-popup" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:380px">${titleHtml(m.title, m.sub)}<div class="m-popup-list" style="display:flex;flex-direction:column;gap:4px;max-height:349px;overflow:hidden">${rows}</div></div></div>`;
   }
   return "";
 }
@@ -3782,6 +3801,7 @@ function openMenu() {
   const col = el?.dataset.col ? collections().find((c) => c.id === el.dataset.col) : null;
   const tile = el?.dataset.tile ? boardTile(Number(el.dataset.tile)) : null;
   const items = [];
+  const inside = mock.view.startsWith("col:") ? collections().find((c) => `col:${c.id}` === mock.view) : null;
   if (tile) {
     const t = tile, g = tileGame(t), info = tileInfo(t);
     if (g) {
@@ -3811,6 +3831,7 @@ function openMenu() {
   if (game) {
     items.push({ label: isPinned(game.key) ? "Unpin from Home" : "Pin to Home", button: "X", run: () => { closePopups(); togglePin(); } });
     items.push({ label: "Add to collection", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection…"); } });
+    if (inside) items.push({ label: `Remove from ${inside.name}`, short: "Remove from collection", run: () => { inside.games = inside.games.filter((g) => g.key !== game.key); mock.savedFocus = null; closePopups(); } });
     items.push({ label: "Emulator", button: "Y", run: () => { closePopups(); press("Y"); } });
   } else if (col) {
     items.push({ label: "Open", button: "A", run: () => { closePopups(); activate(); } });
@@ -3821,6 +3842,7 @@ function openMenu() {
     items.push({ label: "Open", button: "A", run: () => { closePopups(); activate(); } });
   } else if (el?.dataset.app) {
     items.push({ label: "Open", button: "A", run: () => { closePopups(); activate(); } });
+    if (el.dataset.dock) items.push({ label: "Change app", button: "Y", run: () => { closePopups(); toast("On the Thor this opens the app picker for this dock place"); } });
   }
   if (!items.length) { openSettings(); return; }
   items.push({ label: "Wii-S settings", button: "Start", line: true, run: () => { mock.menu = null; openSettings(true); } });
@@ -3918,7 +3940,7 @@ function setFocus(i, sound, instant) {
   const pg = pageOf(el);
   if (pg >= 0) { mock.lastOnPage = mock.lastOnPage || {}; mock.lastOnPage[pg] = mock.focus; if (pg !== (mock.page || 0)) showPage(pg, instant); }
   if (mock.boardEdit && pg !== 1 && !mock.menu && !mock.addPicker && !mock.settings) { mock.boardEdit = null; scheduleRender(); }
-  const list = el.closest(".m-popup-list"); if (list) { const top = el.offsetTop - list.offsetTop, bottom = top + el.offsetHeight; if (top < list.scrollTop) list.scrollTop = top; else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight; }
+  const list = el.closest(".m-popup-list"); if (list) { const top = el.offsetTop - list.offsetTop, bottom = top + el.offsetHeight; if (top < list.scrollTop) list.scrollTop = top; else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = [...list.children].map((x) => x.offsetTop - list.offsetTop).find((y) => y >= bottom - list.clientHeight); for (const x of list.children) { const y = x.offsetTop - list.offsetTop; x.style.visibility = y >= list.scrollTop - 1 && y + x.offsetHeight <= list.scrollTop + list.clientHeight + 1 ? "" : "hidden"; } }
   // bottom screen follows focus
   const tile = el.dataset.tile ? boardTile(Number(el.dataset.tile)) : null;
   const game = el.dataset.game ? findGame(el.dataset.game) : el.dataset.hero ? findGame(el.dataset.hero) : tile ? tileGame(tile) : null;
@@ -4413,7 +4435,7 @@ const DEV = {
   power: { percent: 76, charging: true, source: "USB-C charger", temp: 31.5, health: "Good", full: "about 40 min" },
   storage: [{ name: "Internal storage", total: 512, free: 301 }, { name: "SD card", total: 1024, free: 388 }],
   controllers: [{ id: "c1", name: "Thor controls", kind: "Built in" }, { id: "c7", name: "8BitDo Ultimate 2", kind: "Bluetooth · 80%" }],
-  access: { nearby: true, write: true }, denied: 0,
+  access: { nearby: true, write: true, location: true }, denied: 0,
 };
 const PREF = { kept: 3, found: 22, scanned: true, unreadable: [], appearance: "theme", hints: true, motion: null, launch: null, showDate: false, art: true, artFolder: "Covers", libretro: true, sgdb: null, artCache: "1.2 GB", widgets: "Widgets", roms: "SD card › ROMs", bottom: true, method: "window", homeApp: true, clock: "12", ra: null, sounds: {}, homeButton: "off", homeButtonMode: "hold" };
 const ST_CARDS = [
@@ -4670,7 +4692,7 @@ function stValue(id) {
     case "bottom": return PREF.bottom ? "On" : "Off";
     case "homeapp": return PREF.homeApp ? "Wii-S" : "Another app";
     case "ra": return PREF.ra ? PREF.ra.user : "Signed out";
-    case "about": return "Wii-S 0.8.6";
+    case "about": return "Wii-S 0.8.7";
     default: return "";
   }
 }
@@ -4816,7 +4838,7 @@ function stDetail(id) {
       return { title: "Report a problem", text: "It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys. Nothing is sent until you share it.",
         controls: [Btn("create", "Create the report", () => stOpenPage("report"))] };
     case "about":
-      return { title: "About", lead: { value: "Wii-S 0.8.6", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
+      return { title: "About", lead: { value: "Wii-S 0.8.7", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
         controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
     case "android":
       return { title: "Android settings", text: "Language, accounts, apps, security and the rest.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
@@ -4832,16 +4854,19 @@ function stPage(page) {
   const d = DEV, c = stc();
   if (page === "networks") {
     if (!d.access.nearby) return { title: "Wi-Fi networks", explain: { art: "wifi", text: "To list networks and scan, Android needs two things from Wii-S: “Nearby devices” and your precise location. Android asks in two dialogs. Wii-S uses them only to show this list." }, items: [d.denied >= 2 ? Btn("appsettings", "Open app settings", () => stAndroid("appSettings"), { ext: true }) : Btn("allow", "Allow", () => stAndroid("nearby:wifi"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
-    if (!d.wifi.on || d.wifi.airplane) return { title: "Wi-Fi networks", explain: { art: "wifi", text: d.wifi.airplane ? "Airplane mode is on." : "Wi-Fi is off." }, items: [Btn("panel", "Wi-Fi on/off…", () => stAndroid("internet"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
+    if (!d.wifi.on) return { title: "Wi-Fi networks", explain: { art: "wifi", text: d.wifi.airplane ? "Airplane mode is on." : "Wi-Fi is off." }, items: [Btn("panel", "Wi-Fi on/off…", () => stAndroid("internet"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
+    if (!d.access.location) return { title: "Wi-Fi networks", explain: { art: "wifi", text: "Location is off. Android lists Wi-Fi networks only while Location is on. Turn it on in Android, or pick a network in Android's Wi-Fi panel." }, items: [Btn("location", "Location settings…", () => stAndroid("locationSettings"), { ext: true }), Btn("panel", "Wi-Fi panel…", () => stAndroid("internet"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
     return { title: "Wi-Fi networks", status: mock.stScanning ? "Scanning…" : "Updated just now",
-      items: stNetworks().map((n) => ({ k: `net:${n.ssid}`, kind: "net", net: n, run: () => stJoin(n) })).concat([{ kind: "note", text: "Saved and hidden networks are in Android's Wi-Fi panel." }]), hints: [["A", "Join"], ["Y", "Scan"], ["B", "Back"]] };
+      empty: mock.stScanning ? "Looking for networks…" : "No networks found.", note: "Saved and hidden networks are in Android's Wi-Fi panel.",
+      items: stNetworks().map((n) => ({ k: `net:${n.ssid}`, kind: "net", net: n, run: () => stJoin(n) })), hints: [["A", "Join"], ["Y", "Scan"], ["B", "Back"]] };
   }
   if (page === "devices") {
-    if (!d.access.nearby) return { title: "Bluetooth devices", explain: { art: "bluetooth", text: "To find devices, Android needs Wii-S to have “Nearby devices”." }, items: [Btn("allow", "Allow", () => stAndroid("nearby"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
-    if (!d.bt.on) return { title: "Bluetooth devices", explain: { art: "bluetooth", text: "Bluetooth is off." }, items: [Btn("on", "Turn on", () => stAndroid("btOn"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
+    if (!d.access.nearby) return { title: "Devices", explain: { art: "bluetooth", text: "To find devices, Android needs Wii-S to have “Nearby devices”." }, items: [Btn("allow", "Allow", () => stAndroid("nearby"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
+    if (!d.bt.on) return { title: "Devices", explain: { art: "bluetooth", text: "Bluetooth is off." }, items: [Btn("on", "Turn on", () => stAndroid("btOn"), { ext: true })], hints: [["A", "OK"], ["B", "Back"]] };
     const items = [{ kind: "label", text: "Paired" }, ...d.bt.paired.map((p) => ({ k: `dev:${p.id}`, kind: "dev", dev: p, run: () => stInfo(`devices.${p.id}`, p.name, [["Kind", { controller: "Controller", headphones: "Headphones", speaker: "Speaker" }[p.kind]], ["Status", p.connected ? "Connected" : "Not connected"], ...(p.battery ? [["Battery", `${p.battery}%`]] : [])], [Btn("android", "Connect, disconnect or forget in Android", () => stAndroid("btScreen"), { ext: true })]) }))];
-    if (d.bt.searching || d.bt.found.length) items.push({ kind: "label", text: d.bt.searching ? "Found nearby · searching…" : "Found nearby" }, ...d.bt.found.map((p) => ({ k: `dev:${p.id}`, kind: "dev", dev: p, found: true, run: () => stAndroid(`pair:${p.id}`) })));
-    return { title: "Bluetooth devices", status: d.bt.searching ? "Searching for 12 s…" : "", items, hints: [["A", "OK"], ["Y", "Search"], ["B", "Back"]] };
+    items.push({ kind: "label", text: "Found nearby", detail: d.bt.searching ? "Searching…" : "" }, ...d.bt.found.map((p) => ({ k: `dev:${p.id}`, kind: "dev", dev: p, found: true, run: () => stAndroid(`pair:${p.id}`) })));
+    if (!d.bt.found.length) items.push({ kind: "note", text: d.bt.searching ? "Put the device in pairing mode." : "Nothing found. Y searches again." });
+    return { title: "Devices", items, hints: [["A", "OK"], ["Y", "Search"], ["B", "Back"]] };
   }
   if (page === "test") return { title: "Test buttons and sticks", test: true, items: [], hints: [["B", "Hold to leave"]] };
   if (page === "events") {
@@ -4857,11 +4882,11 @@ function stPage(page) {
       Item("src:sgdb", "3  SteamGridDB", PREF.sgdb ? "Key saved" : "No key", () => stInfo("sources.sgdb", "SteamGridDB", [["Key", PREF.sgdb ? "Saved · works" : "None"], ["Fills", "Games the others miss"]], PREF.sgdb ? [Btn("change", "Change key", () => stSgdbKey()), Btn("remove", "Remove key", () => stConfirm("sources.sgdb.remove", "Remove the key?", "SteamGridDB stops filling missing art.", "Remove", () => (PREF.sgdb = null))), Btn("get", "Get a key", () => stAndroid("browser:sgdb"), { ext: true })] : [Btn("add", "Add your key", () => stSgdbKey()), Btn("get", "Get a key", () => stAndroid("browser:sgdb"), { ext: true })]), { icon: "image" }),
     ], hints: [["A", "OK"], ["B", "Back"]] };
   }
-  if (page === "report") return { title: "Report", report: true, items: [Btn("share", "Share", () => stAndroid("share"), { ext: true }), Btn("save", "Save to Downloads", () => stNote("Saved to Downloads/wii-s-report.txt"), { plain: true })], hints: [["▲▼", "Scroll"], ["A", "OK"], ["B", "Back"]] };
+  if (page === "report") return { title: "Report", report: true, items: [Btn("share", "Share", () => stAndroid("share"), { ext: true }), Btn("save", "Save to Downloads", () => { mock.stReportSaid = 'Saved to Downloads as "wii-s-report.txt".'; stGo(); }, { plain: true })], hints: [["▲▼", "Scroll"], ["A", "OK"], ["B", "Back"]] };
   return { title: page, items: [] };
 }
 function stSgdbKey() { stText("sources.sgdb.key", "SteamGridDB API key", true, "Save and test", () => { PREF.sgdb = "saved"; stNote("Key works: saved"); }); }
-const REPORT = `Wii-S 0.8.6 report · ${new Date().toISOString().slice(0, 10)}
+const REPORT = `Wii-S 0.8.7 report · ${new Date().toISOString().slice(0, 10)}
 Device: AYN Thor · Android 13 (SDK 33)
 Build: Thor_13.0_20251020 · patch 2025-09-05
 Chip: Snapdragon 8 Gen 2 · 16 GB
@@ -4986,6 +5011,7 @@ function stAndroid(what) {
     themeFile: { title: "Choose a theme file", text: "Android's file picker: Download › wii-s-theme.json", buttons: [{ label: "Open", run: () => stNote("Imported wii-s-theme.json") }, done("Cancel")] },
     home: { title: "Set Wii-S as your default home app?", dialog: true, buttons: [{ label: "Set as default", run: () => (PREF.homeApp = true) }, done("Cancel")] },
     nearby: { title: "Allow Wii-S to find, connect to and determine the relative position of nearby devices?", dialog: true, text: arg === "wifi" ? "1 of 2" : "", buttons: [{ label: "Allow", run: () => { if (arg === "wifi") stAndroid("location"); else d.access.nearby = true; } }, { label: "Don't allow", run: () => (d.denied += 1) }] },
+    locationSettings: { title: "Location", text: "Android's Location settings", buttons: [{ label: "Turn on", run: () => (d.access.location = true) }, done("Back")] },
     location: { title: "Allow Wii-S to access this device's location?", dialog: true, text: "2 of 2 · Precise", buttons: [{ label: "While using the app", run: () => (d.access.nearby = true) }, { label: "Don't allow", run: () => (d.denied += 1) }] },
     appSettings: { title: "App info · Wii-S", text: "Permissions › Nearby devices and Location (precise)", buttons: [{ label: "Allow", run: () => { d.access.nearby = true; d.denied = 0; } }, done("Back")] },
     update: { title: "System update", text: "AYN's system update.", buttons: [done()] },
@@ -5298,14 +5324,17 @@ function renderSettingsTop() {
         body = `<div style="${glassCss("border-radius:24px;")}height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">${testDiagramHtml(c, 600, 250)}<div style="${txt(13, 500, c.muted)}">Press any button: it lights up. Hold B for 1 second to leave (B is shown, not used).</div></div>`;
       } else if (p.report) {
         const btns = p.items.map((b, i) => ctlTopHtml(b, `item:${b.k}`, (W - 12) / 2, c, i === 0, idx())).join("");
-        body = `<div style="display:flex;flex-direction:column;gap:12px;height:100%"><div id="stReport" style="${glassCss("border-radius:24px;")}flex:1;min-height:0;overflow:hidden;padding:16px 20px;box-sizing:border-box"><pre style="margin:0;font:12px/1.55 var(--mono, monospace);color:${c.text};white-space:pre-wrap;transform:translateY(${-(mock.stScroll.report || 0)}px);transition:transform .2s">${esc(REPORT)}</pre></div><div style="display:flex;gap:12px;flex:none">${btns}</div></div>`;
+        const said = mock.stReportSaid ? `<div style="${txt(12, 500, c.muted, "padding:0 4px")}">${esc(mock.stReportSaid)}</div>` : "";
+        body = `<div style="display:flex;flex-direction:column;gap:12px;height:100%"><div id="stReport" style="${glassCss("border-radius:24px;")}flex:1;min-height:0;overflow:hidden;padding:16px 20px;box-sizing:border-box"><pre style="margin:0;font:12px/1.55 var(--mono, monospace);color:${c.text};white-space:pre-wrap;transform:translateY(${-(mock.stScroll.report || 0)}px);transition:transform .2s">${esc(REPORT)}</pre></div>${said}<div style="display:flex;gap:12px;flex:none">${btns}</div></div>`;
       } else if (p.explain) {
         const btns = p.items.map((b, i) => ctlTopHtml(b, `item:${b.k}`, 300, c, i === 0, idx())).join("");
         body = `<div style="${glassCss("border-radius:24px;")}height:100%;box-sizing:border-box;display:flex;align-items:center;gap:28px;padding:0 48px">${illustration(p.explain.art, 200, 150, c.text, css(stTint(card.id)))}<div style="display:flex;flex-direction:column;gap:16px;max-width:360px"><div style="${txt(15, 500, c.text, "line-height:1.5")}">${esc(p.explain.text)}</div>${btns}</div></div>`;
       } else {
         const listW = p.side ? 300 : W;
-        const list = p.items.map((it) => `<div class="st-part">${pageItemTopHtml(it, listW, c, idx, r)}</div>`).join("");
-        const listCol = `<div style="width:${listW}px;height:${H}px;flex:none;position:relative">${scrollBox(`page:${r.page}`, list, 4)}</div>`;
+        const list = p.items.map((it) => `<div class="st-part">${pageItemTopHtml(it, listW, c, idx, r)}</div>`).join("") || (p.empty ? `<div style="${txt(13, 500, c.muted, "padding:4px")}">${esc(p.empty)}</div>` : "");
+        // A note is pinned under the list, which keeps six whole rows above it.
+        const noteH = p.note ? 22 : 0, note = p.note ? `<div style="${txt(12, 500, c.muted, `height:${noteH}px;box-sizing:border-box;padding:6px 4px 0;line-height:16px`)}">${esc(p.note)}</div>` : "";
+        const listCol = `<div style="width:${listW}px;height:${H}px;flex:none;position:relative"><div style="height:${H - noteH}px">${scrollBox(`page:${r.page}`, list, 4)}</div>${note}</div>`;
         body = p.side ? `<div style="display:flex;gap:16px;height:100%">${listCol}${detailTopHtml(p.side(r.item), null, null, `pdetail:${r.page}`, "ctl:", W - 316, H, c, idx)}</div>` : listCol;
       }
     }
@@ -5320,7 +5349,7 @@ function renderSettingsTop() {
   chRowSettle();
 }
 function pageItemTopHtml(it, w, c, idx, r) {
-  if (it.kind === "label") return `<div style="${txt(12, 600, c.muted, "padding:8px 14px 2px;text-transform:none")}">${esc(it.text)}</div>`;
+  if (it.kind === "label") return `<div style="display:flex;justify-content:space-between;padding:6px 4px 2px"><span style="${txt(13, 600, c.text)}">${esc(it.text)}</span><span style="${txt(12, 500, c.muted)}">${esc(it.detail || "")}</span></div>`;
   if (it.kind === "note") return `<div style="${txt(12, 500, c.muted, "padding:6px 4px 2px")}">${esc(it.text)}</div>`;
   if (it.kind === "net") {
     const n = it.net, sub = [n.connected ? (DEV.wifi.internet ? "Connected" : "Connected · no internet") : { open: "Open", personal: "Secured", wpa3: "Secured (WPA3)", enterprise: "Work login" }[n.sec], n.band].join(" · ");
@@ -5328,8 +5357,8 @@ function pageItemTopHtml(it, w, c, idx, r) {
     return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
   }
   if (it.kind === "dev") {
-    const p = it.dev, sub = it.found ? "Press A to pair" : p.connected ? `Connected${p.battery ? ` · ${p.battery}%` : ""}` : "Paired";
-    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${it.found ? tileIcon("plus", 20, c.muted) : tileIcon("chevron", 18, c.muted)}</span></div>${edgeOverlay(16)}`;
+    const p = it.dev, sub = [{ controller: "Controller", headphones: "Headphones", speaker: "Speaker" }[p.kind], p.connected ? "Connected" : null, p.battery ? `${p.battery}%` : null].filter(Boolean).join(" · ");
+    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${p.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
     return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
   }
   // A row on a page: glass, 52 dp; the side detail's row keeps the darker pill while focus is in it.
@@ -5411,7 +5440,8 @@ function stPopupTopHtml(c) {
   }
   if (p.kind === "info") {
     const btns = p.buttons.map((bt, i) => ctlTopHtml(bt, `pop:${bt.k}`, 392, c, i === 0, idx())).join("");
-    return box(440, `${head(p.title)}<div style="padding:0 4px 14px">${factsHtml(p.facts, c)}</div><div style="display:flex;flex-direction:column;gap:8px;padding:0 4px">${btns}</div>`);
+    const facts = p.id.startsWith("sources.") ? p.facts.map(([k, v]) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:26px"><span style="${txt(13, 500, c.muted)}">${esc(k)}</span><span style="${txt(13, 500, c.text, "text-align:right;overflow-wrap:anywhere")}">${esc(v)}</span></div>`).join("") : factsHtml(p.facts, c);
+    return box(440, `${head(p.title)}<div style="padding:0 ${p.id.startsWith("sources.") ? 6 : 4}px 14px">${facts}</div><div style="display:flex;flex-direction:column;gap:8px;padding:0 4px">${btns}</div>`);
   }
   if (p.kind === "text") {
     const e = mock.text || { text: "", masked: false };

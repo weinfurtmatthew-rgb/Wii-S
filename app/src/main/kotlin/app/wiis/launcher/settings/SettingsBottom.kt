@@ -101,8 +101,9 @@ fun SettingsBottom(route: SettingsRoute) {
             BottomButton(
                 if (back == null) "Close Settings" else "‹ Back",
                 onClick = {
+                    // Clearing the field closes its popup: a step back on top of that would leave the page too.
                     if (route.popup is SettingsPopup.Text) graph.shared.setText(null)
-                    if (back == null) graph.shared.closeSettings()
+                    else if (back == null) graph.shared.closeSettings()
                     else graph.shared.moveSettings { (it.back() ?: it).copy(by = SettingsScreenSide.Bottom) }
                 },
                 fill = style.glassFill,

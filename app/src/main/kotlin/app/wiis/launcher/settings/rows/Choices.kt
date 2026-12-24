@@ -3,6 +3,10 @@ package app.wiis.launcher.settings.rows
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import app.wiis.launcher.settings.SettingsCommand
+import app.wiis.launcher.settings.SettingsPopup
+import app.wiis.launcher.settings.folderName
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.launcher.controller.HOME_MODE_HOLD
 import app.wiis.launcher.controller.HOME_MODE_PRESS
@@ -195,6 +199,46 @@ fun rememberConfirm(id: String): Confirm? {
                 c?.ip,
             ).joinToString(" · ")
             Confirm(arg, facts, "Forget or change in Android", handsOff = true) { host.android(AndroidScreen.Wifi) }
+        }
+        else -> null
+    }
+}
+
+/** A button of an Info popup; [handsOff] leaves Wii-S. */
+class InfoButton(val label: String, val handsOff: Boolean = false, val run: () -> Unit)
+
+/** An Info popup's contents. */
+class Info(val title: String, val facts: List<Pair<String, String>>, val buttons: List<InfoButton>)
+
+/** The Info popups Settings has (SettingsPopup.Info ids). Null for an unknown id. */
+@Composable
+fun rememberInfo(id: String): Info? {
+    val host = LocalSettingsHost.current
+    val graph = host.graph
+    val messages by host.session.messages.collectAsStateWithLifecycle()
+    fun close() = host.move { it.copy(popup = null) }
+    return when (id) {
+        "art.folder" -> {
+            val folder = remember(messages) { graph.artFolder }
+            Info(
+                "Your art folder",
+                listOf("Folder" to (folderName(folder) ?: "None")),
+                listOfNotNull(
+                    InfoButton("Choose a folder…") { close(); host.command(SettingsCommand.PickFolder("art")) },
+                    if (folder == null) null else InfoButton("Remove") { host.popup(SettingsPopup.Confirm("art.removeFolder")) },
+                ),
+            )
+        }
+        "art.sgdb" -> {
+            val key = remember(messages) { graph.steamGridKey }
+            val type = { host.askText("art.key", "SteamGridDB API key", masked = true, action = "Save and test") }
+            val get = InfoButton("Get a key", handsOff = true) { close(); host.command(SettingsCommand.OpenUrl("https://www.steamgriddb.com/profile/preferences/api")) }
+            Info(
+                "SteamGridDB",
+                listOf("Key" to if (key == null) "None" else "Saved · works", "Fills" to "Games the others miss"),
+                if (key == null) listOf(InfoButton("Add your key", run = type), get)
+                else listOf(InfoButton("Change key", run = type), InfoButton("Remove key") { host.popup(SettingsPopup.Confirm("art.removeKey")) }, get),
+            )
         }
         else -> null
     }

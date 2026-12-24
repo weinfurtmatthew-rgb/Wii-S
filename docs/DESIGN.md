@@ -172,14 +172,14 @@ Your answers: a page below Home reached with Down, a grid of sized tiles, holdin
 |---|---|---|
 | Third section | Collections replaces System in the dock and L1/R1 (stacked-cards icon, `header.tabCollections`) | **Your answer** |
 | Finding series | About 60 well-known series by name anywhere in the title (Pokémon, Mario, Zelda, Sonic, Grand Theft Auto…), and titles that start alike (two shared words in two games, or one uncommon word in three). One game on two consoles is not a series. Named without "collection" | **Your answer** (suggested from titles); the rules and list are proposed |
-| Suggestions | After your collections, with a "Suggested" badge. Select → Keep, Rename…, Hide; adding or removing a game keeps it; a hidden series is never offered again | Proposed |
+| Suggestions | After your collections, with a "Suggested" badge. Select → Keep, Rename, Hide; adding or removing a game keeps it; a hidden series is never offered again | Proposed |
 | Order | Yours A to Z, then suggestions, largest first | Proposed |
 | Collection card | Its covers by count (one fills it, two side by side, three as one tall and two stacked, four in a square, 2 dp apart), name and count below; four across, two whole rows | **Your answer** (cover mosaic); the layouts are proposed |
 | Inside a collection | Its games A to Z in the two-row grid; B goes back to its card | Proposed |
 | Select | A menu for whatever is highlighted, "Wii-S settings" last; Select no longer switches Games and Apps | **Your answer** (like iiSU) |
 | Menu look | Glass panel 380 dp wide over the screen dimmed 40% (55% in dark), the item's name and console or count on top, each row showing the button that does it directly (X, Y, A, Start), a line above Wii-S settings. B or Select closes; focus goes back where it was | Proposed |
-| On a game | Pin / Unpin (X), Add to collection…, Remove from the collection (inside one), Emulator… (Y) | **Your answer**; Add to collection lists New collection…, yours, then suggestions |
-| On a collection | Open (A), Keep (suggestions), Rename…, Hide (series) or Delete (yours) | Proposed |
+| On a game | Pin / Unpin (X), Add to collection, Remove from the collection (inside one), Emulator (Y) | **Your answer**; Add to collection lists New collection…, yours, then suggestions |
+| On a collection | Open (A), Keep (suggestions), Rename, Hide (series) or Delete (yours) | Proposed |
 | Naming | A popup with the Android keyboard; Save or the keyboard's Done | Proposed |
 | Settings popup | Start, or the menu's last row. 785 × 412 dp: categories on the left (the page follows focus), the page on the right, B closes, focus stays inside | **Your answers** (centred popup, Start); the details are proposed |
 | Bottom screen | A highlighted collection: its covers, name, games, played and consoles; Stats for its games together; Achievements ask you to highlight a game | Proposed |
@@ -203,12 +203,12 @@ Your answers: keep pressing Down to reach it, a grid of sized tiles like Cocoon 
 | First page | Clock, Last played (large), This week, Random game, Wi-Fi, Recent achievements, two collections and two apps (well-known apps first, none already in the dock). It starts full | Proposed |
 | A on a tile | Plays the game (focus comes back to the tile afterwards); opens the app, the shortcut or the collection (B comes back to the tile) | Proposed |
 | Y and X on a tile | Games: Y the emulator picker, X pin. Random game: Y another | Proposed |
-| Arranging, option 1: Select | Select on a tile: its own entries, then Move, Size: n × n (changes in place, the menu stays open), Remove, Add a tile here…. Move lifts it: the D-pad carries it, A or B puts it down | **Your answer** (both to try) |
+| Arranging, option 1: Select | Select on a tile: its own entries, then Move, Size: n × n (changes in place, the menu stays open), Remove, Add a tile here. Move lifts it: the D-pad carries it, A or B puts it down | **Your answer** (both to try) |
 | Arranging, option 2: hold A | Hold A (500 ms, `motion.holdMs`) lifts a tile and the page starts arranging: dashed outlines on every tile and "+" in empty cells. The D-pad carries the lifted tile, Y changes its size, A puts it down, A on another picks that one up, B is done. Leaving the page ends it | **Your answer**; the details are proposed |
 | Carried tile | Lifted 6 dp, 5% bigger, with a shadow; the other tiles glide out of its way in about 230 ms | Proposed |
 | Moving | One cell per press; a cell it can't take is skipped. Into empty cells it simply goes; otherwise the arrangement that moves the fewest other tiles wins (a swap on a full page, a big tile pushed along) | Proposed |
 | Removing | Leaves its cells empty; nothing else moves. While arranging the cells show "+" | Proposed |
-| Adding | "Add a tile here…" (Select) or A on "+": Apps…, Games…, Collections…, Widgets…, Shortcuts…, then the one you want. It goes in that cell (or before the tile), at its kind's size, smaller where that doesn't fit; "There's no room on this page" when it is full | Proposed |
+| Adding | "Add a tile here" (Select) or A on "+": Apps…, Games…, Collections…, Widgets…, Shortcuts…, then the one you want. It goes in that cell (or before the tile), at its kind's size, smaller where that doesn't fit; "There's no room on this page" when it is full | Proposed |
 | Empty page | One card: "Add tiles to this page", A opens Add | **Superseded** by Production polish, round 2 |
 | Bottom screen | Follows the tile: a game, an app, a collection. This week and Recent achievements show All games' stats and achievements | Proposed |
 | Hints | A tile: its buttons, then "Hold A Arrange" and "Select Menu". Arranging: A Pick up, Y Size, B Done. Carrying: D-pad Move, Y Size, A Drop | Proposed |
@@ -234,7 +234,7 @@ Your answers: "Use steamdb as well as what's currently being used" (read as Stea
 | Android widgets | Add → Android widgets… lists every installed widget (its name, its app). The first time, Android asks whether Wii-S may create widgets; a widget with its own setup shows it next. Cancelled anywhere, nothing is added | **Your answer** |
 | Using one | Touch works on it as on any home screen; A presses its largest button (usually the whole widget), or opens its app when it has none. While arranging, taps move tiles instead | Proposed |
 | Removing one | Removing its tile also removes the widget from Android | Proposed |
-| Add | Two more kinds after Widgets: HTML widgets… (or "Choose your widgets folder…" when none is set) and Android widgets…; B from a list goes back to the kind you came from | Proposed |
+| Add | Two more kinds after Widgets: HTML widgets… (or "Choose your widgets folder" when none is set) and Android widgets…; B from a list goes back to the kind you came from | Proposed |
 | Settings | A Widgets page between Box art and RetroAchievements: the folder, what it found, how widgets work | Proposed |
 | Workbench | "Make an HTML widget": write one, see it live at 1 × 1, 2 × 1 or 2 × 2, then download the .html file. Two samples (Night Sky, Pomodoro); the sample page shows Night Sky and a mock Android weather widget | **Your answer** (made in the workbench) |
 
@@ -698,7 +698,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Names on other tiles and cards (2x1 app and shortcut, the panel on a 2x2 game, the 2x2 collection tile, collection cards) | As on wide game tiles: set smaller, down to 12 dp, before any "…", at every text size; two lines on the app, shortcut and game panel, one on the collection tile and card | **Proposed** |
 | A tile with nothing to show ("App not installed" and the like) | The words are whole or left out, up to three lines, 12 dp at the sides | **Proposed** |
 | Captions beside names | A small line ("Random", "Last played", "Played …", "This week", "Collection", a game count, what an app is, "Recent achievements", an unlock's game) and "Suggested" are never set larger than the name or value beside them | **Proposed** |
-| Widget tile notes ("Choose your widgets folder…", "This widget is gone…") | Whole, set smaller down to 12 dp; where the tile has no room for that, the widget icon alone (a screen reader still gets the note) | **Proposed** |
+| Widget tile notes ("Choose your widgets folder", "This widget is gone…") | Whole, set smaller down to 12 dp; where the tile has no room for that, the widget icon alone (a screen reader still gets the note) | **Proposed** |
 | Short lines on tiles below Home (what an app or shortcut is, "Played …", "This week" and its total, "Collection", the game count, "Random" and "Last played" above a name) | Set smaller down to 12 dp, left out if that does not fit, never half shown | **Proposed** |
 | Clock, 1x1 tile, large text | The time shrinks to the tile's width, so its last digit is not cut | **Proposed** |
 | Collection cards, large text | The game count and "Suggested" grow with the text, never larger than the name; "Suggested" is set smaller where needed, down to 12 dp, and left out if there is no room, word and pill together. 8 dp beside the count and at the badge's sides | **Proposed** |
@@ -722,7 +722,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 
 ### Production polish, round 3 (2026-12-22)
 
-From looking at the menus and the pages inside Settings. Mocked up in the workbench; not built yet.
+From looking at the menus and the pages inside Settings. Built in 0.8.7; the workbench shows the same.
 
 | Detail | Value | Status |
 |---|---|---|
@@ -735,6 +735,17 @@ From looking at the menus and the pages inside Settings. Mocked up in the workbe
 | Menu lines not in the mock-up | "Remove from <collection>": the collection card with a minus. "Change app": the four-squares Apps icon | **Lead's choice** 2026-12-23 |
 | SteamGridDB popup | "Fills: Games the others miss" (it is asked for any game the others don't have); "Get a key" stays once a key is saved | **Lead's choice** 2026-12-23 |
 | Bluetooth devices | The same row look as Wi-Fi networks | **Lead's choice** 2026-12-23 |
+| Collection previews with no art | The user was asked: "Collection previews with no cover art are plain blue squares at 1.3x. Add a faint console icon?" Each no-art cell that shows no name shows its game's console icon | **Approved** by the user 2026-12-24 ("yes") |
+| That icon's size and strength | 24 dp (smaller where the cell is smaller), white at 40% | **Proposed** |
+| Counts and "Suggested" on collection cards | The user was asked: "The game counts and 'Suggested' labels vary in size between collection cards at 1.3x. Make them all one size?" One count size and one badge size across the grid | **Approved** by the user 2026-12-24 ("yes") |
+| Those sizes | Count 11 sp and badge 10 sp, or, where any card's name on the grid is set smaller, that smallest name's size on every card (never under 12 dp), so neither is larger than a name | **Proposed** |
+| Failed achievements | The user was asked: "A failed achievements load can show raw technical text. Say 'No internet connection.' instead?" Network failures (unknown host, no route, refused, reset, timeout) say that; no other failure shows the exception's text ("Couldn't load achievements.", or RetroAchievements' own plain answers as before); never the address or the key. The bottom screen says "Couldn't load achievements" once when there is no reason to add | **Approved** by the user 2026-12-24 ("yes") |
+| Menu layout | 12 dp kept above and below the menu; a menu taller than that keeps its title and scrolls its lines, whole ones only; a line's words take two lines, set down to 12 dp, at least 44 dp tall; 10 dp before the button badge | **Proposed** |
+| A collection name too long for its line | "Remove from collection" where the name can't be shown whole in two lines | **Proposed** |
+| Location off (Wi-Fi networks) | "Location is off. Android lists Wi-Fi networks only while Location is on. Turn it on in Android, or pick a network in Android's Wi-Fi panel." with **Location settings…** and **Wi-Fi panel…** | **Proposed** |
+| "Updated just now" | In the breadcrumb for 60 s after a scan | **Proposed** |
+| Report's message | A 12 sp muted line between the report and the two buttons, only when there is one | **Proposed** |
+| Large text and narrow screens | Page rows grow with their words (52 dp at least); a value shows whole or not at all; the breadcrumb's note goes when the line has no room; the drawing beside an explanation goes under 480 dp wide, and the explanation scrolls if it must; the sounds list takes 40% of a screen too narrow for 300 dp | **Proposed** |
 
 ### Production polish, round 4 (2026-12-23)
 

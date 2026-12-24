@@ -554,7 +554,7 @@ private fun TextStyle.notOver(size: Float) = if (fontSize.value > size) copy(fon
 
 /** At large text a line is set smaller, down to 12 dp, before anything of it is lost (as "Launching…"). */
 @Composable
-private fun drawnFloor(): Float = 12f / LocalDensity.current.fontScale
+internal fun drawnFloor(): Float = 12f / LocalDensity.current.fontScale
 
 /** A small tile's icon over its name: at large text the icon gives up height and the name is set smaller, so neither is cut. */
 @Composable
@@ -1003,7 +1003,7 @@ internal fun BoxWithConstraintsScope.fitsWhole(text: String, style: TextStyle, m
 
 /** [text] where it fits whole, else the shorter [other]. */
 @Composable
-private fun FirstWhole(text: String, other: String, style: TextStyle, maxLines: Int) {
+internal fun FirstWhole(text: String, other: String, style: TextStyle, maxLines: Int) {
     BoxWithConstraints {
         WholeText(if (fitsWhole(text, style, maxLines)) text else other, style, maxLines)
     }
@@ -1042,7 +1042,7 @@ private val CATEGORY_ICONS = mapOf("games" to "gamepad", "widgets" to "widget", 
 /** A row in Add that opens a settings page instead of adding a tile. */
 internal const val SETTINGS_ENTRY = "settings"
 
-/** "Add a tile here…": a kind of tile, then which one. B goes back a step. */
+/** "Add a tile here": a kind of tile, then which one. B goes back a step. */
 @Composable
 internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (kind: String, ref: String) -> Unit, onDismiss: () -> Unit) {
     val style = LocalWiis.current
@@ -1065,7 +1065,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
             AddEntry(Board.RANDOM, "", "Random game", "Y for another", icon = { TileIcon("dice", 22.dp, style.glassText) }),
         )
         "html" -> if (!state.widgetsFolderSet) {
-            listOf(AddEntry(SETTINGS_ENTRY, "widgets", "Choose your widgets folder…", "Wii-S settings", icon = { TileIcon("settings", 22.dp, style.glassText) }))
+            listOf(AddEntry(SETTINGS_ENTRY, "widgets", "Choose your widgets folder", "Wii-S settings", icon = { TileIcon("settings", 22.dp, style.glassText) }))
         } else {
             state.htmlWidgets.map { w -> AddEntry(Board.HTML, w.ref, w.name, w.ref.substringBeforeLast('/', "").ifEmpty { "HTML" }, icon = { TileIcon("code", 22.dp, style.glassText) }) }
         }
@@ -1100,7 +1100,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
                 }
             } else {
                 val list = entries(open)
-                PopupTitle(categories.first { it.first == open }.second, "B to go back")
+                PopupTitle(categories.first { it.first == open }.second, "Add a tile")
                 if (list.isEmpty()) {
                     val empty = when (open) {
                         "html" -> "No .html files in your widgets folder yet. Back"
