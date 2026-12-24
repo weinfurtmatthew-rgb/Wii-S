@@ -683,15 +683,21 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Cover names with no art, collection covers | The whole name (smaller if need be, down to 11 sp) or none: a cell never shows a cut name | **Lead's choice** 2026-12-24 |
 | Jump back card, large text | When the "Played" line, or the name's first word, would not fit beside the chip, the chip goes on its own line 8 dp below; the name is cut after a word. Where the card is too short for all three (a top screen narrower than the Thor), the "Played" line is left out | **Proposed** |
 | Home, large text with pinned games | The pinned tiles stay their full size; the Jump back in card and the console tiles give up height (console tiles never under 56 dp) | **Proposed** |
-| Wide game tiles below Home, little room | The name comes first; "Played …" and then the label show only where each fits whole | **Proposed** |
+| Wide game tiles below Home, little room | The name comes first and is set smaller, down to 12 dp, until it is whole in two lines, before any "…"; "Played …" and then the label show only where each fits whole | **Proposed** |
 | Week card (2x1) and wide collection tile, large text | The week's total is whole, set smaller if need be (down to 12 dp); "This week" and "Collection" show only where each fits above without cutting the rest | **Proposed** |
 | "Random" chip on a small tile, large text | Where the dice and the word don't both fit, the word alone (1.15x and 1.3x on the Thor); where the word doesn't fit either, the dice alone | **Proposed** |
 | "Random" chip on a small tile, where the console tab is drawn | Beside the tab, 5 dp after it, not over it (without a tab, 7 dp from the corner as before) | **Proposed** |
-| Button letters on fixed round badges, large text | The letter keeps its drawn size (the A on "Jump back in", the X on "Pin your games here", the controller test's buttons). The badge at the end of a menu row grows with its letter, as the other hint badges do, and is never narrower than it is tall | **Proposed** |
+| Button letters on fixed round badges, large text | The letter keeps its drawn size (the A on "Jump back in", the X on "Pin your games here", the controller test's buttons). Every hint badge, those included (A, X, B, L1, R1, and the badge at the end of a menu row), is never narrower than it is tall | **Proposed** |
 | "Launching…" on a small tile, large text | May go below 12 sp (to 12 dp) so the word stays whole | **Proposed** |
 | Bottom Details and Now playing, long name | The name takes the lines left after the rest of the column (three at most), so Play and Pin stay; no word is broken | **Proposed** |
 | Bottom Details facts, large text | The label column grows with the text up to 1.25x, so "Emulator" is not broken | **Proposed** |
 | Cover names with no art, padding under the console tab | 6 dp at the sides and 4 dp at the foot (10 dp all round without the tab), so two lines still fit a small tile | **Proposed** |
+| App and shortcut tiles (1x1) below Home, large text | The icon gives up height and stays square; the name is one line, set smaller down to 12 dp before any "…" | **Proposed** |
+| Achievements tile, large text | Each line is set smaller down to 12 dp, and left out if that does not fit; the 2x2 tile shows only whole unlocks; the single unlock keeps its title, then the "Latest achievement" line, then the game line, with no space between | **Proposed** |
+| Short lines on wide tiles below Home ("App", "Android settings", "Played …" on Last played), large text | Set smaller down to 12 dp, left out if that does not fit, never half shown | **Proposed** |
+| Clock, 1x1 tile, large text | The time shrinks to the tile's width, so its last digit is not cut | **Proposed** |
+| Collection cards, large text | Past 1.5x the game count is drawn at 12 dp on every card, so "Suggested" fits beside it | **Proposed** |
+| Menu rows with a second text (Add a tile, Widgets), large text | The second text shows only where both fit on the row with 10 dp between | **Proposed** |
 | "All games" and collection headings | The row is 36 dp at least, taller with large text | **Lead's choice** 2026-12-24 |
 | Quick page, large text | Airplane state two lines at most and capped at 1.3x like the name; both sliders start at the same place (one label width, 78 dp at least); the page's last 28 dp fade while more is below | **Lead's choice** 2026-12-24 |
 | Quick panel, large text | The last 28 dp fade while more is below, and the first 28 dp while there is more above; the date takes its own full-width line when it cannot sit beside the battery | **Lead's choice** 2026-12-24 |

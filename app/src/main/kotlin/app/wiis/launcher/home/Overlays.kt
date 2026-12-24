@@ -1,6 +1,8 @@
 package app.wiis.launcher.home
 
 import app.wiis.launcher.settings.instantWhenOff
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -32,7 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.layout.layout
+import app.wiis.launcher.ui.atLeastAsWideAsTall
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -163,15 +165,23 @@ fun MenuRow(
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null) { leading(); Box(Modifier.width(10.dp)) }
-            Text(
-                label,
-                style = TextStyle(fontFamily = style.fonts.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = trailing == null),
-            )
-            if (trailing != null) { Box(Modifier.width(8.dp)); trailing(); Box(Modifier.weight(1f)) }
-            if (detail != null) Text(detail, style = style.label.copy(color = style.glassTextMuted), maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+            val name: @Composable (Modifier) -> Unit = { m ->
+                Text(
+                    label,
+                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = m,
+                )
+            }
+            val more: @Composable () -> Unit = { if (detail != null) Text(detail, style = style.label.copy(color = style.glassTextMuted), maxLines = 1) }
+            if (trailing != null) {
+                name(Modifier.weight(1f, fill = false))
+                Box(Modifier.width(8.dp)); trailing(); Box(Modifier.weight(1f))
+                if (detail != null) Box(Modifier.padding(start = 10.dp)) { more() }
+            } else {
+                LabelAndDetail({ name(Modifier) }, more, Modifier.weight(1f))
+            }
             if (button != null) HintBadgeOnly(button)
         }
     }
@@ -234,11 +244,22 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
     }
 }
 
-/** A round badge stays round as its letter grows: never narrower than it is tall. */
-private fun Modifier.atLeastAsWideAsTall(): Modifier = layout { measurable, constraints ->
-    val tall = maxOf(constraints.minHeight, measurable.maxIntrinsicHeight(constraints.maxWidth))
-    val placeable = measurable.measure(constraints.copy(minWidth = maxOf(constraints.minWidth, tall).coerceAtMost(constraints.maxWidth)))
-    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+/** The label at the start and the detail at the end; where both don't fit whole, the label alone. */
+@Composable
+private fun LabelAndDetail(label: @Composable () -> Unit, detail: @Composable () -> Unit, modifier: Modifier) {
+    Layout(listOf(label, detail), modifier) { (first, second), constraints ->
+        val free = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = Constraints.Infinity)
+        val gap = 10.dp.roundToPx()
+        var more = second.map { it.measure(free) }
+        val wide = first.maxOfOrNull { it.maxIntrinsicWidth(constraints.maxHeight) } ?: 0
+        if (wide + gap + more.sumOf { it.width } > constraints.maxWidth) more = emptyList()
+        val name = first.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val height = (name + more).maxOfOrNull { it.height } ?: 0
+        layout(constraints.maxWidth, height) {
+            name.forEach { it.placeRelative(0, (height - it.height) / 2) }
+            more.forEach { it.placeRelative(constraints.maxWidth - it.width, (height - it.height) / 2) }
+        }
+    }
 }
 
 /** The badge of a button hint without its label, for the end of a menu row. */

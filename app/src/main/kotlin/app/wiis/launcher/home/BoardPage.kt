@@ -1,5 +1,7 @@
 package app.wiis.launcher.home
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -529,10 +531,21 @@ private fun AppFace(app: AppEntry, wide: Boolean) {
             }
         }
     } else {
-        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppIcon(app, 46)
-            Text(app.label, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = style.glassText), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        IconOverName(app.label, 46, 7) { AppIcon(app, 46) }
+    }
+}
+
+/** At large text a line is set smaller, down to 12 dp, before anything of it is lost (as "Launching…"). */
+@Composable
+private fun drawnFloor(): Float = 12f / LocalDensity.current.fontScale
+
+/** A small tile's icon over its name: at large text the icon gives up height and the name is set smaller, so neither is cut. */
+@Composable
+private fun IconOverName(name: String, size: Int, gap: Int, icon: @Composable () -> Unit) {
+    val style = LocalWiis.current
+    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(gap.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f, fill = false).sizeIn(maxWidth = size.dp, maxHeight = size.dp).aspectRatio(1f, matchHeightConstraintsFirst = true), contentAlignment = Alignment.Center) { icon() }
+        CoverName(name, TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = style.glassText), maxLines = 1, smallest = drawnFloor())
     }
 }
 
@@ -555,8 +568,8 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
                 NameFirst(
                     Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp),
                     above = { if (label != null) Text(label, style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
-                    name = { CoverName(game.title, titleStyle(style, 15), maxLines = 2, align = Alignment.CenterStart) },
-                    below = { if (played > 0) Text("Played ${formatPlaytime(played)}", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
+                    name = { CoverName(game.title, titleStyle(style, 15), maxLines = 2, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true) },
+                    below = { if (played > 0) SmallLine("Played ${formatPlaytime(played)}", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)) },
                 )
             }
         } else {
@@ -569,7 +582,7 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
                     Text(game.title, style = titleStyle(style, 15), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // "Last played · Played 3 h" says it twice: with a playtime the label drops.
                     val meta = listOfNotNull(label.takeIf { played <= 0 || it != "Last played" }, if (played > 0) "Played ${formatPlaytime(played)}" else null).joinToString(" · ")
-                    if (meta.isNotEmpty()) Text(meta, style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
+                    if (meta.isNotEmpty()) SmallLine(meta, style.label.copy(color = style.glassTextMuted, fontSize = 11.sp))
                 }
             } else if (label != null) {
                 // Beside the console tab where one is drawn, not over it.
@@ -583,11 +596,11 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
 
 /** A wide tile's words (a game's, a collection's, the week's), centred: the name always, and the line above and below it only where each fits whole. */
 @Composable
-private fun NameFirst(modifier: Modifier, above: @Composable () -> Unit, name: @Composable () -> Unit, below: @Composable () -> Unit) {
+private fun NameFirst(modifier: Modifier, above: @Composable () -> Unit, name: @Composable () -> Unit, below: @Composable () -> Unit, between: Dp = 3.dp) {
     Layout(listOf(above, name, below), modifier) { (top, middle, bottom), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val free = loose.copy(maxHeight = Constraints.Infinity)
-        val gap = 3.dp.roundToPx()
+        val gap = between.roundToPx()
         val title = middle.map { it.measure(loose) }
         var used = title.sumOf { it.height }
         fun take(from: List<Measurable>): List<Placeable> {
@@ -652,7 +665,7 @@ private fun CollectionFace(entry: CollectionEntry, px: Int, p: PlacedTile) {
             NameFirst(
                 Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp),
                 above = { Text("Collection", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
-                name = { Text(entry.name, style = titleStyle(style, 15), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                name = { CoverName(entry.name, titleStyle(style, 15), maxLines = 2, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true) },
                 below = { Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
             )
         }
@@ -679,14 +692,12 @@ private fun ShortcutFace(ref: String, app: AppEntry?, wide: Boolean) {
             Icon(if (app != null) 48 else 32)
             Column(Modifier.weight(1f)) {
                 Text(name, style = titleStyle(style, 15), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(detail, style = style.label.copy(color = style.glassTextMuted, fontSize = 12.sp), maxLines = 1)
+                SmallLine(detail, style.label.copy(color = style.glassTextMuted, fontSize = 12.sp))
             }
         }
     } else {
-        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(if (app != null) 44 else 30)
-            Text(name, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = style.glassText), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        val size = if (app != null) 44 else 30
+        IconOverName(name, size, 8) { Icon(size) }
     }
 }
 
@@ -728,7 +739,8 @@ internal fun ClockFace(p: PlacedTile) {
         val gap = if (beside) with(density) { 6.dp.roundToPx() } else 0
         val timeWidth = width(time, timeFit)
         val across = constraints.maxWidth - gap
-        var shrink = if (beside) minOf(low, ((across - wordWidth).toFloat() / timeWidth).coerceAtLeast(0.5f)) else low
+        // Alone on a small tile the time gives up the width too, so its last digit is never cut.
+        var shrink = if (beside) minOf(low, ((across - wordWidth).toFloat() / timeWidth).coerceAtLeast(0.5f)) else minOf(low, constraints.maxWidth.toFloat() / timeWidth)
         var wordShrink = if (beside) minOf(low, ((across - timeWidth * shrink) / wordWidth).coerceAtMost(1f)) else 1f
         // Shrunk in pixels and turned back: large font sizes don't scale in a straight line.
         fun TextStyle.shrunk(by: Float) = if (by < 1f) with(density) { copy(fontSize = (fontSize.toPx() * by).toSp()) } else this
@@ -737,6 +749,7 @@ internal fun ClockFace(p: PlacedTile) {
             shrink *= 0.97f
             wordShrink *= 0.97f
         }
+        while (!beside && shrink > 0.3f && width(time, timeFit.shrunk(shrink)) > constraints.maxWidth) shrink *= 0.97f
         Column {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(time, style = timeFit.shrunk(shrink), maxLines = 1, softWrap = false)
@@ -820,11 +833,11 @@ private fun WeekFace(days: List<Long>, today: Int, p: PlacedTile) {
 private fun AchievementsFace(state: RecentUnlocks, p: PlacedTile) {
     val style = LocalWiis.current
     val big = p.h > 1
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(if (big) 8.dp else 4.dp, if (big) Alignment.Top else Alignment.CenterVertically)) {
+    val rows: @Composable () -> Unit = {
         if (big || p.w == 1) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 TileIcon("trophy", 16.dp, style.glassTextMuted)
-                Text(if (p.w == 1) "Unlocks" else "Recent achievements", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
+                SmallLine(if (p.w == 1) "Unlocks" else "Recent achievements", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp))
             }
         }
         when (state) {
@@ -846,12 +859,19 @@ private fun AchievementsFace(state: RecentUnlocks, p: PlacedTile) {
                 if (state.items.isEmpty()) {
                     Text("Nothing unlocked in the last 30 days", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 2)
                 } else if (p.w == 1) {
-                    Text("${state.items.size}", style = titleStyle(style, 24), maxLines = 1)
+                    SmallLine("${state.items.size}", titleStyle(style, 24))
                 } else {
                     state.items.take(if (big) 3 else 1).forEach { Unlock(it, if (big) 36 else 40, label = if (big) null else "Latest achievement") }
                 }
             }
         }
+    }
+    val padded = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)
+    if (big && state is RecentUnlocks.Ready && state.items.isNotEmpty()) {
+        // Large text: as many unlocks as fit whole.
+        WholeRows(padded, 8.dp, rows)
+    } else {
+        Column(padded, verticalArrangement = Arrangement.spacedBy(if (big) 8.dp else 4.dp, if (big) Alignment.Top else Alignment.CenterVertically)) { rows() }
     }
 }
 
@@ -866,10 +886,39 @@ private fun Unlock(a: RaRecent, badge: Int, label: String? = null) {
             bitmap?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
                 ?: TileIcon("trophy", (badge * 0.55f).dp, style.glassTextMuted)
         }
-        Column(Modifier.weight(1f)) {
-            if (label != null) Text(label, style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-            Text(a.title, style = titleStyle(style, 13), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOf(a.gameTitle, "${a.points} pts").filter { it.isNotBlank() }.joinToString(" · "), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val muted = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)
+        val title: @Composable () -> Unit = { CoverName(a.title, titleStyle(style, 13), maxLines = 1, align = Alignment.CenterStart, smallest = drawnFloor()) }
+        val from: @Composable () -> Unit = { Text(listOf(a.gameTitle, "${a.points} pts").filter { it.isNotBlank() }.joinToString(" · "), style = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (label != null) {
+            // The one-row tile: the achievement's name first; the lines round it only where each fits whole.
+            NameFirst(Modifier.weight(1f).fillMaxHeight(), above = { SmallLine(label, muted) }, name = title, below = from, between = 0.dp)
+        } else {
+            Column(Modifier.weight(1f)) { title(); from() }
+        }
+    }
+}
+
+/** A short line of a tile: set smaller at large text rather than cut, and left out if even that doesn't fit. */
+@Composable
+private fun SmallLine(text: String, style: TextStyle) = CoverName(text, style, maxLines = 1, wholeOnly = true, align = Alignment.CenterStart, smallest = drawnFloor())
+
+/** Rows from the top, [gap] apart: only those that fit whole. */
+@Composable
+private fun WholeRows(modifier: Modifier, gap: Dp, rows: @Composable () -> Unit) {
+    Layout(rows, modifier) { measurables, constraints ->
+        val free = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+        val space = gap.roundToPx()
+        var used = 0
+        val shown = mutableListOf<Placeable>()
+        for (measurable in measurables) {
+            val row = measurable.measure(free)
+            if (used + row.height > constraints.maxHeight) break
+            shown += row
+            used += row.height + space
+        }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            var y = 0
+            for (row in shown) { row.placeRelative(0, y); y += row.height + space }
         }
     }
 }

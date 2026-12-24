@@ -1,5 +1,8 @@
 package app.wiis.launcher.home
 
+import app.wiis.launcher.ui.atLeastAsWideAsTall
+import app.wiis.launcher.ui.CoverName
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.SubcomposeLayout
 import app.wiis.emulator.oneSpaced
 import app.wiis.launcher.ui.namePieces
@@ -2050,12 +2053,14 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
 @Composable
 internal fun SuggestedBadge(modifier: Modifier = Modifier) {
     val style = LocalWiis.current
-    Text(
+    // Large text on a narrow card: the word is set smaller, down to its drawn size, rather than cut.
+    CoverName(
         "Suggested",
-        style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText),
+        TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText),
+        modifier.background(style.hintBadge, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
         maxLines = 1,
-        softWrap = false,
-        modifier = modifier.background(style.hintBadge, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+        wholeOnly = true,
+        smallest = 10f / LocalDensity.current.fontScale,
     )
 }
 
@@ -2091,9 +2096,15 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, target: HeroFoc
                 )
                 // The badge sits with the count under the name, never over the covers.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
+                    // Very large text: the count is drawn smaller, so the badge's word has room beside it.
+                    val scale = LocalDensity.current.fontScale
+                    val count = if (scale > 1.5f) (12f / scale).sp else 11.sp
+                    Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = count), maxLines = 1)
                     // With no badge the row is as tall all the same, so names line up from card to card.
-                    SuggestedBadge(if (entry.suggested) Modifier else Modifier.width(0.dp).alpha(0f).clearAndSetSemantics {})
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        SuggestedBadge(Modifier.width(0.dp).alpha(0f).clearAndSetSemantics {})
+                        if (entry.suggested) SuggestedBadge()
+                    }
                 }
             }
         }
@@ -2618,6 +2629,7 @@ private fun ButtonBadge(label: String, presses: Int = 0) {
         label,
         style = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText),
         maxLines = 1,
+        textAlign = TextAlign.Center,
         modifier = Modifier
             .graphicsLayer {
                 val s = 1f - 0.16f * dip.value
@@ -2625,7 +2637,7 @@ private fun ButtonBadge(label: String, presses: Int = 0) {
                 scaleY = s
                 translationY = dip.value * 1.5.dp.toPx()
             }
-            .background(style.hintBadge, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 4.dp).lineBox(10.sp),
+            .atLeastAsWideAsTall().background(style.hintBadge, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 4.dp).lineBox(10.sp),
     )
 }
 

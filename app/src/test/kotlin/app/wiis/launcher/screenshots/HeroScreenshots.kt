@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.semantics.getOrNull
@@ -1681,6 +1682,89 @@ class HeroScreenshots {
     @Test fun boardWordsWholeAt1x() = boardWordsWhole(1f, "1x")
     @Test fun boardWordsWholeAt13x() = boardWordsWhole(1.3f, "1.3x")
     @Test fun boardWordsWholeAt2x() = boardWordsWhole(2f, "2x")
+
+    /** Tiles of the other sizes below Home: the ones with the most lines to lose at large text. */
+    private fun tilesOf(first: Int, vararg tiles: Triple<String, String, String>) =
+        sampleBoard.copy(tiles = Board.normalize(tiles.mapIndexed { i, (kind, size, ref) -> BoardTile(first + i, kind, ref, size) }, 6, 3))
+
+    /** Home's pages, the collections and the board at large text: no line of text is cut by its box or its tile. */
+    private fun nothingCut(scale: Float, tag: String) = atFontScale(scale) {
+        val big = tilesOf(
+            100, Triple(Board.WEEK, "2x2", ""), Triple(Board.COLLECTION, "2x2", "c:1"), Triple(Board.ACHIEVEMENTS, "2x2", ""),
+            Triple(Board.APP, "2x1", app("Music").key), Triple(Board.RANDOM, "2x1", ""), Triple(Board.CLOCK, "1x1", ""),
+        )
+        val small = tilesOf(
+            200, Triple(Board.ACHIEVEMENTS, "1x1", ""), Triple(Board.SHORTCUT, "2x1", "wifi"), Triple(Board.LAST_PLAYED, "2x1", ""),
+            Triple(Board.APP, "1x1", app("Settings").key), Triple(Board.APP, "1x1", app("Camera").key), Triple(Board.SHORTCUT, "1x1", "bluetooth"),
+        )
+        val live = Live(home(focus = HomeViewModel.KEY_HERO))
+        render({ live.state }, live)
+        val problems = mutableListOf<String>()
+        val states = listOf(
+            "collections" to collectionsHome(HomeViewModel.colKey("c:1")),
+            "board" to withBoard(boardKey(Board.CLOCK)),
+            "big" to withBoard(HomeViewModel.boardKey(100)).copy(board = big),
+            "small" to withBoard(HomeViewModel.boardKey(200)).copy(board = small),
+        )
+        for ((name, state) in states) {
+            live.state = state
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "r2-nothing-cut-$tag-$name.png").path)
+            val texts = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+            for (node in texts) {
+                val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+                val l = out.firstOrNull() ?: continue
+                val shown = node.boundsInRoot
+                // Off the screen (another page) or empty: nothing to read.
+                // (The nameplate, above the page, keeps its line in a box of the font size on purpose.)
+                if (l.layoutInput.text.text.isEmpty() || shown.height <= 0f || shown.width <= 0f || shown.bottom < 75 * compose.density.density) continue
+                if (!l.layoutInput.softWrap && l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1.5f) problems += "$name: '${l.layoutInput.text.text}' wants ${l.multiParagraph.intrinsics.maxIntrinsicWidth} px, has ${l.size.width}"
+                // A line taller than its box, or a box cut by its tile. (An ellipsis alone is the designed cut.)
+                // Words dropped past the last line with no "…" to say so.
+                if (l.layoutInput.softWrap && l.multiParagraph.didExceedMaxLines && !l.isLineEllipsized(l.lineCount - 1)) problems += "$name: '${l.layoutInput.text.text}' loses words with no ellipsis"
+                if (l.multiParagraph.height > l.size.height + 1.5f || shown.height < l.size.height - 1.5f) problems += "$name: '${l.layoutInput.text.text}' shows ${shown.height} of ${l.multiParagraph.height} px"
+            }
+        }
+        // A wide game tile keeps its name whole: set smaller before any "…".
+        live.state = states.last().second
+        settle()
+        for (title in listOf("Star Courier", "Settings", "Camera")) {
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText(title), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "$tag: $title is cut" }
+        }
+        check(problems.isEmpty()) { "$tag\n" + problems.joinToString("\n") }
+    }
+
+    @Test fun nothingCutAt13x() = nothingCut(1.3f, "1.3x")
+    @Test fun nothingCutAt2x() = nothingCut(2f, "2x")
+
+    /** The collection names line up from card to card, with a badge or without, at large text. */
+    @Test fun collectionNamesLineUpAt2x() = atFontScale(2f) {
+        render({ collectionsHome(null) }, NoActions)
+        val tops = listOf("Favourites", "Tiny", "Paper", "Sky").map { textBox(it).top }
+        check(tops.maxOf { it } - tops.minOf { it } <= 1.5f) { "names at $tops" }
+    }
+
+    /** A button's badge grows with its letter and stays at least as wide as it is tall. */
+    private fun hintBadges(scale: Float) = atFontScale(scale) {
+        compose.setContent {
+            WiisTheme(spec = spec.resolve(false), fonts = fonts(), feedback = UiFeedback.None) {
+                androidx.compose.foundation.layout.Column {
+                    for (button in listOf("A", "X", "B", "I", "L1")) app.wiis.launcher.ui.Hint(button, "Open", androidx.compose.ui.Modifier.testTag("hint-$button"))
+                }
+            }
+        }
+        for (button in listOf("A", "X", "B", "I", "L1")) {
+            // The badge is the box around the letter: its width is what the word after it leaves.
+            val row = compose.onNode(androidx.compose.ui.test.hasTestTag("hint-$button")).fetchSemanticsNode().boundsInRoot
+            val word = compose.onAllNodes(androidx.compose.ui.test.hasText("Open") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("hint-$button")), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
+            val width = word.left - row.left - 6 * compose.density.density
+            check(width >= row.height - 1.5f) { "the $button badge is $width x ${row.height} px at $scale" }
+        }
+    }
+
+    @Test fun hintBadgesAreNeverTallOvalsAt13x() = hintBadges(1.3f)
+    @Test fun hintBadgesAreNeverTallOvalsAt2x() = hintBadges(2f)
 
     // ---- Tester, round 2, fourth pass: the pinned row with no, one and many pins, at 1x, 1.3x and 2x ----
 

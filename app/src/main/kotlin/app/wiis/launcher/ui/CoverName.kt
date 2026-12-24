@@ -109,10 +109,11 @@ private class Fitted(val text: String, val style: TextStyle)
  * The name as a box of [width] by [height] px shows it, or null when not even a cut one fits whole.
  * A Latin word is never broken over two lines: the name is set smaller until its longest word fits,
  * down to [smallest] sp. A word still too wide is cut with "…" and the name ends there. A name that needs
- * more lines or height than there is ends after a word, in "…". With [wholeOnly] it is all or nothing.
+ * more lines or height than there is ends after a word, in "…". With [wholeOnly] it is all or nothing;
+ * with [shrinkFirst] it is set smaller for height too, and cut only if it is not whole even at [smallest].
  * A run of Thai the dictionary does not break, still too wide, is broken between its letters instead.
  */
-private fun fitName(title: String, base: TextStyle, width: Int, height: Int, maxLines: Int, wholeOnly: Boolean, smallest: Float, measurer: TextMeasurer): Fitted? {
+private fun fitName(title: String, base: TextStyle, width: Int, height: Int, maxLines: Int, wholeOnly: Boolean, smallest: Float, measurer: TextMeasurer, shrinkFirst: Boolean): Fitted? {
     val all = namePieces(title)
     var chars = 0
     var pieces = all.takeWhile { chars += it.text.length + 1; chars <= MOST_CHARS || chars == it.text.length + 1 }
@@ -164,7 +165,7 @@ private fun fitName(title: String, base: TextStyle, width: Int, height: Int, max
     if (whole) {
         val text = pieces.joined()
         if (fits(text)) return Fitted(text, style)
-        while (wholeOnly && style.fontSize.value > floor) {
+        while ((wholeOnly || shrinkFirst) && style.fontSize.value > floor) {
             smaller()
             if (fits(text)) return Fitted(text, style)
         }
@@ -193,13 +194,13 @@ private fun fitName(title: String, base: TextStyle, width: Int, height: Int, max
  * the name, its style or its box changes.
  */
 @Composable
-internal fun CoverName(title: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 4, wholeOnly: Boolean = false, align: Alignment = Alignment.Center, smallest: Float = MIN_SIZE) {
+internal fun CoverName(title: String, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 4, wholeOnly: Boolean = false, align: Alignment = Alignment.Center, smallest: Float = MIN_SIZE, shrinkFirst: Boolean = false) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier, contentAlignment = align) {
         val width = constraints.maxWidth
         val height = constraints.maxHeight
-        val fitted = remember(title, style, width, height, maxLines, wholeOnly, smallest, measurer) {
-            fitName(title, style, width, height, maxLines, wholeOnly, smallest, measurer)
+        val fitted = remember(title, style, width, height, maxLines, wholeOnly, smallest, shrinkFirst, measurer) {
+            fitName(title, style, width, height, maxLines, wholeOnly, smallest, measurer, shrinkFirst)
         }
         val spoken = if (fitted?.text != title) Modifier.semantics { contentDescription = title } else Modifier
         Text(fitted?.text.orEmpty(), style = fitted?.style ?: style, maxLines = if (fitted == null) 1 else maxLines, overflow = TextOverflow.Ellipsis, modifier = spoken)
