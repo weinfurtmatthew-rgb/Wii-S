@@ -303,7 +303,8 @@ fun CollectionDetailsPage(name: String, games: List<Game>, played: Int) {
 @Composable
 fun Fact(label: String, value: String, style: WiisStyle) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = style.label, modifier = Modifier.width(110.dp))
+        // The column grows with large text, so "Emulator" is not broken.
+        Text(label, style = style.label, modifier = Modifier.width(110.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.25f)))
         Text(value, style = style.body)
     }
 }

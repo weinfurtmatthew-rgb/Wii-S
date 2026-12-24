@@ -397,6 +397,7 @@ class RomScanner(
             fileName.substringBeforeLast('.')
                 .replace(Regex("""\s*[\(\[][^)\]]*[\)\]]"""), "")
                 .replace('_', ' ')
+                .replace(Regex("""[\s\u0085\u2028\u2029]+"""), " ")
                 .trim()
                 .ifEmpty { fileName }
     }

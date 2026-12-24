@@ -42,6 +42,7 @@ import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.ImageSource
 import app.wiis.launcher.ui.LocalImageSource
+import app.wiis.launcher.ui.nameMeasures
 import app.wiis.system.AppEntry
 import app.wiis.system.controls.PreviewSystemControls
 import kotlinx.coroutines.flow.Flow
@@ -134,8 +135,8 @@ class BreakerR2Break3Test {
     }
 
     /**
-     * The name is measured in composition, and again for every word tried, so its cost grows with the square of its words and
-     * is paid on every recomposition of a cover. Thirty covers are recomposed with a short name, then with a 127-word one.
+     * The name is measured once per name, style and box, not on every recomposition, and a name of
+     * many words takes a bounded number of measurements. Counted, so machine speed doesn't matter.
      */
     @Test fun aCoverWithALongNameDoesNotSlowEveryRecomposition() {
         val title = mutableStateOf("Echo Run")
@@ -146,22 +147,19 @@ class BreakerR2Break3Test {
             Column {
                 if (n < 0) return@Column
                 for (r in 0 until 6) Row {
-                    for (c in 0 until 5) Box(Modifier.size(100.dp)) { Cover(game(name), 200, Color(0xFF3355AA), titleSize = 13, marked = true) }
+                    for (c in 0 until 5) Box(Modifier.size(100.dp)) { Cover(game(name), 200 + n, Color(0xFF3355AA), titleSize = 13, marked = true) }
                 }
             }
         }
-        fun tickMs(): Double {
-            val t0 = System.nanoTime()
-            compose.runOnIdle { tick.value++ }
-            compose.mainClock.advanceTimeByFrame()
-            compose.waitForIdle()
-            return (System.nanoTime() - t0) / 1e6
+        fun measuredBy(change: () -> Unit): Int {
+            val before = nameMeasures
+            compose.runOnIdle(change)
+            settle()
+            return nameMeasures - before
         }
-        fun fastestTick(): Double { repeat(3) { tickMs() }; return (1..5).minOf { tickMs() } }
-        val short = fastestTick()
-        title.value = List(127) { "a" }.joinToString(" ")
-        settle()
-        val long = fastestTick()
-        assertTrue("recomposing thirty covers takes ${"%.1f".format(long)} ms with a 127-word name and ${"%.1f".format(short)} ms with a short one", long <= 3 * short + 10)
+        assertTrue("redrawing measures the names again", measuredBy { tick.value++ } == 0)
+        val first = measuredBy { title.value = List(127) { "a" }.joinToString(" ") }
+        assertTrue("thirty covers with a 127-word name take $first measurements", first in 1..30 * 20)
+        assertTrue("redrawing measures the long names again", measuredBy { tick.value++ } == 0)
     }
 }

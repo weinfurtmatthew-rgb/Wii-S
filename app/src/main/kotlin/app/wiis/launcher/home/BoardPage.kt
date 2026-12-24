@@ -1,5 +1,10 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.Layout
+import app.wiis.launcher.ui.CoverName
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.wiis.launcher.settings.instantItem
 import app.wiis.launcher.settings.instantViewport
@@ -543,11 +548,12 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
                     Cover(game, px, color)
                     ConsoleMark(game.systemId)
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                    if (label != null) Text(label, style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-                    Text(game.title, style = titleStyle(style, 15), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (played > 0) Text("Played ${formatPlaytime(played)}", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-                }
+                NameFirst(
+                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp),
+                    above = { if (label != null) Text(label, style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
+                    name = { CoverName(game.title, titleStyle(style, 15), maxLines = 2, align = Alignment.CenterStart) },
+                    below = { if (played > 0) Text("Played ${formatPlaytime(played)}", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
+                )
             }
         } else {
             Cover(game, px, color, titleSize = if (p.w == 1) 11 else null, marked = true)
@@ -569,13 +575,41 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
     }
 }
 
+/** A wide tile's words, centred: the name always, and the line above and below it only where each fits whole. */
+@Composable
+private fun NameFirst(modifier: Modifier, above: @Composable () -> Unit, name: @Composable () -> Unit, below: @Composable () -> Unit) {
+    Layout(listOf(above, name, below), modifier) { (top, middle, bottom), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val free = loose.copy(maxHeight = Constraints.Infinity)
+        val gap = 3.dp.roundToPx()
+        val title = middle.map { it.measure(loose) }
+        var used = title.sumOf { it.height }
+        fun take(from: List<Measurable>): List<Placeable> {
+            val line = from.map { it.measure(free) }
+            val more = line.sumOf { it.height } + gap
+            if (line.isEmpty() || used + more > constraints.maxHeight) return emptyList()
+            used += more
+            return line
+        }
+        val second = take(bottom)
+        val first = take(top)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            var y = (constraints.maxHeight - used) / 2
+            for (p in first) { p.place(0, y); y += p.height + gap }
+            for (p in title) { p.place(0, y); y += p.height + gap }
+            for (p in second) p.place(0, y)
+        }
+    }
+}
+
 /** A small dark chip with an icon: "Random" on a small random-game tile. */
 @Composable
 private fun Chip(text: String, icon: String?, modifier: Modifier) {
     val style = LocalWiis.current
     Row(modifier.background(style.hintBadge, CircleShape).padding(horizontal = 7.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) TileIcon(icon, 12.dp, style.hintBadgeText, strokeUnits = 2.4f)
-        Text(text, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText), maxLines = 1)
+        // Large text on a small tile: the icon alone, rather than a cut word.
+        CoverName(text, TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText), maxLines = 1, wholeOnly = true)
     }
 }
 

@@ -678,7 +678,16 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Error screen, sizes | The report card is 45% of the width, at most 400 dp; under 600 dp one scrolling column; the focus ring (3 dp mint, 1 dp off) also goes round the report | Proposed |
 | Nameplate, widest | 420 dp | Proposed |
 | Nameplate, one word too long | The word is set smaller until it fits, down to 12 sp; then it ends in "…". Screen readers get the full name and second line | **Lead's choice** 2026-12-24 |
-| Cover names with no art, too long | Set smaller until the longest word fits, down to 12 sp; then cut after a word, ending in "…". A first word that still does not fit is cut with "…" on one line. Under the console tab the name starts below it (a top inset of the tab's 28 dp) | **Lead's choice** 2026-12-24 |
+| Cover names with no art, too long | No Latin word is broken over two lines: set smaller until the longest word fits, down to 12 sp. A word still too wide is cut with "…" and the name ends there. Japanese, Chinese, Korean and emoji wrap between characters. A name with too many lines ends after a word, in "…". New lines and tabs count as spaces. Under the console tab the name starts below it (a top inset of the tab's 28 dp) | **Lead's choice** 2026-12-24 |
+| Cover names with no art, no room | Where not one whole line fits (a tile too small for the tab's inset and a line), no name is drawn; a screen reader still gets it | **Lead's choice** 2026-12-24 |
+| Cover names with no art, collection covers | The whole name (smaller if need be, down to 11 sp) or none: a cell never shows a cut name | **Lead's choice** 2026-12-24 |
+| Jump back card, large text | When the "Played" line, or the name's first word, would not fit beside the chip, the chip goes on its own line 8 dp below; the name is cut after a word | **Proposed** |
+| Home, large text with pinned games | The pinned tiles stay their full size; the Jump back in card and the console tiles give up height (console tiles never under 56 dp) | **Proposed** |
+| Wide game tiles below Home, little room | The name comes first; "Played …" and then the label show only where each fits whole | **Proposed** |
+| "Random" chip on a small tile, large text | The icon alone when the word does not fit | **Proposed** |
+| "Launching…" on a small tile, large text | May go below 12 sp (to 12 dp) so the word stays whole | **Proposed** |
+| Bottom Details and Now playing, long name | The name takes the lines left after the rest of the column (three at most), so Play and Pin stay; no word is broken | **Proposed** |
+| Bottom Details facts, large text | The label column grows with the text up to 1.25x, so "Emulator" is not broken | **Proposed** |
 | Cover names with no art, padding under the console tab | 6 dp at the sides and 4 dp at the foot (10 dp all round without the tab), so two lines still fit a small tile | **Proposed** |
 | "All games" and collection headings | The row is 36 dp at least, taller with large text | **Lead's choice** 2026-12-24 |
 | Quick page, large text | Airplane state two lines at most and capped at 1.3x like the name; both sliders start at the same place (one label width, 78 dp at least); the page's last 28 dp fade while more is below | **Lead's choice** 2026-12-24 |

@@ -1,5 +1,10 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.layout.SubcomposeLayout
+import app.wiis.launcher.ui.oneSpaced
+import app.wiis.launcher.ui.namePieces
+import app.wiis.launcher.ui.cutAfter
+import app.wiis.launcher.ui.longest
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -1014,8 +1019,9 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
             // single word still too long is set smaller.
             val room = constraints.maxWidth
             fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
-            val withSub = sub.isNotEmpty() && width(info.title, titleStyle) + with(LocalDensity.current) { 10.dp.roundToPx() } + width(sub, subStyle) <= room
-            val title = if (withSub) info.title else wholeWords(info.title) { width(it, titleStyle) <= room }
+            val name = oneSpaced(info.title)
+            val withSub = sub.isNotEmpty() && width(name, titleStyle) + with(LocalDensity.current) { 10.dp.roundToPx() } + width(sub, subStyle) <= room
+            val title = if (withSub) name else wholeWords(name) { width(it, titleStyle) <= room }
             // Down to a size that can still be read; below that the text's own "…" cuts it.
             val floor = minOf(NAMEPLATE_MIN_SIZE, titleStyle.fontSize.value)
             var drawn = titleStyle
@@ -1024,7 +1030,7 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
             }
             val titleWidth = with(LocalDensity.current) { width(title, drawn).coerceAtMost(room).toDp() }
             // A screen reader gets the whole name and its second line, however little of them is drawn.
-            val spoken = if (title != info.title || (sub.isNotEmpty() && !withSub)) listOf(info.title, sub).filter { it.isNotEmpty() }.joinToString(", ") else null
+            val spoken = if (title != name || (sub.isNotEmpty() && !withSub)) listOf(info.title, sub).filter { it.isNotEmpty() }.joinToString(", ") else null
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     title,
@@ -1040,17 +1046,20 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
 }
 
 /**
- * [title] as it is when it [fits]; else its first whole words and "…". When not even the first
- * word fits, that word (and "…") comes back for the caller to set smaller.
+ * [title] on one line, as it is when it [fits]; else cut after a word (or after a character, in a
+ * script written without spaces), with "…". When not even the first word fits, that word (and "…")
+ * comes back for the caller to set smaller.
  */
 internal fun wholeWords(title: String, fits: (String) -> Boolean): String {
-    if (fits(title)) return title
-    val words = title.split(' ').filter { it.isNotEmpty() }
-    for (n in words.size - 1 downTo 1) {
-        val cut = words.take(n).joinToString(" ").trimEnd(' ', '-', ':', ',', '.', '(', '&', '–') + "…"
-        if (fits(cut)) return cut
+    val whole = oneSpaced(title)
+    if (fits(whole)) return whole
+    val pieces = namePieces(whole)
+    val n = longest(pieces.size - 1) { fits(pieces.cutAfter(it)) }
+    return when {
+        n > 0 -> pieces.cutAfter(n)
+        pieces.size > 1 -> pieces.first().text + "…"
+        else -> whole
     }
-    return if (words.size > 1) words.first() + "…" else title
 }
 
 @Composable
@@ -1335,6 +1344,9 @@ internal fun room(style: WiisStyle, size: Int): Int {
     return ceil(size * (m.focusScale - 1f) / 2f).toInt() + m.focusLift + m.idleBobAmplitude + 4
 }
 
+/** A console tile never gets shorter than this to keep the pinned row whole. */
+private const val MIN_SYSTEM_HEIGHT = 56
+
 /** Games across in a system's, All games' and a collection's grid. */
 private const val GAME_COLUMNS = 6
 /** How far the Collections grid's focus room may reach past its area, above and below. */
@@ -1364,7 +1376,9 @@ private fun HomePage(hero: Game, state: HomeUiState, actions: HeroActions, onFoc
         val innerW = floor(maxWidth.value).toInt()
         val rows = max(1, l.systemRows)
         val cols = max(1, l.systemColumns)
-        val sysH = l.systemTileHeight
+        // Large text makes the page shorter. The pinned tiles stay whole: the card and the consoles give up the height.
+        val pins = l.showRecent && state.pinned.isNotEmpty() && LocalDensity.current.fontScale > 1f
+        val sysH = if (pins) min(l.systemTileHeight, floor((maxHeight.value - gap - l.recentTileSize - (rows - 1) * gap) / rows).toInt().coerceAtLeast(MIN_SYSTEM_HEIGHT)) else l.systemTileHeight
         val blockH = rows * sysH + (rows - 1) * gap
         val heroW = min(l.heroWidth, innerW - 160).coerceAtLeast(120)
         val roomS = room(style, max(140, sysH))
@@ -1419,48 +1433,76 @@ private fun HeroCard(
                 if (spec.hero.showSystem) systems.firstOrNull { it.id == game.systemId }?.name ?: game.systemId else null,
                 if (spec.hero.showPlaytime && playedMillis > 0) "Played ${formatPlaytime(playedMillis)}" else null,
             ).joinToString(" · ")
-            Row(
+            JumpBackStrip(
+                game.title,
+                meta,
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(10.dp)
                     .fillMaxWidth()
                     .glassBox(style, RoundedCornerShape(max(8, radius - 8).dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    val titleSize = (spec.type.tileTitleSize * 1.2f).roundToInt()
-                    Text(
-                        game.title,
-                        style = TextStyle(
-                            fontFamily = style.fonts.display,
-                            fontWeight = FontWeight(spec.type.wordmarkWeight.coerceIn(100, 900)),
-                            fontSize = titleSize.sp,
-                            color = style.glassText,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.lineBox((titleSize * 1.15f).sp),
-                    )
-                    if (meta.isNotEmpty()) {
-                        // As in the workbench (white-space: nowrap), the line may run past its box rather than clip.
-                        Text(
-                            meta,
-                            style = style.label.copy(color = style.glassTextMuted),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Visible,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-                PromptChip(spec.hero.prompt)
-            }
+            )
             // The console-colour edge steps aside for the focus ring: one ring at a time.
             if (!focused) SystemRing(color, shape)
             ConsoleMark(game.systemId)
             LaunchVeil(game, withTitle = true)
+        }
+    }
+}
+
+/**
+ * The card's name and "Played" line with the chip beside them. When the line, or the name's first
+ * word, would not fit beside the chip (large text), the chip goes on its own line below.
+ */
+@Composable
+private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
+    val style = LocalWiis.current
+    val spec = style.spec
+    val titleSize = (spec.type.tileTitleSize * 1.2f).roundToInt()
+    val titleStyle = TextStyle(
+        fontFamily = style.fonts.display,
+        fontWeight = FontWeight(spec.type.wordmarkWeight.coerceIn(100, 900)),
+        fontSize = titleSize.sp,
+        color = style.glassText,
+    )
+    val metaStyle = style.label.copy(color = style.glassTextMuted)
+    val measurer = rememberTextMeasurer()
+    SubcomposeLayout(modifier) { constraints ->
+        fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val chip = subcompose("chip") { PromptChip(spec.hero.prompt) }.single().measure(loose)
+        val gap = 12.dp.roundToPx()
+        val room = constraints.maxWidth
+        val left = room - chip.width - gap
+        val name = oneSpaced(title)
+        val pieces = namePieces(name)
+        val least = if (pieces.size > 1) pieces.first().text + "…" else name
+        val beside = width(meta, metaStyle) <= left && width(least, titleStyle) <= left
+        val textWidth = (if (beside) left else room).coerceAtLeast(0)
+        val shown = wholeWords(name) { width(it, titleStyle) <= textWidth }
+        val text = subcompose("text") {
+            Column {
+                Text(
+                    shown,
+                    style = titleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.then(if (shown != title) Modifier.semantics { contentDescription = title } else Modifier).lineBox((titleSize * 1.15f).sp),
+                )
+                if (meta.isNotEmpty()) Text(meta, style = metaStyle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+        }.single().measure(loose.copy(minWidth = textWidth, maxWidth = textWidth))
+        val between = 8.dp.roundToPx()
+        val height = if (beside) maxOf(text.height, chip.height) else text.height + between + chip.height
+        layout(room, height) {
+            if (beside) {
+                text.place(0, (height - text.height) / 2)
+                chip.place(room - chip.width, (height - chip.height) / 2)
+            } else {
+                text.place(0, 0)
+                chip.place(0, text.height + between)
+            }
         }
     }
 }

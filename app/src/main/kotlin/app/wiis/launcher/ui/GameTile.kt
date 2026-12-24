@@ -145,14 +145,7 @@ private fun Modifier.placeholder(style: WiisStyle, systemColor: Color): Modifier
 
 @Composable
 private fun PlaceholderTitle(game: Game, style: WiisStyle) {
-    Text(
-        game.title,
-        style = style.tileTitle,
-        textAlign = TextAlign.Center,
-        maxLines = 4,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(16.dp),
-    )
+    CoverName(game.title, style.tileTitle.copy(textAlign = TextAlign.Center), Modifier.padding(16.dp))
 }
 
 @Composable
@@ -170,7 +163,7 @@ private fun TitleScrim(game: Game, style: WiisStyle, modifier: Modifier) {
 @Composable
 private fun TitleOnly(game: Game, style: WiisStyle, showBadge: Boolean, systemColor: Color) {
     Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-        Text(game.title, style = style.tileTitle, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        CoverName(game.title, style.tileTitle, Modifier.weight(1f).fillMaxWidth(), maxLines = 3, align = Alignment.TopStart)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showBadge) SystemBadge(game.systemId, style, systemColor)
             if (style.spec.tile.showFileType) Text(game.fileName.substringAfterLast('.').uppercase(), style = style.label)

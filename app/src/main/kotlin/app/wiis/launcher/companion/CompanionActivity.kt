@@ -1,5 +1,6 @@
 package app.wiis.launcher.companion
 
+import app.wiis.launcher.ui.CoverName
 import app.wiis.launcher.failureText
 import app.wiis.launcher.launch.LaunchSide
 import app.wiis.launcher.launch.LaunchStage
@@ -383,7 +384,7 @@ private fun GameDetails(game: Game, style: WiisStyle) {
     val tokens = style.spec.companion
     when (tokens.layout) {
         "minimal" -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(game.title, style = style.heading, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            CoverName(game.title, style.heading.copy(textAlign = TextAlign.Center), maxLines = 3)
             Spacer(Modifier.size(10.dp))
             SystemBadge(game.systemId, style, style.systemColor(game.systemId))
         }
@@ -391,7 +392,7 @@ private fun GameDetails(game: Game, style: WiisStyle) {
             Modifier.fillMaxWidth().background(style.surface, style.cardShape).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(game.title, style = style.heading, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            CoverName(game.title, style.heading, maxLines = 2, align = Alignment.CenterStart)
             Facts(game, style)
             PlayAndPin(game)
         }
@@ -399,7 +400,8 @@ private fun GameDetails(game: Game, style: WiisStyle) {
             CoverPanel(game, style, Modifier.fillMaxHeight().width(220.dp))
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                 SystemBadge(game.systemId, style, style.systemColor(game.systemId))
-                Text(game.title, style = style.heading, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                // Measured after the rest of the column, so large text never pushes Play and Pin off.
+                CoverName(game.title, style.heading, Modifier.weight(1f, fill = false), maxLines = 3, align = Alignment.CenterStart)
                 Facts(game, style)
                 PlayAndPin(game)
             }
@@ -477,7 +479,7 @@ private fun NowPlaying(s: Session, style: WiisStyle) {
                 Spacer(Modifier.width(8.dp))
                 Text("NOW PLAYING", style = style.label.copy(color = style.accent))
             }
-            Text(s.game.title, style = style.heading, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            CoverName(s.game.title, style.heading, Modifier.weight(1f, fill = false), maxLines = 3, align = Alignment.CenterStart)
             Text("on ${s.emulatorName}", style = style.body.copy(color = style.textMuted))
         }
     }
@@ -531,10 +533,11 @@ internal fun ArtDockScreen(
                     Image(art.asImageBitmap(), contentDescription = game.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else {
                     Pool(style.systemColor(game.systemId)) {
-                        Text(
+                        CoverName(
                             game.title,
-                            style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(type.wordmarkWeight.coerceIn(100, 900)), fontSize = 34.sp, color = Color.White, textAlign = TextAlign.Center),
-                            modifier = Modifier.padding(40.dp),
+                            TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(type.wordmarkWeight.coerceIn(100, 900)), fontSize = 34.sp, color = Color.White, textAlign = TextAlign.Center),
+                            Modifier.padding(40.dp),
+                            maxLines = Int.MAX_VALUE,
                         )
                     }
                 }

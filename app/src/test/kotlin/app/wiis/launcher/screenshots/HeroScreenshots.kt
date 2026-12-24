@@ -1462,13 +1462,21 @@ class HeroScreenshots {
                 n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.first()?.text == title
         }
 
+    private fun drawnText(node: androidx.compose.ui.semantics.SemanticsNode): androidx.compose.ui.text.TextLayoutResult? {
+        val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+        return out.firstOrNull()
+    }
+
     private fun clickableTiles() = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
 
     /**
      * The name of [title] on screen, inside a clickable tile: whole words only (every line after the first starts after a space),
      * inside its tile, and below the console tab when [tab] is set. Returns the tile's bounds in dp for the picture log.
      */
-    private fun checkCoverName(title: String, where: String, tab: Boolean, above: Float? = null) {
+    private fun checkCoverName(title: String, where: String, tab: Boolean, above: Float? = null, wholeOnly: Boolean = false) {
+        // A collection's cell shows the whole name or none: left out, the node is empty and keeps the name for screen readers.
+        if (wholeOnly && nameNodes(title).any { drawnText(it)?.layoutInput?.text?.text == "" }) return
         val d = compose.density.density
         val tiles = clickableTiles()
         val node = nameNodes(title).firstOrNull { n -> tiles.any { it.contains(n.boundsInRoot.center) } }
@@ -1477,6 +1485,10 @@ class HeroScreenshots {
         node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
         val l = out.first()
         val text = l.layoutInput.text.text
+        if (wholeOnly) {
+            check(text == title && !l.isLineEllipsized(l.lineCount - 1)) { "$where: '$title' is shown cut: '$text'" }
+            check(node.boundsInRoot.height >= l.size.height - 1 && !l.didOverflowHeight) { "$where: '$title' is clipped: ${node.boundsInRoot.height / d} of ${l.size.height / d} dp show" }
+        }
         for (i in 1 until l.lineCount) {
             val start = l.getLineStart(i)
             check(text[start - 1] == ' ') { "$where: '$title' breaks inside a word: '${text.substring(0, start)}|${text.substring(start)}'" }
@@ -1520,6 +1532,9 @@ class HeroScreenshots {
             live.state = home(focus = HomeViewModel.pinKey(pins.last()), pinned = pins)
             settle()
             compose.onRoot().captureRoboImage(File(outDir, "tester-r2-pin-$tag-$i.png").path)
+            val side = spec.layout.recentTileSize * compose.density.density
+            val square = clickableTiles().filter { kotlin.math.abs(it.height - side) < side * 0.1f && kotlin.math.abs(it.width - it.height) < 2f }
+            if (scale > 1f && square.size < 2) problems += "pins $tag: the pinned tiles are squeezed: ${clickableTiles().map { "${it.width}x${it.height}" }}"
             problems += runCatching { checkCoverName(title, "pins $tag", tab = true) }.exceptionOrNull()?.message.orEmpty()
         }
 
@@ -1528,7 +1543,7 @@ class HeroScreenshots {
             live.state = collectionsHome(HomeViewModel.colKey("c:tester")).copy(collections = listOf(shelf))
             settle()
             val nameTop = nameNodes("Shelf").firstOrNull()?.boundsInRoot?.top ?: error("collection $tag: the card's name is not drawn")
-            problems += runCatching { checkCoverName(title, "collection $tag", tab = false, above = nameTop) }.exceptionOrNull()?.message.orEmpty()
+            problems += runCatching { checkCoverName(title, "collection $tag", tab = false, above = nameTop, wholeOnly = true) }.exceptionOrNull()?.message.orEmpty()
         }
         val shelves = noArtNames.mapIndexed { i, t -> CollectionEntry("c:n$i", t, listOf(game("nds", t), game("gc", "Coral Drift")), false) }
         live.state = collectionsHome(HomeViewModel.colKey("c:n0")).copy(collections = shelves)
@@ -1564,10 +1579,39 @@ class HeroScreenshots {
                 check(chips.isNotEmpty() && played.isNotEmpty()) { "jump back $tag: found ${chips.size} chips and ${played.size} 'Played' lines" }
                 val texts = nameNodes(title).map { it.boundsInRoot } + playedRuns
                 for (chip in chips) for (t in texts) check(!chip.overlaps(t)) { "jump back $tag: '$title' chip $chip overlaps $t" }
+                // Beside the chip the words keep 8 dp clear of it, and a name of several words is cut after one, never inside.
+                val clear = 8 * compose.density.density
+                for (chip in chips) for (t in texts) check(!chip.inflate(clear - 1).overlaps(t)) { "jump back $tag: '$title' chip $chip touches $t" }
+                for (node in nameNodes(title).filter { n -> chips.any { it.top - n.boundsInRoot.bottom < 100 * compose.density.density && it.left < n.boundsInRoot.right + 600 } }) {
+                    val l = drawnText(node) ?: continue
+                    val shown = l.layoutInput.text.text
+                    if (l.layoutInput.maxLines != 1 || ' ' !in title) continue
+                    check(!l.isLineEllipsized(0)) { "jump back $tag: '$title' is cut inside a word by the line's end" }
+                    if (shown != title) check(title.startsWith(shown.dropLast(1)) && title[shown.length - 1] == ' ') { "jump back $tag: '$title' is cut inside a word: '$shown'" }
+                }
             }.exceptionOrNull()?.message.orEmpty()
         }
         check(problems.none { it.isNotEmpty() }) { problems.filter { it.isNotEmpty() }.joinToString("\n") }
     }
+
+    /** The page below Home: game tiles of every size with long names and no art. */
+    private fun noArtBoard(scale: Float, tag: String) = atFontScale(scale) {
+        val games = noArtNames.map { game("nds", it) }
+        val tiles = Board.normalize(
+            listOf(
+                BoardTile(1, Board.GAME, games[2].uri, "1x1"), BoardTile(2, Board.GAME, games[3].uri, "1x1"), BoardTile(3, Board.GAME, games[4].uri, "2x1"),
+                BoardTile(4, Board.GAME, games[3].uri, "2x2"), BoardTile(5, Board.GAME, games[3].uri, "2x1"), BoardTile(6, Board.LAST_PLAYED, "", "2x1"), BoardTile(7, Board.RANDOM, "", "1x1"),
+            ),
+            6, 3,
+        )
+        val board = BoardUi(tiles = tiles, games = games.associateBy { it.uri }, random = games[0])
+        render({ home(focus = HomeViewModel.boardKey(1)).copy(board = board, hero = games[5]) }, NoActions)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-names-board-$tag.png").path)
+    }
+
+    @Test fun noArtBoardAt1x() = noArtBoard(1f, "1x")
+    @Test fun noArtBoardAt13x() = noArtBoard(1.3f, "1.3x")
+    @Test fun noArtBoardAt2x() = noArtBoard(2f, "2x")
 
     @Test fun noArtNamesOn1xSurfaces() = noArtSurfaces(1f, "1x")
     @Test fun noArtNamesOn13xSurfaces() = noArtSurfaces(1.3f, "1.3x")
