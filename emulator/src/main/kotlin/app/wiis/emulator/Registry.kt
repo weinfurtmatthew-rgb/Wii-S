@@ -32,6 +32,12 @@ data class EmulatorDef(
     val control: ControlSpec? = null,
     /** Emulator renders to both displays itself (DS/3DS); the companion should step aside. */
     val usesBothScreens: Boolean = false,
+    /** How an open game is gone back to: "intent" sends the same launch again, "front" only brings the app forward. */
+    val resume: String = "intent",
+    /** Another game only boots once the emulator's background process is closed. */
+    val closeToSwitch: Boolean = false,
+    /** False where closing the emulator would cost more than the game (GameNative's downloads). */
+    val canStartOver: Boolean = true,
     val verified: Boolean = false,
 )
 

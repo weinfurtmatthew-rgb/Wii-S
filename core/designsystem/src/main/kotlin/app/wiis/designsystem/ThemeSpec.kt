@@ -398,6 +398,8 @@ data class TileTokens(
 @Immutable @Serializable
 data class HeroTokens(
     val prompt: String = "Jump back in",
+    /** The chip while the card's game is still open in its emulator. */
+    val continuePrompt: String = "Continue playing",
     val showPlaytime: Boolean = true,
     val showSystem: Boolean = false,
 )

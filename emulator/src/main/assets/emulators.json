@@ -35,6 +35,7 @@
     {
       "id": "dolphin",
       "verified": true,
+      "closeToSwitch": true,
       "name": "Dolphin",
       "targets": [
         {
@@ -43,6 +44,10 @@
         }
       ],
       "launch": {
+        "flags": [
+          "CLEAR_TASK",
+          "CLEAR_TOP"
+        ],
         "action": "android.intent.action.MAIN",
         "category": "android.intent.category.LEANBACK_LAUNCHER",
         "extras": {
@@ -93,6 +98,7 @@
     },
     {
       "id": "cemu",
+      "closeToSwitch": true,
       "name": "Cemu",
       "targets": [
         {
@@ -105,6 +111,10 @@
         }
       ],
       "launch": {
+        "flags": [
+          "CLEAR_TASK",
+          "CLEAR_TOP"
+        ],
         "data": "{rom.uri}"
       }
     },
@@ -136,6 +146,7 @@
     },
     {
       "id": "eden",
+      "resume": "front",
       "name": "Eden",
       "targets": [
         {
@@ -158,6 +169,7 @@
     },
     {
       "id": "gamenative",
+      "canStartOver": false,
       "name": "GameNative",
       "targets": [
         {
@@ -240,6 +252,10 @@
         }
       ],
       "launch": {
+        "flags": [
+          "CLEAR_TASK",
+          "CLEAR_TOP"
+        ],
         "data": "{rom.uri}"
       }
     }

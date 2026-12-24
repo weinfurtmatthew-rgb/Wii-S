@@ -1,0 +1,83 @@
+package app.wiis.emulator
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.provider.Settings
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** The game Wii-S last started in one emulator package. [signature] can hold file paths: it is never reported. */
+@Serializable
+data class OpenRecord(
+    val packageName: String,
+    val gameKey: String,
+    val signature: String,
+    val emulator: String,
+    val vars: Map<String, String> = emptyMap(),
+    val bootCount: Int,
+    val updateTime: Long,
+    val startedAtMillis: Long,
+    /** The emulator was opened as an app since: the next Continue puts the game's screen back on top. */
+    val openedAsApp: Boolean = false,
+) {
+    /** False after a reboot, or once the emulator is updated or removed. */
+    fun stillOpen(bootCount: Int, updateTime: Long?): Boolean = this.bootCount == bootCount && this.updateTime == updateTime
+}
+
+/**
+ * Which game is open in each emulator, so A can go back into it. Wii-S can't ask whether an
+ * emulator is still running: "open" means Wii-S started it, and nothing since says it has gone.
+ * Kept in its own prefs (`wiis_open`, left out of backups); anything unreadable counts as nothing open.
+ */
+class OpenGames(
+    private val prefs: SharedPreferences,
+    /** How many times the device has booted. */
+    val bootCount: () -> Int,
+    /** When the package was last installed or updated; null when it isn't installed. */
+    val updateTime: (String) -> Long?,
+) {
+    constructor(context: Context) : this(
+        context.getSharedPreferences("wiis_open", Context.MODE_PRIVATE),
+        { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
+        { pkg -> kotlin.runCatching { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }.getOrNull() },
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val _open = MutableStateFlow<Map<String, OpenRecord>>(emptyMap())
+
+    /** The open games by [Game.stableKey]; a game open in two emulators shows the latest start. */
+    val open: StateFlow<Map<String, OpenRecord>> = _open.asStateFlow()
+
+    init { refresh() }
+
+    /** The stored record for [packageName], open or not. */
+    fun record(packageName: String): OpenRecord? =
+        runCatching { prefs.getString(packageName, null)?.let { json.decodeFromString(OpenRecord.serializer(), it) } }.getOrNull()
+
+    /** Drops what a reboot, an update or an uninstall has closed. */
+    @Synchronized
+    fun refresh() {
+        val boot = bootCount()
+        val stored = runCatching { prefs.all.keys.toList() }.getOrDefault(emptyList())
+        val (open, gone) = stored.map { it to record(it) }.partition { (pkg, r) -> r != null && r.stillOpen(boot, updateTime(pkg)) }
+        if (gone.isNotEmpty()) prefs.edit { gone.forEach { remove(it.first) } }
+        _open.value = open.mapNotNull { it.second }.sortedBy { it.startedAtMillis }.associateBy { it.gameKey }
+    }
+
+    /** A game was started: it replaces whatever was open in that package. */
+    @Synchronized
+    fun save(record: OpenRecord) {
+        prefs.edit { putString(record.packageName, json.encodeToString(OpenRecord.serializer(), record)) }
+        refresh()
+    }
+
+    /** [packageName] was opened as an app (not through a game). */
+    @Synchronized
+    fun openedAsApp(packageName: String) {
+        record(packageName)?.let { save(it.copy(openedAsApp = true)) }
+    }
+}

@@ -8,6 +8,7 @@
     are rebuilt by the first scan instead.
   - wiis_session: the game being played, kept so a killed launcher still records its play time; it
     describes a process that is gone after a restore, so it never leaves the device.
+  - wiis_open: the game open in each emulator; nothing is open on a restored device.
   - fonts/: downloaded again for the theme when it is next used.
   Kept: collections.json, board.json, theme.json, sounds/ and the preferences (your choices).
 -->
@@ -15,6 +16,7 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="wiis_secrets.xml" />
         <exclude domain="sharedpref" path="wiis_session.xml" />
+        <exclude domain="sharedpref" path="wiis_open.xml" />
         <exclude domain="file" path="library.json" />
         <exclude domain="file" path="tmp/" />
         <exclude domain="file" path="ra/" />
@@ -24,6 +26,7 @@
     <device-transfer>
         <exclude domain="sharedpref" path="wiis_secrets.xml" />
         <exclude domain="sharedpref" path="wiis_session.xml" />
+        <exclude domain="sharedpref" path="wiis_open.xml" />
         <exclude domain="file" path="library.json" />
         <exclude domain="file" path="tmp/" />
         <exclude domain="file" path="ra/" />

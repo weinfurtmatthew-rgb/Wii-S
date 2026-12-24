@@ -187,6 +187,7 @@
   },
   "hero": {
     "prompt": "Jump back in",
+    "continuePrompt": "Continue playing",
     "showPlaytime": true,
     "showSystem": false
   },

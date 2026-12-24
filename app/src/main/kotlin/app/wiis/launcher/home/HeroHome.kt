@@ -247,6 +247,8 @@ interface HeroActions {
     fun focusSystem(entry: SystemEntry)
     fun focusApp(app: AppEntry)
     fun launchGame(game: Game)
+    /** Select → Start over: an open game from the beginning. */
+    fun startOver(game: Game) = Unit
     /** B during the 3D launch sequence: turns it back when the click has not happened. True when it did. */
     fun cancelLaunch(): Boolean = false
     /** The top window's 3D view was lost (true) or came back. */
@@ -316,6 +318,7 @@ fun HeroHomeRoute(vm: HomeViewModel, onPickFolder: () -> Unit) {
             override fun focusSystem(entry: SystemEntry) = vm.focusSystem(entry)
             override fun focusApp(app: AppEntry) = vm.focusApp(app)
             override fun launchGame(game: Game) = vm.launchGame(game)
+            override fun startOver(game: Game) = vm.startOver(game)
             override fun cancelLaunch() = vm.cancelLaunch()
             override fun onLaunchViewLost(lost: Boolean) = vm.onLaunchViewLost(LaunchSide.Top, lost)
             override fun openPicker(game: Game) = vm.openPicker(game)
@@ -792,6 +795,7 @@ private fun menuFor(
             add(MenuEntry("Add to collection…") { pick(game) })
             if (inCollection != null && f is Focused.InGrid) add(MenuEntry("Remove from ${inCollection.name}") { close(); actions.removeFromCollection(inCollection.id, game) })
             add(MenuEntry("Emulator…", if (random) null else "Y") { close(); actions.openPicker(game) })
+            if (state.openGames[game.stableKey] == true) add(MenuEntry("Start over", confirm = "Press again to start over") { close(); actions.startOver(game) })
             if (random) add(MenuEntry("Another game", "Y") { actions.shuffleRandom() })
         }
         when (f) {
@@ -1103,7 +1107,7 @@ private fun captionFor(f: Focused, state: HomeUiState, style: WiisStyle): Captio
     fun systemName(id: String) = state.systems.firstOrNull { it.id == id }?.name ?: id
     // A and X on any game, then Select for its menu (Y's emulator choice is in that menu), always last
     // of these; the dock leaves out whole hints from the end when they don't fit.
-    fun play(game: Game) = listOf("A" to "Play", "X" to if (state.isPinned(game)) "Unpin" else "Pin", "Select" to "Menu")
+    fun play(game: Game) = listOf("A" to state.playWord(game), "X" to if (state.isPinned(game)) "Unpin" else "Pin", "Select" to "Menu")
     // The title is left out where the card already shows it: the caption keeps only what the card doesn't say.
     return when (f) {
         is Focused.Hero -> CaptionInfo("Last played", "", systemName(f.game.systemId), style.systemColor(f.game.systemId), play(f.game))
@@ -1140,6 +1144,9 @@ private fun captionFor(f: Focused, state: HomeUiState, style: WiisStyle): Captio
     }
 }
 
+/** The A hint's word on [game]: "Continue" while it is still open in its emulator. */
+private fun HomeUiState.playWord(game: Game) = if (game.stableKey in openGames) "Continue" else "Play"
+
 /** A tile below Home: what it is and what the buttons do (while arranging, how to arrange). */
 private fun tileCaption(f: Focused.Tile, state: HomeUiState, style: WiisStyle): CaptionInfo {
     val t = f.tile
@@ -1161,8 +1168,8 @@ private fun tileCaption(f: Focused.Tile, state: HomeUiState, style: WiisStyle): 
         edit?.sticky == true -> listOf("A" to "Pick up", "Y" to "Size", "B" to "Done")
         else -> buildList {
             when (t.kind) {
-                Board.GAME, Board.LAST_PLAYED -> if (f.game != null) { add("A" to "Play"); add("Y" to "Emulator"); add("X" to if (state.isPinned(f.game)) "Unpin" else "Pin") }
-                Board.RANDOM -> if (f.game != null) { add("A" to "Play"); add("Y" to "Another") }
+                Board.GAME, Board.LAST_PLAYED -> if (f.game != null) { add("A" to state.playWord(f.game)); add("Y" to "Emulator"); add("X" to if (state.isPinned(f.game)) "Unpin" else "Pin") }
+                Board.RANDOM -> if (f.game != null) { add("A" to state.playWord(f.game)); add("Y" to "Another") }
                 Board.APP, Board.COLLECTION, Board.SHORTCUT -> if (f.app != null || f.collection != null || t.kind == Board.SHORTCUT) add("A" to "Open")
                 Board.ACHIEVEMENTS -> if (state.board.achievements is RecentUnlocks.NotSetUp) add("A" to "Set up")
                 Board.HTML -> add("A" to "Open")
@@ -1391,7 +1398,7 @@ private fun HomePage(hero: Game, state: HomeUiState, actions: HeroActions, onFoc
 
         Column(verticalArrangement = Arrangement.spacedBy(gap.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.Top) {
-                HeroCard(hero, state.heroPlayedMillis, state.systems, heroW.dp, blockH.dp, state.heroFocus, actions, onFocused)
+                HeroCard(hero, hero.stableKey in state.openGames, state.heroPlayedMillis, state.systems, heroW.dp, blockH.dp, state.heroFocus, actions, onFocused)
                 SystemsGrid(state, cols, rows, gridW.dp, blockH.dp, cellW.dp, sysH.dp, roomS.dp, actions, onFocused)
             }
             if (l.showRecent) PinnedRow(state.pinned, innerW, state.heroFocus, actions, onFocused)
@@ -1404,6 +1411,8 @@ private fun HomePage(hero: Game, state: HomeUiState, actions: HeroActions, onFoc
 @Composable
 private fun HeroCard(
     game: Game,
+    /** The game is still open in its emulator: the chip says so. */
+    open: Boolean,
     playedMillis: Long,
     systems: List<SystemEntry>,
     width: Dp,
@@ -1440,6 +1449,7 @@ private fun HeroCard(
             JumpBackStrip(
                 game.title,
                 meta,
+                if (open) spec.hero.continuePrompt else spec.hero.prompt,
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(10.dp)
@@ -1460,7 +1470,7 @@ private fun HeroCard(
  * word, would not fit beside the chip (large text), the chip goes on its own line below.
  */
 @Composable
-private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
+private fun JumpBackStrip(title: String, meta: String, prompt: String, modifier: Modifier) {
     val style = LocalWiis.current
     val spec = style.spec
     val titleSize = (spec.type.tileTitleSize * 1.2f).roundToInt()
@@ -1475,7 +1485,7 @@ private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
     SubcomposeLayout(modifier) { constraints ->
         fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val chip = subcompose("chip") { PromptChip(spec.hero.prompt) }.single().measure(loose)
+        val chip = subcompose("chip") { PromptChip(prompt) }.single().measure(loose)
         val gap = 12.dp.roundToPx()
         val room = constraints.maxWidth
         val left = room - chip.width - gap

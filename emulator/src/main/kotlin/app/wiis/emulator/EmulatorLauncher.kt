@@ -1,5 +1,6 @@
 package app.wiis.emulator
 
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -17,7 +18,14 @@ sealed interface LaunchResult {
     data class Failed(val emulator: EmulatorDef?, val reason: String) : LaunchResult
 }
 
-class EmulatorLauncher(private val context: Context, private val registry: EmulatorRegistry) {
+class EmulatorLauncher(
+    private val context: Context,
+    private val registry: EmulatorRegistry,
+    /** Where started games are remembered; without it every start is a new one. */
+    private val openGames: OpenGames? = null,
+    /** Ends a package's background process. A test records it; Android has no way to ask afterwards. */
+    private val killBackground: (String) -> Unit = { context.getSystemService(ActivityManager::class.java).killBackgroundProcesses(it) },
+) {
 
     private val pm: PackageManager get() = context.packageManager
 
@@ -29,7 +37,14 @@ class EmulatorLauncher(private val context: Context, private val registry: Emula
     fun choicesFor(systemId: String): List<EmulatorChoice> = registry.system(systemId)?.emulators.orEmpty()
 
     /** A launch that is built and checked but not yet started: [prepare] makes it, [start] fires it. */
-    class Ready(val emulator: EmulatorDef, val packageName: String, val spec: IntentSpec)
+    class Ready(
+        val emulator: EmulatorDef,
+        val packageName: String,
+        val spec: IntentSpec,
+        val kind: StartKind = StartKind.New,
+        val gameKey: String = "",
+        val vars: Map<String, String> = emptyMap(),
+    )
 
     /** The outcome of [prepare]: ready to [start], or the refusal [launch] would have returned. */
     sealed interface Prepared {
@@ -41,14 +56,19 @@ class EmulatorLauncher(private val context: Context, private val registry: Emula
      * Everything a launch needs before the activity starts: the emulator, its installed target and the intent. Fast and it
      * starts nothing, so a launch animation can learn of a refusal (not installed, needs a file path, bad template) early.
      * May read the ROM's first line, so call it off the main thread.
+     * With no [choice], an open game goes back to the emulator it is open in.
      */
-    fun prepare(game: Game, choice: EmulatorChoice? = null): Prepared {
+    fun prepare(game: Game, choice: EmulatorChoice? = null, startOver: Boolean = false): Prepared {
         val pick = choice
+            ?: openRecord(game, null)?.let { EmulatorChoice(it.emulator, it.vars) }
             ?: choicesFor(game.systemId).firstOrNull { c -> registry.emulator(c.emulator)?.let(::installedTarget) != null }
             ?: choicesFor(game.systemId).firstOrNull()
             ?: return Prepared.Refused(LaunchResult.NoEmulatorForSystem(game.systemId))
         val def = registry.emulator(pick.emulator) ?: return Prepared.Refused(LaunchResult.Failed(null, "Unknown emulator '${pick.emulator}'"))
-        val target = installedTarget(def) ?: return Prepared.Refused(LaunchResult.NotInstalled(def))
+        // The package the game is open in, even if one the registry prefers has been installed since.
+        val openIn = openRecord(game, pick)?.packageName
+        val target = def.targets.filter { it.`package` == openIn }.let { open -> installedTarget(def.copy(targets = open)) }
+            ?: installedTarget(def) ?: return Prepared.Refused(LaunchResult.NotInstalled(def))
 
         val rom = RomVars(
             uri = game.uri,
@@ -65,24 +85,81 @@ class EmulatorLauncher(private val context: Context, private val registry: Emula
                 )
             is BuildResult.BadTemplate -> return Prepared.Refused(LaunchResult.Failed(def, r.message))
         }
-        return Prepared.Go(Ready(def, target.`package`, spec))
+        val kind = openGames?.let { plan(spec.signature(), it.record(spec.packageName), it.bootCount(), it.updateTime(spec.packageName), startOver) }
+            ?: if (startOver) StartKind.StartOver else StartKind.New
+        return Prepared.Go(Ready(def, target.`package`, spec, kind, game.stableKey, pick.vars))
     }
+
+    /** The open record for [game] that [choice] (null: any) would go back into. */
+    private fun openRecord(game: Game, choice: EmulatorChoice?): OpenRecord? {
+        val open = openGames ?: return null
+        val record = open.open.value[game.stableKey] ?: return null
+        if (choice == null) return record.takeIf { registry.emulator(it.emulator) != null }
+        return record.takeIf { it.emulator == choice.emulator && it.vars == choice.vars }
+    }
+
+    /** True when starting [game] goes back into it rather than starting it: no launch animation then. */
+    fun continues(game: Game, choice: EmulatorChoice? = null): Boolean = openRecord(game, choice) != null
 
     /**
      * Starts a prepared launch on [displayId]. With [animated] the emulator's window opens with no
      * transition of its own (a zero-length one), so it appears under the launch animation's black.
+     * A Continue that Android refuses is tried once more as a new start.
      */
     fun start(ready: Ready, displayId: Int = 0, animated: Boolean = false): LaunchResult {
-        val spec = ready.spec
-        val def = ready.emulator
-        val intent = spec.toIntent()
         val options = if (animated) ActivityOptions.makeCustomAnimation(context, 0, 0) else ActivityOptions.makeBasic()
         options.setLaunchDisplayId(displayId)
+        var kind = ready.kind
+        if (kind == StartKind.Continue) {
+            val result = continueIntent(ready)?.let { fire(ready, it, options) }
+            if (result is LaunchResult.Launched) return result
+            kind = StartKind.New
+        }
+        if (kind == StartKind.StartOver || ready.emulator.closeToSwitch) close(ready.packageName)
+        return fire(ready, ready.spec.toIntent(kind), options)
+    }
+
+    /** The intent that goes back into the open game; null when a "front" emulator has no launcher activity. */
+    private fun continueIntent(ready: Ready): Intent? {
+        val intent = if (ready.emulator.resume == "front") {
+            pm.getLaunchIntentForPackage(ready.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        } else {
+            ready.spec.toIntent(StartKind.Continue)
+        }
+        if (openGames?.record(ready.packageName)?.openedAsApp == true) intent?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        return intent
+    }
+
+    /** Closes the emulator's background process, so what it is sent next boots from the beginning. */
+    private fun close(packageName: String) {
+        try {
+            killBackground(packageName)
+        } catch (_: SecurityException) {
+            // Refused: the start still goes ahead.
+        }
+    }
+
+    private fun fire(ready: Ready, intent: Intent, options: ActivityOptions): LaunchResult {
+        val def = ready.emulator
         return try {
             context.startActivity(intent, options.toBundle())
+            openGames?.let { open ->
+                open.save(
+                    OpenRecord(
+                        packageName = ready.packageName,
+                        gameKey = ready.gameKey,
+                        signature = ready.spec.signature(),
+                        emulator = def.id,
+                        vars = ready.vars,
+                        bootCount = open.bootCount(),
+                        updateTime = open.updateTime(ready.packageName) ?: 0L,
+                        startedAtMillis = System.currentTimeMillis(),
+                    ),
+                )
+            }
             LaunchResult.Launched(def, ready.packageName)
         } catch (e: ActivityNotFoundException) {
-            LaunchResult.Failed(def, "Activity not found: ${spec.packageName}/${spec.activity}")
+            LaunchResult.Failed(def, "Activity not found: ${ready.spec.packageName}/${ready.spec.activity}")
         } catch (e: SecurityException) {
             LaunchResult.Failed(def, "Emulator refused the launch: ${e.message}")
         } catch (e: Exception) {
@@ -91,8 +168,8 @@ class EmulatorLauncher(private val context: Context, private val registry: Emula
     }
 
     /** [prepare] then [start], as one call (a launch with no animation). */
-    fun launch(game: Game, choice: EmulatorChoice? = null, displayId: Int = 0): LaunchResult =
-        when (val p = prepare(game, choice)) {
+    fun launch(game: Game, choice: EmulatorChoice? = null, displayId: Int = 0, startOver: Boolean = false): LaunchResult =
+        when (val p = prepare(game, choice, startOver)) {
             is Prepared.Refused -> p.result
             is Prepared.Go -> start(p.ready, displayId, animated = false)
         }
@@ -102,7 +179,8 @@ class EmulatorLauncher(private val context: Context, private val registry: Emula
     }.getOrNull()
 }
 
-fun IntentSpec.toIntent(): Intent = Intent().apply {
+/** The launch as a new start; a Continue never clears the task, a Start over always does. */
+fun IntentSpec.toIntent(kind: StartKind = StartKind.New): Intent = Intent().apply {
     component = ComponentName(packageName, activity)
     this@toIntent.action?.let { action = it }
     this@toIntent.category?.let { addCategory(it) }
@@ -111,8 +189,8 @@ fun IntentSpec.toIntent(): Intent = Intent().apply {
     this@toIntent.boolExtras.forEach { (k, v) -> putExtra(k, v) }
     this@toIntent.intExtras.forEach { (k, v) -> putExtra(k, v) }
     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (clearTask) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
-    if (clearTop) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    if (kind == StartKind.StartOver || (kind == StartKind.New && clearTask)) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    if (kind == StartKind.StartOver || (kind == StartKind.New && clearTop)) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
     if (grantUris.isNotEmpty()) {
         val clip = ClipData.newRawUri("rom", Uri.parse(grantUris.first()))
         grantUris.drop(1).forEach { clip.addItem(ClipData.Item(Uri.parse(it))) }

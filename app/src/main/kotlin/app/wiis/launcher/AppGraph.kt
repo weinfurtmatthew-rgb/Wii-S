@@ -12,6 +12,7 @@ import app.wiis.emulator.EmulatorLauncher
 import app.wiis.emulator.EmulatorRegistry
 import app.wiis.emulator.Game
 import app.wiis.emulator.LibraryStore
+import app.wiis.emulator.OpenGames
 import app.wiis.emulator.SystemDetector
 import app.wiis.emulator.art.ArtRepository
 import app.wiis.emulator.art.LibretroThumbnails
@@ -113,10 +114,17 @@ class AppGraph(val context: Application) {
         EmulatorRegistry.parse(context.assets.open("emulators.json").bufferedReader().use { it.readText() })
     }
     val detector by lazy { SystemDetector(registry) }
-    val launcher by lazy { EmulatorLauncher(context, registry) }
-    val diagnostics by lazy { EmulatorDiagnostics(context, registry) }
+    val openGames by lazy { OpenGames(context) }
+    val launcher by lazy { EmulatorLauncher(context, registry, openGames) }
+    val diagnostics by lazy { EmulatorDiagnostics(context, registry, openGames) }
     val libraryStore by lazy { LibraryStore(File(context.filesDir, "library.json")) }
     val apps = AppRepository(context, scope)
+
+    /** Opens an app from either screen. An emulator opened this way is noted, for the next Continue. */
+    fun openApp(app: AppEntry, displayId: Int? = null): AppLaunch {
+        openGames.openedAsApp(app.component.packageName)
+        return apps.launch(app, displayId)
+    }
     val systemStatus = SystemStatus(context)
     val displayProbe by lazy { DisplayProbe(context) }
     /** Wi-Fi, Bluetooth, screen, sound, battery, storage and controllers for Settings (both screens). */

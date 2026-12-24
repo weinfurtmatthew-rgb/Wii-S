@@ -138,6 +138,8 @@ data class HomeUiState(
     val launchLocked: Boolean = false,
     /** The stable key of the game whose tile the 3D card has taken over (the tile is drawn clear), or null. */
     val launchHidden: String? = null,
+    /** Games still open in an emulator, by stable key: A goes back into them. The value: "Start over" is offered. */
+    val openGames: Map<String, Boolean> = emptyMap(),
 )
 
 /** Unidirectional: the screen calls intents (functions); state flows back as one immutable value. */
@@ -202,6 +204,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             }
         }
         viewModelScope.launch { graph.shared.launches.collect { launchGame(it, fromPlay = true) } }
+        viewModelScope.launch {
+            graph.openGames.open.collect { open ->
+                local.update { it.copy(openGames = open.mapValues { (_, r) -> graph.registry.emulator(r.emulator)?.canStartOver == true }) }
+            }
+        }
         viewModelScope.launch {
             graph.shared.launch.run.collect { r ->
                 local.update { it.copy(launchAnimated = r != null, launchLocked = r != null, launchHidden = if (r?.hidesTile == true) r.gameKey else null) }
@@ -427,7 +434,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun launchApp(app: AppEntry) {
-        graph.apps.launch(app, graph.shared.topDisplayId).failureText(app)?.let { showMessage(it, error = true) }
+        graph.openApp(app, graph.shared.topDisplayId).failureText(app)?.let { showMessage(it, error = true) }
     }
 
     private fun restoreTarget(shelves: List<Shelf>): FocusTarget? {
@@ -573,7 +580,10 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             "display" -> Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
             "sound" -> Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)
             "settings" -> Intent(android.provider.Settings.ACTION_SETTINGS)
-            else -> ref.removePrefix("emu:").takeIf { ref.startsWith("emu:") }?.let { context.packageManager.getLaunchIntentForPackage(it) }
+            else -> ref.removePrefix("emu:").takeIf { ref.startsWith("emu:") }?.let {
+                graph.openGames.openedAsApp(it)
+                context.packageManager.getLaunchIntentForPackage(it)
+            }
         }
         val ok = intent != null && runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         if (!ok) showMessage("Couldn't open that. It may not be on this device.", error = true)
@@ -798,7 +808,10 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     private var launchClear: kotlinx.coroutines.Job? = null
 
-    fun launchGame(game: Game, choice: EmulatorChoice? = null, fromPlay: Boolean = false) {
+    /** Select → Start over: the open game from the beginning. */
+    fun startOver(game: Game) = launchGame(game, startOver = true)
+
+    fun launchGame(game: Game, choice: EmulatorChoice? = null, fromPlay: Boolean = false, startOver: Boolean = false) {
         local.update { it.copy(picker = null) }
         // One launch at a time: a second A while one is starting (or its start is not yet reported) does nothing, and never launches the plain way.
         if (local.value.launching != null || director.busy) return
@@ -806,17 +819,19 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         // Whatever happens, the card is not dimmed for ever.
         launchClear?.cancel()
         launchClear = viewModelScope.launch { delay(LAUNCH_FEEDBACK_MS); local.update { it.copy(launching = null) } }
-        if (!startSequence(game, choice, fromPlay)) launchPlain(game, choice)
+        // Back into an open game is straight there, with no launch animation.
+        val back = !startOver && graph.launcher.continues(game, choice)
+        if (back || !startSequence(game, choice, fromPlay, startOver)) launchPlain(game, choice, startOver)
     }
 
-    /** The launch with no animation (Launch animation Off, or no renderer): today's code. */
-    private fun launchPlain(game: Game, choice: EmulatorChoice?) {
+    /** The launch with no animation (going back into a game, Launch animation Off, or no renderer). */
+    private fun launchPlain(game: Game, choice: EmulatorChoice?, startOver: Boolean = false) {
         viewModelScope.launch {
             // Off the main thread: some emulators read the ROM file's first line while the launch is built.
             // In flight until reported, with the same 15 s watchdog as the animated path: a second A in the meantime does nothing.
             val flight = director.beginPlainStart()
             val r = try {
-                withContext(Dispatchers.IO) { graph.launcher.launch(game, choice, displayId = graph.shared.topDisplayId) }
+                withContext(Dispatchers.IO) { graph.launcher.launch(game, choice, displayId = graph.shared.topDisplayId, startOver = startOver) }
             } catch (e: Throwable) { director.endPlainStart(flight); throw e }
             // A start that timed out and was overtaken by a newer launch reports late: dropped.
             if (!director.endPlainStart(flight)) return@launch
@@ -830,7 +845,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
      * Starts the 3D sequence for [game] when the Launch animation is On or Short and the renderer works. False: the caller
      * launches the plain way. The setting is read once, here.
      */
-    private fun startSequence(game: Game, choice: EmulatorChoice?, fromPlay: Boolean): Boolean {
+    private fun startSequence(game: Game, choice: EmulatorChoice?, fromPlay: Boolean, startOver: Boolean): Boolean {
         val mode = graph.effectiveLaunchSetting().mode ?: return false
         val shared = graph.shared
         if (shared.launchRenderer.value is LaunchRendererStatus.Unavailable || !shared.stageUp(LaunchSide.Top)) return false
@@ -851,12 +866,12 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         )
         val ops = object : LaunchOps {
             // Interruptible, so a stalled read of the ROM ends when the sequence lets go of it.
-            override suspend fun prepare() = kotlinx.coroutines.runInterruptible { graph.launcher.prepare(game, choice) }
+            override suspend fun prepare() = kotlinx.coroutines.runInterruptible { graph.launcher.prepare(game, choice, startOver) }
             override suspend fun start(ready: EmulatorLauncher.Ready) = graph.launcher.start(ready, shared.topDisplayId, animated = true)
             override fun cue(event: UiEvent) { _events.tryEmit(event) }
             override fun started(result: LaunchResult.Launched) = onLaunchResult(game, result, animated = true)
             override fun refused(result: LaunchResult) { launchClear?.cancel(); onLaunchResult(game, result, animated = true) }
-            override fun fallback() = launchPlain(game, choice)
+            override fun fallback() = launchPlain(game, choice, startOver)
             override fun finished() { launchClear?.cancel(); local.update { it.copy(launching = null) } }
             override suspend fun pictures(): LaunchPictures.Picture? {
                 if (fromPlay) {
@@ -921,6 +936,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         director.end()
         launchClear?.cancel()
         local.update { it.copy(launching = null) }
+        // An emulator updated or removed while Wii-S was away no longer has its game open.
+        graph.openGames.refresh()
         val ended = graph.shared.endSession()
         if (ended != null) {
             closeSession(ended, System.currentTimeMillis())

@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -97,8 +98,11 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, 
     }
 }
 
-/** One line of the Select menu: what it does, the button that does it directly, and whether a line goes above it. */
-data class MenuEntry(val label: String, val button: String? = null, val lineAbove: Boolean = false, val run: () -> Unit)
+/**
+ * One line of the Select menu: what it does, the button that does it directly, and whether a line goes above it.
+ * With [confirm] the first press only shows that text and the second runs; moving away takes it back.
+ */
+data class MenuEntry(val label: String, val button: String? = null, val lineAbove: Boolean = false, val confirm: String? = null, val run: () -> Unit)
 
 /**
  * Select on anything: what you can do with it (pin, add to a collection, pick an emulator…), then
@@ -109,12 +113,19 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
     val style = LocalWiis.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
+    // The row asking to be pressed again, by its own label (the menu can change while it is open).
+    var armed by remember { mutableStateOf<String?>(null) }
     PopupLayer(onDismiss, 380.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             PopupTitle(title, subtitle)
             entries.forEachIndexed { i, entry ->
                 if (entry.lineAbove) Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(style.glassText.copy(alpha = 0.12f)))
-                MenuRow(entry.label, entry.button, if (i == 0) Modifier.focusRequester(first) else Modifier) { entry.run() }
+                val asking = entry.confirm != null && armed == entry.label
+                MenuRow(
+                    if (asking) entry.confirm!! else entry.label,
+                    entry.button,
+                    (if (i == 0) Modifier.focusRequester(first) else Modifier).onFocusChanged { if (!it.hasFocus && armed == entry.label) armed = null },
+                ) { if (entry.confirm == null || asking) entry.run() else armed = entry.label }
             }
         }
     }

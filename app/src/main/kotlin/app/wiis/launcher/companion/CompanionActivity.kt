@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -210,14 +211,16 @@ private fun CompanionScreenContent() {
     if (tokens.layout == "artDock") {
         val hero by graph.shared.hero.collectAsStateWithLifecycle()
         val dock by graph.dock.collectAsStateWithLifecycle()
+        val open by graph.openGames.open.collectAsStateWithLifecycle()
         ArtDockScreen(
             focus = focus,
             session = session,
             hero = hero,
             dock = dock,
-            onApp = { app -> graph.apps.launch(app).failureText(app)?.let { graph.shared.say(it, error = true) } },
+            onApp = { app -> graph.openApp(app).failureText(app)?.let { graph.shared.say(it, error = true) } },
             onDrawer = graph.shared::requestApps,
             systemName = { id -> graph.registry.system(id)?.name ?: id },
+            openGames = open.keys,
         )
         return
     }
@@ -418,15 +421,20 @@ private fun PlayAndPin(game: Game) {
     val graph = LocalContext.current.graph
     val pins by graph.pins.collectAsStateWithLifecycle()
     val pinned = game.stableKey in pins
+    val open by graph.openGames.open.collectAsStateWithLifecycle()
     val launchable = remember(game.systemId) {
         graph.launcher.choicesFor(game.systemId).any { c -> graph.registry.emulator(c.emulator)?.let(graph.launcher::installedTarget) != null }
     }
     androidx.compose.runtime.CompositionLocalProvider(app.wiis.launcher.settings.controls.LocalTouchScreen provides true) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (launchable) {
-                app.wiis.launcher.settings.controls.SettingButton("Play", onClick = { graph.shared.requestLaunch(game) }, modifier = Modifier.weight(1f), primary = true, fullWidth = false)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            // Halves, but the first is never narrower than its word ("Continue" at large text): Pin gives way.
+            val half = (maxWidth - 8.dp) / 2
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (launchable) {
+                    app.wiis.launcher.settings.controls.SettingButton(if (game.stableKey in open) "Continue" else "Play", onClick = { graph.shared.requestLaunch(game) }, modifier = Modifier.widthIn(min = half), primary = true, fullWidth = false)
+                }
+                app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false, outlined = true)
             }
-            app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false, outlined = true)
         }
     }
 }
@@ -501,6 +509,8 @@ internal fun ArtDockScreen(
     systemName: (String) -> String,
     /** The Quick page is open over it (the dock's quick-settings button; tests start with it open). */
     quickOpen: Boolean = false,
+    /** Stable keys of the games still open in an emulator. */
+    openGames: Set<String> = emptySet(),
 ) {
     // The dock's quick-settings button opens the Quick page over everything; its close button shuts it.
     var quick by remember { mutableStateOf(quickOpen) }
@@ -562,7 +572,7 @@ internal fun ArtDockScreen(
                 }
             }
             if (c.showHints && game != null && session == null && systemId == null) {
-                HintBar(listOf("A" to "Play", "Y" to "Details"), Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = if (c.dock) 74.dp else 14.dp))
+                HintBar(listOf("A" to if (game.stableKey in openGames) "Continue" else "Play", "Y" to "Details"), Modifier.align(Alignment.BottomStart).padding(start = 14.dp, end = 14.dp, bottom = if (c.dock) 74.dp else 14.dp))
             }
             if (c.dock) {
                 Row(
