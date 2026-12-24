@@ -3409,15 +3409,17 @@ function tileHints(t, info) {
   h.push(["Hold A", "Arrange"], ["Select", "Menu"]);
   return h;
 }
-/** A wide tile's name: set smaller, down to 12 px, until it is whole in two lines, before any "…". */
-function wideNamePx(name, w) {
-  const ty = theme.type, words = String(name).split(/\s+/).filter(Boolean);
-  let size = 15;
-  const width = (s) => { nameCanvas.font = `${ty.tabWeight} ${size}px ${fontStack(ty.displayFont)}`; return nameCanvas.measureText(s).width; };
-  const lines = () => words.reduce((r, x) => { const next = r.line ? `${r.line} ${x}` : x; return r.line && width(next) > w ? { n: r.n + 1, line: x } : { n: r.n, line: next }; }, { n: 1, line: "" }).n;
-  while (size > 12 && (lines() > 2 || words.some((x) => width(x) > w))) size -= 0.5;
+/** A tile's name as the app sets it: smaller, down to 12 px, until it is whole in `lines` lines, before any "…". */
+function namePx(name, w, base = 15, lines = 2, font = theme.type.displayFont, weight = theme.type.tabWeight) {
+  const words = String(name).split(/\s+/).filter(Boolean);
+  let size = base;
+  const width = (s) => { nameCanvas.font = `${weight} ${size}px ${fontStack(font)}`; return nameCanvas.measureText(s).width; };
+  const count = () => words.reduce((r, x) => { const next = r.line ? `${r.line} ${x}` : x; return r.line && width(next) > w ? { n: r.n + 1, line: x } : { n: r.n, line: next }; }, { n: 1, line: "" }).n;
+  while (size > 12 && (count() > lines || words.some((x) => width(x) > w))) size -= 0.5;
   return size;
 }
+/** Up to two lines, then "…". */
+const TWO_LINES = "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden";
 /** A tile's face, drawn as the launcher draws it (BoardPage.kt). */
 function tileFaceHtml(t, p, w, h) {
   const T = theme, ty = T.type, gt = css(T.glass.text), gm = css(T.glass.textMuted);
@@ -3430,13 +3432,13 @@ function tileFaceHtml(t, p, w, h) {
     const color = sysColor(g.sys), rad = T.glass.radius;
     const art = (cw, ch) => g.ratio != null ? coverHtml(g.title, g.sys, g.ratio, cw, ch, "cover") : `<div style="width:${cw}px;height:${ch}px;display:flex;align-items:center;justify-content:center;${coverPad(10)}box-sizing:border-box;text-align:center;background:linear-gradient(135deg, ${mix(color, "#ffffff", 0.2)}, ${mix(color, "#000000", 0.45)});font-family:${fontStack(ty.bodyFont)};font-weight:${ty.tileTitleWeight};font-size:13px;color:#fff">${coverName(g.title, cw - 12, ch - theme.tile.consoleIconSize - 14, 11)}</div>`;
     if (wide) return `<div style="position:absolute;inset:0;display:flex"><div style="position:relative;width:${h}px;height:${h}px;flex:none;overflow:hidden">${art(h, h)}${consoleMark(g.sys)}</div>
-      <div style="flex:1;min-width:0;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:3px">${label ? `<div style="${small()}">${esc(label)}</div>` : ""}<div style="${title(wideNamePx(g.title, w - h - 28))}display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(g.title)}</div>${played ? `<div style="${small()}">Played 3 h 12 min</div>` : ""}</div></div>${ringOverlay(color, rad)}`;
+      <div style="flex:1;min-width:0;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:3px">${label ? `<div style="${small()}">${esc(label)}</div>` : ""}<div style="${title(namePx(g.title, w - h - 28))}${TWO_LINES}">${esc(g.title)}</div>${played ? `<div style="${small()}">Played 3 h 12 min</div>` : ""}</div></div>${ringOverlay(color, rad)}`;
     const meta = [label, played ? "Played 3 h 12 min" : null].filter(Boolean).join(" · ");
     // As the app's chip: icon and word where both fit beside the tab, else the word, else the icon.
     const chipLeft = theme.tile.consoleIcon === "tab" ? theme.tile.consoleIconSize + 15 : 7, chipRoom = w - chipLeft - 21;
     nameCanvas.font = `800 10px ${fontStack(ty.bodyFont)}`;
     const chipWord = label ? nameCanvas.measureText(label).width : 0, fits = chipWord <= chipRoom, marked = !!icon && (!fits || chipWord + 16 <= chipRoom);
-    const panel = big ? `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:8px 12px;z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`)}"><div style="${title(15, ell)}">${esc(g.title)}</div>${meta ? `<div style="${small()}">${esc(meta)}</div>` : ""}</div>`
+    const panel = big ? `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:8px 12px;z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`)}"><div style="${title(namePx(g.title, w - 44))}${TWO_LINES}">${esc(g.title)}</div>${meta ? `<div style="${small()}">${esc(meta)}</div>` : ""}</div>`
       : label ? `<span style="position:absolute;left:${chipLeft}px;top:7px;white-space:nowrap;z-index:4;display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:99px;background:${css(T.colors.hintBadge)};color:${css(T.colors.hintBadgeText)};font:800 10px/1.2 ${fontStack(ty.bodyFont)}">${marked ? tileIcon(icon, 12, css(T.colors.hintBadgeText), 2.4) : ""}${fits ? esc(label) : ""}</span>` : "";
     return `<div style="position:absolute;inset:0;display:flex">${art(w, h)}</div>${ringOverlay(color, rad)}${consoleMark(g.sys)}${panel}`;
   };
@@ -3444,22 +3446,22 @@ function tileFaceHtml(t, p, w, h) {
     case "app": {
       const a = APPS.find((x) => x[0] === t.ref), icon = (s) => `<div style="width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.3)}px;background:${a ? a[1] : "#888"};flex:none"></div>`;
       if (!a) return `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;${small()}">App not installed</div>`;
-      return wide ? `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px">${icon(52)}<div style="min-width:0"><div style="${title(15, ell)}">${esc(a[0])}</div><div style="${small(12)}">App</div></div></div>`
-        : `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0 8px">${icon(46)}<span style="font-family:${fontStack(ty.bodyFont)};font-weight:700;font-size:12px;color:${gt};${ell};max-width:100%">${esc(a[0])}</span></div>`;
+      return wide ? `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px">${icon(52)}<div style="min-width:0"><div style="${title(namePx(a[0], w - 98))}${TWO_LINES}">${esc(a[0])}</div><div style="${small(12)}">App</div></div></div>`
+        : `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0 8px">${icon(46)}<span style="font-family:${fontStack(ty.bodyFont)};font-weight:700;font-size:${namePx(a[0], w - 16, 12, 1, ty.bodyFont, 700)}px;color:${gt};${ell};max-width:100%">${esc(a[0])}</span></div>`;
     }
     case "game": return info.g ? gameFace(info.g, null) : `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;${small()}">Game not found</div>`;
     case "random": return gameFace(info.g, "Random", "dice");
     case "lastPlayed": return gameFace(info.g, "Last played", null, true);
     case "collection": {
       const c = info.col; if (!c) return `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;${small()}">Collection not found</div>`;
-      if (wide) return `<div style="position:absolute;inset:0;display:flex"><div style="width:${h}px;height:${h}px;flex:none;overflow:hidden">${mosaicHtml(c.games, h, h)}</div><div style="flex:1;min-width:0;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:3px"><div style="${small()}">Collection</div><div style="${title(wideNamePx(c.name, w - h - 28))}display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(c.name)}</div><div style="${small()}">${c.games.length} games</div></div></div>`;
+      if (wide) return `<div style="position:absolute;inset:0;display:flex"><div style="width:${h}px;height:${h}px;flex:none;overflow:hidden">${mosaicHtml(c.games, h, h)}</div><div style="flex:1;min-width:0;padding:10px 14px;display:flex;flex-direction:column;justify-content:center;gap:3px"><div style="${small()}">Collection</div><div style="${title(namePx(c.name, w - h - 28))}${TWO_LINES}">${esc(c.name)}</div><div style="${small()}">${c.games.length} games</div></div></div>`;
       const nameH = big ? 46 : 30;
-      return `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:6px 10px"><div style="${title(p.w > 1 ? 14 : 12, ell)}">${esc(c.name)}</div>${big ? `<div style="${small()}">${c.games.length} games</div>` : ""}</div></div>`;
+      return `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:6px 10px"><div style="${title(namePx(c.name, w - 20, p.w > 1 ? 14 : 12, 1), ell)}">${esc(c.name)}</div>${big ? `<div style="${small()}">${c.games.length} games</div>` : ""}</div></div>`;
     }
     case "shortcut": {
       const name = SHORTCUT_NAMES[t.ref] || t.ref, detail = t.ref === "settings" ? "Everything else" : "Android settings";
-      return wide ? `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px">${tileIcon(t.ref, 32, gt)}<div style="min-width:0"><div style="${title(15, ell)}">${esc(name)}</div><div style="${small(12)}">${esc(detail)}</div></div></div>`
-        : `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">${tileIcon(t.ref, 30, gt)}<span style="font-family:${fontStack(ty.bodyFont)};font-weight:700;font-size:12px;color:${gt}">${esc(name)}</span></div>`;
+      return wide ? `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px">${tileIcon(t.ref, 32, gt)}<div style="min-width:0"><div style="${title(namePx(name, w - 78))}${TWO_LINES}">${esc(name)}</div><div style="${small(12)}">${esc(detail)}</div></div></div>`
+        : `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">${tileIcon(t.ref, 30, gt)}<span style="font-family:${fontStack(ty.bodyFont)};font-weight:700;font-size:12px;color:${gt};text-align:center;max-width:100%;padding:0 8px;box-sizing:border-box">${esc(name)}</span></div>`;
     }
     case "clock": {
       const d = new Date(), time = T.header.clock24h ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }) : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?[AP]M$/i, "");
@@ -4468,10 +4470,11 @@ function switchPill(on, c = stc()) {
   const track = on ? css(stCurTint() || c.pill) : `rgba(${rgb(theme.glass.text)},0.2)`, knob = on ? c.pillText : css(theme.glass.fill);
   return `<span style="width:44px;height:26px;border-radius:13px;background:${track};position:relative;flex:none;display:inline-block;transition:background .15s"><span style="position:absolute;top:3px;left:${on ? 21 : 3}px;width:20px;height:20px;border-radius:10px;background:${knob};box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s"></span></span>`;
 }
-function trackHtml(v, c = stc(), h = 6, knob = 16) {
+function trackHtml(v, c = stc(), h = 6, knob = 14, ringed = false) {
   // As SliderTrack in the app: the track stops half a thumb short at each end, and the thumb runs between.
-  const color = css(stCurTint() || c.pill), at = `calc((100% - ${knob}px) * ${v / 100})`;
-  return `<span style="position:relative;flex:1;min-width:40px;height:${knob}px;display:flex;align-items:center"><span style="position:absolute;left:${knob / 2}px;right:${knob / 2}px;height:${h}px;border-radius:${h}px;background:rgba(${rgb(theme.glass.text)},0.14)"></span><span style="position:absolute;left:${knob / 2}px;width:${at};height:${h}px;border-radius:${h}px;background:${color}"></span><span style="position:absolute;left:${at};width:${knob}px;height:${knob}px;border-radius:99px;background:${css(theme.glass.fill)};border:2px solid ${color};box-sizing:border-box"></span></span>`;
+  // The thumb is filled with the track's colour and edged in the glass; the quick panel's is white with that ring.
+  const color = css(stCurTint() || c.pill), at = `calc((100% - ${knob}px) * ${v / 100})`, glass = css(theme.glass.fill);
+  return `<span style="position:relative;flex:1;min-width:40px;height:${knob}px;display:flex;align-items:center"><span style="position:absolute;left:${knob / 2}px;right:${knob / 2}px;height:${h}px;border-radius:${h}px;background:rgba(${rgb(theme.glass.text)},0.14)"></span><span style="position:absolute;left:${knob / 2}px;width:${at};height:${h}px;border-radius:${h}px;background:${color}"></span><span style="position:absolute;left:${at};width:${knob}px;height:${knob}px;border-radius:99px;background:${ringed ? glass : color};border:2px solid ${ringed ? color : glass};box-sizing:border-box"></span></span>`;
 }
 const extIcon = (c, s = 14) => `<span style="display:inline-flex;margin-left:6px;opacity:.8" title="Opens Android">${tileIcon("external", s, c.muted, 2)}</span>`;
 const fmtGB = (g) => (g >= 1000 ? `${(g / 1024).toFixed(g % 1024 ? 1 : 0)} TB` : `${g} GB`);
@@ -5222,7 +5225,7 @@ function ctlTopHtml(ctl, key, w, c, first, idx) {
   if (ctl.kind === "switch") right = `<span style="margin-left:auto;display:flex;align-items:center;gap:10px"><span style="${txt(13, 500, c.muted)}">${ctl.on ? "On" : "Off"}</span>${switchPill(ctl.on, c)}</span>`;
   if (ctl.kind === "choice") right = `<span style="margin-left:auto;display:flex;align-items:center;gap:4px;${txt(13, 500, c.muted)}">${esc(ctl.value)}${tileIcon("chevron", 16, c.muted, 2)}</span>`;
   if (ctl.kind === "item") right = `<span style="margin-left:auto;${txt(13, 500, ctl.value === "This one" ? css(stTint("thor")) : c.muted, "white-space:nowrap")}">${esc(ctl.value)}</span>`;
-  if (ctl.kind === "slider") return stFocusHtml({ key, w, h, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px;z-index:3">${label}${trackHtml(ctl.value, c)}</div>` });
+  if (ctl.kind === "slider") return stFocusHtml({ key, w, h, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:14px;padding:0 16px;z-index:3">${label}${trackHtml(ctl.value, c, 6, stFocusKey() === key ? 18 : 14)}</div>` });
   if (ctl.kind === "button") {
     rad = 24; justify = "center";
     if (ctl.primary ?? (first && !ctl.plain)) { fill = c.pill; fg = c.pillText; } else fill = c.soft2;
@@ -5512,10 +5515,10 @@ function quickPanelBody() {
   let n = 3000; const idx = () => n++;
   const rows = items.map((it) => {
     const key = `q:${it.k}`, w = 288, h = 42;
-    if (it.kind === "slider") return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:3">${tileIcon(it.icon, 20, c.text)}${trackHtml(it.value, c, 6, mock.quick.focus === it.k ? 18 : 14)}<span style="${txt(13, 600, c.text, "width:34px;text-align:right")}">${it.value}%</span></div>` });
+    if (it.kind === "slider") return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:3">${tileIcon(it.icon, 20, c.text)}${trackHtml(it.value, c, 6, mock.quick.focus === it.k ? 18 : 14, true)}<span style="${txt(13, 600, c.text, "width:34px;text-align:right")}">${it.value}%</span></div>` });
     if (it.kind === "button") return `<div style="margin-top:4px">${ctlTopHtml(it, key, w, c, true, idx())}</div>`;
     const right = it.kind === "switch" ? `<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>` : `<span style="margin-left:auto;display:flex;align-items:center;gap:2px;${txt(12, 500, c.muted, "white-space:nowrap")}">${esc(it.value)}${tileIcon("chevron", 15, c.muted, 2)}</span>`;
-    return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3">${tileIcon(it.icon, 19, c.text)}<span style="${txt(14, 600, c.text, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>` });
+    return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, fillFocused: css(theme.colors.tileFocused), inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3">${tileIcon(it.icon, 19, c.text)}<span style="${txt(14, 600, c.text, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>` });
   }).join("");
   const head = `<div style="display:flex;align-items:flex-end;gap:10px;padding:0 4px 4px"><div style="display:flex;flex-direction:column"><span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:1.05;color:${c.text}">${esc(stTime())}</span><span style="${txt(13, 500, c.muted, "line-height:18px")}">${esc(d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }))}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:6px;${txt(14, 600, c.text)}">${BATTERY(c.text)}${DEV.power.percent}%</span></div>`;
   return `<div class="m-scrim" style="background:rgba(0,0,0,.25);justify-content:flex-end;align-items:stretch;padding:16px"><div class="m-popup" style="${glassCss("border-radius:24px;")}width:320px;padding:16px;gap:6px">${head}${rows}</div></div>`;

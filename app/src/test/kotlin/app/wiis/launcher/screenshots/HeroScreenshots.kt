@@ -2279,8 +2279,8 @@ class HeroScreenshots {
                 if (row == null) { problems += "'$t' has no count beside it"; continue }
                 val gap = (n.boundsInRoot.left - row.second.boundsInRoot.right) / d
                 log.append("gap count->badge ${"%.2f".format(gap)} dp\n")
-                // The row's 8 dp, plus the badge's 8 dp side padding; 4 + 4 above 1.5x. A little tolerance for text bounds.
-                val expect = if (scale > 1.5f) 8f else 16f
+                // The row's 8 dp, plus the badge's 8 dp side padding; 4 + 4 above 1.3x. A little tolerance for text bounds.
+                val expect = if (scale > 1.3f) 8f else 16f
                 if (abs(gap - expect) > 1.5f) problems += "gap between count and badge is ${"%.1f".format(gap)} dp, not ${expect} dp"
             }
         }
