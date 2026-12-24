@@ -1446,4 +1446,133 @@ class HeroScreenshots {
             check(!layout.first().hasVisualOverflow) { "at 2x the nameplate title 'This page is empty' is cut with '...'" }
         } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
     }
+
+    // ---- Tester, round 2, third pass: cover names with no art at 1x, 1.3x and 2x on every surface ----
+
+    /** Names with no box art: a 60-letter word, ten short words, emoji, and the two from the brief. */
+    private val noArtNames = listOf(
+        "Castlevania", "Paper Pilots", "Castlevania Dawn of Sorrow", "Wiisolongword".repeat(5).take(60),
+        "One Two Three Four Five Six Seven Eight Nine Ten", "Rocket 🚀 Dream 🌙 Lunar",
+    )
+
+    /** Every node that draws [title] as a name, with the text layout the node reports. */
+    private fun nameNodes(title: String) = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+        .fetchSemanticsNodes().filter { n ->
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.first() == title ||
+                n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.first()?.text == title
+        }
+
+    private fun clickableTiles() = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
+
+    /**
+     * The name of [title] on screen, inside a clickable tile: whole words only (every line after the first starts after a space),
+     * inside its tile, and below the console tab when [tab] is set. Returns the tile's bounds in dp for the picture log.
+     */
+    private fun checkCoverName(title: String, where: String, tab: Boolean, above: Float? = null) {
+        val d = compose.density.density
+        val tiles = clickableTiles()
+        val node = nameNodes(title).firstOrNull { n -> tiles.any { it.contains(n.boundsInRoot.center) } }
+            ?: error("$where: '$title' is not drawn inside a tile on screen")
+        val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+        val l = out.first()
+        val text = l.layoutInput.text.text
+        for (i in 1 until l.lineCount) {
+            val start = l.getLineStart(i)
+            check(text[start - 1] == ' ') { "$where: '$title' breaks inside a word: '${text.substring(0, start)}|${text.substring(start)}'" }
+        }
+        val b = node.boundsInRoot
+        val tile = tiles.filter { it.contains(b.center) }.minBy { it.width * it.height }
+        check(b.bottom <= tile.bottom + 0.5f && b.right <= tile.right + 0.5f && b.left >= tile.left - 0.5f) {
+            "$where: '$title' runs out of its tile by ${(b.bottom - tile.bottom) / d} dp below"
+        }
+        above?.let { line -> check(b.bottom <= line + 0.5f) { "$where: '$title' runs ${(b.bottom - line) / d} dp into the card's name below it" } }
+        if (tab) {
+            val under = (spec.tile.consoleIconSize + 10) * d
+            check(b.top >= tile.top + under - 1f) {
+                "$where: '$title' starts ${(b.top - tile.top) / d} dp down in a ${tile.width / d} x ${tile.height / d} dp tile, above the ${spec.tile.consoleIconSize + 10} dp console tab"
+            }
+        }
+    }
+
+    /**
+     * One name at a time in a grid tile, in the pins row, and on a collection card, then all of them together for the picture.
+     * One render per test (a test can set its content once): the state is swapped under it.
+     */
+    private fun noArtSurfaces(scale: Float, tag: String) = atFontScale(scale) {
+        val live = Live(home(focus = HomeViewModel.KEY_HERO))
+        render({ live.state }, live)
+        val problems = mutableListOf<String>()
+        for (title in noArtNames) {
+            val games = listOf(game("gc", "Coral Drift"), game("nds", title))
+            live.state = home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games)
+            settle()
+            problems += runCatching { checkCoverName(title, "grid $tag", tab = true) }.exceptionOrNull()?.message.orEmpty()
+        }
+        val all = noArtNames.map { game("nds", it) }
+        live.state = home(focus = HomeViewModel.gridKey(all.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = all)
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "tester-r2-grid-names-$tag.png").path)
+
+        for ((i, title) in noArtNames.withIndex()) {
+            val pins = listOf(game("nds", title), game("gc", "Coral Drift"))
+            // The other pin has focus: a focused tile is drawn larger, which would move its name.
+            live.state = home(focus = HomeViewModel.pinKey(pins.last()), pinned = pins)
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-pin-$tag-$i.png").path)
+            problems += runCatching { checkCoverName(title, "pins $tag", tab = true) }.exceptionOrNull()?.message.orEmpty()
+        }
+
+        for (title in noArtNames) {
+            val shelf = CollectionEntry("c:tester", "Shelf", listOf(game("nds", title), game("gc", "Coral Drift")), false)
+            live.state = collectionsHome(HomeViewModel.colKey("c:tester")).copy(collections = listOf(shelf))
+            settle()
+            val nameTop = nameNodes("Shelf").firstOrNull()?.boundsInRoot?.top ?: error("collection $tag: the card's name is not drawn")
+            problems += runCatching { checkCoverName(title, "collection $tag", tab = false, above = nameTop) }.exceptionOrNull()?.message.orEmpty()
+        }
+        val shelves = noArtNames.mapIndexed { i, t -> CollectionEntry("c:n$i", t, listOf(game("nds", t), game("gc", "Coral Drift")), false) }
+        live.state = collectionsHome(HomeViewModel.colKey("c:n0")).copy(collections = shelves)
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "tester-r2-collections-names-$tag.png").path)
+        check(problems.none { it.isNotEmpty() }) { problems.filter { it.isNotEmpty() }.joinToString("\n") }
+    }
+
+    /** The Jump back in card: its name is one line under the art, so it may end in dots but never breaks inside a word. */
+    private fun noArtJumpBack(scale: Float, tag: String) = atFontScale(scale) {
+        val live = Live(home(focus = HomeViewModel.KEY_HERO))
+        render({ live.state }, live)
+        val problems = mutableListOf<String>()
+        for ((i, title) in noArtNames.withIndex()) {
+            live.state = home(focus = HomeViewModel.KEY_HERO).copy(hero = game("nds", title))
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-jump-back-$tag-$i.png").path)
+            problems += runCatching {
+                checkCoverName(title, "jump back $tag", tab = false)
+                // The chip "Jump back in" sits beside the title and the "Played" line; none of the three may overlap.
+                val chips = compose.onAllNodes(androidx.compose.ui.test.hasText("Jump back in"), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+                // The "Played" line, measured without its box: a line that does not fit runs on under the chip (a Text does not clip it).
+                val measurer = androidx.compose.ui.text.TextMeasurer(androidx.compose.ui.text.font.createFontFamilyResolver(org.robolectric.RuntimeEnvironment.getApplication()), compose.density, androidx.compose.ui.unit.LayoutDirection.Ltr, 4)
+                val played = compose.onAllNodes(androidx.compose.ui.test.hasText("Played", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+                val playedRuns = played.map { n ->
+                    val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                    n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+                    val l = out.first()
+                    val natural = measurer.measure(l.layoutInput.text, l.layoutInput.style).size.width.toFloat()
+                    val b = n.boundsInRoot
+                    androidx.compose.ui.geometry.Rect(b.left, b.top, b.left + natural, b.bottom)
+                }
+                check(chips.isNotEmpty() && played.isNotEmpty()) { "jump back $tag: found ${chips.size} chips and ${played.size} 'Played' lines" }
+                val texts = nameNodes(title).map { it.boundsInRoot } + playedRuns
+                for (chip in chips) for (t in texts) check(!chip.overlaps(t)) { "jump back $tag: '$title' chip $chip overlaps $t" }
+            }.exceptionOrNull()?.message.orEmpty()
+        }
+        check(problems.none { it.isNotEmpty() }) { problems.filter { it.isNotEmpty() }.joinToString("\n") }
+    }
+
+    @Test fun noArtNamesOn1xSurfaces() = noArtSurfaces(1f, "1x")
+    @Test fun noArtNamesOn13xSurfaces() = noArtSurfaces(1.3f, "1.3x")
+    @Test fun noArtNamesOn2xSurfaces() = noArtSurfaces(2f, "2x")
+    @Test fun noArtJumpBackAt1x() = noArtJumpBack(1f, "1x")
+    @Test fun noArtJumpBackAt13x() = noArtJumpBack(1.3f, "1.3x")
+    @Test fun noArtJumpBackAt2x() = noArtJumpBack(2f, "2x")
 }
