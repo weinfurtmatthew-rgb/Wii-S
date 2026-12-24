@@ -1237,8 +1237,9 @@ class HeroScreenshots {
         atFontScale(scale) {
             render({ home(focus = HomeViewModel.gridKey(long)).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
             compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
-            // The nameplate's text is the one drawn on a single line (the card's cover wraps).
-            val layouts = compose.onAllNodes(androidx.compose.ui.test.hasText(word), useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { node ->
+            // The nameplate's text is the single line in the header (the card's cover may be one line too, further down).
+            val header = 80 * compose.density.density
+            val layouts = compose.onAllNodes(androidx.compose.ui.test.hasText(word), useUnmergedTree = true).fetchSemanticsNodes().filter { it.boundsInRoot.top < header }.mapNotNull { node ->
                 val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                 node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
                 out.firstOrNull()?.takeIf { it.layoutInput.maxLines == 1 }
