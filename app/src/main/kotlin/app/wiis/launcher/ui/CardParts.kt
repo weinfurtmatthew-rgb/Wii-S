@@ -1,5 +1,6 @@
 package app.wiis.launcher.ui
 
+import app.wiis.designsystem.WiisStyle
 import app.wiis.launcher.home.wholeWords
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,9 +49,15 @@ import kotlin.math.roundToInt
 
 // The parts of a game card, shared by the top screen's tiles and the bottom screen's cover.
 
-/** Box art cropped to fill, or the system-colour panel (with the title when [titleSize] is set). */
+/** The smallest a name is set on a card with no art, so that its longest word fits the card, in sp. */
+private const val COVER_MIN_SIZE = 12
+
+/**
+ * Box art cropped to fill, or the system-colour panel (with the title when [titleSize] is set).
+ * [marked]: a [ConsoleMark] is drawn over this cover, so the title keeps below the console tab.
+ */
 @Composable
-internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: Int? = null) {
+internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: Int? = null, marked: Boolean = false) {
     val style = LocalWiis.current
     val art = rememberArt(game, sizePx)
     if (art != null) {
@@ -60,7 +67,8 @@ internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: In
             Modifier
                 .matchParentSize()
                 .drawBehind { drawRect(cssLinearGradient(135f, size, listOf(mix(color, Color.White, 0.2f), mix(color, Color.Black, 0.45f)))) }
-                .padding(10.dp),
+                // Under the console tab the name starts below it, and takes back room at the sides and foot so two lines still fit a small tile.
+                .then(if (marked && style.spec.tile.consoleIcon == "tab") Modifier.padding(start = 6.dp, end = 6.dp, top = consoleTab(style).dp, bottom = 4.dp) else Modifier.padding(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (titleSize != null) {
@@ -73,12 +81,21 @@ internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: In
                 )
                 val measurer = rememberTextMeasurer()
                 BoxWithConstraints(contentAlignment = Alignment.Center) {
-                    // A name too long for the card is cut after a word, not inside one.
+                    // No word is broken over two lines: the name is set smaller until its longest word fits, then cut after a
+                    // word. A first word that still doesn't fit is cut with "…" on a line of its own.
                     val room = constraints.copy(minWidth = 0, minHeight = 0)
-                    val shown = wholeWords(game.title) { !measurer.measure(it, text, maxLines = 4, constraints = room).hasVisualOverflow }
+                    fun wordsFit(name: String, style: TextStyle) =
+                        name.split(' ').all { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= room.maxWidth }
+                    val floor = minOf(COVER_MIN_SIZE, titleSize).toFloat()
+                    var drawn = text
+                    while (!wordsFit(game.title, drawn) && drawn.fontSize.value > floor) drawn = drawn.copy(fontSize = (drawn.fontSize.value - 0.5f).coerceAtLeast(floor).sp)
+                    fun fits(name: String) = wordsFit(name, drawn) && !measurer.measure(name, drawn, maxLines = 4, constraints = room).hasVisualOverflow
+                    val words = wholeWords(game.title, ::fits)
+                    val oneLine = !fits(words)
+                    val shown = if (oneLine) game.title else words
                     // Kept for screen readers when it is cut.
-                    val spoken = if (shown != game.title) Modifier.semantics { contentDescription = game.title } else Modifier
-                    Text(shown, style = text, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = spoken)
+                    val spoken = if (oneLine || shown != game.title) Modifier.semantics { contentDescription = game.title } else Modifier
+                    Text(shown, style = drawn, maxLines = if (oneLine) 1 else 4, overflow = TextOverflow.Ellipsis, modifier = spoken)
                 }
             }
         }
@@ -92,6 +109,9 @@ internal fun BoxScope.SystemRing(color: Color, shape: RoundedCornerShape) {
     if (ring > 0) Box(Modifier.matchParentSize().border(ring.dp, color, shape))
 }
 
+/** The side of the console tab in a card's corner, in dp. */
+private fun consoleTab(style: WiisStyle): Int = style.spec.tile.consoleIconSize + 10
+
 /** The console mark in the top-right corner: a line drawing on a glass disc, or a name badge. */
 @Composable
 internal fun BoxScope.ConsoleMark(systemId: String) {
@@ -103,7 +123,7 @@ internal fun BoxScope.ConsoleMark(systemId: String) {
         "badge" -> SystemBadge(systemId, style, color, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
         // iiSU-style: the frame's top-left corner grows into a tab holding the console in white (dark where white is too faint).
         "tab" -> {
-            val box = tile.consoleIconSize + 10
+            val box = consoleTab(style)
             Box(
                 Modifier.align(Alignment.TopStart).size(box.dp).background(color, RoundedCornerShape(bottomEnd = (box * 0.42f).dp)),
                 contentAlignment = Alignment.Center,

@@ -444,7 +444,7 @@ private fun CoverPanel(game: Game, style: WiisStyle, modifier: Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val frame = if (ratio > maxWidth / maxHeight) Modifier.fillMaxWidth().aspectRatio(ratio) else Modifier.fillMaxHeight().aspectRatio(ratio)
         Box(frame.softShadow(shape, style.shadowColor) { 0f }.clip(shape)) {
-            Cover(game, px, color, titleSize = style.spec.type.tileTitleSize)
+            Cover(game, px, color, titleSize = style.spec.type.tileTitleSize, marked = true)
             SystemRing(color, shape)
             ConsoleMark(game.systemId)
         }

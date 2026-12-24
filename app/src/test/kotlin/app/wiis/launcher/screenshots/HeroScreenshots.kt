@@ -933,14 +933,17 @@ class HeroScreenshots {
         paint.color = mix(color, Color(0xFFFFD24A), 0.5f).toArgb()
         c.drawCircle(w * x / 100f, top + (h - top) * y / 100f, hypot(w.toFloat(), h - top) / 1.4142f * r / 100f, paint)
         paint.color = 0x59000000
-        c.drawRect(0f, 0f, w.toFloat(), top, paint)
+        // A square card cuts a tall picture's top: the band starts where the card does.
+        val cut = (h - w).coerceAtLeast(0) / 2f
+        c.drawRect(0f, cut, w.toFloat(), cut + top, paint)
         paint.color = android.graphics.Color.WHITE
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         paint.textSize = top * 0.55f
-        // Inside the middle square, which is what a square tile shows of a wide picture.
+        // In the middle of the band, as in the workbench: a crop, a card's round corner and the console tab leave it whole.
         val inset = (w - h).coerceAtLeast(0) / 2f
-        // Clear of a card's rounded corner, as in the workbench.
-        c.drawText(game.systemId.uppercase(), inset + w * 0.12f, top * 0.72f, paint)
+        paint.textAlign = Paint.Align.CENTER
+        c.drawText(game.systemId.uppercase(), w / 2f, cut + top * 0.72f, paint)
+        paint.textAlign = Paint.Align.LEFT
         paint.textSize = min(max(w / 9f, 22f), w / 6f)
         paint.setShadowLayer(0f, 0f, paint.textSize * 0.12f, 0x59000000)
         val words = game.title.split(" ")
@@ -1254,6 +1257,34 @@ class HeroScreenshots {
     @Test fun aWordTooLongForTheNameplateStopsAt12SpAndEndsInDots() {
         val (size, cut) = nameplateWord("Pneumonoultramicroscopicsilicovolcanoconiosisandthensome", 2f, "r2-nameplate-word-floor-2x")
         check(cut && size == 12f) { "$size sp, cut $cut" }
+    }
+
+    /** All games at 2x with cards that have no art; each name is checked in its real grid tile: whole words only, below the console tab. */
+    @Test fun coverNamesBreakOnlyAtSpacesAndKeepBelowTheTabAt2x() = atFontScale(2f) {
+        val titles = listOf("Castlevania", "Castlevania Dawn of Sorrow", "The Castlevania Collection", "Echo Run", "Paper Pilots")
+        val games = listOf(game("gc", "Coral Drift")) + titles.map { game("nds", it) }
+        render({ home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-grid-cover-names-2x.png").path)
+        val d = compose.density.density
+        val tiles = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
+            .filter { it.width / d in 80f..118f && kotlin.math.abs(it.width - it.height) < 2f }
+        for (title in titles) {
+            val node = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+                .fetchSemanticsNodes().single { n ->
+                    n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.first() == title ||
+                        n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.first()?.text == title
+                }
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+            val l = out.first()
+            val text = l.layoutInput.text.text
+            for (i in 1 until l.lineCount) {
+                val start = l.getLineStart(i)
+                check(text[start - 1] == ' ') { "'$title' breaks inside a word: '${text.substring(0, start)}|${text.substring(start)}'" }
+            }
+            val tile = tiles.single { it.contains(node.boundsInRoot.center) }
+            check(node.boundsInRoot.top >= tile.top + 28f * d - 1f) { "'$title' starts ${(node.boundsInRoot.top - tile.top) / d} dp down, under the 28 dp console tab" }
+        }
     }
 
     // ---- Round 2 plan checks 7, 16, 18 and 20 -----------------------------------------------------

@@ -550,7 +550,7 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
                 }
             }
         } else {
-            Cover(game, px, color, titleSize = if (p.w == 1) 11 else null)
+            Cover(game, px, color, titleSize = if (p.w == 1) 11 else null, marked = true)
             ConsoleMark(game.systemId)
             if (p.h > 1) {
                 Column(

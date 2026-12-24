@@ -123,6 +123,16 @@ class PolishRound2FixesTest {
 
     // ---- The quick panel and the Quick page ------------------------------------------------------
 
+    /** At the default size the panel holds all it has: nothing to scroll, so no fade lies over "All settings". */
+    @Config(qualifiers = "w833dp-h468dp-land-xhdpi")
+    @Test fun theQuickPanelFitsTheThorAt1x() {
+        render { QuickPanel(onClose = {}, onOpenSettings = {}) }
+        shot("r2-quick-panel-833")
+        val range = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertEquals("the panel scrolls by ${dp(range.maxValue())} dp", 0f, range.maxValue(), 0f)
+    }
+
     @Test fun motionOffTheQuickPanelDoesNotGlide() {
         RuntimeEnvironment.setFontScale(2f)
         render { QuickPanel(onClose = {}, onOpenSettings = {}) }

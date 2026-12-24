@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings.quick
 
+import app.wiis.designsystem.lineBox
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -220,7 +221,8 @@ private fun PanelHeader(percent: Int?, battery: String, modifier: Modifier = Mod
             measurer.measure(date, dateStyle).size.width + measurer.measure(battery, batteryStyle).size.width + 38.dp.roundToPx() <= constraints.maxWidth
         }
         val clock: @Composable () -> Unit = {
-            Text(time, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 1.05.em, color = style.glassText), maxLines = 1)
+            // The line is 1.05 of the size, as in the workbench: the font's own line is half as tall again, and the panel would scroll.
+            Text(time, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = style.glassText), maxLines = 1, modifier = Modifier.lineBox((28 * 1.05f).sp))
         }
         Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {

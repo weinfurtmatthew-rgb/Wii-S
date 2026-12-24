@@ -1854,7 +1854,7 @@ private fun ArtTile(game: Game, size: Int, key: String, target: HeroFocus?, acti
             .onFocusChanged { if (it.isFocused) onFocus() },
     ) { focused ->
         Box(Modifier.fillMaxSize().launchFace(game, focused, radius)) {
-            Cover(game, sizePx, color, titleSize = max(11, (style.spec.type.tileTitleSize * size / 160f).roundToInt()))
+            Cover(game, sizePx, color, titleSize = max(11, (style.spec.type.tileTitleSize * size / 160f).roundToInt()), marked = true)
             if (!focused) SystemRing(color, shape)
             ConsoleMark(game.systemId)
             LaunchVeil(game)
