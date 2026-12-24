@@ -1143,9 +1143,10 @@ class HeroScreenshots {
         val games = HomeModel.gamesFor(HomeModel.ALL, library)
         render({ home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
         compose.onRoot().captureRoboImage(File(outDir, "r2-grid-heading-2x.png").path)
-        val drawn = textBox("All games").height
-        val whole = layoutOf("All games").size.height
-        check(drawn >= whole - 1) { "the heading is $drawn px of $whole" }
+        // A row too low for the words gives them less height than their line needs.
+        val l = layoutOf("All games")
+        check(!l.didOverflowHeight && l.size.height >= l.multiParagraph.height.toInt()) { "the heading has ${l.size.height} px for a line of ${l.multiParagraph.height}" }
+        check(textBox("All games").height >= l.size.height - 1) { "the heading is clipped by its row" }
     }
 
     /** Motion Off: after each press the focused tile is where it stays, one frame later. */
