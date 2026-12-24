@@ -320,7 +320,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Storage and About leads | Storage: the free space ("301 GB free", "of 512 GB"); About: the device name with "Wii-S 0.8.1" beside it | Proposed |
 | Rows column width | 324 dp (was 300), so "Signed out" fits beside "RetroAchievements" | Proposed |
 | Calm hand-over | Home fades out over the first 45% of the 220 ms, then Settings fades in over the rest, so their text never mixes; the theme's background sits under both so the window never shows between | Proposed |
-| Hint-bar badges | Each badge is at least 22 dp and grows with its letters, so a large font does not cut them; at 1.3x and above the bar sits 14 dp under the panes (was 6 dp) | Proposed |
+| Hint-bar badges | Each badge is at least 22 dp and grows with its letters, so a large font does not cut them; the bar sits 6 dp under the panes at every size | Proposed |
 | Card colour fallback | A theme that lacks a card's system colour gets the default palette's, still through the 3:1 guard, so the three cards always differ | Proposed |
 | Large font | The landing card title may take two lines; the header and hint bar grow instead of clipping | Proposed |
 | Landing header | The title "Settings" keeps the tail of its "g" (the line's full height is kept) | Proposed |
@@ -608,8 +608,8 @@ From the review of every screen for anything that looks generated or unfinished.
 | Dates | Follow the device's region everywhere ("Dec 14" or "14 Dec") | **Your answer** |
 | Plain words | "HTML widgets" is "Your own widgets"; "Method: Window / App" is "Drawn by: Wii-S / A separate app"; the theme's name "Draft 4" is "Wii-S"; "13 (API 33)" is "13" | **Approved** by the user 2026-12-22, as shown |
 | Big value and its caption | The caption drops under the value when the two don't fit on one line | **Proposed** |
-| Stats at large text: top cards | The total stops growing past 1.3x; fact names wrap and values are never cut; the two cards grow past 88 dp. Past 1.3x the total and the facts are stacked, each the page's width, with 8 dp above and below | **Proposed** |
-| Stats at large text: below them | Past 1.3x the chart drops its "Play time" title and its guide numbers (the range button stays) and is as wide as 1 to the list's 1.2. A console's "Top games" is left out, since not one of its rows fits, and the chart takes the width | **Proposed** |
+| Stats at large text: top cards | The total stops growing past 1.3x; fact names wrap and values are never cut; the two cards grow past 88 dp. Past 1.3x the total and the facts are stacked, each the page's width, with 8 dp above and below | Replaced by "Text size cap" (2026-12-24) |
+| Stats at large text: below them | Past 1.3x the chart drops its "Play time" title and its guide numbers (the range button stays) and is as wide as 1 to the list's 1.2. A console's "Top games" is left out, since not one of its rows fits, and the chart takes the width | Replaced by "Text size cap" (2026-12-24) |
 | Achievements at large text | If not one whole row fits, the list scrolls like any list, with no "9 more" | Replaced by "Achievements when a row and \"N more\" don't fit" below |
 | Achievements with Motion off | Nothing glides: a slow release jumps to the row, and a fling (over 400 dp a second) jumps to the whole row nearest to where it would have carried the list, and at least one row on from where the drag started (a fling back the other way may return there), stopping at either end. One exception: a list that scrolls like any list (a row too tall to come to rest whole, or the first row drawn cut) still glides | **Proposed** |
 | Clock widget | The short date where the long one doesn't fit. On a one-row tile with large text the lines close up and the time and AM/PM shrink, so the date is never cut | **Proposed** |
@@ -667,7 +667,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Game grids, short screens or large text | Covers shrink so two whole rows fit, never under 72 dp; then six columns stay, left aligned | Proposed |
 | Collections grid, height | 136 dp at 833 x 468: the rows' focus room reaches up to 8 dp past the grid's area | Proposed |
 | Empty collections, small or large text | The art hides when the words would get less than 330 dp; the title grows to 1.3x at most; the body gives up first (full, then only how, then none); the pill is always whole | Proposed |
-| Empty page, small or large text | The card takes 3 places instead of 2 when two are under 240 dp or the text is over 1.3x; the title grows to 1.3x at most, the line under it takes two lines | Proposed |
+| Empty page, small or large text | The card takes 3 places instead of 2 when two are under 240 dp or the text is over 1.3x; the title grows to 1.3x at most, the line under it takes two lines | Proposed; "or the text is over 1.3x" replaced by "Text size cap" (2026-12-24) |
 | Quick page heights | Slider and Allow cards 44 dp, battery 48, All settings 48 (the mock-up's 382 dp page, no scrolling at 538 x 468) | Proposed |
 | Quick page, large text | Tiles grow from 74 dp, their state takes two lines, names grow to 1.3x at most, the page scrolls | Proposed |
 | Quick panel sliders | The row keeps its 20 dp icon; track 6 dp, thumb 14 to 18 dp | Proposed |
@@ -717,7 +717,8 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 
 | Detail | Value | Status |
 |---|---|---|
-| Largest text | **Cap Wii-S at 1.3x**: "Wii-S stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-S draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. Not covered, being drawn by others: a live Android widget (its own app) and Android's toasts (the system). Your own HTML widgets get the same capped text size. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
+| Largest text | **Cap Wii-S at 1.3x**: "Wii-S stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-S draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
+| What the cap reaches, noted after the approval | Not covered, being drawn by others: a live Android widget (its own app) and Android's toasts (the system). Your own HTML widgets get the same capped text size | **Proposed** (not shown to the user) |
 
 ### Production polish, round 3 (2026-12-22)
 

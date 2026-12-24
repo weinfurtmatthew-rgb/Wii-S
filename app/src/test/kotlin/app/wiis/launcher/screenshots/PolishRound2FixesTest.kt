@@ -162,7 +162,7 @@ class PolishRound2FixesTest {
     @Test fun quickPageAt13xKeepsTheStateUnderItsNameAndTheTracksLevel() {
         RuntimeEnvironment.setFontScale(1.3f)
         quickPage()
-        shot("r2-quick-page-2x-fixes")
+        shot("r2-quick-page-13x-fixes")
         val state = layout("Off · Android's panel")
         val name = layout("Airplane mode")
         assertTrue("the state takes ${state.lineCount} lines", state.lineCount <= 2 && !state.isLineEllipsized(state.lineCount - 1))
@@ -175,7 +175,7 @@ class PolishRound2FixesTest {
     @Test fun quickPanelDateKeepsItsDayWithItsMonthAt13x() {
         RuntimeEnvironment.setFontScale(1.3f)
         render { QuickPanel(onClose = {}, onOpenSettings = {}) }
-        shot("r2-quick-panel-2x-fixes")
+        shot("r2-quick-panel-13x-fixes")
         val date = app.wiis.launcher.ui.regionalDate("EEEEdMMMM", System.currentTimeMillis()).let { d ->
             compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
                 .map { it.config[SemanticsProperties.Text].first().text }.first { t -> t.replace('\u00a0', ' ').contains("day") }
@@ -239,7 +239,7 @@ class PolishRound2FixesTest {
         RuntimeEnvironment.setFontScale(1.3f)
         val title = "The Legend of the Long Game: A Very Extended Anniversary Collection Edition"
         render { Box(Modifier.size(120.dp, 140.dp)) { Cover(Game("t:long", "t", title, title, "long.nds", "nds", 1), 200, Color(0xFF3355AA), titleSize = 13) } }
-        shot("r2-cover-long-2x")
+        shot("r2-cover-long-13x")
         val cut = compose.onNode(hasText("…", substring = true), useUnmergedTree = true).fetchSemanticsNode()
         val shown = cut.config[SemanticsProperties.Text].first().text.removeSuffix("…")
         assertTrue("cut inside a word: '$shown'", title.startsWith(shown) && title.removePrefix(shown).first() in " :")

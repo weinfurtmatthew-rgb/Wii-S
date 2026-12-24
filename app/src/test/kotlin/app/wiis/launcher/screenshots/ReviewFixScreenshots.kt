@@ -231,7 +231,7 @@ class ReviewFixScreenshots {
 
     /** Too short even with the ring at the end: the first row is drawn, cut, and no "more" line covers it. */
     @Test fun theFirstAchievementIsDrawnCutWhereNoneCanShow() {
-        firstView(230.dp, "fix-achievements-cut-2x")
+        firstView(230.dp, "fix-achievements-cut-13x")
         assertEquals(1, nodes("Row 1 with", substring = true).size)
         assertEquals(0, nodes(" more", substring = true).size)
     }
@@ -306,7 +306,7 @@ class ReviewFixScreenshots {
         val played = List(3) { i -> Played("k", "nds", now - (i + 1) * 86_400_000L, now - (i + 1) * 86_400_000L + 20 * min) }
         val stats = GameStats(3_600_000L * 20, 9, 3_600_000L, 3_600_000L, 0, 0, week, History.EMPTY, played)
         page(listOf(CompanionPage.Details, CompanionPage.Stats), 1, 1.3f) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
-        shot("fix-stats-sessions-2x")
+        shot("fix-stats-sessions-13x")
         assertTrue("no sessions shown", nodes("20 min").isNotEmpty())
         val title = nodes("Recent sessions").single()
         val card = title.layoutInfo.parentInfo!!.coordinates
@@ -447,7 +447,7 @@ class ReviewFixScreenshots {
         }
         compose.onAllNodesWithText("Unlocked")[0].performClick()
         settle()
-        shot("fix-achievements-filter-1.6x")
+        shot("fix-achievements-filter-13x")
         // Rows of the five that lie whole on the page, and the number said to be below.
         val line = nodes(" more", substring = true).single { layout(it).layoutInput.text.text != "0 more" }
         // Rows of the five that lie above the line: with the number on it, all five and no card.
@@ -483,8 +483,8 @@ class ReviewFixScreenshots {
     }
 
     @Test fun datedTabs1x() = dated(1f, java.util.Locale.US, "fix-tabs-date-1x")
-    @Test fun datedTabs13x() = dated(1.3f, java.util.Locale.US, "fix-tabs-date-1.6x")
-    @Test fun datedTabs13xPortuguese() = dated(1.3f, java.util.Locale("pt", "BR"), "fix-tabs-date-1.6x-pt")
+    @Test fun datedTabs13x() = dated(1.3f, java.util.Locale.US, "fix-tabs-date-13x")
+    @Test fun datedTabs13xPortuguese() = dated(1.3f, java.util.Locale("pt", "BR"), "fix-tabs-date-13x-pt")
 
     // ---- Motion Off: a fling lands at once ----
 

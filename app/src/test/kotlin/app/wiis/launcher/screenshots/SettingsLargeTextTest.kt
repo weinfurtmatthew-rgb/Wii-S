@@ -93,7 +93,7 @@ class SettingsLargeTextTest {
     /** 2x font: the landing header and the hint bar stay whole, on screen, and the hint bar does not run into the cards. */
     @Test fun landingHeaderAndHintBarAtLargestFont() {
         show(1.3f, SettingsRoute())
-        shot("settings-large-2x-landing")
+        shot("settings-large-13x-landing")
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val hint = compose.onNodeWithText("Close").fetchSemanticsNode().boundsInRoot
         check(hint.bottom <= root.bottom + 0.5f && hint.right <= root.right + 0.5f) { "hint bar off screen: $hint in $root" }
@@ -105,7 +105,7 @@ class SettingsLargeTextTest {
 
     @Test fun cardPageHeaderAtLargestFontDark() {
         show(1.3f, SettingsRoute("thor", "battery"), dark = true)
-        shot("settings-large-2x-card-dark")
+        shot("settings-large-13x-card-dark")
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val hint = compose.onNodeWithText("Back").fetchSemanticsNode().boundsInRoot
         check(hint.bottom <= root.bottom + 0.5f) { "hint bar off screen" }
@@ -118,8 +118,8 @@ class SettingsLargeTextTest {
         check(!l.hasVisualOverflow) { "'$ssid' is cut at ${scale}x: ${l.lineCount} line(s)" }
     }
 
-    @Test fun emojiNetworkNameAtFontScale13() = bigNameWhole("Café ☕ Wi-Fi 🎮🎮🎮 Lounge", 1.3f, "emoji-1.6")
-    @Test fun rtlNetworkNameAtFontScale13() = bigNameWhole("شبكة المنزل السريعة 5G", 1.3f, "rtl-1.6")
-    @Test fun mixedNameAtFontScale13() = bigNameWhole("בית-Home-5G-Guest", 1.3f, "mixed-2")
-    @Test fun longAsciiNameAtFontScale13() = bigNameWhole("The-Quick-Brown-Fox-Jumps-Over-1", 1.3f, "long-1.6")
+    @Test fun emojiNetworkNameAtFontScale13() = bigNameWhole("Café ☕ Wi-Fi 🎮🎮🎮 Lounge", 1.3f, "emoji-13")
+    @Test fun rtlNetworkNameAtFontScale13() = bigNameWhole("شبكة المنزل السريعة 5G", 1.3f, "rtl-13")
+    @Test fun mixedNameAtFontScale13() = bigNameWhole("בית-Home-5G-Guest", 1.3f, "mixed-13")
+    @Test fun longAsciiNameAtFontScale13() = bigNameWhole("The-Quick-Brown-Fox-Jumps-Over-1", 1.3f, "long-13")
 }

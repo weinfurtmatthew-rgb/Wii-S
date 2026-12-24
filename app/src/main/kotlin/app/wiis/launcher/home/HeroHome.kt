@@ -2061,10 +2061,9 @@ internal fun SuggestedBadge(modifier: Modifier = Modifier, most: Float = 10f) {
     // [most]: never larger than the name it marks.
     val top = minOf(10f, most)
     val floor = minOf(top, 12f / scale)
-    val side = BADGE_SIDE
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
-        val room = constraints.maxWidth - with(LocalDensity.current) { 2 * side.roundToPx() }
+        val room = constraints.maxWidth - with(LocalDensity.current) { 2 * BADGE_SIDE.roundToPx() }
         val (size, fits) = remember(room, scale, words, top, measurer) {
             fun wide(size: Float) = measurer.measure("Suggested", words.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width
             var size = top
@@ -2077,7 +2076,7 @@ internal fun SuggestedBadge(modifier: Modifier = Modifier, most: Float = 10f) {
             maxLines = 1,
             softWrap = false,
             modifier = (if (fits) Modifier.background(style.hintBadge, CircleShape) else Modifier.semantics { contentDescription = "Suggested" })
-                .padding(horizontal = side, vertical = 3.dp),
+                .padding(horizontal = BADGE_SIDE, vertical = 3.dp),
         )
     }
 }

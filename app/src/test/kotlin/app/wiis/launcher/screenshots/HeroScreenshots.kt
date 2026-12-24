@@ -250,7 +250,7 @@ class HeroScreenshots {
         java.util.Locale.setDefault(java.util.Locale.GERMANY)
         try {
             val tiles = Board.normalize(listOf(BoardTile(1, Board.CLOCK, "", "2x1"), BoardTile(2, Board.CLOCK, "", "2x2")), 6, 3)
-            shoot("top-24b-clock-de-2x", withBoard(HomeViewModel.boardKey(1)).copy(board = sampleBoard.copy(tiles = tiles)))
+            shoot("top-24b-clock-de-13x", withBoard(HomeViewModel.boardKey(1)).copy(board = sampleBoard.copy(tiles = tiles)))
             val now = System.currentTimeMillis()
             val short = app.wiis.launcher.ui.regionalDate("EEEMMMd", now)
             val long = app.wiis.launcher.ui.regionalDate("EEEEMMMMd", now)
@@ -1147,7 +1147,7 @@ class HeroScreenshots {
     @Test fun allGamesHeadingIsWholeAt13x() = atFontScale(1.3f) {
         val games = HomeModel.gamesFor(HomeModel.ALL, library)
         render({ home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
-        compose.onRoot().captureRoboImage(File(outDir, "r2-grid-heading-2x.png").path)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-grid-heading-13x.png").path)
         // A row too low for the words gives them less height than their line needs.
         val l = layoutOf("All games")
         check(!l.didOverflowHeight && l.size.height >= l.multiParagraph.height.toInt()) { "the heading has ${l.size.height} px for a line of ${l.multiParagraph.height}" }
@@ -1254,7 +1254,7 @@ class HeroScreenshots {
         val titles = listOf("Castlevania", "Castlevania Dawn of Sorrow", "The Castlevania Collection", "Echo Run", "Paper Pilots")
         val games = listOf(game("gc", "Coral Drift")) + titles.map { game("nds", it) }
         render({ home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
-        compose.onRoot().captureRoboImage(File(outDir, "r2-grid-cover-names-2x.png").path)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-grid-cover-names-13x.png").path)
         val d = compose.density.density
         val tiles = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
             .filter { it.width / d in 80f..118f && kotlin.math.abs(it.width - it.height) < 2f }
@@ -1427,12 +1427,12 @@ class HeroScreenshots {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
         try {
             render({ withBoard("board:empty").copy(board = BoardUi()) }, NoActions)
-            compose.onRoot().captureRoboImage(File(outDir, "breaker-nameplate-2x.png").path)
+            compose.onRoot().captureRoboImage(File(outDir, "breaker-nameplate-13x.png").path)
             val title = compose.onNode(androidx.compose.ui.test.hasText("This page is empty"), useUnmergedTree = true).fetchSemanticsNode()
             val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             title.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
             check(layout.isNotEmpty()) { "no text layout for the nameplate title" }
-            check(!layout.first().hasVisualOverflow) { "at 2x the nameplate title 'This page is empty' is cut with '...'" }
+            check(!layout.first().hasVisualOverflow) { "at 1.3x the nameplate title 'This page is empty' is cut with '...'" }
         } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
     }
 
@@ -1609,7 +1609,7 @@ class HeroScreenshots {
     /** A letter on a fixed-size disc keeps its size at large text: the disc does not grow round it. */
     @Test fun jumpBackAndPinHintLettersFitTheirDiscsAt13x() = atFontScale(1.3f) {
         render({ home(focus = HomeViewModel.KEY_HERO, pinned = emptyList()) }, NoActions)
-        compose.onRoot().captureRoboImage(File(outDir, "r2-badge-letters-2x.png").path)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-badge-letters-13x.png").path)
         for ((letter, disc) in listOf("A" to 20, "X" to 40)) {
             val l = layoutOf(letter)
             val px = with(compose.density) { androidx.compose.ui.unit.Dp(disc.toFloat()).toPx() }
@@ -1702,11 +1702,11 @@ class HeroScreenshots {
                 // Off the screen (another page) or empty: nothing to read.
                 // (The nameplate, above the page, keeps its line in a box of the font size on purpose.)
                 if (l.layoutInput.text.text.isEmpty() || shown.height <= 0f || shown.width <= 0f || shown.bottom < 75 * compose.density.density) continue
-                if (!l.layoutInput.softWrap && l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1.3f) problems += "$name: '${l.layoutInput.text.text}' wants ${l.multiParagraph.intrinsics.maxIntrinsicWidth} px, has ${l.size.width}"
+                if (!l.layoutInput.softWrap && l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1.5f) problems += "$name: '${l.layoutInput.text.text}' wants ${l.multiParagraph.intrinsics.maxIntrinsicWidth} px, has ${l.size.width}"
                 // A line taller than its box, or a box cut by its tile. (An ellipsis alone is the designed cut.)
                 // Words dropped past the last line with no "…" to say so.
                 if (l.layoutInput.softWrap && l.multiParagraph.didExceedMaxLines && !l.isLineEllipsized(l.lineCount - 1)) problems += "$name: '${l.layoutInput.text.text}' loses words with no ellipsis"
-                if (l.multiParagraph.height > l.size.height + 1.3f || shown.height < l.size.height - 1.3f) problems += "$name: '${l.layoutInput.text.text}' shows ${shown.height} of ${l.multiParagraph.height} px"
+                if (l.multiParagraph.height > l.size.height + 1.5f || shown.height < l.size.height - 1.5f) problems += "$name: '${l.layoutInput.text.text}' shows ${shown.height} of ${l.multiParagraph.height} px"
             }
         }
         // A wide game tile keeps its name whole: set smaller before any "…".
@@ -1724,7 +1724,7 @@ class HeroScreenshots {
     @Test fun collectionNamesLineUpAt13x() = atFontScale(1.3f) {
         render({ collectionsHome(null) }, NoActions)
         val tops = listOf("Favourites", "Tiny", "Paper", "Sky").map { textBox(it).top }
-        check(tops.maxOf { it } - tops.minOf { it } <= 1.3f) { "names at $tops" }
+        check(tops.maxOf { it } - tops.minOf { it } <= 1.5f) { "names at $tops" }
     }
 
     /** A button's badge grows with its letter and stays at least as wide as it is tall. */
@@ -1741,7 +1741,7 @@ class HeroScreenshots {
             val row = compose.onNode(androidx.compose.ui.test.hasTestTag("hint-$button")).fetchSemanticsNode().boundsInRoot
             val word = compose.onAllNodes(androidx.compose.ui.test.hasText("Open") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("hint-$button")), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
             val width = word.left - row.left - 6 * compose.density.density
-            check(width >= row.height - 1.3f) { "the $button badge is $width x ${row.height} px at $scale" }
+            check(width >= row.height - 1.5f) { "the $button badge is $width x ${row.height} px at $scale" }
         }
     }
 
@@ -1979,7 +1979,7 @@ class HeroScreenshots {
         compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-clock-1x1-${"%g".format(scale)}x.png").path)
         val times = placedTexts().filter { Regex("\\d{1,2}:\\d{2}").matches(it.first) }
         check(times.isNotEmpty()) { "no clock time is drawn at $scale" }
-        for ((text, l) in times) check(l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.3f && !l.isLineEllipsized(0)) { "'$text' is cut at $scale: ${l.size.width} px for ${l.multiParagraph.maxIntrinsicWidth} px" }
+        for ((text, l) in times) check(l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.5f && !l.isLineEllipsized(0)) { "'$text' is cut at $scale: ${l.size.width} px for ${l.multiParagraph.maxIntrinsicWidth} px" }
     }
 
     /** The name of a wide tile comes first: set smaller to 12 dp before any "…", and the short lines are whole or left out. */
@@ -2039,7 +2039,7 @@ class HeroScreenshots {
             for ((text, l) in counts) if (kotlin.math.abs(dpOf(l) - wanted) > 0.1f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp, not ${"%.1f".format(wanted)}"
             val badge = placedTexts().filter { it.first == "Suggested" }
             if (badge.isEmpty()) problems += "'Suggested' is not whole on the card (a cut or left-out badge)"
-            for ((text, l) in badge) if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.3f || l.isLineEllipsized(0)) problems += "'$text' is cut"
+            for ((text, l) in badge) if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.5f || l.isLineEllipsized(0)) problems += "'$text' is cut"
         }
         check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
     }
@@ -2231,7 +2231,7 @@ class HeroScreenshots {
             if (badges.isEmpty()) problems += "'Suggested' is left out on every card at ${"%g".format(scale)}x"
             for ((t, n, l) in badges) {
                 log.append("'$t' ${"%.2f".format(dpOf(l))}dp\n")
-                if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.3f || (0 until l.lineCount).any { l.isLineEllipsized(it) }) problems += "'$t' is cut"
+                if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.5f || (0 until l.lineCount).any { l.isLineEllipsized(it) }) problems += "'$t' is cut"
                 if (scale > 1f && dpOf(l) < 11.9f) problems += "'$t' is drawn at ${"%.2f".format(dpOf(l))} dp, below 12 dp"
                 // The count in the same row, just before the badge.
                 val row = counts.filter { (_, cn, _) -> cn.boundsInRoot.right <= n.boundsInRoot.left + 1f && abs(cn.boundsInRoot.center.y - n.boundsInRoot.center.y) < 10 * d }

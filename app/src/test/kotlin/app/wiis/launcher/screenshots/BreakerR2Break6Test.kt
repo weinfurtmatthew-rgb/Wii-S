@@ -58,12 +58,11 @@ class BreakerR2Break6Test {
     private fun game(title: String) = Game("sample:nds/$title", "sample", title, title, "$title.rom", "nds", 1)
 
     /**
-     * The collection count is 11 sp up to a font scale of 1.5, then 12 / scale sp, so above 1.5 it is drawn
-     * at 12 dp. At 1.5 it is drawn at 16.5 dp; at 1.75 (a larger text setting) it is drawn at 12 dp, so the
-     * count gets smaller as the text setting goes up. It should not get smaller at a bigger setting.
+     * The collection count is 11 sp, never larger than the name, at every size Wii-S draws: it grows
+     * with the system's text size up to 1.3x, and is never smaller at a bigger setting.
      */
     @Test fun collectionCountIsNoSmallerAtLargerFontScale() {
-        var scale by mutableStateOf(1.3f)
+        var scale by mutableStateOf(1f)
         val titles = listOf("Star Courier", "Coral Drift", "Night Market", "Pixel Quest")
         val state = HomeUiState(
             section = Section.Collections,
@@ -88,10 +87,10 @@ class BreakerR2Break6Test {
             node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
             return out.single().layoutInput.style.fontSize.value * scale
         }
-        val at15 = countDp()
+        val at1 = countDp()
         scale = 1.3f
         settle()
-        val at175 = countDp()
-        assertTrue("the count is drawn at ${at15}dp at 1.5 and ${at175}dp at 1.75", at175 >= at15)
+        val at13 = countDp()
+        assertTrue("the count is drawn at ${at1}dp at 1x and ${at13}dp at 1.3x", at13 >= at1)
     }
 }

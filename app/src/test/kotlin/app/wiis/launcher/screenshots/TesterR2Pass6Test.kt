@@ -152,10 +152,10 @@ class TesterR2Pass6Test {
     @Test fun menuRowLeavesOutADetailThatDoesNotFit() {
         RuntimeEnvironment.setFontScale(1.3f)
         render { Box(Modifier.width(240.dp)) { MenuRow(label = "Shortcuts", button = null, modifier = Modifier.width(240.dp), detail = "Android settings", onClick = {}) } }
-        compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-menu-row-left-out-2x.png").path)
+        compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-menu-row-left-out-13x.png").path)
         val label = placedWith("Shortcuts").single()
         val l = mutableListOf<TextLayoutResult>().also { label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.first()
-        assertTrue("the label is cut: '${l.layoutInput.text.text}'", !l.isLineEllipsized(0) && l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.3f)
+        assertTrue("the label is cut: '${l.layoutInput.text.text}'", !l.isLineEllipsized(0) && l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.5f)
         assertTrue("the detail is drawn beside a label that is too long for it", placedWith("Android settings").isEmpty())
         val spoken = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             .any { n -> n.config[SemanticsProperties.Text].any { it.text == "Android settings" } }

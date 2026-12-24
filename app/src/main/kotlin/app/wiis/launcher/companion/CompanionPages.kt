@@ -363,7 +363,7 @@ fun SystemStatsPage(stats: SystemStats, name: String, color: Color) {
 }
 
 @Composable
-private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: (@Composable (Modifier) -> Unit)?, sideProbe: (@Composable (Modifier) -> Unit)? = null) {
+private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: @Composable (Modifier) -> Unit, sideProbe: (@Composable (Modifier) -> Unit)? = null) {
     val style = LocalWiis.current
     var range by rememberSaveable { mutableStateOf(style.spec.companion.chartRange) }
     var menu by remember { mutableStateOf(false) }
@@ -377,22 +377,20 @@ private fun StatsLayout(total: Long, history: History, color: Color, facts: List
             StatLead(total, history, color, Modifier.weight(1.55f).fillMaxHeight().heightIn(min = 88.dp))
             StatFacts(facts, Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp))
         }
-        val chartShare = 1.55f
-        val sideShare = 1f
         val below: @Composable (Boolean) -> Unit = { withSide ->
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlayChart(
                     week, history, color, range,
-                    Modifier.weight(chartShare).fillMaxHeight(),
+                    Modifier.weight(CHART_SHARE).fillMaxHeight(),
                     onRange = { menu = !menu },
                     onButtonPlaced = { button = it },
                 )
-                if (withSide) side?.invoke(Modifier.weight(sideShare).fillMaxHeight())
+                if (withSide) side(Modifier.weight(1f).fillMaxHeight())
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val sideWidth = (maxWidth - 10.dp) * (sideShare / (chartShare + sideShare))
-            if (side != null && sideProbe != null) {
+            val sideWidth = (maxWidth - 10.dp) / (CHART_SHARE + 1f)
+            if (sideProbe != null) {
                 IfFits(probe = { sideProbe(Modifier.width(sideWidth)) }, modifier = Modifier.fillMaxSize(), fits = { below(true) }, otherwise = { below(false) })
             } else {
                 below(true)
@@ -404,6 +402,9 @@ private fun StatsLayout(total: Long, history: History, color: Color, facts: List
 }
 
 private const val LONG_SESSION = (9 * 60 + 59) * 60_000L
+
+/** The chart's width beside the list, which is 1. */
+private const val CHART_SHARE = 1.55f
 
 /** The one big total, and its trend line beside it (never under the words). */
 @Composable

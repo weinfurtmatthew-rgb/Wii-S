@@ -97,7 +97,7 @@ class BreakerChoicePopupR2Test {
     @Test fun `launch animation cards show their whole text at font scale 2`() {
         open(SettingsPopup.Choice("launch.anim", "on"), SettingsRoute("wiis", "clock"), 1.3f)
         val bad = cutOff(launchLines)
-        assertTrue("cut off at font scale 2.0: $bad", bad.isEmpty())
+        assertTrue("cut off at font scale 1.3: $bad", bad.isEmpty())
     }
 
     /** The other card popups (Appearance has four cards; Motion's "Normal" text is long) at the Largest font size. */

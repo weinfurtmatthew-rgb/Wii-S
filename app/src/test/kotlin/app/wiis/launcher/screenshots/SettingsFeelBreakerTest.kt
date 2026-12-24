@@ -262,7 +262,7 @@ class SettingsFeelBreakerTest {
         node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
         val l = results.first()
         // hasVisualOverflow also counts the paragraph's spare width, so lines and the words' own width are looked at.
-        return l.multiParagraph.didExceedMaxLines || (l.lineCount == 1 && l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1.5f)
+        return l.multiParagraph.didExceedMaxLines || l.didOverflowHeight || (l.lineCount == 1 && l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1.5f)
     }
 
     /** With the largest text Wii-S draws (1.3x) a landing card's title is still whole: "Accounts & help" is cut to "Accounts &" at the moment. */

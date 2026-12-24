@@ -190,8 +190,8 @@ class ClippingScreenshots {
     @Test fun achievementsConsole13x() {
         val games = RaResult.OfSystem("Nintendo DS", List(8) { RaCompletionEntry(it, "Game number ${it + 1}", null, 18, "Nintendo DS", 12, it, 0, "2026-11-10 10:00:00", highestAwardKind = null) })
         achievements(1.3f, false, "clip-achievements-console-13x", games, listOf(PlayFact(PageIcon.Clock, "Total time", "6.1 h"), PlayFact(PageIcon.Games, "Games played", "12 of 22"), PlayFact(PageIcon.Calendar, "Last played", "Today")))
-        dragged("clip-achievements-console-2x-dragged", 2)
-        dragged("clip-achievements-console-2x-end", 12)
+        dragged("clip-achievements-console-13x-dragged", 2)
+        dragged("clip-achievements-console-13x-end", 12)
     }
 
     // ---- The Clock widget's AM/PM word ----

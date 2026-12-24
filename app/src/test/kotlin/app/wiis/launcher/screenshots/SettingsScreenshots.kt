@@ -170,8 +170,8 @@ class SettingsScreenshots {
             val gBottom = bottomOf(210, 252)
             check(sBottom > 0 && gBottom > 0) { "$name: no title ink found" }
             println("TITLE $name sBottom=$sBottom gBottom=$gBottom")
-            check(sBottom in 107..113) { "$name: the title moved (S ends at $sBottom px, 2x; was 110)" }
-            check(gBottom - sBottom >= 8) { "$name: the g reaches only ${gBottom - sBottom}px (2x) below the baseline; its tail is clipped" }
+            check(sBottom in 107..113) { "$name: the title moved (S ends at $sBottom px, 13x; was 110)" }
+            check(gBottom - sBottom >= 8) { "$name: the g reaches only ${gBottom - sBottom}px (13x) below the baseline; its tail is clipped" }
         }
     }
 

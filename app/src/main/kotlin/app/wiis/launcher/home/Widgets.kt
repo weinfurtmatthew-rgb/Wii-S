@@ -215,7 +215,7 @@ private class SandboxClient(private val folder: WidgetFolder) : WebViewClient() 
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-private fun sandboxedWebView(context: Context, folder: WidgetFolder, ref: String, widthPx: Int, heightPx: Int, dark: Boolean, interactive: Boolean, onClose: () -> Unit): WebView =
+internal fun sandboxedWebView(context: Context, folder: WidgetFolder, ref: String, widthPx: Int, heightPx: Int, dark: Boolean, interactive: Boolean, onClose: () -> Unit): WebView =
     WebView(context).apply {
         // Its text grows with the system's size as far as Wii-S's own does, and no further (context is capped).
         settings.textZoom = (context.resources.configuration.fontScale * 100).roundToInt()

@@ -126,7 +126,7 @@ class CoverNameTest {
     @Test fun menuBadgeLetterIsWholeAt13x() {
         RuntimeEnvironment.setFontScale(1.3f)
         render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "X") {}), {}) }
-        shot("r2-menu-badge-2x")
+        shot("r2-menu-badge-13x")
         val letter = drawn("X").single()
         assertTrue("the letter is cut: ${letter.size} for ${letter.multiParagraph.height}", !letter.didOverflowHeight && letter.size.height >= letter.multiParagraph.height.toInt())
     }

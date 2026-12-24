@@ -327,8 +327,8 @@ class PolishRound2SettingsTest {
         val by = words.positionInRoot.y + words.size.height / 2f - bottom
         compose.onNode(inList, useUnmergedTree = true).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
         settle()
-        shot("r2-popup-list-fade-2x")
-        val image = android.graphics.BitmapFactory.decodeFile(File(outDir, "r2-popup-list-fade-2x.png").path)
+        shot("r2-popup-list-fade-13x")
+        val image = android.graphics.BitmapFactory.decodeFile(File(outDir, "r2-popup-list-fade-13x.png").path)
         fun light(x: Int, y: Int) = android.graphics.Color.luminance(image.getPixel(x, y))
         val from = words.positionInRoot.x.toInt()
         val to = from + words.size.width

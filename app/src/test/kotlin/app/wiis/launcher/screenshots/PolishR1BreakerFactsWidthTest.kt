@@ -165,7 +165,7 @@ class PolishR1BreakerFactsWidthTest {
         for ((w, f) in listOf(504 to 0, 503 to 0)) {
             border = 0f; scale = 1.3f; width = w; facts = FACT_SETS[f]; earned = w % 7
             compose.waitForIdle()
-            compose.onRoot().captureRoboImage(java.io.File(outDir, "breaker-facts-missing-b0-2x-${w}dp-set$f.png").path)
+            compose.onRoot().captureRoboImage(java.io.File(outDir, "breaker-facts-missing-b0-13x-${w}dp-set$f.png").path)
         }
     }
 

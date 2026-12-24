@@ -66,7 +66,7 @@ class ChoicePopupBoundsTest {
         open("theme.appearance", "light", 1.3f, "w833dp-h468dp")
         val w = popup().width
         assertTrue("popup is $w px wide, the limit is ${(833 - 64) * 2} px", w <= (833 - 64) * 2 + 0.5f)
-        assertTrue("and the cap is the thing that sets it (not a narrower layout): $w", w >= (833 - 64) * 2 - 1.3f)
+        assertTrue("and the cap is the thing that sets it (not a narrower layout): $w", w >= (833 - 64) * 2 - 2f)
     }
 
     @Test fun `with the hint bar very high the popup is still at least 140 dp tall`() {

@@ -111,7 +111,7 @@ class ChoicePopupScrollKeysTest {
         assertEquals("it opens at the card's end (its bottom and ring in view), so the top fade is on", before.maxValue(), before.value(), 0.5f)
         val was = before.value()
         press(Key.DirectionUp)
-        assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, was - 120f), range().last().value(), 1.3f)
+        assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, was - 120f), range().last().value(), 2f)
     }
 
     /** What Up has uncovered stays uncovered while focus moves along the cards. */

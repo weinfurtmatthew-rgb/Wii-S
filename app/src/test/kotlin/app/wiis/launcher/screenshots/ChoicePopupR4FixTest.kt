@@ -153,7 +153,6 @@ class ChoicePopupR4FixTest {
     @Test fun `shot launch narrow 1x light`() = one("launch-narrow-1.0x", "launch.anim", "on", 1f, false, "w641dp-h468dp")
     @Test fun `shot launch narrow 1_3x light`() = one("launch-narrow-1.3x", "launch.anim", "on", 1.3f, false, "w641dp-h468dp")
     @Test fun `shot launch narrow 1_3x dark`() = one("launch-narrow-1.3x", "launch.anim", "on", 1.3f, true, "w641dp-h468dp")
-    @Test fun `shot launch narrow 13x dark`() = one("launch-narrow-2.0x", "launch.anim", "on", 1.3f, true, "w641dp-h468dp")
     @Test fun `shot appearance narrow 1_3x light`() = one("appearance-narrow-1.3x", "theme.appearance", "light", 1.3f, false, "w641dp-h468dp")
 
     private fun one(name: String, id: String, current: String, scale: Float, dark: Boolean, screen: String = "w833dp-h468dp") {
@@ -163,16 +162,11 @@ class ChoicePopupR4FixTest {
     @Test fun `shot launch 1x dark`() = one("launch-1.0x", "launch.anim", "on", 1f, true)
     @Test fun `shot launch 1_3x light`() = one("launch-1.3x", "launch.anim", "on", 1.3f, false)
     @Test fun `shot launch 1_3x dark`() = one("launch-1.3x", "launch.anim", "on", 1.3f, true)
-    @Test fun `shot launch 13x light`() = one("launch-2.0x", "launch.anim", "on", 1.3f, false)
-    @Test fun `shot launch 13x dark`() = one("launch-2.0x", "launch.anim", "on", 1.3f, true)
     @Test fun `shot appearance 1x light`() = one("appearance-1.0x", "theme.appearance", "light", 1f, false)
     @Test fun `shot appearance 1x dark`() = one("appearance-1.0x", "theme.appearance", "light", 1f, true)
     @Test fun `shot appearance 1_3x light`() = one("appearance-1.3x", "theme.appearance", "light", 1.3f, false)
     @Test fun `shot appearance 1_3x dark`() = one("appearance-1.3x", "theme.appearance", "light", 1.3f, true)
-    @Test fun `shot appearance 13x light`() = one("appearance-2.0x", "theme.appearance", "light", 1.3f, false)
-    @Test fun `shot appearance 13x dark`() = one("appearance-2.0x", "theme.appearance", "light", 1.3f, true)
     @Test fun `shot appearance narrow light`() = one("appearance-narrow", "theme.appearance", "light", 1f, false, "w641dp-h468dp")
     @Test fun `shot appearance narrow dark`() = one("appearance-narrow", "theme.appearance", "light", 1f, true, "w641dp-h468dp")
-    @Test fun `shot appearance narrow 13x light`() = one("appearance-narrow-2.0x", "theme.appearance", "light", 1.3f, false, "w641dp-h468dp")
-    @Test fun `shot appearance narrow 13x dark`() = one("appearance-narrow-2.0x", "theme.appearance", "light", 1.3f, true, "w641dp-h468dp")
+    @Test fun `shot appearance narrow 1_3x dark`() = one("appearance-narrow-1.3x", "theme.appearance", "light", 1.3f, true, "w641dp-h468dp")
 }

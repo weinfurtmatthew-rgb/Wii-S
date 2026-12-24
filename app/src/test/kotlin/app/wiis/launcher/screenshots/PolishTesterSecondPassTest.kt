@@ -173,7 +173,7 @@ class PolishTesterSecondPassTest {
             case = c
             settle()
             val shown = c.kind == "console" && c.scale == 1.3f && c.ring && c.facts
-            val name = if ((c.kind == "game" && !c.facts && c.ring && c.scale > 1.3f) || shown) "tester2-ach-${c.kind}-${c.scale}-facts${c.facts}" else null
+            val name = if ((c.kind == "game" && !c.facts && c.ring && c.scale == 1.3f) || shown) "tester2-ach-${c.kind}-${c.scale}-facts${c.facts}" else null
             // A whole 40 dp badge (80 px a side here, its corners rounded) is in the picture.
             val red = pixels(name).count { it == 0xFFFF0000.toInt() }
             if (red < 5_800) bad += "$c: $red badge pixels"

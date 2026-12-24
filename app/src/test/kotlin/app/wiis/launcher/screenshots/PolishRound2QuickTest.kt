@@ -289,8 +289,8 @@ class PolishRound2QuickTest {
     @Test fun keyboardAt13x() {
         RuntimeEnvironment.setFontScale(1.3f)
         keyboard(TextEntry("x.key", "SteamGridDB key", "", action = "Save and test"))
-        shot("r2-keyboard-2x")
-        wholeWords("keyboard 2x")
+        shot("r2-keyboard-13x")
+        wholeWords("keyboard 13x")
     }
 
     @Config(qualifiers = "w538dp-h360dp-land-xhdpi")

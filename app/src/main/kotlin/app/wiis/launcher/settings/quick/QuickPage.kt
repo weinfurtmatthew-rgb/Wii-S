@@ -209,7 +209,7 @@ private fun QuickTile(name: String, state: String, icon: String, on: Boolean, on
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 1.3.em, color = style.glassText))
-                // Capped like the name, so it never outgrows it; two lines at most, then "…" (a long network name).
+                // Two lines at most, then "…" (a long network name).
                 Text(state, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 1.3.em, color = style.glassTextMuted))
             }
         }

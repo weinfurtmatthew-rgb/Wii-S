@@ -100,7 +100,7 @@ class SettingsRowTitlesTest {
     /** At 2x the hint bar's badges are at least as tall as their letters (not the fixed 22 dp) and the bar clears the panes. */
     @Test fun hintBadgesGrowWithTheFont() {
         show(1.3f, SettingsRoute("thor", "battery"))
-        compose.onRoot().captureRoboImage(File(outDir, "settings-large-2x-hint-badges.png").path)
+        compose.onRoot().captureRoboImage(File(outDir, "settings-large-13x-hint-badges.png").path)
         val a = compose.onNodeWithText("A").fetchSemanticsNode().boundsInRoot
         val ok = compose.onNodeWithText("OK").fetchSemanticsNode().boundsInRoot
         check(a.height >= ok.height * 0.95f) { "badge $a is shorter than its label $ok" }
