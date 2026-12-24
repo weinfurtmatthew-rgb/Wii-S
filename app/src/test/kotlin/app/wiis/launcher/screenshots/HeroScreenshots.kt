@@ -2146,4 +2146,156 @@ class HeroScreenshots {
     @Test fun randomChipWordOrDiceAt13x() = randomChipKeepsWordOrDice(1.3f)
     @Test fun randomChipWordOrDiceAt2x() = randomChipKeepsWordOrDice(2f)
     @Test fun randomChipWordOrDiceAt2xDark() = randomChipKeepsWordOrDice(2f, dark = true)
+
+    // ---- Tester, round 2, seventh pass (c8bb2d1): achievements tiles 2x1 and 2x2, collection count and "Suggested" ----
+
+    private val t7Short = listOf(
+        RaRecent(31, "Second Wind", "", 5, "31", 31, "Paper Pilots", "Nintendo 64", "2026-11-19 22:40:00", false),
+        RaRecent(32, "Third", "", 10, "32", 32, "Sky Garden", "Nintendo DS", "2026-11-18 09:12:00", false),
+        RaRecent(33, "Ok", "", 1, "33", 33, "Pac", "Nintendo DS", "2026-11-17 08:00:00", false),
+    )
+    private val t7Long = listOf(
+        RaRecent(41, "Thirty Perfect Dungeon Runs In The Hardest Mode Available To Anyone Who Dares Try", "", 50, "41", 41, "The Legend of the Long Game: A Very Extended Anniversary Collection Edition Deluxe", "Nintendo DS", "2026-11-20 18:04:11", true),
+        RaRecent(42, "Supercalifragilisticexpialidocious Mastery Trial Of Every Single Hidden Secret", "", 25, "42", 42, "Supercalifragilistic Adventures: Remastered Director's Cut Extended Edition", "Nintendo 64", "2026-11-19 22:40:00", false),
+        RaRecent(43, "Third", "", 10, "43", 43, "Sky Garden", "Nintendo DS", "2026-11-18 09:12:00", false),
+    )
+
+    /** One achievements tile of [size] (2x1 or 2x2) on the board, with the short or the very long unlocks. */
+    private fun t7Tile(size: String, long: Boolean): BoardUi =
+        sampleBoard.copy(
+            tiles = tilesOf(600, Triple(Board.ACHIEVEMENTS, size, "")).tiles,
+            achievements = RecentUnlocks.Ready(if (long) t7Long else t7Short),
+        )
+
+    /** The tile the achievements are drawn in: the smallest clickable tile around one of its words, and the words inside it. */
+    private fun t7TileTexts(texts: List<Triple<String, androidx.compose.ui.semantics.SemanticsNode, androidx.compose.ui.text.TextLayoutResult>>): Pair<androidx.compose.ui.geometry.Rect?, List<Triple<String, androidx.compose.ui.semantics.SemanticsNode, androidx.compose.ui.text.TextLayoutResult>>> {
+        val words = (t7Short + t7Long).flatMap { listOf(it.title, it.gameTitle) } + listOf("Latest achievement")
+        val inside = texts.filter { (t, _, _) -> words.any { t == it } || t.contains(" pts") }
+        val tiles = clickableTiles()
+        val tile = inside.mapNotNull { (_, n, _) ->
+            val c = n.boundsInRoot.center
+            tiles.filter { it.contains(c) }.minByOrNull { it.width * it.height }
+        }.minByOrNull { it.width * it.height }
+        if (tile == null) return null to emptyList()
+        return tile to texts.filter { (_, n, _) -> tile.contains(n.boundsInRoot.center) }
+    }
+
+    /** Every text in the achievements tile is whole (no "…", no line cut) and at least 12 dp above 1x, inside its tile, and no two overlap. */
+    private fun t7Achievements(size: String, long: Boolean, scale: Float, dark: Boolean) {
+        val problems = mutableListOf<String>()
+        val log = StringBuilder()
+        atFontScale(scale) {
+            val live = Live(home(focus = HomeViewModel.KEY_HERO))
+            render({ live.state }, live, dark)
+            live.state = withBoard(HomeViewModel.boardKey(600)).copy(board = t7Tile(size, long))
+            settle()
+            val name = "tester-r2-7-ach-$size${if (long) "-long" else ""}-${"%g".format(scale)}x${if (dark) "-dark" else ""}"
+            compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+            val (tile, texts) = t7TileTexts(tester7Texts())
+            if (tile == null) problems += "the achievements tile is not found on screen"
+            log.append("tile ${tile}\n")
+            for ((text, node, l) in texts) {
+                val b = node.boundsInRoot
+                log.append("'$text' ${"%.2f".format(dpOf(l))}dp lines=${l.lineCount} ellipsized=${(0 until l.lineCount).any { l.isLineEllipsized(it) }}\n")
+                if (text.length <= 1) continue
+                if (scale > 1f) {
+                    if (text.endsWith("…") || (0 until l.lineCount).any { l.isLineEllipsized(it) }) problems += "'$text' is cut with an ellipsis"
+                    if (dpOf(l) < 11.9f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp, below 12 dp"
+                }
+                if (tile != null && (b.left < tile.left - 0.5f || b.right > tile.right + 0.5f || b.top < tile.top - 0.5f || b.bottom > tile.bottom + 0.5f)) problems += "'$text' runs out of its tile"
+            }
+            for (i in texts.indices) for (j in i + 1 until texts.size) {
+                val a = texts[i].second.boundsInRoot; val c = texts[j].second.boundsInRoot
+                val w = minOf(a.right, c.right) - maxOf(a.left, c.left); val h = minOf(a.bottom, c.bottom) - maxOf(a.top, c.top)
+                if (w > 1f && h > 1f) problems += "'${texts[i].first}' overlaps '${texts[j].first}'"
+            }
+        }
+        java.io.File(outDir, "tester-r2-7-ach-$size${if (long) "-long" else ""}-${"%g".format(scale)}x${if (dark) "-dark" else ""}.txt").writeText(log.toString())
+        check(problems.isEmpty()) { "$size ${if (long) "long" else "short"} ${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
+    }
+
+    private fun tester7Texts(): List<Triple<String, androidx.compose.ui.semantics.SemanticsNode, androidx.compose.ui.text.TextLayoutResult>> =
+        compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes().mapNotNull { n ->
+                if (!n.layoutInfo.isPlaced || n.size.width <= 0 || n.size.height <= 0) return@mapNotNull null
+                val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+                out.firstOrNull()?.let { Triple(it.layoutInput.text.text, n, it) }
+            }
+
+    @Test fun t7Ach2x1Short1x() = t7Achievements("2x1", false, 1f, false)
+    @Test fun t7Ach2x1Short1xDark() = t7Achievements("2x1", false, 1f, true)
+    @Test fun t7Ach2x1Short13x() = t7Achievements("2x1", false, 1.3f, false)
+    @Test fun t7Ach2x1Short13xDark() = t7Achievements("2x1", false, 1.3f, true)
+    @Test fun t7Ach2x1Short2x() = t7Achievements("2x1", false, 2f, false)
+    @Test fun t7Ach2x1Short2xDark() = t7Achievements("2x1", false, 2f, true)
+    @Test fun t7Ach2x1Long1x() = t7Achievements("2x1", true, 1f, false)
+    @Test fun t7Ach2x1Long1xDark() = t7Achievements("2x1", true, 1f, true)
+    @Test fun t7Ach2x1Long13x() = t7Achievements("2x1", true, 1.3f, false)
+    @Test fun t7Ach2x1Long13xDark() = t7Achievements("2x1", true, 1.3f, true)
+    @Test fun t7Ach2x1Long2x() = t7Achievements("2x1", true, 2f, false)
+    @Test fun t7Ach2x1Long2xDark() = t7Achievements("2x1", true, 2f, true)
+    @Test fun t7Ach2x2Short1x() = t7Achievements("2x2", false, 1f, false)
+    @Test fun t7Ach2x2Short1xDark() = t7Achievements("2x2", false, 1f, true)
+    @Test fun t7Ach2x2Short13x() = t7Achievements("2x2", false, 1.3f, false)
+    @Test fun t7Ach2x2Short13xDark() = t7Achievements("2x2", false, 1.3f, true)
+    @Test fun t7Ach2x2Short2x() = t7Achievements("2x2", false, 2f, false)
+    @Test fun t7Ach2x2Short2xDark() = t7Achievements("2x2", false, 2f, true)
+    @Test fun t7Ach2x2Long1x() = t7Achievements("2x2", true, 1f, false)
+    @Test fun t7Ach2x2Long1xDark() = t7Achievements("2x2", true, 1f, true)
+    @Test fun t7Ach2x2Long13x() = t7Achievements("2x2", true, 1.3f, false)
+    @Test fun t7Ach2x2Long13xDark() = t7Achievements("2x2", true, 1.3f, true)
+    @Test fun t7Ach2x2Long2x() = t7Achievements("2x2", true, 2f, false)
+    @Test fun t7Ach2x2Long2xDark() = t7Achievements("2x2", true, 2f, true)
+
+    /** The collection card at [scale]: the count grows to 16.5 dp and stays; "Suggested" is whole beside it, with the gap, or left out where there is no room. */
+    private fun t7Collection(scale: Float, dark: Boolean) {
+        val problems = mutableListOf<String>()
+        val log = StringBuilder()
+        atFontScale(scale) {
+            val live = Live(home(focus = HomeViewModel.colKey("s:t:paper")))
+            render({ live.state }, live, dark)
+            live.state = collectionsHome(HomeViewModel.colKey("s:t:paper"))
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-7-cards-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
+            val d = compose.density.density
+            val texts = tester7Texts()
+            val counts = texts.filter { Regex("\\d+ games?").matches(it.first) }
+            val badges = texts.filter { it.first == "Suggested" }
+            if (counts.isEmpty()) problems += "no game count is drawn"
+            val wanted = minOf(11f * scale, 16.5f)
+            for ((t, _, l) in counts) {
+                log.append("'$t' ${"%.2f".format(dpOf(l))}dp\n")
+                if (abs(dpOf(l) - wanted) > 0.1f) problems += "'$t' is drawn at ${"%.2f".format(dpOf(l))} dp, not ${"%.2f".format(wanted)}"
+            }
+            if (badges.isEmpty()) problems += "'Suggested' is left out on every card at ${"%g".format(scale)}x"
+            for ((t, n, l) in badges) {
+                log.append("'$t' ${"%.2f".format(dpOf(l))}dp\n")
+                if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.5f || (0 until l.lineCount).any { l.isLineEllipsized(it) }) problems += "'$t' is cut"
+                if (scale > 1f && dpOf(l) < 11.9f) problems += "'$t' is drawn at ${"%.2f".format(dpOf(l))} dp, below 12 dp"
+                // The count in the same row, just before the badge.
+                val row = counts.filter { (_, cn, _) -> cn.boundsInRoot.right <= n.boundsInRoot.left + 1f && abs(cn.boundsInRoot.center.y - n.boundsInRoot.center.y) < 10 * d }
+                    .maxByOrNull { it.second.boundsInRoot.right }
+                if (row == null) { problems += "'$t' has no count beside it"; continue }
+                val gap = (n.boundsInRoot.left - row.second.boundsInRoot.right) / d
+                log.append("gap count->badge ${"%.2f".format(gap)} dp\n")
+                // The row's 8 dp, plus the badge's 8 dp side padding; 4 + 4 above 1.5x. A little tolerance for text bounds.
+                val expect = if (scale > 1.5f) 8f else 16f
+                if (abs(gap - expect) > 1.5f) problems += "gap between count and badge is ${"%.1f".format(gap)} dp, not ${expect} dp"
+            }
+        }
+        java.io.File(outDir, "tester-r2-7-cards-${"%g".format(scale)}x${if (dark) "-dark" else ""}.txt").writeText(log.toString())
+        check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
+    }
+
+    @Test fun t7Cards1x() = t7Collection(1f, false)
+    @Test fun t7Cards1xDark() = t7Collection(1f, true)
+    @Test fun t7Cards13x() = t7Collection(1.3f, false)
+    @Test fun t7Cards13xDark() = t7Collection(1.3f, true)
+    @Test fun t7Cards15x() = t7Collection(1.5f, false)
+    @Test fun t7Cards15xDark() = t7Collection(1.5f, true)
+    @Test fun t7Cards175x() = t7Collection(1.75f, false)
+    @Test fun t7Cards175xDark() = t7Collection(1.75f, true)
+    @Test fun t7Cards2x() = t7Collection(2f, false)
+    @Test fun t7Cards2xDark() = t7Collection(2f, true)
 }
