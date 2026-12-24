@@ -2897,8 +2897,19 @@ function heroHtml(idx, w, h) {
   const t = theme, g = lastPlayed(), color = sysColor(g.sys), rad = t.glass.radius;
   const art = g.ratio != null ? coverHtml(g.title, g.sys, g.ratio, w, h, "cover") : `<div style="width:100%;height:100%;background:linear-gradient(135deg, ${mix(color, "#ffffff", 0.2)}, ${mix(color, "#000000", 0.45)})"></div>`;
   const meta = [t.hero.showSystem ? SYSTEMS[g.sys] : null, t.hero.showPlaytime ? "Played 3 h 12 min" : null].filter(Boolean).join(" · ");
-  const panel = `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;display:flex;align-items:center;gap:12px;z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`)}">
-      <div style="flex:1;min-width:0"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.tileTitleSize * 1.2)}px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15">${esc(g.title)}</div>
+  // As the app's Jump back strip: the chip goes below when the "Played" line or the name's first word
+  // would not fit beside it, and the name is cut after a word, never inside one.
+  const titlePx = Math.round(t.type.tileTitleSize * 1.2);
+  const width = (s, weight, px, font) => { nameCanvas.font = `${weight} ${px}px ${fontStack(font)}`; return nameCanvas.measureText(s).width; };
+  const titleWidth = (s) => width(s, t.type.wordmarkWeight, titlePx, t.type.displayFont);
+  const words = g.title.split(/\s+/).filter(Boolean), name = words.join(" ");
+  const cutAfter = (n) => words.slice(0, n).join(" ").replace(/[ \-:,.(&–…]+$/, "") + "…";
+  const room = w - 44, left = room - (width(t.hero.prompt, 800, t.type.labelSize + 1, t.type.bodyFont) + 44) - 12;
+  const beside = width(meta, t.type.labelWeight, t.type.labelSize, t.type.bodyFont) <= left && titleWidth(words.length > 1 ? words[0] + "…" : name) <= left;
+  let shown = name;
+  for (let n = words.length - 1; n > 0 && titleWidth(shown) > (beside ? left : room); n--) shown = cutAfter(n);
+  const panel = `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;display:flex;${beside ? "align-items:center;gap:12px" : "flex-direction:column;align-items:flex-start;gap:8px"};z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`)}">
+      <div style="${beside ? "flex:1;" : "align-self:stretch;"}min-width:0"><div data-hero-name title="${esc(g.title)}" style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:${titlePx}px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15">${esc(shown)}</div>
       ${meta ? `<div style="font-family:${fontStack(t.type.bodyFont)};font-weight:${t.type.labelWeight};font-size:${t.type.labelSize}px;color:${css(t.glass.textMuted)};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(meta)}</div>` : ""}</div>
       <span style="display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;border-radius:99px;background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)};font-family:${fontStack(t.type.bodyFont)};font-weight:800;font-size:${t.type.labelSize + 1}px;white-space:nowrap"><i style="font-style:normal;width:20px;height:20px;border-radius:99px;background:${css(t.colors.hintBadgeText)};color:${css(t.colors.hintBadge)};display:inline-flex;align-items:center;justify-content:center;font-size:11px">A</i>${esc(t.hero.prompt)}</span></div>`;
   const inner = `<div style="position:absolute;inset:0;display:flex">${art}</div>${panel}${ringOverlay(color, rad)}${consoleMark(g.sys)}`;

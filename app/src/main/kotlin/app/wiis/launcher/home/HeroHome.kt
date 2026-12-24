@@ -1481,7 +1481,8 @@ private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
         val beside = width(meta, metaStyle) <= left && width(least, titleStyle) <= left
         val textWidth = (if (beside) left else room).coerceAtLeast(0)
         val shown = wholeWords(name) { width(it, titleStyle) <= textWidth }
-        val text = subcompose("text") {
+        val between = 8.dp.roundToPx()
+        fun words(slot: String, line: String) = subcompose(slot) {
             Column {
                 Text(
                     shown,
@@ -1490,10 +1491,12 @@ private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.then(if (shown != title) Modifier.semantics { contentDescription = title } else Modifier).lineBox((titleSize * 1.15f).sp),
                 )
-                if (meta.isNotEmpty()) Text(meta, style = metaStyle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                if (line.isNotEmpty()) Text(line, style = metaStyle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             }
         }.single().measure(loose.copy(minWidth = textWidth, maxWidth = textWidth))
-        val between = 8.dp.roundToPx()
+        var text = words("text", meta)
+        // A card too short for all three (a narrow screen and large text) leaves out the "Played" line.
+        if (!beside && text.height + between + chip.height > constraints.maxHeight) text = words("name", "")
         val height = if (beside) maxOf(text.height, chip.height) else text.height + between + chip.height
         layout(room, height) {
             if (beside) {

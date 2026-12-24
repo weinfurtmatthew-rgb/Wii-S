@@ -17,28 +17,19 @@ const { chromium } = require('playwright');
     host.style.cssText = 'position:fixed;left:0;top:0;width:360px;height:204px;z-index:99999;background:#888';
     host.innerHTML = heroHtml(0, 360, 204);
     document.body.appendChild(host);
-    const names = [...host.querySelectorAll('div')].filter(d => /nowrap/.test(d.getAttribute('style') || '') && d.textContent === title);
-    const el = names[0];
-    if (!el) return { found: false };
-    const box = el.getBoundingClientRect();
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    const node = walker.nextNode();
-    let visible = '';
-    for (let i = 0; i < node.length; i++) {
-      const r = document.createRange(); r.setStart(node, i); r.setEnd(node, i + 1);
-      const rr = r.getBoundingClientRect();
-      if (rr.right <= box.right + 0.5) visible = node.data.slice(0, i + 1); else break;
-    }
-    const cs = getComputedStyle(el);
-    return { found: true, textOverflow: cs.textOverflow, whiteSpace: cs.whiteSpace, visible, width: box.width };
+    // The card writes the cut name itself and keeps the whole one in its title attribute.
+    const el = host.querySelector('[data-hero-name]');
+    if (!el || el.getAttribute('title') !== title) return { found: false };
+    return { found: true, shown: el.textContent, overflow: el.scrollWidth - el.clientWidth };
   });
   const fails = [];
   const check = (name, ok, info) => { if (!ok) fails.push(name); console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : JSON.stringify(info)); };
   check('the Jump back name is found in the card', res.found, res);
   if (res.found) {
-    console.log('workbench shows at 1x in a 360 px card:', JSON.stringify(res.visible), 'of', JSON.stringify(res.textOverflow));
-    const midWord = res.visible.length > 0 && /\p{L}$/u.test(res.visible) && res.visible.length < 'Castlevania Dawn of Sorrow Deluxe Collector Edition'.length;
-    check('the name is cut after a whole word, as in the app', !midWord, { visible: res.visible });
+    console.log('workbench shows at 1x in a 360 px card:', JSON.stringify(res.shown));
+    const title = 'Castlevania Dawn of Sorrow Deluxe Collector Edition', kept = res.shown.replace(/…$/, '');
+    check('the name is cut after a whole word, as in the app', res.shown === title || (res.shown.endsWith('…') && title.startsWith(kept) && title[kept.length] === ' '), res);
+    check('nothing more is cut off by the box', res.overflow <= 0, res);
   }
   console.log(errs.length ? errs.join('\n') : 'NO CONSOLE OR PAGE ERRORS');
   if (errs.length) fails.push('console or page errors');
