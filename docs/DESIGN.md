@@ -664,7 +664,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Large text: choice popups | When the row of cards would overflow by more than 60 dp (opening at its end would hide the titles), the plain list instead, decided before focus. A list row's caption shows only where it fits whole; rows 4 dp apart; the list's last 28 dp fade while more is below | **Lead's choice** 2026-12-23 |
 | Settings detail panes | The top 28 dp fade while there is more above (the bottom already did); the focused control is never under a fade | **Lead's choice** 2026-12-23 |
 | Nameplate, not enough room | It takes only the room between the wordmark and the status pill, at least 12 dp from each, and moves off centre if it must. No word is cut: the second line of text (the place or count) goes first, then the title's last words, ending in "…" | **Lead's choice** 2026-12-24 |
-| Game grids, short screens | Covers shrink so two whole rows fit, never under 72 dp; then six columns stay, left aligned | Proposed |
+| Game grids, short screens or large text | Covers shrink so two whole rows fit, never under 72 dp; then six columns stay, left aligned | Proposed |
 | Collections grid, height | 136 dp at 833 x 468: the rows' focus room reaches up to 8 dp past the grid's area | Proposed |
 | Empty collections, small or large text | The art hides when the words would get less than 330 dp; the title grows to 1.3x at most; the body gives up first (full, then only how, then none); the pill is always whole | Proposed |
 | Empty page, small or large text | The card takes 3 places instead of 2 when two are under 240 dp or the text is over 1.3x; the title grows to 1.3x at most, the line under it takes two lines | Proposed |
@@ -676,6 +676,18 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Keyboard, large text | Letters scale within their key; Cancel, Show, ?123/ABC, the action and the title grow to 1.3x at most, the action takes two lines; Cancel and Show keep a 44 dp touch height | Proposed |
 | Bottom screen in Settings, large text | The drawing shrinks to 48 dp, then hides; the title grows to 1.3x at most; hints wrap | Proposed |
 | Error screen, sizes | The report card is 45% of the width, at most 400 dp; under 600 dp one scrolling column; the focus ring (3 dp mint, 1 dp off) also goes round the report | Proposed |
+| Nameplate, widest | 420 dp | Proposed |
+| Nameplate, one word too long | The word is set smaller until it fits; screen readers get the full name and second line | **Lead's choice** 2026-12-24 |
+| Cover names with no art, too long | Cut after a word, ending in "…", as the nameplate | **Lead's choice** 2026-12-24 |
+| "All games" and collection headings | The row is 36 dp at least, taller with large text | **Lead's choice** 2026-12-24 |
+| Quick page, large text | Airplane state two lines at most and capped at 1.3x like the name; both sliders start at the same place (one label width, 78 dp at least); the page's last 28 dp fade while more is below | **Lead's choice** 2026-12-24 |
+| Quick panel, large text | The last 28 dp fade while more is below; the date takes its own full-width line when it cannot sit beside the battery | **Lead's choice** 2026-12-24 |
+| Keyboard under 380 dp high | Rows 6 dp apart and keys 2 dp apart, so keys stay at least 44 dp | **Lead's choice** 2026-12-24 |
+| Keyboard Cancel and Show, pressed | The focused-tile fill | **Lead's choice** 2026-12-24 |
+| Collection cards | The count row is as tall as the "Suggested" badge with or without it, so names line up | **Lead's choice** 2026-12-24 |
+| Empty collections body | 330 dp beside the art, the whole column if 330 dp would leave one word alone on the last line, and the whole column without the art | **Lead's choice** 2026-12-24 |
+| Empty page, large text | The line under "Add a tile" grows to 1.3x at most, like the title | **Lead's choice** 2026-12-24 |
+| Error report, foot and head | 28 dp fade where there is more | **Lead's choice** 2026-12-24 |
 
 ### Production polish, round 3 (2026-12-22)
 

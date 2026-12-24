@@ -1,5 +1,10 @@
 package app.wiis.launcher.ui
 
+import app.wiis.launcher.home.wholeWords
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,18 +64,22 @@ internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: In
             contentAlignment = Alignment.Center,
         ) {
             if (titleSize != null) {
-                Text(
-                    game.title,
-                    style = TextStyle(
-                        fontFamily = style.fonts.body,
-                        fontWeight = FontWeight(style.spec.type.tileTitleWeight.coerceIn(100, 900)),
-                        fontSize = titleSize.sp,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                    ),
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
+                val text = TextStyle(
+                    fontFamily = style.fonts.body,
+                    fontWeight = FontWeight(style.spec.type.tileTitleWeight.coerceIn(100, 900)),
+                    fontSize = titleSize.sp,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
                 )
+                val measurer = rememberTextMeasurer()
+                BoxWithConstraints(contentAlignment = Alignment.Center) {
+                    // A name too long for the card is cut after a word, not inside one.
+                    val room = constraints.copy(minWidth = 0, minHeight = 0)
+                    val shown = wholeWords(game.title) { !measurer.measure(it, text, maxLines = 4, constraints = room).hasVisualOverflow }
+                    // Kept for screen readers when it is cut.
+                    val spoken = if (shown != game.title) Modifier.semantics { contentDescription = game.title } else Modifier
+                    Text(shown, style = text, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = spoken)
+                }
             }
         }
     }

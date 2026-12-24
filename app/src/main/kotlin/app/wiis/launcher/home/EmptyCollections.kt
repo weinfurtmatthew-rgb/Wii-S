@@ -87,10 +87,20 @@ internal fun EmptyCollections(canOpen: Boolean, target: HeroFocus?, actions: Her
         val pillText = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = style.tabActiveText)
         val measurer = rememberTextMeasurer()
         // What fits, from the text as it is drawn: the art goes first, then the body's sentences, never half a line.
-        fun textHeight(column: Dp, text: String?): Dp = with(density) {
+        // The body keeps to 330 dp beside the art, unless that would leave one word alone on its last line and the column
+        // has room to spare. Without the art it takes the whole column.
+        fun bodyWidth(column: Dp, text: String, art: Boolean): Dp = with(density) {
+            if (!art || column <= BODY_MAX_WIDTH) return column
+            fun widowed(width: Dp): Boolean {
+                val laid = measurer.measure(text, body, constraints = Constraints(maxWidth = width.roundToPx()))
+                return laid.lineCount > 1 && ' ' !in text.substring(laid.getLineStart(laid.lineCount - 1)).trim()
+            }
+            if (widowed(BODY_MAX_WIDTH) && !widowed(column)) column else BODY_MAX_WIDTH
+        }
+        fun textHeight(column: Dp, text: String?, art: Boolean): Dp = with(density) {
             val columnPx = column.roundToPx()
             val titleH = measurer.measure(EMPTY_TITLE, title, constraints = Constraints(maxWidth = columnPx)).size.height
-            val bodyH = text?.let { measurer.measure(it, body, constraints = Constraints(maxWidth = minOf(columnPx, BODY_MAX_WIDTH.roundToPx()))).size.height + TEXT_GAP.roundToPx() } ?: 0
+            val bodyH = text?.let { measurer.measure(it, body, constraints = Constraints(maxWidth = bodyWidth(column, it, art).roundToPx())).size.height + TEXT_GAP.roundToPx() } ?: 0
             val pillH = if (canOpen) TEXT_GAP.roundToPx() + PILL_ABOVE.roundToPx() + maxOf(PILL_HEIGHT.roundToPx(), measurer.measure(SEE_ALL, pillText).size.height) else 0
             (titleH + bodyH + pillH).toDp()
         }
@@ -101,7 +111,7 @@ internal fun EmptyCollections(canOpen: Boolean, target: HeroFocus?, actions: Her
             if (beside >= TEXT_MIN_WIDTH) add(true to EMPTY_BODIES[0])
             add(false to EMPTY_BODIES[0])
             add(false to EMPTY_BODIES[1])
-        }.firstOrNull { (art, text) -> textHeight(if (art) beside else wide, text) <= room } ?: (false to null)
+        }.firstOrNull { (art, text) -> textHeight(if (art) beside else wide, text, art) <= room } ?: (false to null)
 
         val shape = RoundedCornerShape(spec.glass.radius.dp)
         val content: @Composable () -> Unit = {
@@ -112,7 +122,7 @@ internal fun EmptyCollections(canOpen: Boolean, target: HeroFocus?, actions: Her
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TEXT_GAP)) {
                     BasicText(EMPTY_TITLE, style = title)
-                    if (text != null) BasicText(text, style = body, modifier = Modifier.widthIn(max = BODY_MAX_WIDTH))
+                    if (text != null) BasicText(text, style = body, modifier = Modifier.widthIn(max = bodyWidth(if (art) beside else wide, text, art)))
                     if (canOpen) Row(
                         Modifier.padding(top = PILL_ABOVE).heightIn(min = PILL_HEIGHT).background(style.tabActiveFill, CircleShape).padding(start = 12.dp, end = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),

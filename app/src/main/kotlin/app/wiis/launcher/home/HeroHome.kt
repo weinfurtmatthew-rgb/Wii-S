@@ -1,5 +1,12 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.wiis.launcher.settings.instantItem
+import app.wiis.launcher.settings.instantViewport
+import app.wiis.launcher.settings.rememberInstantViewport
+import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -1000,19 +1007,26 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
             .padding(horizontal = 20.dp, vertical = 5.dp),
     ) {
         BoxWithConstraints {
-            // Nothing is cut inside a word: the second line of text goes first, then the title's last words.
+            // Nothing is cut inside a word: the second line of text goes first, then the title's last words, and a
+            // single word still too long is set smaller.
             val room = constraints.maxWidth
             fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
             val withSub = sub.isNotEmpty() && width(info.title, titleStyle) + with(LocalDensity.current) { 10.dp.roundToPx() } + width(sub, subStyle) <= room
             val title = if (withSub) info.title else wholeWords(info.title) { width(it, titleStyle) <= room }
-            val titleWidth = with(LocalDensity.current) { width(title, titleStyle).coerceAtMost(room).toDp() }
+            var drawn = titleStyle
+            while (width(title, drawn) > room && drawn.fontSize.value > 1f) {
+                drawn = drawn.copy(fontSize = drawn.fontSize * (room.toFloat() / width(title, drawn)).coerceAtMost(0.97f))
+            }
+            val titleWidth = with(LocalDensity.current) { width(title, drawn).coerceAtMost(room).toDp() }
+            // A screen reader gets the whole name and its second line, however little of them is drawn.
+            val spoken = if (title != info.title || (sub.isNotEmpty() && !withSub)) listOf(info.title, sub).filter { it.isNotEmpty() }.joinToString(", ") else null
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     title,
-                    style = titleStyle,
+                    style = drawn,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(titleWidth).alignByBaseline().lineBox((ty.tileTitleSize * 1.2f).sp),
+                    modifier = Modifier.then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier).width(titleWidth).alignByBaseline().lineBox((ty.tileTitleSize * 1.2f).sp),
                 )
                 if (withSub) Text(sub, style = subStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
             }
@@ -1021,8 +1035,8 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
 }
 
 /**
- * [title] as it is when it [fits]; else its first whole words and "…". A single word too long to
- * fit is left to the text's own ellipsis.
+ * [title] as it is when it [fits]; else its first whole words and "…". When not even the first
+ * word fits, that word (and "…") comes back for the caller to set smaller.
  */
 internal fun wholeWords(title: String, fits: (String) -> Boolean): String {
     if (fits(title)) return title
@@ -1031,7 +1045,7 @@ internal fun wholeWords(title: String, fits: (String) -> Boolean): String {
         val cut = words.take(n).joinToString(" ").trimEnd(' ', '-', ':', ',', '.', '(', '&', '–') + "…"
         if (fits(cut)) return cut
     }
-    return title
+    return if (words.size > 1) words.first() + "…" else title
 }
 
 @Composable
@@ -1526,6 +1540,7 @@ private fun SystemsGrid(
                 .bleed(room, room)
                 .onFocusChanged { inside = it.hasFocus }
                 .verticalScroll(scroll)
+                .instantWhenOff(scroll, spec)
                 .padding(room),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
@@ -1741,12 +1756,13 @@ private fun PinnedRow(games: List<Game>, innerW: Int, target: HeroFocus?, action
         }
     }
     val window = remember(padPx, windowPx) { WindowSpec(padPx.toFloat(), windowPx.toFloat()) }
+    val viewport = rememberInstantViewport()
     CompositionLocalProvider(LocalBringIntoViewSpec provides window) {
         LazyRow(
             state = rowState,
             // The row spans the screen edge to edge (it scrolls under the side padding); the end
             // padding makes its last scroll position a whole tile too.
-            modifier = Modifier.fillMaxWidth().height(size.dp).bleed(pad.dp, roomR.dp).onFocusChanged { inside = it.hasFocus },
+            modifier = Modifier.fillMaxWidth().height(size.dp).bleed(pad.dp, roomR.dp).onFocusChanged { inside = it.hasFocus }.instantViewport(viewport),
             contentPadding = PaddingValues(start = pad.dp, end = (innerW + 2 * pad - pad - windowW).coerceAtLeast(0).dp, top = roomR.dp, bottom = roomR.dp),
             horizontalArrangement = Arrangement.spacedBy(gap.dp),
         ) {
@@ -1756,6 +1772,7 @@ private fun PinnedRow(games: List<Game>, innerW: Int, target: HeroFocus?, action
                 ArtTile(
                     game, size, key, target, actions,
                     Modifier
+                        .instantItem(viewport, rowState, window, horizontal = true)
                         .graphicsLayer { alpha = if (rowState.itemShown(i, windowPx)) 1f else 0f }
                         .navSpot(key, "pins", enabled, page = 0),
                 ) { onFocused(Focused.Pinned(game)) }
@@ -1850,7 +1867,7 @@ private fun SystemGames(systemId: String, state: HomeUiState, actions: HeroActio
     val games = state.viewGames
     val name = state.systems.firstOrNull { it.id == systemId }?.name ?: if (systemId == HomeModel.ALL) HomeModel.ALL_NAME else systemId
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.height(36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ButtonBadge("B")
             if (systemId != HomeModel.ALL) {
                 Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
@@ -1881,7 +1898,7 @@ private fun CollectionGames(id: String, state: HomeUiState, actions: HeroActions
     val entry = state.collections.firstOrNull { it.id == id }
     val games = state.viewGames
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.height(36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ButtonBadge("B")
             Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
                 SectionIcon("collections", 20.dp, style.glassText)
@@ -2021,7 +2038,8 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, target: HeroFoc
                 // The badge sits with the count under the name, never over the covers.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-                    if (entry.suggested) SuggestedBadge()
+                    // With no badge the row is as tall all the same, so names line up from card to card.
+                    SuggestedBadge(if (entry.suggested) Modifier else Modifier.width(0.dp).alpha(0f).clearAndSetSemantics {})
                 }
             }
         }
@@ -2117,6 +2135,7 @@ private fun <T> WholeRowsGrid(
         val padPx = max(roomPx, gapPx + 1)
         val edge = remember(padPx) { EdgeSpec(padPx.toFloat()) }
         val pad = with(density) { padPx.toDp() }
+        val viewport = rememberInstantViewport()
         CompositionLocalProvider(LocalBringIntoViewSpec provides edge) {
             LazyVerticalGrid(
                 state = state,
@@ -2129,13 +2148,15 @@ private fun <T> WholeRowsGrid(
                     .height(with(density) { heightPx.toDp() })
                     .then(modifier)
                     .bleed(0.dp, with(density) { (padPx - roomPx).toDp() })
-                    .onFocusChanged { inside = it.hasFocus },
+                    .onFocusChanged { inside = it.hasFocus }
+                    .instantViewport(viewport),
             ) {
                 itemsIndexed(items, key = { _, item -> key(item) }) { i, item ->
                     val enabled = { inside || targeted(item) || state.rowShown(i) }
                     tile(
                         item,
                         Modifier
+                            .instantItem(viewport, state, edge)
                             .graphicsLayer { alpha = if (state.rowShown(i)) 1f else 0f }
                             .navSpot(key(item), group, enabled) { state.cellOf(i) },
                     )

@@ -258,12 +258,12 @@ class PolishRound2QuickTest {
 
     private val password = TextEntry("wifi.password", "Password for Home-5G", "correct horse", masked = true, action = "Join")
 
-    /** A key's height: from the top of one row to the top of the next, less the 4 dp between them (the node itself sits inside the key's line). */
-    private fun keyHeight(): Int {
+    /** A key's height: from the top of one row to the top of the next, less the gap between them (the node itself sits inside the key's line). */
+    private fun keyHeight(gap: Int = 4): Int {
         fun top(t: String) = compose.onNodeWithText(t).fetchSemanticsNode().boundsInRoot.top
         val pitches = listOf("1" to "q", "q" to "a", "z" to "space").map { (a, b) -> dp(top(b) - top(a)) }
         assertEquals("rows are uneven: $pitches", 1, pitches.drop(0).take(2).distinct().size)
-        return pitches.first() - 4
+        return pitches.first() - gap
     }
 
     @Test fun keyboardKeysAre60AndNeverFocusable() {
@@ -299,6 +299,6 @@ class PolishRound2QuickTest {
         shot("r2-keyboard-short")
         val bottom = dp(compose.onNodeWithText("Join").fetchSemanticsNode().boundsInRoot.bottom)
         assertTrue("the last row ends at $bottom", bottom <= 360)
-        assertTrue("keys: ${keyHeight()}", keyHeight() >= 40)
+        assertTrue("keys: ${keyHeight(2)}", keyHeight(2) >= 44)
     }
 }

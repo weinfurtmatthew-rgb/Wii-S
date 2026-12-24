@@ -1,5 +1,10 @@
 package app.wiis.launcher.settings.quick
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import app.wiis.launcher.settings.rows.scrollFade
+import app.wiis.launcher.settings.instantWhenOff
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
@@ -101,6 +106,7 @@ fun QuickPanel(
 ) {
     val style = LocalWiis.current
     val level = rememberMotionLevel()
+    val scroll = rememberScrollState()
     val controls = rememberSystemControls()
     val host = rememberSettingsHost()
     val context = LocalContext.current
@@ -155,7 +161,10 @@ fun QuickPanel(
                 .focusGroup()
                 .glassBox(style, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }
-                .verticalScroll(rememberScrollState())
+                // With large text the rows are taller than the panel: a cut one fades rather than showing a sliver.
+                .scrollFade(scroll)
+                .verticalScroll(scroll)
+                .instantWhenOff(scroll)
                 .padding(PanelPadding),
             verticalArrangement = Arrangement.spacedBy(PanelGap),
         ) {
@@ -199,23 +208,34 @@ private fun PanelHeader(percent: Int?, battery: String, modifier: Modifier = Mod
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(60_000 - value % 60_000) }
     }
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                rememberClockText().substringAfterLast("  "),
-                style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 1.05.em, color = style.glassText),
-                maxLines = 1,
-            )
-            Text(
-                regionalDate("EEEEMMMMd", now),
-                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = style.glassTextMuted),
-            )
+    val time = rememberClockText().substringAfterLast("  ")
+    // The last two words of the date stay together, so a number is never alone on a line.
+    val date = regionalDate("EEEEMMMMd", now).let { d -> d.lastIndexOf(' ').let { i -> if (i < 0) d else d.substring(0, i) + "\u00a0" + d.substring(i + 1) } }
+    val dateStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = style.glassTextMuted)
+    val batteryStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = style.glassText)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // The date sits beside the battery while both fit; with large text it takes the whole width under it.
+        val beside = with(LocalDensity.current) {
+            measurer.measure(date, dateStyle).size.width + measurer.measure(battery, batteryStyle).size.width + 38.dp.roundToPx() <= constraints.maxWidth
         }
-        Spacer(Modifier.width(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BatteryIcon(22.dp, style.glassText, percent)
-            Spacer(Modifier.width(6.dp))
-            Text(battery, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = style.glassText))
+        val clock: @Composable () -> Unit = {
+            Text(time, style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 1.05.em, color = style.glassText), maxLines = 1)
+        }
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f)) {
+                    clock()
+                    if (beside) Text(date, style = dateStyle)
+                }
+                Spacer(Modifier.width(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BatteryIcon(22.dp, style.glassText, percent)
+                    Spacer(Modifier.width(6.dp))
+                    Text(battery, style = batteryStyle)
+                }
+            }
+            if (!beside) Text(date, style = dateStyle)
         }
     }
 }

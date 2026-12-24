@@ -179,6 +179,25 @@ class PolishRound2SettingsTest {
             kotlin.math.abs(first.top - later.top) < 0.5f && kotlin.math.abs(first.width - later.width) < 0.5f)
     }
 
+    /** Cards that may give way to the list are not seen: until that is decided, nothing of the popup is drawn. */
+    @Test fun nothingOfAPopupIsSeenBeforeItsLayoutIsDecided() {
+        show(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "short")), 2f, "w641dp-h468dp-land-xhdpi", settleAfter = false)
+        var undecided = 0
+        repeat(20) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            if (cards() == 0) return@repeat
+            undecided++
+            val file = File(outDir, "r2-popup-undecided.png")
+            compose.onRoot().captureRoboImage(file.path)
+            val drawn = android.graphics.BitmapFactory.decodeFile(file.path)
+            // The popup's card is pure white in the light theme; the dimmed page behind it is not.
+            val white = (0 until drawn.width step 4).sumOf { x -> (0 until drawn.height step 4).count { y -> drawn.getPixel(x, y) == android.graphics.Color.WHITE } }
+            assertTrue("frame $it shows the cards before the layout is decided ($white white points)", white < 500)
+        }
+        assertTrue("no frame with the cards composed was seen", undecided > 0)
+    }
+
     /** Show on the bottom keyboard unmasks the shared entry that the top popup's switch reads; a new password starts hidden. */
     @Test fun testerShowOnTheKeyboardIsTheSharedMaskedValue() {
         graph.shared.setText(TextEntry("wifi.password:Home-5G", "Password for Home-5G", "correct horse", masked = true, action = "Join"))
@@ -281,6 +300,9 @@ class PolishRound2SettingsTest {
         show(SettingsRoute("help", "report", page = "report"), 2f)
         fun at() = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }.maxBy { it.maxValue() }.value()
+        // The report is read on a real background thread: wait for it before pressing.
+        var waited = 0
+        while (compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().none { (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f } && waited++ < 20) settle()
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
         val now = at()
         compose.mainClock.advanceTimeBy(2_000)

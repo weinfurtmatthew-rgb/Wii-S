@@ -1,5 +1,11 @@
 package app.wiis.launcher.settings.keyboard
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -74,6 +80,10 @@ import kotlinx.coroutines.launch
 private val KeyHeight = 60.dp
 private val KeyHeightMin = 40.dp
 private val KeyGap = 4.dp
+/** Below [ShortScreen] the gaps tighten (rows 6, keys 2 apart), so the keys stay 44 dp. */
+private val ShortScreen = 380.dp
+private val KeyGapShort = 2.dp
+private val GapShort = 6.dp
 private val KeyShape = RoundedCornerShape(12.dp)
 /** Below this key height the field gives up 8 dp. */
 private val KeyHeightForShortField = 44.dp
@@ -142,17 +152,20 @@ fun KeyboardPanel(
     val delete: () -> Unit = { tap(); edit { e -> e.copy(text = KeyboardState.backspace(e.text)) } }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val fixed = TopPadding + BottomPadding + TopRowHeight + Gap * 3 + KeyGap * 4
+        val short = maxHeight < ShortScreen
+        val gap = if (short) GapShort else Gap
+        val keyGap = if (short) KeyGapShort else KeyGap
+        val fixed = TopPadding + BottomPadding + TopRowHeight + gap * 3 + keyGap * 4
         val fieldHeight = if ((maxHeight - fixed - FieldHeight) / 5 < KeyHeightForShortField) FieldHeightShort else FieldHeight
         Column(
             Modifier.fillMaxSize().padding(start = SidePadding, end = SidePadding, top = TopPadding, bottom = BottomPadding),
-            verticalArrangement = Arrangement.spacedBy(Gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             TopRow(entry, onCancel = { feedback.emit(UiEvent.Back); onCancel() }) { tap(); edit { e -> e.copy(masked = !e.masked) } }
             Field(entry, fieldHeight)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                val key = ((maxHeight - Gap - KeyGap * 4) / 5).coerceIn(KeyHeightMin, KeyHeight)
-                Keys(state, entry.action, key, type, delete, onShift = { tap(); state = state.tapShift(System.currentTimeMillis()) }, onPage = { tap(); state = state.togglePage() }) {
+                val key = ((maxHeight - gap - keyGap * 4) / 5).coerceIn(KeyHeightMin, KeyHeight)
+                Keys(state, entry.action, key, keyGap, type, delete, onShift = { tap(); state = state.tapShift(System.currentTimeMillis()) }, onPage = { tap(); state = state.togglePage() }) {
                     tap()
                     edit { it.copy(done = true) }
                 }
@@ -200,12 +213,15 @@ private fun TopRow(entry: TextEntry, onCancel: () -> Unit, onShow: () -> Unit) {
 @Composable
 private fun Pill(text: String, size: TextUnit, padding: PaddingValues, lit: Boolean = false, onClick: () -> Unit) {
     val style = LocalWiis.current
-    Box(Modifier.requiredHeight(TouchTarget).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick), contentAlignment = Alignment.Center) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(Modifier.requiredHeight(TouchTarget).clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .height(PillHeight)
                 .glassBox(style, CircleShape)
-                .then(if (lit) Modifier.background(style.glassText.copy(alpha = 0.12f), CircleShape) else Modifier)
+                // Pressed, it takes the focused tile's fill, as the keys do.
+                .then(if (pressed) Modifier.background(style.tileFocused, CircleShape) else if (lit) Modifier.background(style.glassText.copy(alpha = 0.12f), CircleShape) else Modifier)
                 .padding(padding),
             contentAlignment = Alignment.Center,
         ) { Text(text, style = keyText(style).copy(fontSize = size, fontWeight = FontWeight.SemiBold), maxLines = 1) }
@@ -262,6 +278,7 @@ private fun Keys(
     state: KeyboardState,
     action: String,
     height: Dp,
+    keyGap: Dp,
     type: (Char) -> Unit,
     delete: () -> Unit,
     onShift: () -> Unit,
@@ -269,29 +286,29 @@ private fun Keys(
     onAction: () -> Unit,
 ) {
     val letters = state.page == KeyPage.Letters
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KeyGap)) {
-        KeyRow(height) { KeyboardState.NUMBERS.forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(keyGap)) {
+        KeyRow(height, keyGap) { KeyboardState.NUMBERS.forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
         if (letters) {
-            KeyRow(height) { KeyboardState.LETTERS[0].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
-            KeyRow(height, Modifier.padding(horizontal = RowInset)) { KeyboardState.LETTERS[1].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
-            KeyRow(height) {
+            KeyRow(height, keyGap) { KeyboardState.LETTERS[0].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+            KeyRow(height, keyGap, Modifier.padding(horizontal = RowInset)) { KeyboardState.LETTERS[1].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+            KeyRow(height, keyGap) {
                 ShiftKey(state.shift, Modifier.width(WideKey), onShift)
                 KeyboardState.LETTERS[2].forEach { CharKey(it, state, height, Modifier.weight(1f), type) }
                 DeleteKey(Modifier.width(WideKey), delete)
             }
-            KeyRow(height) {
+            KeyRow(height, keyGap) {
                 SpecialKey("?123", height, Modifier.width(WideKey), onPage)
                 SpaceKey(height, Modifier.weight(1f), type)
                 ActionKey(action, height, Modifier.width(ActionKeyWidth), onAction)
             }
         } else {
-            KeyRow(height) { KeyboardState.SYMBOLS[0].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
-            KeyRow(height) { KeyboardState.SYMBOLS[1].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
-            KeyRow(height) {
+            KeyRow(height, keyGap) { KeyboardState.SYMBOLS[0].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+            KeyRow(height, keyGap) { KeyboardState.SYMBOLS[1].forEach { CharKey(it, state, height, Modifier.weight(1f), type) } }
+            KeyRow(height, keyGap) {
                 KeyboardState.SYMBOLS[2].forEach { CharKey(it, state, height, Modifier.weight(1f), type) }
                 DeleteKey(Modifier.width(NarrowKey), delete)
             }
-            KeyRow(height) {
+            KeyRow(height, keyGap) {
                 SpecialKey("ABC", height, Modifier.width(WideKey), onPage)
                 CharKey(KeyboardState.SYMBOLS_BESIDE_SPACE[0], state, height, Modifier.width(NarrowKey), type)
                 SpaceKey(height, Modifier.weight(1f), type)
@@ -303,8 +320,8 @@ private fun Keys(
 }
 
 @Composable
-private fun KeyRow(height: Dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
-    Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(KeyGap), content = content)
+private fun KeyRow(height: Dp, keyGap: Dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
+    Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(keyGap), content = content)
 
 private fun keyText(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 1.2.em, color = style.glassText)
 
@@ -379,7 +396,12 @@ private fun ShiftKey(shift: Shift, modifier: Modifier, onTap: () -> Unit) {
     val style = LocalWiis.current
     val on = shift != Shift.Off
     val fg = if (on) style.tabActiveText else style.glassText
-    Key(modifier, onTap, fill = if (on) style.tabActiveFill else softFill(style)) {
+    val spoken = Modifier.semantics {
+        contentDescription = "Shift"
+        stateDescription = when (shift) { Shift.Off -> "Off"; Shift.Once -> "On"; Shift.Locked -> "Caps lock" }
+        role = Role.Button
+    }
+    Key(modifier.then(spoken), onTap, fill = if (on) style.tabActiveFill else softFill(style)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ControlIcon("shift", 24.dp, fg, strokeUnits = 2f)
             if (shift == Shift.Locked) Box(Modifier.padding(top = 2.dp).width(14.dp).height(2.dp).background(fg, RoundedCornerShape(1.dp)))
@@ -398,6 +420,12 @@ private fun DeleteKey(modifier: Modifier, delete: () -> Unit) {
             .fillMaxHeight()
             .background(if (pressed) style.tileFocused else softFill(style), KeyShape)
             .clip(KeyShape)
+            // TalkBack: its name, and a double tap that deletes one character.
+            .semantics {
+                contentDescription = "Delete"
+                role = Role.Button
+                onClick { del(); true }
+            }
             .pointerInput(Unit) {
                 coroutineScope {
                     awaitEachGesture {

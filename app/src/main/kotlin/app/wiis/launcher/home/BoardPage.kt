@@ -1,5 +1,9 @@
 package app.wiis.launcher.home
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import app.wiis.launcher.settings.instantItem
+import app.wiis.launcher.settings.instantViewport
+import app.wiis.launcher.settings.rememberInstantViewport
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
@@ -474,10 +478,11 @@ private fun EmptyBoard(g: Geometry, rows: Int, state: HomeUiState, actions: Hero
             Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).background(style.hintBadge, CircleShape), contentAlignment = Alignment.Center) { TileIcon("plus", 24.dp, style.hintBadgeText, strokeUnits = 2.4f) }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    // The title is large already: it stops growing past 1.3x.
-                    val titleSize = 20f * if (fontScale > 1.3f) 1.3f / fontScale else 1f
+                    // The title is large already: it stops growing past 1.3x, and the line under it with it.
+                    val cap = if (fontScale > 1.3f) 1.3f / fontScale else 1f
+                    val titleSize = 20f * cap
                     Text("Add a tile", style = titleStyle(style, 20).copy(fontSize = titleSize.sp, fontWeight = FontWeight.Bold, lineHeight = 1.2.em), maxLines = 1)
-                    Text("Game, app or widget", style = style.label.copy(color = style.glassTextMuted, lineHeight = 1.3.em), maxLines = 2)
+                    Text("Game, app or widget", style = style.label.copy(color = style.glassTextMuted, fontSize = style.label.fontSize * cap, lineHeight = 1.3.em), maxLines = 2)
                 }
             }
             if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
@@ -883,9 +888,11 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
                     }
                     MenuRow(empty, null, Modifier.focusRequester(first)) { last = category; category = null }
                 } else {
-                    LazyColumn(Modifier.heightIn(max = 272.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val listState = rememberLazyListState()
+                    val viewport = rememberInstantViewport()
+                    LazyColumn(Modifier.heightIn(max = 272.dp).instantViewport(viewport), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         itemsIndexed(list, key = { _, e -> e.kind + ":" + e.ref }) { i, e ->
-                            MenuRow(e.label, null, if (i == 0) Modifier.focusRequester(first) else Modifier, detail = e.detail, leading = e.icon) { onPick(e.kind, e.ref) }
+                            MenuRow(e.label, null, Modifier.instantItem(viewport, listState).then(if (i == 0) Modifier.focusRequester(first) else Modifier), detail = e.detail, leading = e.icon) { onPick(e.kind, e.ref) }
                         }
                     }
                 }

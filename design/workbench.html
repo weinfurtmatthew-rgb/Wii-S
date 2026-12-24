@@ -190,7 +190,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .tile-hard { position: absolute; inset: 0; }
 .tile-inner { position: absolute; inset: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .cover { position: relative; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
-.cover .band { flex: none; height: 13%; display: flex; align-items: center; padding: 0 6%; font: 800 9px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: rgba(0,0,0,.35); }
+.cover .band { flex: none; height: 13%; min-height: 14px; display: flex; align-items: center; padding: 0 6% 0 max(10px, 6%); font: 800 9px/1 system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: rgba(0,0,0,.35); }
 .cover .art-shapes { position: absolute; inset: 13% 0 0 0; }
 .cover .cover-title { position: absolute; left: 7%; right: 7%; bottom: 8%; font: 900 15px/1.05 system-ui, sans-serif; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.35); letter-spacing: -.01em; }
 .scrim { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 12px 12px; background: linear-gradient(transparent, rgba(0,0,0,.78)); color: #fff; transition: opacity .16s; }
@@ -2172,9 +2172,9 @@ function hintsHtml(list) {
 
 /** The error screen (CrashScreen.kt draws it with plain Android views, so it works when Wii-S doesn't). */
 function crashHtml() {
-  const f = "font-family:Roboto,system-ui,sans-serif", pill = (label, primary, h = 48, w = "100%") => `<div style="${f};height:${h}px;width:${w};min-width:0;box-sizing:border-box;border-radius:${h / 2}px;display:flex;align-items:center;justify-content:center;font-size:${h > 40 ? 16 : 14}px;font-weight:600;${primary ? "background:#F4F2FA;color:#23212D" : "background:#34323F;color:#F4F2FA"};flex:${h > 40 ? "none" : "1"}">${label}</div>`;
-  const log = `Wii-S 0.8.3 on AYN Thor, Android 13\n2026-12-22 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
-  return `<div class="mock" style="background:#17151F;color:#F4F2FA;${f};padding:32px;box-sizing:border-box;display:flex;gap:28px;width:833px;height:468px"><div style="flex:1;display:flex;flex-direction:column"><div style="font-size:32px;font-weight:700;line-height:1.15">Wii-S stopped</div><div style="font-size:16px;line-height:1.5;color:#B9B6C6;margin-top:10px">Something went wrong last time. Start it again, and share the report if it keeps happening.</div><div style="flex:1"></div>${pill("Start Wii-S", true, 56)}<div style="height:12px"></div>${pill("Start with the top screen only")}<div style="font-size:13px;line-height:1.4;color:#B9B6C6;margin-top:10px;text-align:center">Leaves the bottom screen off until the next update.</div></div><div style="width:400px;flex:none;background:#211F2B;border-radius:24px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600;padding:0 4px">Report</div><pre style="flex:1;min-height:0;margin:0;overflow:hidden;font:12px/1.55 monospace;color:#B9B6C6;white-space:pre-wrap;padding:0 4px">${log}</pre><div style="display:flex;gap:8px">${pill("Share", false, 40)}${pill("Copy", false, 40)}${pill("Save", false, 40)}</div></div></div>`;
+  const f = "font-family:Roboto,system-ui,sans-serif", pill = (label, primary, h = 48, w = "100%") => `<div style="${f};height:${h}px;width:${w};min-width:0;box-sizing:border-box;border-radius:${h / 2}px;display:flex;align-items:center;justify-content:center;font-size:${h > 40 ? 16 : 14}px;font-weight:600;${primary ? "background:#F4F2FA;color:#23212D" : "background:#34323F;color:#F4F2FA"};flex:${h > 40 ? "none" : "1"}${label === "Start Wii-S" ? ";outline:3px solid #3FD39A;outline-offset:1px" : ""}">${label}</div>`;
+  const log = `Wii-S 0.8.6 on AYN Thor, Android 13\n2026-12-24 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
+  return `<div class="mock" style="background:#17151F;color:#F4F2FA;${f};padding:32px;box-sizing:border-box;display:flex;gap:28px;width:833px;height:468px"><div style="flex:1;display:flex;flex-direction:column"><div style="font-size:32px;font-weight:700;line-height:1.15">Wii-S stopped</div><div style="font-size:16px;line-height:1.5;color:#B9B6C6;margin-top:10px">Something went wrong last time. Start it again, and share the report if it keeps happening.</div><div style="flex:1"></div>${pill("Start Wii-S", true, 56)}<div style="height:12px"></div>${pill("Start with the top screen only")}<div style="font-size:13px;line-height:1.4;color:#B9B6C6;margin-top:10px;text-align:center">Leaves the bottom screen off until the next update.</div></div><div style="width:400px;flex:none;background:#211F2B;border-radius:24px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600;padding:0 4px">Report</div><pre style="flex:1;min-height:0;margin:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);font:12px/1.55 monospace;color:#B9B6C6;white-space:pre-wrap;padding:0 4px">${log}</pre><div style="display:flex;gap:8px">${pill("Share", false, 40)}${pill("Copy", false, 40)}${pill("Save", false, 40)}</div></div></div>`;
 }
 function renderTopInner() {
   if (mock.crash) { $("#topScreen").innerHTML = crashHtml(); return; }
@@ -3038,6 +3038,7 @@ function fitNameplate(np) {
   if (cut()) np.querySelector(".np-sub")?.remove();
   const words = title.textContent.split(" ").filter(Boolean);
   for (let n = words.length - 1; n >= 1 && cut(); n--) title.textContent = words.slice(0, n).join(" ").replace(/[ \-:,.(&–]+$/, "") + "…";
+  for (let size = parseFloat(getComputedStyle(title).fontSize); cut() && size > 1; size -= 0.5) title.style.fontSize = `${size - 0.5}px`;
   const low = first + clear, high = Math.max(low, header.clientWidth - last - clear - np.offsetWidth);
   np.style.left = `${Math.max(low, Math.min(high, (header.clientWidth - np.offsetWidth) / 2))}px`;
   np.style.transform = "translate(0, -50%)";
@@ -3096,9 +3097,10 @@ function mosaicHtml(games, w, h) {
   return `<div style="display:flex;flex-direction:column;gap:2px"><div style="display:flex;gap:2px">${cell(g[0], hw, hh)}${cell(g[1], hw, hh)}</div><div style="display:flex;gap:2px">${cell(g[2], hw, hh)}${cell(g[3], hw, hh)}</div></div>`;
 }
 function collectionCardHtml(c, idx, w, h) {
-  const t = theme, nameH = 46;
-  const badge = c.suggested ? `<span style="position:absolute;left:8px;top:8px;z-index:4;padding:3px 8px;border-radius:99px;font:800 10px/1.2 ${fontStack(t.type.bodyFont)};background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">Suggested</span>` : "";
-  const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:7px 12px;height:${nameH}px;box-sizing:border-box"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:14px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div><div style="${labelStyle()};font-size:11px;color:${css(t.glass.textMuted)}">${c.games.length} games</div></div></div>${badge}${edgeOverlay(t.glass.radius)}`;
+  const t = theme, nameH = 54;
+  const badge = c.suggested ? `<span style="padding:3px 8px;border-radius:99px;font:800 10px/1.2 ${fontStack(t.type.bodyFont)};background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">Suggested</span>` : "";
+  const countRow = `<div style="display:flex;align-items:center;gap:8px;height:18px"><span style="${labelStyle()};font-size:11px;color:${css(t.glass.textMuted)}">${c.games.length} games</span>${badge}</div>`;
+  const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:7px 12px;height:${nameH}px;box-sizing:border-box"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:14px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>${countRow}</div></div>${edgeOverlay(t.glass.radius)}`;
   return focusableHtml({ w, h, rad: t.glass.radius, idx, data: `data-col="${esc(c.id)}"`, inner, elevated: true, ring: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
 }
 function collectionsHtml(next, room, innerW) {
@@ -3106,7 +3108,7 @@ function collectionsHtml(next, room, innerW) {
   if (!list.length || mock.noCollections) {
     // One full-width card: what a collection looks like, one line, one thing to press.
     const H = 262, W = innerW, slot = (x, y, r, col) => `<div style="position:absolute;left:${x}px;top:${y}px;width:104px;height:138px;border-radius:14px;transform:rotate(${r}deg);background:linear-gradient(135deg, ${mix(sysColor(col), "#ffffff", 0.25)}, ${mix(sysColor(col), "#000000", 0.12)});box-shadow:0 4px 12px rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center">${consoleGlyph(col, 60, "#FFFFFF")}</div>`;
-    const inner = `<div style="position:absolute;inset:0;z-index:3;display:flex;align-items:center;padding:0 36px;gap:24px"><div style="flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:10px"><span style="font-family:${fontStack(t.type.displayFont)};font-weight:700;font-size:28px;line-height:1.15;color:${css(t.glass.text)}">Make your first collection</span><span style="font-size:15px;font-weight:500;line-height:1.45;color:${css(t.glass.textMuted)};max-width:330px">Keep games together, from any console. On a game, press Select, then Add to collection.</span><span style="margin-top:8px;display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 20px 0 12px;border-radius:22px;background:${css(t.colors.tabActiveFill || t.glass.text)};color:${css(t.colors.tabActiveText)};font-weight:700;font-size:15px"><span style="width:24px;height:24px;border-radius:12px;background:${css(t.colors.tabActiveText)};color:${css(t.colors.tabActiveFill || t.glass.text)};display:inline-flex;align-items:center;justify-content:center;font-size:13px">A</span>See all games</span></div><div style="position:relative;width:300px;height:200px;flex:none">${slot(18, 36, -9, "n64")}${slot(178, 36, 9, "gc")}${slot(98, 22, 0, "nds")}</div></div>`;
+    const inner = `<div style="position:absolute;inset:0;z-index:3;display:flex;align-items:center;padding:0 36px;gap:24px"><div style="flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:10px"><span style="font-family:${fontStack(t.type.displayFont)};font-weight:700;font-size:28px;line-height:1.15;color:${css(t.glass.text)}">Make your first collection</span><span style="font-size:15px;font-weight:500;line-height:1.45;color:${css(t.glass.textMuted)}">Keep games together, from any console. On a game, press Select, then Add to collection.</span><span style="margin-top:8px;display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 20px 0 12px;border-radius:22px;background:${css(t.colors.tabActiveFill || t.glass.text)};color:${css(t.colors.tabActiveText)};font-weight:700;font-size:15px"><span style="width:24px;height:24px;border-radius:12px;background:${css(t.colors.tabActiveText)};color:${css(t.colors.tabActiveFill || t.glass.text)};display:inline-flex;align-items:center;justify-content:center;font-size:13px">A</span>See all games</span></div><div style="position:relative;width:300px;height:200px;flex:none">${slot(18, 36, -9, "n64")}${slot(178, 36, 9, "gc")}${slot(98, 22, 0, "nds")}</div></div>`;
     return `<div style="padding:12px 0">${focusableHtml({ w: W, h: H, rad: t.glass.radius, idx: next(), data: `data-newcol="1" data-sk="collections:empty"`, inner, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() })}</div>`;
   }
   const rC = room(160), w = Math.floor((innerW - 3 * gap) / 4), h = 136;
@@ -4604,7 +4606,7 @@ function stValue(id) {
     case "bottom": return PREF.bottom ? "On" : "Off";
     case "homeapp": return PREF.homeApp ? "Wii-S" : "Another app";
     case "ra": return PREF.ra ? PREF.ra.user : "Signed out";
-    case "about": return "Wii-S 0.8.5";
+    case "about": return "Wii-S 0.8.6";
     default: return "";
   }
 }
@@ -4735,7 +4737,7 @@ function stDetail(id) {
           }, { primary: true }),
           ...(kept > 0 ? [Btn("dropKept", "Drop them", () => stConfirm("games.dropKept", "Drop the kept games?", "They leave your library and its shelves. Their pins and collections stay saved but hidden, and come back if a later scan finds the games. Your files stay where they are.", "Drop them", () => { PREF.found -= PREF.kept; PREF.kept = 0; mock.stScan = null; }), { primary: false })] : [])] };
     case "bottom":
-      return { title: "Bottom screen", lead: { value: PREF.bottom ? "Showing" : "Off" }, text: "Turning it on also undoes the crash screen's “Top screen only”.",
+      return { title: "Bottom screen", lead: { value: PREF.bottom ? "Showing" : "Off" }, text: "Turning it on also undoes the crash screen's “Start with the top screen only”.",
         controls: [Sw("show", "Show the bottom screen", PREF.bottom, (v) => (PREF.bottom = v)), Ch("method", "Drawn by", PREF.method === "app" ? "A separate app" : "Wii-S", pickFrom("bottom.method", "Drawn by", [{ id: "window", title: "Wii-S", sub: "Recommended", icon: "screens" }, { id: "app", title: "A separate app", sub: "Try this if the bottom screen stays empty", icon: "external" }], PREF.method, (v) => (PREF.method = v))),
           ...(PREF.method === "app" ? [Btn("replace", "Re-place it", () => { playSound("select"); })] : [])] };
     case "homeapp":
@@ -4750,7 +4752,7 @@ function stDetail(id) {
       return { title: "Report a problem", text: "It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys. Nothing is sent until you share it.",
         controls: [Btn("create", "Create the report", () => stOpenPage("report"))] };
     case "about":
-      return { title: "About", lead: { value: "Wii-S 0.8.5", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
+      return { title: "About", lead: { value: "Wii-S 0.8.6", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
         controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
     case "android":
       return { title: "Android settings", text: "Language, accounts, apps, security and the rest.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
@@ -4795,7 +4797,7 @@ function stPage(page) {
   return { title: page, items: [] };
 }
 function stSgdbKey() { stText("sources.sgdb.key", "SteamGridDB API key", true, "Save and test", () => { PREF.sgdb = "saved"; stNote("Key works: saved"); }); }
-const REPORT = `Wii-S 0.8.5 report · ${new Date().toISOString().slice(0, 10)}
+const REPORT = `Wii-S 0.8.6 report · ${new Date().toISOString().slice(0, 10)}
 Device: AYN Thor · Android 13 (SDK 33)
 Build: Thor_13.0_20251020 · patch 2025-09-05
 Chip: Snapdragon 8 Gen 2 · 16 GB
@@ -5486,8 +5488,10 @@ function renderSettingsBottom() {
   if (r.page) { const p = stPage(r.page); hints = p.hints; under = p.title; }
   if (r.popup) hints = [["A", "OK"], ["B", r.popup.kind === "choice" ? "Back" : "Cancel"]];
   const atLanding = !r.card && !r.popup;
-  const done = atLanding ? "" : twBtn("done", "Done", c, { primary: true, h: 56 }).replace("width:100%", "min-width:0").replace("flex:none", "flex:.6");
-  const back = twBtn("back", atLanding ? "Close Settings" : "‹ Back", c, { h: 56 }).replace("width:100%", "min-width:0").replace("flex:none", "flex:1");
+  // As in the app: Back is a glass button, Done the dark one; they share the row 1 to 0.6; 17 px.
+  const big = (html, flex) => html.replace("width:100%", "min-width:0").replace("flex:none", `flex:${flex}`).replace("padding:0 14px", "padding:0").replace("font-size:15px", "font-size:17px");
+  const done = atLanding ? "" : big(twBtn("done", "Done", c, { primary: true, h: 56 }), ".6");
+  const back = big(twBtn("back", atLanding ? "Close Settings" : "‹ Back", c, { h: 56 }), "1").replace(`background:${css(c.soft2)}`, `background:${css(theme.glass.fill)};opacity:1`);
   const rad = Math.max(10, t.shape.cardRadius - 4);
   $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:16px 20px;gap:14px;justify-content:flex-end">
     <div style="${glassCss(`border-radius:${rad}px;`)}flex:1;min-height:0;box-sizing:border-box;padding:16px 20px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative">
@@ -5495,7 +5499,7 @@ function renderSettingsBottom() {
       ${illustration(row ? row.art : card.id, 176, 132, tint, c.text)}
       <span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:34px;color:${c.text};text-align:center;margin-top:8px">${esc(under || card.title)}</span>
       <span style="${txt(17, 500, c.muted, "line-height:1.4;text-align:center;max-width:400px;text-wrap:balance")}">${esc(ST_HELP[row ? row.id : card.id] || "")}</span></div>
-      <div style="display:flex;gap:18px;align-items:center;padding-top:6px">${hintsHtml(hints)}</div>
+      <div style="display:flex;gap:18px;align-items:center;padding-top:6px">${hintsHtml(hints).replace('style="', 'style="padding-top:0;')}</div>
       <div style="position:absolute;inset:0;border:${t.shape.cardEdgeWidth ?? 2}px solid ${tint};border-radius:${rad}px;pointer-events:none;box-sizing:border-box"></div></div>
     <div style="display:flex;gap:12px;flex:none;height:56px">${back}${done}</div></div></div>`;
 }
@@ -5514,7 +5518,7 @@ function renderKeyboard() {
     <div style="display:flex;gap:4px">${e.symbols ? "" : key("shift", `<span style="display:flex;flex-direction:column;align-items:center">${lineSvg(`<path d="M12 4.500l7 7.500h-4v6.500H9V12H5z"/>`, 24, up ? c.pillText : c.text, 2)}${e.caps ? `<span style="margin-top:2px;width:14px;height:2px;border-radius:1px;background:${c.pillText}"></span>` : ""}</span>`, 74, shiftOn || fn)}${[...rows[3]].map(letter).join("")}${key("bksp", lineSvg(`<path d="M9 5.500h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-6-6.500zM11.800 9.300l5.400 5.400M17.200 9.300l-5.400 5.400"/>`, 24, c.text, 2), e.symbols ? 48 : 74, fn)}</div>
     <div style="display:flex;gap:4px">${key("sym", e.symbols ? "ABC" : "?123", 74, fn + txt(15, 600, c.text))}${e.symbols ? key("<", "&lt;", 48) : ""}${key("space", `<span style="${txt(14, 500, c.muted)}">space</span>`, 0)}${e.symbols ? key(">", "&gt;", 48) + key("?", "?", 48) : ""}${key("action", esc(e.action), 122, `background:${css(c.pill)};border-color:transparent;${txt(16, 600, c.pillText)}`)}</div></div>`;
   const top = `<div style="display:flex;align-items:center;gap:10px;height:40px">${`<button type="button" data-kb="cancel" style="${glassCss("border-radius:20px;")}height:38px;padding:0 16px;cursor:pointer;${txt(14, 600, c.text)}">Cancel</button>`}<span style="flex:1;text-align:center;${txt(14, 600, css(t.colors.text))}">${esc(e.label)}</span>${e.masked ? `<button type="button" data-kb="show" style="${glassCss("border-radius:20px;")}height:38px;padding:0 14px;cursor:pointer;${txt(13, 600, c.text)};${e.show ? `background:${css(c.hl)}` : ""}">${e.show ? "Hide" : "Show"}</button>` : `<span style="width:76px"></span>`}</div>`;
-  const field = `<div style="${glassCss("border-radius:14px;")}height:56px;display:flex;align-items:center;padding:0 16px;${txt(20, 500, c.text, "letter-spacing:.03em;white-space:nowrap;overflow:hidden")}">${shown}<span style="display:inline-block;width:2px;height:24px;background:${c.text};margin-left:1px;animation:stBlink 1s steps(1) infinite"></span>${e.text ? "" : `<span style="${txt(15, 500, c.muted, "margin-left:8px")}">Type here</span>`}</div>`;
+  const field = `<div style="${glassCss("border-radius:14px;")}height:56px;display:flex;align-items:center;padding:0 16px;${txt(20, 500, c.text, "letter-spacing:.03em;white-space:nowrap;overflow:hidden")}">${shown}<span style="display:inline-block;width:2px;height:24px;background:${css(t.colors.accent)};border-radius:1px;margin-left:2px;animation:stBlink 1s steps(1) infinite"></span>${e.text ? "" : `<span style="${txt(15, 500, c.muted, "margin-left:8px")}">Type here</span>`}</div>`;
   $("#bottomScreen").innerHTML = `<div class="mock" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:14px 12px 12px;gap:10px">${top}${field}<div style="flex:1"></div>${kb}</div>${frameGlowHtml()}</div>`;
 }
 function kbTap(k) {
@@ -5544,7 +5548,7 @@ function quickPageHtml(withClose) {
     <div style="display:flex;gap:10px">${tile("qp:wifi", "wifi", "Wi-Fi", d.access.nearby ? stValue("wifi") : "Allow on the top screen", d.wifi.on && !d.wifi.airplane)}${tile("qp:bt", "bluetooth", "Bluetooth", stValue("bluetooth"), d.bt.on)}</div>
     <div style="display:flex;gap:10px">${tile("qp:airplane", "plane", "Airplane mode", d.wifi.airplane ? "On · Android's panel" : "Off · Android's panel", d.wifi.airplane)}${tile("qp:sounds", "music", "Menu sounds", soundsOn() ? "On" : "Off", soundsOn())}</div>
     ${d.access.write ? slider("qp:bright", "display", "Brightness", d.screen.brightness) : allow("Brightness")}${slider("qp:vol", "sound", "Volume", d.volume)}
-    ${battery}<div style="flex:1;min-height:0"></div>${twBtn("qp:all", "All settings", c, { primary: true, h: 48 })}</div>`;
+    ${battery}<div style="margin-top:auto;flex:none">${twBtn("qp:all", "All settings", c, { primary: true, h: 48 })}</div></div>`;
 }
 function quickTap(k) {
   const d = DEV;

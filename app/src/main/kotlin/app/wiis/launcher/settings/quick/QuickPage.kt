@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings.quick
 
+import androidx.compose.ui.unit.Dp
+import app.wiis.designsystem.WiisStyle
+import app.wiis.launcher.settings.rows.bottomFade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -110,7 +113,15 @@ fun QuickPage(visible: Boolean = true, modifier: Modifier = Modifier) {
     CompositionLocalProvider(LocalTouchScreen provides true, LocalCardColour provides style.tabActiveFill) {
         BoxWithConstraints(modifier.fillMaxSize()) {
             // All settings sits at the foot of the page; with large text the page is taller and scrolls.
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight), verticalArrangement = Arrangement.SpaceBetween) {
+            val scroll = rememberScrollState()
+            // Both sliders' tracks start at the same x: each name gets the wider one's room.
+            val measurer = rememberTextMeasurer()
+            val nameStyle = sliderName(style)
+            val nameRoom = with(LocalDensity.current) {
+                maxOf(listOf("Brightness", "Volume").maxOf { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width }.toDp(), SliderNameRoom)
+            }
+            // With large text, a card cut by the foot of the page fades out rather than showing a sliver.
+            Column(Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).heightIn(min = maxHeight), verticalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                         val wifiHidden = !access.nearby && wifi.connection?.ssid == null && QuickValues.wifiOn(wifi)
@@ -143,12 +154,12 @@ fun QuickPage(visible: Boolean = true, modifier: Modifier = Modifier) {
                         )
                     }
                     if (access.writeSettings) {
-                        SliderCard("Brightness", screen.brightness, { controls.setBrightness(it) }, QuickValues.percent(screen.brightness), "display")
+                        SliderCard("Brightness", screen.brightness, { controls.setBrightness(it) }, QuickValues.percent(screen.brightness), "display", nameRoom)
                     } else {
                         AllowCard("Brightness", "display") { host.openSettings(SCREEN) }
                     }
                     val volume = QuickValues.volume(sound)
-                    SliderCard("Volume", volume, { controls.setVolume((it * sound.max).roundToInt()) }, QuickValues.percent(volume), "sound", step = 1f / sound.max.coerceAtLeast(1))
+                    SliderCard("Volume", volume, { controls.setVolume((it * sound.max).roundToInt()) }, QuickValues.percent(volume), "sound", nameRoom, step = 1f / sound.max.coerceAtLeast(1))
                     BatteryCard(power.percent, QuickValues.batteryLine(power), Modifier.fillMaxWidth())
                 }
                 SettingButton("All settings", { host.openSettings(SettingsRoute()) }, primary = true, modifier = Modifier.padding(top = Gap))
@@ -201,22 +212,26 @@ private fun QuickTile(name: String, state: String, icon: String, on: Boolean, on
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = (15 * nameScale).sp, lineHeight = 1.3.em, color = style.glassText))
-                Text(state, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 1.3.em, color = style.glassTextMuted))
+                // Capped like the name, so it never outgrows it; two lines at most.
+                Text(state, maxLines = 2, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = (12 * nameScale).sp, lineHeight = 1.3.em, color = style.glassTextMuted))
             }
         }
     }
 }
 
+private val SliderNameRoom = 78.dp
+private fun sliderName(style: WiisStyle) = rowLabel(style).copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+
 /** A slider on a card of its own: icon, name, track, number. */
 @Composable
-private fun SliderCard(label: String, value: Float, onChange: (Float) -> Unit, valueText: String, icon: String, step: Float = 0.05f) {
+private fun SliderCard(label: String, value: Float, onChange: (Float) -> Unit, valueText: String, icon: String, nameRoom: Dp, step: Float = 0.05f) {
     val style = LocalWiis.current
     SettingSlider(
         label, value, onChange, valueText,
         // The line is drawn over the card's edge, so the card stays 44 dp.
         modifier = Modifier.glass(style, RoundedCornerShape(CARD_RADIUS.dp)),
         step = step, icon = icon, ringThumb = true, height = SliderHeight, fill = Color.Transparent, radius = CARD_RADIUS,
-        labelMin = 78.dp, labelStyle = rowLabel(style).copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp), valueWidth = 38.dp,
+        labelMin = nameRoom, labelStyle = sliderName(style), valueWidth = 38.dp,
     )
 }
 

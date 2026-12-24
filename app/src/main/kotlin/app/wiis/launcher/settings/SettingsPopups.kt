@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -185,16 +186,21 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             // Cards that would open scrolled to their end with their titles out of sight are shown as the list instead. That is only known
             // once the cards are laid out, so it is decided before any of them asks for focus (which is what scrolls the row).
             var tooTall by remember(id, density.fontScale, maxWidth, maxHeight) { mutableStateOf(false) }
+            // Until that is decided the cards are laid out but not drawn: they must not flash up and turn into a list.
+            var measured by remember(id, density.fontScale, maxWidth, maxHeight) { mutableStateOf(false) }
             val scroll = rememberScrollState()
             if (!fits || tooTall) {
                 RequestFocusAfterFrame(requesters[start])
                 ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
-            } else PopupLayer(onDismiss, popupWidth, modifier = lifted, balloon = balloon) {
+            } else PopupLayer(onDismiss, popupWidth, modifier = lifted.alpha(if (measured) 1f else 0f), balloon = balloon) {
                 LaunchedEffect(requesters) {
                     withFrameNanos { }
                     withFrameNanos { }
                     if (scroll.maxValue > with(density) { MAX_CARD_OVERFLOW.roundToPx() }) tooTall = true
-                    else runCatching { requesters[start].requestFocus() }
+                    else {
+                        measured = true
+                        runCatching { requesters[start].requestFocus() }
+                    }
                 }
                 val scope = rememberCoroutineScope()
                 val step = with(density) { SCROLL_STEP.toPx() }

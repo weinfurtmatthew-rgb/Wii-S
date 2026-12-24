@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import app.wiis.launcher.settings.instantWhenOff
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -183,7 +184,8 @@ fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPi
     PopupLayer(onDismiss, 400.dp) {
         Column {
             PopupTitle("Add to collection", gameTitle)
-            Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val scroll = rememberScrollState()
+            Column(Modifier.heightIn(max = 250.dp).verticalScroll(scroll).instantWhenOff(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MenuRow("New collection…", null, Modifier.focusRequester(first), leading = { TileIcon("plus", 16.dp, style.glassText) }, onClick = onNew)
                 collections.forEach { c ->
                     // A check for the collections that already hold the game; suggested ones wear the Collections page's badge.

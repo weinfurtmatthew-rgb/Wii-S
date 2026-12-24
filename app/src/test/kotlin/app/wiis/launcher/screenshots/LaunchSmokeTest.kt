@@ -17,6 +17,7 @@ import app.wiis.emulator.art.ArtIndex
 import app.wiis.emulator.art.ArtRepository
 import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.CrashLog
+import app.wiis.launcher.CrashScreen
 import app.wiis.launcher.Focus
 import app.wiis.launcher.Session
 import app.wiis.launcher.graph
@@ -399,6 +400,77 @@ class LaunchSmokeTest {
         while (report.isFocused && presses < 200) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN); presses++ }
         org.junit.Assert.assertTrue("scrolled to the end first: ${report.scrollY}", report.scrollY > 0 && !report.canScrollVertically(1))
         org.junit.Assert.assertTrue("then Share", share.isFocused)
+    }
+
+    /** Presses [button] and returns the activities it asked to start, with the process left running. */
+    private fun press(a: android.app.Activity, button: android.widget.Button, byController: Boolean = false): List<android.content.Intent> {
+        val shadow = shadowOf(app)
+        shadow.clearNextStartedActivities()
+        var ended = 0
+        val real = CrashScreen.endProcess
+        CrashScreen.endProcess = { ended++ }
+        try {
+            if (byController) {
+                for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+                    button.dispatchKeyEvent(android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BUTTON_A))
+                }
+                run(200)
+            } else {
+                button.performClick()
+            }
+        } finally { CrashScreen.endProcess = real }
+        return generateSequence { shadow.nextStartedActivity }.toList()
+    }
+
+    private fun starts(intents: List<android.content.Intent>) = intents.any { it.component?.packageName == app.packageName && it.flags and android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK != 0 }
+
+    @Test fun `A on Start Wii-S starts the app and leaves the bottom screen on`() = errorScreen("r2-crash-a") { a, button ->
+        org.junit.Assert.assertTrue("A did not start the app", starts(press(a, button("Start Wii-S"), byController = true)))
+        org.junit.Assert.assertNull("the report was kept", CrashLog.pending(app))
+        org.junit.Assert.assertFalse(CrashLog.bottomScreenPaused(app))
+    }
+
+    @Test fun `the second button starts with the bottom screen off`() = errorScreen("r2-crash-top-only") { a, button ->
+        org.junit.Assert.assertTrue("the app was not started", starts(press(a, button("Start with the top screen only"), byController = true)))
+        org.junit.Assert.assertTrue("the bottom screen was not paused", CrashLog.bottomScreenPaused(app))
+    }
+
+    @Test fun `Share offers the whole report to another app`() = errorScreen("r2-crash-share") { a, button ->
+        val chooser = press(a, button("Share")).single()
+        org.junit.Assert.assertEquals(android.content.Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION") val send = chooser.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
+        org.junit.Assert.assertEquals(android.content.Intent.ACTION_SEND, send.action)
+        org.junit.Assert.assertTrue("Line80(Source.kt:80)" in send.getStringExtra(android.content.Intent.EXTRA_TEXT).orEmpty())
+    }
+
+    @Test fun `Save writes the whole report to Downloads and says so`() {
+        val saved = java.io.ByteArrayOutputStream()
+        val uri = android.net.Uri.parse("content://media/external/downloads/1")
+        org.robolectric.Robolectric.setupContentProvider(Downloads::class.java, "media").uri = uri
+        shadowOf(app.contentResolver).registerOutputStream(uri, saved)
+        errorScreen("r2-crash-save") { a, button ->
+            press(a, button("Save"))
+            val said = org.robolectric.shadows.ShadowToast.getTextOfLatestToast()
+            org.junit.Assert.assertTrue("said '$said'", said.startsWith("Saved to Downloads as \""))
+            org.junit.Assert.assertTrue("Line80(Source.kt:80)" in saved.toString("UTF-8"))
+        }
+    }
+
+    /** The system's Downloads, as far as Save needs it. */
+    class Downloads : android.content.ContentProvider() {
+        var uri: android.net.Uri? = null
+        override fun onCreate() = true
+        override fun insert(u: android.net.Uri, values: android.content.ContentValues?) = uri
+        override fun query(u: android.net.Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): android.database.Cursor? = null
+        override fun getType(u: android.net.Uri): String? = null
+        override fun delete(u: android.net.Uri, s: String?, a: Array<out String>?) = 0
+        override fun update(u: android.net.Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+    }
+
+    @Test fun `the report's cut line fades rather than showing sliced`() = errorScreen("r2-crash-fade") { a, button ->
+        val report = button("Share").focusSearch(android.view.View.FOCUS_UP) as android.widget.ScrollView
+        org.junit.Assert.assertTrue(report.isVerticalFadingEdgeEnabled)
+        org.junit.Assert.assertEquals((28 * a.resources.displayMetrics.density).toInt(), report.verticalFadingEdgeLength)
     }
 
     @Config(qualifiers = "w686dp-h386dp-land-night-xhdpi")

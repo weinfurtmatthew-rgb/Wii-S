@@ -53,6 +53,9 @@ object CrashScreen {
     /** How far one press of Up or Down scrolls the report. */
     private const val SCROLL_STEP = 60
 
+    /** Ends this process once the new start is asked for; a test stands in for it. */
+    internal var endProcess: () -> Unit = { exitProcess(0) }
+
     fun show(activity: Activity, report: String) {
         val metrics = activity.resources.displayMetrics
         val dp = metrics.density
@@ -132,6 +135,9 @@ object CrashScreen {
         val scroll = ScrollView(activity).apply {
             id = View.generateViewId()
             isFocusable = true
+            // A line cut by the foot (or the top) of the box fades out rather than showing sliced.
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength(px(28))
             addView(trace)
         }
         // The report's ring is drawn round a frame about it: the frame keeps the text inside, the ring shows outside.
@@ -270,7 +276,7 @@ object CrashScreen {
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         if (intent != null) activity.startActivity(intent)
         activity.finishAffinity()
-        exitProcess(0)
+        endProcess()
     }
 
     private fun toast(activity: Activity, text: String) = Toast.makeText(activity, text, Toast.LENGTH_LONG).show()

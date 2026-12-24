@@ -1,5 +1,8 @@
 package app.wiis.launcher.home
 
+import app.wiis.launcher.settings.instantItem
+import app.wiis.launcher.settings.instantViewport
+import app.wiis.launcher.settings.rememberInstantViewport
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -304,8 +307,10 @@ private fun GamesShelves(state: HomeUiState, vm: HomeViewModel) {
     val leadPx = with(LocalDensity.current) { roomH.dp.toPx() }
     val anchorSpec = rowAnchorSpec(style.spec.layout.scrollAnchor, leadPx)
 
+    val columnViewport = rememberInstantViewport()
     LazyColumn(
         state = columnState,
+        modifier = Modifier.instantViewport(columnViewport),
         verticalArrangement = Arrangement.spacedBy(style.spec.spacing.shelfGap.dp),
         contentPadding = PaddingValues(bottom = 8.dp),
     ) {
@@ -318,24 +323,28 @@ private fun GamesShelves(state: HomeUiState, vm: HomeViewModel) {
                 ?.takeIf { it >= 0 }
             LaunchedEffect(target?.token) { if (targetIndex != null) rowState.scrollToItem(targetIndex) }
 
-            Column(verticalArrangement = Arrangement.spacedBy(style.spec.spacing.shelfTitleGap.dp)) {
+            val rowViewport = rememberInstantViewport()
+            Column(Modifier.instantItem(columnViewport, columnState), verticalArrangement = Arrangement.spacedBy(style.spec.spacing.shelfTitleGap.dp)) {
                 ShelfTitle(shelf)
                 val row = @Composable {
                     LazyRow(
                         state = rowState,
+                        modifier = Modifier.instantViewport(rowViewport),
                         horizontalArrangement = Arrangement.spacedBy(style.spec.spacing.tileGap.dp),
                         contentPadding = PaddingValues(horizontal = roomH.dp, vertical = roomV.dp),
                     ) {
                         itemsIndexed(shelf.games, key = { _, g -> g.uri }, contentType = { _, _ -> "game" }) { index, game ->
-                            GameTile(
-                                game = game,
-                                inRecent = shelf.id == HomeViewModel.RECENT_ID,
-                                focusToken = if (index == targetIndex) target?.token else null,
-                                onFocused = { vm.focusGame(shelf.id, game) },
-                                onLaunch = { vm.launchGame(game) },
-                                onPicker = { vm.openPicker(game) },
-                                onFocusApplied = vm::focusConsumed,
-                            )
+                            Box(Modifier.instantItem(rowViewport, rowState, anchorSpec, horizontal = true)) {
+                                GameTile(
+                                    game = game,
+                                    inRecent = shelf.id == HomeViewModel.RECENT_ID,
+                                    focusToken = if (index == targetIndex) target?.token else null,
+                                    onFocused = { vm.focusGame(shelf.id, game) },
+                                    onLaunch = { vm.launchGame(game) },
+                                    onPicker = { vm.openPicker(game) },
+                                    onFocusApplied = vm::focusConsumed,
+                                )
+                            }
                         }
                     }
                 }
@@ -343,7 +352,7 @@ private fun GamesShelves(state: HomeUiState, vm: HomeViewModel) {
             }
         }
         item(key = "rescan", contentType = "action") {
-            ActionTile("Rescan library", onClick = vm::rescan, modifier = Modifier.padding(start = roomH.dp))
+            ActionTile("Rescan library", onClick = vm::rescan, modifier = Modifier.instantItem(columnViewport, columnState).padding(start = roomH.dp))
         }
     }
 }
@@ -368,8 +377,10 @@ private fun GamesGrid(state: HomeUiState, vm: HomeViewModel) {
     }
     LaunchedEffect(target?.token) { if (targetIndex >= 0) gridState.scrollToItem(targetIndex) }
 
+    val viewport = rememberInstantViewport()
     LazyVerticalGrid(
         state = gridState,
+        modifier = Modifier.instantViewport(viewport),
         columns = GridCells.Adaptive((style.spec.shape.tileWidth + style.spec.spacing.tileGap).dp),
         contentPadding = PaddingValues(horizontal = roomH.dp, vertical = roomV.dp),
         horizontalArrangement = Arrangement.spacedBy(style.spec.spacing.tileGap.dp),
@@ -378,15 +389,17 @@ private fun GamesGrid(state: HomeUiState, vm: HomeViewModel) {
         state.shelves.forEach { shelf ->
             item(key = "h:${shelf.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { ShelfTitle(shelf) }
             items(shelf.games, key = { "${shelf.id}:${it.uri}" }, contentType = { "game" }) { game ->
-                GameTile(
-                    game = game,
-                    inRecent = shelf.id == HomeViewModel.RECENT_ID,
-                    focusToken = if (target != null && target.shelfId == shelf.id && target.gameUri == game.uri) target.token else null,
-                    onFocused = { vm.focusGame(shelf.id, game) },
-                    onLaunch = { vm.launchGame(game) },
-                    onPicker = { vm.openPicker(game) },
-                    onFocusApplied = vm::focusConsumed,
-                )
+                Box(Modifier.instantItem(viewport, gridState)) {
+                    GameTile(
+                        game = game,
+                        inRecent = shelf.id == HomeViewModel.RECENT_ID,
+                        focusToken = if (target != null && target.shelfId == shelf.id && target.gameUri == game.uri) target.token else null,
+                        onFocused = { vm.focusGame(shelf.id, game) },
+                        onLaunch = { vm.launchGame(game) },
+                        onPicker = { vm.openPicker(game) },
+                        onFocusApplied = vm::focusConsumed,
+                    )
+                }
             }
         }
     }
@@ -422,7 +435,11 @@ private fun AppsPane(apps: List<AppEntry>, vm: HomeViewModel) {
     val first = remember { FocusRequester() }
     LaunchedEffect(apps.isNotEmpty()) { if (apps.isNotEmpty()) runCatching { first.requestFocus() } }
     val (roomH, roomV) = focusRoom(style)
+    val gridState = rememberLazyGridState()
+    val viewport = rememberInstantViewport()
     LazyVerticalGrid(
+        state = gridState,
+        modifier = Modifier.instantViewport(viewport),
         columns = GridCells.Adaptive(136.dp),
         contentPadding = PaddingValues(horizontal = roomH.dp, vertical = roomV.dp),
         horizontalArrangement = Arrangement.spacedBy(style.spec.spacing.tileGap.dp),
@@ -432,6 +449,7 @@ private fun AppsPane(apps: List<AppEntry>, vm: HomeViewModel) {
             WiisTile(
                 onClick = { vm.launchApp(app) },
                 modifier = Modifier
+                    .instantItem(viewport, gridState)
                     .then(if (app == apps.first()) Modifier.focusRequester(first) else Modifier)
                     .onFocusChanged { if (it.isFocused) vm.focusApp(app) },
             ) {

@@ -837,7 +837,7 @@ class HeroScreenshots {
     @Test fun polishAllConsolesLight() = allConsoles(false, "light")
     @Test fun polishAllConsolesDark() = allConsoles(true, "dark")
 
-    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false) {
+    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false) {
         val theme = spec.resolve(dark)
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -852,6 +852,7 @@ class HeroScreenshots {
                         // Quick settings reads the device: a made-up one here, with no app around.
                         app.wiis.launcher.settings.controls.LocalSystemControls provides app.wiis.system.controls.PreviewSystemControls(),
                         app.wiis.launcher.settings.controls.LocalSettingsHost provides app.wiis.launcher.settings.controls.PreviewSettingsHost(),
+                        app.wiis.launcher.settings.LocalSettingsMotion provides if (motionOff) app.wiis.launcher.theme.MotionLevel.Off else null,
                     ) {
                         HeroHomeScreen(state(), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
                     }
@@ -938,7 +939,8 @@ class HeroScreenshots {
         paint.textSize = top * 0.55f
         // Inside the middle square, which is what a square tile shows of a wide picture.
         val inset = (w - h).coerceAtLeast(0) / 2f
-        c.drawText(game.systemId.uppercase(), inset + w * 0.06f, top * 0.72f, paint)
+        // Clear of a card's rounded corner, as in the workbench.
+        c.drawText(game.systemId.uppercase(), inset + w * 0.12f, top * 0.72f, paint)
         paint.textSize = min(max(w / 9f, 22f), w / 6f)
         paint.setShadowLayer(0f, 0f, paint.textSize * 0.12f, 0x59000000)
         val words = game.title.split(" ")
@@ -1103,7 +1105,7 @@ class HeroScreenshots {
             render({ home(focus = HomeViewModel.gridKey(long)).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
             compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
             val plate = compose.onAllNodes(androidx.compose.ui.test.hasText("…", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
-                .single { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text.startsWith("The Legend") }
+                .single { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.first()?.startsWith("$longTitle, ") == true }
             val shown = plate.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text.removeSuffix("…")
             check(longTitle.startsWith(shown) && longTitle.removePrefix(shown).first() in " :") { "cut inside a word: '$shown'" }
             val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -1120,6 +1122,123 @@ class HeroScreenshots {
 
     @Test fun nameplateCutsALongNameAtAWord() = nameplate(1f, "r2-nameplate-long")
     @Test fun nameplateCutsALongNameAtAWordAt2x() = nameplate(2f, "r2-nameplate-long-2x")
+
+    // ---- Round 2, the reviewer's findings --------------------------------------------------------
+
+    private fun layoutOf(text: String): androidx.compose.ui.text.TextLayoutResult {
+        val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().first()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+        return out.first()
+    }
+
+    private fun textBox(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
+
+    private fun atFontScale(scale: Float, block: () -> Unit) {
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
+        try { block() } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    @Test fun allGamesHeadingIsWholeAt2x() = atFontScale(2f) {
+        val games = HomeModel.gamesFor(HomeModel.ALL, library)
+        render({ home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-grid-heading-2x.png").path)
+        val drawn = textBox("All games").height
+        val whole = layoutOf("All games").size.height
+        check(drawn >= whole - 1) { "the heading is $drawn px of $whole" }
+    }
+
+    /** Motion Off: after each press the focused tile is where it stays, one frame later. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun noGlide(initial: HomeUiState, keys: List<Key>) {
+        val live = Live(initial)
+        render({ live.state }, live, motionOff = true)
+        fun centre() = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot.center
+        keys.forEachIndexed { i, key ->
+            compose.onNode(isFocused()).performKeyInput { pressKey(key) }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(48)
+            compose.waitForIdle()
+            val early = centre()
+            settle()
+            val late = centre()
+            check((early - late).getDistance() < 1f) { "press $i ($key) glided: $early -> $late" }
+        }
+    }
+
+    private val downUp = listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionUp, Key.DirectionUp)
+
+    @Test fun motionOffSystemsGridIsInstant() = noGlide(home(focus = HomeViewModel.KEY_HERO), listOf(Key.DirectionRight, Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionUp, Key.DirectionUp))
+
+    @Test fun motionOffPinsRowIsInstant() = noGlide(
+        home(focus = HomeViewModel.pinKey(game("gc", "Coral Drift")), pinned = library.take(12)).let { it.copy(heroFocus = HeroFocus(HomeViewModel.pinKey(library.first()), 5L)) },
+        List(9) { Key.DirectionRight },
+    )
+
+    @Test fun motionOffGamesGridIsInstant() {
+        val games = HomeModel.gamesFor(HomeModel.ALL, library)
+        noGlide(home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games), downUp)
+    }
+
+    @Test fun motionOffCollectionsAreInstant() {
+        val many = (0 until 20).map { sampleCollections[it % sampleCollections.size].copy(id = "c:$it", name = "Set $it") }
+        noGlide(collectionsHome(HomeViewModel.colKey("c:0")).copy(collections = many), downUp)
+    }
+
+    @Test fun motionOffAppsGridIsInstant() = noGlide(
+        home(focus = null).copy(section = Section.Apps, apps = (1..30).map { app(appColors.keys.elementAt(it % appColors.size) + " $it") }),
+        downUp,
+    )
+
+    @Test fun collectionNamesLineUpWithAndWithoutSuggested() {
+        render({ collectionsHome(HomeViewModel.colKey("c:1")) }, NoActions)
+        check(textBox("Tiny").top == textBox("Paper").top) { "${textBox("Tiny").top} and ${textBox("Paper").top}" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Suggested"), useUnmergedTree = true).fetchSemanticsNodes().size == 3)
+    }
+
+    private val emptyBody = "On a game, press Select"
+
+    private fun body(): androidx.compose.ui.text.TextLayoutResult {
+        val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNode(androidx.compose.ui.test.hasText(emptyBody, substring = true), useUnmergedTree = true).fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+        return out.first()
+    }
+
+    @Test fun emptyCollectionsLeavesNoWordAlone() {
+        render({ emptyCollections() }, NoActions)
+        val l = body()
+        val last = l.layoutInput.text.text.substring(l.getLineStart(l.lineCount - 1)).trim()
+        check(' ' in last) { "'$last' is alone on the last line" }
+    }
+
+    @Test fun emptyCollectionsBodyTakesTheWholeCardWithoutTheArt() = atFontScale(2f) {
+        render({ emptyCollections() }, NoActions)
+        val width = body().size.width / compose.density.density
+        check(width > 331f) { "the body is $width dp wide" }
+    }
+
+    @Test fun emptyBoardSubtitleStopsGrowing() = atFontScale(2f) {
+        render({ withBoard("board:empty").copy(board = BoardUi()) }, NoActions)
+        val size = layoutOf("Game, app or widget").layoutInput.style.fontSize.value
+        val title = layoutOf("Add a tile").layoutInput.style.fontSize.value
+        check(size < 12f && title < 20f) { "title $title sp, line $size sp" }
+    }
+
+    @Test fun aLongWordInTheNameplateIsSetSmallerAndRead() {
+        val word = "Pneumonoultramicroscopicsilicovolcanoconiosisandthensome"
+        val long = game("nds", word)
+        val games = listOf(long) + HomeModel.gamesFor(HomeModel.ALL, library)
+        atFontScale(2f) {
+            render({ home(focus = HomeViewModel.gridKey(long)).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
+            compose.onRoot().captureRoboImage(File(outDir, "r2-nameplate-word-2x.png").path)
+            val node = compose.onAllNodes(androidx.compose.ui.test.hasText(word), useUnmergedTree = true).fetchSemanticsNodes()
+                .single { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.first()?.startsWith("$word, ") == true }
+            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+            check(!out.first().hasVisualOverflow && !out.first().isLineEllipsized(0)) { "the word is cut" }
+        }
+    }
 
     // ---- Round 2 plan checks 7, 16, 18 and 20 -----------------------------------------------------
 
