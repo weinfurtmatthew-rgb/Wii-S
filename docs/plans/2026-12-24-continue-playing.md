@@ -7,6 +7,11 @@ The owner, 2026-12-24:
 - Their test: opening an emulator from its own icon, starting a game, pressing Home and tapping the icon again **also starts over**. So for at least that emulator something outside Wii-S closes it; this change fixes Wii-S's own part and must not claim more.
 - They use NetherSX2 for PlayStation games; also RetroArch, Dolphin and DS/3DS emulators.
 
+The owner, 2026-12-24, after testing:
+- At large text, when the focused game is open and the hints don't all fit, "X Pin" gives way, so "Select Menu" stays.
+- Keep saying "Continue" after the emulator is opened as an app.
+- Eden landing on its own menu after being closed is accepted as built.
+
 Lead's choice, 2026-12-24: Eden is brought back with its launcher intent; "Start over" takes two presses.
 
 **Read this first.** Android's source explains the reset for PlayStation (DuckStation), PS2 and 3DS: Wii-S passes "clear the running game" on every A. Switch (Eden) restarts because Eden reloads whenever it is handed the game again. It does **not** explain resets on RetroArch, Dolphin, PPSSPP or melonDS. Their source says today's launch should already return to the running game, yet `docs/plans/2026-12-24-experience-fixes.md` records them as seen. Something on the Thor, or a different emulator build, may be closing the game. Run check 7A before anyone claims this is fixed for those four.
@@ -173,6 +178,7 @@ All new rows go in DESIGN.md as Proposed.
 6. Reboot. The card should say "Jump back in".
 7. DS/3DS: both screens should come back.
 8. Send Settings › Report a problem.
+9. On an emulator that loads a save state by itself (RetroArch), check that Select › Start over really starts from the beginning, not from the saved state.
 
 ## 8. Questions for the user
 1. **May Wii-S close an emulator that is in the background?** It is used for "Start over", and for switching GameCube, Wii and Wii U games. Android shows no prompt and Wii-S learns nothing from it. It stops working on Android 14 or newer.

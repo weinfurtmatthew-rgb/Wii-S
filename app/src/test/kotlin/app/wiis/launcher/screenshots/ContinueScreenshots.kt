@@ -16,6 +16,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -69,7 +70,7 @@ private fun game(title: String, system: String = "gba") = Game("sample:$system/$
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w833dp-h468dp-land-xhdpi")
 class ContinueScreenshots {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val started = ArrayList<String>()
     private var state by mutableStateOf(HomeUiState())
@@ -125,9 +126,9 @@ class ContinueScreenshots {
         assertEquals("the chip", 1, count("Continue playing"))
         assertEquals("the old chip is gone", 0, count("Jump back in"))
         assertEquals("the hint", 1, shown("Continue"))
-        assertEquals("X stays", 1, shown("Pin"))
-        // At 1.3x "Continue" pushes "Select Menu" off the dock: an open question for the owner (see DESIGN.md, Continue playing).
-        assertEquals(if (scale == 1f) 1 else 0, shown("Menu"))
+        assertEquals("Select Menu stays", 1, shown("Menu"))
+        // At 1.3x the three don't fit: X (pin) is the one that gives way.
+        assertEquals(if (scale == 1f) 1 else 0, shown("Pin"))
         shot(name)
     }
 
@@ -140,18 +141,30 @@ class ContinueScreenshots {
     @Test fun chipLongLarge() = chip(LONG, false, 1.3f, "continue-hero-long-13x")
     @Test fun chipLongLargeDark() = chip(LONG, true, 1.3f, "continue-hero-long-13x-dark")
 
+    /** "The…" beside the chip says nothing: the chip goes below and the name gets the room. */
+    @Test fun `a long name is never cut to its article`() {
+        show(home(LONG, HomeViewModel.KEY_HERO, pinned = false))
+        assertEquals(0, count("The…"))
+        assertEquals("with the room below, several words show", 1, count("The Legendary Adventures of…"))
+    }
+
     private fun pinned(dark: Boolean, scale: Float, name: String) {
         show(home(SHORT, HomeViewModel.pinKey(game(SHORT, "nds"))), dark, scale)
         shot(name)
-        for (word in listOf("Continue", "Unpin")) assertEquals("the whole hint $word", 1, shown(word))
-        // "Select Menu" did not fit beside "Unpin" at 1.3x before this change either.
-        assertEquals(if (scale == 1f) 1 else 0, shown("Menu"))
+        for (word in listOf("Continue", "Menu")) assertEquals("the whole hint $word", 1, shown(word))
+        assertEquals(if (scale == 1f) 1 else 0, shown("Unpin"))
     }
 
     @Test fun pinnedHints() = pinned(false, 1f, "continue-pinned-1x")
     @Test fun pinnedHintsDark() = pinned(true, 1f, "continue-pinned-1x-dark")
     @Test fun pinnedHintsLarge() = pinned(false, 1.3f, "continue-pinned-13x")
     @Test fun pinnedHintsLargeDark() = pinned(true, 1.3f, "continue-pinned-13x-dark")
+
+    @Test fun `a game that is not open keeps X Pin at large text`() {
+        show(home(SHORT, HomeViewModel.KEY_HERO, open = false), scale = 1.3f)
+        assertEquals(1, shown("Play"))
+        assertEquals(1, shown("Pin"))
+    }
 
     @Test fun `a game that is not open reads as before`() {
         show(home(SHORT, HomeViewModel.KEY_HERO, open = false))
@@ -209,6 +222,14 @@ class ContinueScreenshots {
         press(Key.DirectionCenter)
         assertEquals(listOf(SHORT), started)
         assertEquals("the menu is gone", 0, count("Start over") + count("Press again to start over"))
+    }
+
+    @Test fun `leaving Home or launching closes the menu`() {
+        openArmed()
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        settle()
+        assertEquals(0, count("Press again to start over") + count("Start over"))
     }
 
     @Test fun `moving away takes the question back`() {
@@ -299,6 +320,17 @@ class ContinueBottomScreenshots {
         val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         compose.onNodeWithText("Unpin", useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layout) }
         assertEquals("Unpin is not broken either", 1, layout.first().lineCount)
+    }
+
+    @Test fun `the Emulator row names the emulator the game is open in`() {
+        val pkg = "me.magnum.melonds"
+        shadowOf(application.packageManager).addActivityIfNotPresent(ComponentName(pkg, "me.magnum.melonds.ui.emulator.EmulatorActivity"))
+        val ds = game("Star Courier", "nds")
+        graph.openGames.save(OpenRecord(pkg, ds.stableKey, "x", "retroarch", emptyMap(), graph.openGames.bootCount(), graph.openGames.updateTime(pkg)!!, 1L))
+        graph.shared.setFocus(Focus.OnGame(ds))
+        show(false, 1f, "continue-bottom-emulator") { app.wiis.launcher.companion.CompanionScreen() }
+        assertEquals("the one Continue goes to, not the system's default", 1, count("RetroArch"))
+        assertEquals(0, count("melonDS"))
     }
 
     private fun dock(dark: Boolean, scale: Float, name: String) {

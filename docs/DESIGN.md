@@ -734,7 +734,12 @@ The request, in the owner's words: "there should be a continue playing the puts 
 | Select menu, game open | "Start over" after "Emulator…" (not for GameNative, where closing it could cut off downloads) | **Proposed** |
 | Start over, first press | The line reads "Press again to start over"; moving away, B, Select or Start takes it back | **Proposed** |
 | Start over's menu icon (workbench, with round 3's icons) | A round arrow, 20 dp | **Proposed** |
-| Home at 1.3x, hero card focused | "Continue" is wider than "Play", so "Select Menu" no longer fits beside the dock and is left out whole (it fits at 1x; with a pinned game focused it already did not fit at 1.3x) | **Open question for the owner** |
+| Jump back in card: a long name beside the chip | After "The", "A" or "An" the next word must fit beside the chip too, else the chip goes on its own line (extends the large-text row "Jump back card, large text") | **Proposed** |
+| Bottom Details, "Emulator", game open | The emulator the game is open in | **Proposed** |
+| The Select menu when a game starts or Home is left | It closes, so "Press again to start over" never waits | **Proposed** |
+| Hints that don't all fit, focused game open | "X Pin" (or "X Unpin") gives way, so "Select Menu", which holds "Start over", stays | **Your answer** 2026-12-24 ("Drop 'X Pin'") |
+| "Continue" after the emulator is opened as an app | Kept, even though another game may have been loaded inside it | **Your answer** 2026-12-24 ("Keep 'Continue'") |
+| Switch: Eden was closed, so "Continue" lands on its menu | Accepted; "Start over" gets back into the game | **Your answer** 2026-12-24 |
 
 ### Production polish, round 3 (2026-12-22)
 

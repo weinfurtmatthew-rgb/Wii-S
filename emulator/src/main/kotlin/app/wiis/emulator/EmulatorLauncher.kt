@@ -44,6 +44,10 @@ class EmulatorLauncher(
         val kind: StartKind = StartKind.New,
         val gameKey: String = "",
         val vars: Map<String, String> = emptyMap(),
+        /** The URI in [spec]: the game's, or for a Continue the one it was started with. */
+        val uri: String = "",
+        /** [uri] is from before the ROM folder was picked again. */
+        val stale: Boolean = false,
     )
 
     /** The outcome of [prepare]: ready to [start], or the refusal [launch] would have returned. */
@@ -66,17 +70,27 @@ class EmulatorLauncher(
             ?: return Prepared.Refused(LaunchResult.NoEmulatorForSystem(game.systemId))
         val def = registry.emulator(pick.emulator) ?: return Prepared.Refused(LaunchResult.Failed(null, "Unknown emulator '${pick.emulator}'"))
         // The package the game is open in, even if one the registry prefers has been installed since.
-        val openIn = openRecord(game, pick)?.packageName
+        val open = openRecord(game, pick)
+        val openIn = open?.packageName
         val target = def.targets.filter { it.`package` == openIn }.let { open -> installedTarget(def.copy(targets = open)) }
             ?: installedTarget(def) ?: return Prepared.Refused(LaunchResult.NotInstalled(def))
 
-        val rom = RomVars(
-            uri = game.uri,
-            path = SafPaths.documentIdToPath(game.authority, game.documentId),
-            name = game.title,
-            contents = { readFirstLine(Uri.parse(game.uri)) },
+        fun spec(uri: String) = IntentSpecBuilder.build(
+            def, target, pick,
+            RomVars(
+                uri = uri,
+                path = SafPaths.documentIdToPath(game.authority, game.documentId),
+                name = game.title,
+                contents = { readFirstLine(Uri.parse(game.uri)) },
+            ),
         )
-        val spec = when (val r = IntentSpecBuilder.build(def, target, pick, rom)) {
+        fun kindOf(spec: IntentSpec) = openGames?.let { plan(spec.signature(), it.record(spec.packageName), it.bootCount(), it.updateTime(spec.packageName), startOver) }
+            ?: if (startOver) StartKind.StartOver else StartKind.New
+
+        // Picking the ROM folder again changes the game's URI. Going back into it sends the one it was started with.
+        val earlier = open?.uri?.takeIf { !startOver && it.isNotEmpty() && it != game.uri }
+        val kept = earlier?.let { (spec(it) as? BuildResult.Ok)?.spec }?.takeIf { kindOf(it) == StartKind.Continue }
+        val built = kept ?: when (val r = spec(game.uri)) {
             is BuildResult.Ok -> r.spec
             is BuildResult.MissingValue ->
                 return Prepared.Refused(
@@ -85,18 +99,14 @@ class EmulatorLauncher(
                 )
             is BuildResult.BadTemplate -> return Prepared.Refused(LaunchResult.Failed(def, r.message))
         }
-        val kind = openGames?.let { plan(spec.signature(), it.record(spec.packageName), it.bootCount(), it.updateTime(spec.packageName), startOver) }
-            ?: if (startOver) StartKind.StartOver else StartKind.New
-        return Prepared.Go(Ready(def, target.`package`, spec, kind, game.stableKey, pick.vars))
+        return Prepared.Go(Ready(def, target.`package`, built, kindOf(built), game.stableKey, pick.vars, kept?.let { earlier } ?: game.uri, stale = kept != null))
     }
 
-    /** The open record for [game] that [choice] (null: any) would go back into. */
-    private fun openRecord(game: Game, choice: EmulatorChoice?): OpenRecord? {
-        val open = openGames ?: return null
-        val record = open.open.value[game.stableKey] ?: return null
-        if (choice == null) return record.takeIf { registry.emulator(it.emulator) != null }
-        return record.takeIf { it.emulator == choice.emulator && it.vars == choice.vars }
-    }
+    /** The open record for [game] that [choice] (null: the latest) would go back into. */
+    private fun openRecord(game: Game, choice: EmulatorChoice?): OpenRecord? =
+        openGames?.openFor(game.stableKey)?.firstOrNull {
+            if (choice == null) registry.emulator(it.emulator) != null else it.emulator == choice.emulator && it.vars == choice.vars
+        }
 
     /** True when starting [game] goes back into it rather than starting it: no launch animation then. */
     fun continues(game: Game, choice: EmulatorChoice? = null): Boolean = openRecord(game, choice) != null
@@ -109,14 +119,34 @@ class EmulatorLauncher(
     fun start(ready: Ready, displayId: Int = 0, animated: Boolean = false): LaunchResult {
         val options = if (animated) ActivityOptions.makeCustomAnimation(context, 0, 0) else ActivityOptions.makeBasic()
         options.setLaunchDisplayId(displayId)
-        var kind = ready.kind
-        if (kind == StartKind.Continue) {
-            val result = continueIntent(ready)?.let { fire(ready, it, options) }
-            if (result is LaunchResult.Launched) return result
-            kind = StartKind.New
+        if (ready.kind == StartKind.Continue) {
+            var result = continueIntent(ready)?.let { fire(ready, it, options) }
+            // The permission for an earlier folder's URI may be gone: the running game needs none.
+            if (result !is LaunchResult.Launched && ready.stale) result = continueIntent(ready)?.let { fire(ready, it.withoutGrants(), options) }
+            // Tried once more as a new start, but never closing the emulator that holds this game.
+            return result as? LaunchResult.Launched ?: fire(ready, ready.spec.toIntent(StartKind.New), options)
         }
-        if (kind == StartKind.StartOver || ready.emulator.closeToSwitch) close(ready.packageName)
-        return fire(ready, ready.spec.toIntent(kind), options)
+        val intent = ready.spec.toIntent(ready.kind)
+        if (mayClose(ready, intent)) close(ready.packageName)
+        return fire(ready, intent, options)
+    }
+
+    /**
+     * Whether [ready] closes its emulator first: a Start over, or a switch of games where the emulator
+     * needs it. Only where Wii-S has a game open there, and only when Android will accept the start: a launch it
+     * refuses must leave that game alone.
+     */
+    private fun mayClose(ready: Ready, intent: Intent): Boolean {
+        if (ready.kind != StartKind.StartOver && !ready.emulator.closeToSwitch) return false
+        val there = openGames?.record(ready.packageName) ?: return false
+        if (ready.kind == StartKind.New && there.gameKey == ready.gameKey) return false
+        val activity = intent.component?.let { runCatching { pm.getActivityInfo(it, 0) }.getOrNull() } ?: return false
+        return activity.exported && activity.permission.let { it == null || context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    }
+
+    private fun Intent.withoutGrants() = apply {
+        clipData = null
+        flags = flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION).inv()
     }
 
     /** The intent that goes back into the open game; null when a "front" emulator has no launcher activity. */
@@ -154,6 +184,7 @@ class EmulatorLauncher(
                         bootCount = open.bootCount(),
                         updateTime = open.updateTime(ready.packageName) ?: 0L,
                         startedAtMillis = System.currentTimeMillis(),
+                        uri = ready.uri,
                     ),
                 )
             }

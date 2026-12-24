@@ -2911,7 +2911,9 @@ function heroHtml(idx, w, h) {
   const cutAfter = (n) => words.slice(0, n).join(" ").replace(/[ \-:,.(&–…]+$/, "") + "…";
   const prompt = isOpen(g.key) ? t.hero.continuePrompt : t.hero.prompt;
   const room = w - 44, left = room - (width(prompt, 800, t.type.labelSize + 1, t.type.bodyFont) + 44) - 12;
-  const beside = width(meta, t.type.labelWeight, t.type.labelSize, t.type.bodyFont) <= left && titleWidth(words.length > 1 ? words[0] + "…" : name) <= left;
+  // "The…" alone says nothing: after an article the next word has to fit too.
+  const lead = /^(the|a|an)$/i.test(words[0] || "") ? 2 : 1;
+  const beside = width(meta, t.type.labelWeight, t.type.labelSize, t.type.bodyFont) <= left && titleWidth(words.length > lead ? cutAfter(lead) : name) <= left;
   let shown = name;
   for (let n = words.length - 1; n > 0 && titleWidth(shown) > (beside ? left : room); n--) shown = cutAfter(n);
   const panel = `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;display:flex;${beside ? "align-items:center;gap:12px" : "flex-direction:column;align-items:flex-start;gap:8px"};z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`)}">
@@ -3112,6 +3114,11 @@ function updateHeroChrome() {
     dh.innerHTML = p ? hintsHtml(p.hints) : "";
     // Whole hints only: drop the ones that would run past the screen, from the last one back.
     const items = Array.from(dh.querySelectorAll(".m-hint")), limit = dh.getBoundingClientRect().right + 0.5;
+    // An open game's Select menu holds "Start over", so there X (pin) is the hint that gives way.
+    if (p && p.hints[0]?.[1] === "Continue" && items.length && items[items.length - 1].getBoundingClientRect().right > limit) {
+      const x = p.hints.findIndex(([b]) => b === "X");
+      if (x >= 0) items.splice(x, 1)[0].remove();
+    }
     let cut = false;
     for (const h of items) { if (cut || h.getBoundingClientRect().right > limit) { cut = true; h.remove(); } }
   }

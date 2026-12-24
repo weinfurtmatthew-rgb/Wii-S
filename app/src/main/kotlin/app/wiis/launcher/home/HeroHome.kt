@@ -487,6 +487,11 @@ fun HeroHomeScreen(
         nav.onFocus = { spot -> if (spot.page != 1 && editing != null) actions.boardEndEdit() }
     }
 
+    // The menu doesn't wait through a game: a launch (the bottom screen's too) or leaving Home closes it,
+    // so an armed "Start over" is never one press from closing what was just played.
+    LaunchedEffect(state.launching) { if (state.launching != null) menu = null }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { menu = null }
+
     // A Start still being held when the sequence begins does not open quick settings under it.
     LaunchedEffect(state.launchLocked) {
         if (state.launchLocked) { startHold?.cancel(); startHold = null; startHeld = false }
@@ -651,7 +656,9 @@ fun HeroHomeScreen(
                 }
             }
             if (nameplate) {
-                DockRow(info.hints, Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                // An open game's Select menu holds "Start over", so there X (pin) is the hint that gives way.
+                val giveWay = if (gameOf(focused)?.let { it.stableKey in state.openGames } == true) "X" else null
+                DockRow(info.hints, Modifier.fillMaxWidth().padding(top = 10.dp), giveWay) {
                     NavDock(state, actions, onFocused, presses)
                 }
             } else if (dockNav) {
@@ -841,18 +848,19 @@ private fun menuFor(
 /**
  * The dock with the button hints after it. The dock's left edge lines up with the content above
  * and never moves, whatever the hints say; the hints follow its right edge. A hint that doesn't
- * fit is left out whole, along with the ones after it.
+ * fit is left out whole, along with the ones after it; [giveWay]'s hint goes first when they don't all fit.
  */
 @Composable
-private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, dock: @Composable () -> Unit) {
+private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, giveWay: String?, dock: @Composable () -> Unit) {
     val shown = if (LocalWiis.current.spec.hints.show) hints else emptyList()
     Layout({ dock(); shown.forEach { (button, label) -> Hint(button, label) } }, modifier) { measurables, constraints ->
         val dockP = measurables[0].measure(constraints.copy(minWidth = 0))
         val width = constraints.maxWidth
         val placed = ArrayList<Pair<Placeable, Int>>()
         var x = dockP.width + DOCK_HINTS_GAP.roundToPx()
-        for (m in measurables.drop(1)) {
-            val p = m.measure(Constraints())
+        var rest = measurables.drop(1).mapIndexed { i, m -> shown[i].first to m.measure(Constraints()) }
+        if (x + rest.sumOf { it.second.width + HINTS_GAP.roundToPx() } - HINTS_GAP.roundToPx() > width) rest = rest.filterNot { it.first == giveWay }
+        for ((_, p) in rest) {
             if (x + p.width > width) break
             placed += p to x
             x += p.width + HINTS_GAP.roundToPx()
@@ -1467,7 +1475,7 @@ private fun HeroCard(
 
 /**
  * The card's name and "Played" line with the chip beside them. When the line, or the name's first
- * word, would not fit beside the chip (large text), the chip goes on its own line below.
+ * word (two after a leading article), would not fit beside the chip, the chip goes on its own line below.
  */
 @Composable
 private fun JumpBackStrip(title: String, meta: String, prompt: String, modifier: Modifier) {
@@ -1491,7 +1499,9 @@ private fun JumpBackStrip(title: String, meta: String, prompt: String, modifier:
         val left = room - chip.width - gap
         val name = oneSpaced(title)
         val pieces = namePieces(name)
-        val least = if (pieces.size > 1) pieces.first().text + "…" else name
+        // "The…" alone says nothing: after an article the next word has to fit too.
+        val lead = if (pieces.first().text.lowercase() in ARTICLES) 2 else 1
+        val least = if (pieces.size > lead) pieces.cutAfter(lead) else name
         val beside = width(meta, metaStyle) <= left && width(least, titleStyle) <= left
         val textWidth = (if (beside) left else room).coerceAtLeast(0)
         val shown = wholeWords(name) { width(it, titleStyle) <= textWidth }
@@ -1523,6 +1533,8 @@ private fun JumpBackStrip(title: String, meta: String, prompt: String, modifier:
         }
     }
 }
+
+private val ARTICLES = setOf("the", "a", "an")
 
 /** "(A) Jump back in": the dark chip on the card's glass panel. */
 @Composable

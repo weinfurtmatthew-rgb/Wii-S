@@ -470,8 +470,10 @@ private fun Facts(game: Game, style: WiisStyle) {
     if (tokens.showPlaytime) Fact("Played", if (total > 0) formatPlaytime(total) else "Not yet", style)
     if (tokens.showLastPlayed) Fact("Last played", formatLastPlayed(last), style)
     if (tokens.showEmulator) {
-        val choice = graph.launcher.choicesFor(game.systemId).firstOrNull()
-        val name = choice?.let { graph.registry.emulator(it.emulator)?.name }
+        // An open game names the emulator it is open in: the one Continue goes to.
+        val open by graph.openGames.open.collectAsStateWithLifecycle()
+        val id = open[game.stableKey]?.emulator ?: graph.launcher.choicesFor(game.systemId).firstOrNull()?.emulator
+        val name = id?.let { graph.registry.emulator(it)?.name }
         Fact("Emulator", name ?: "None set up", style)
     }
 }

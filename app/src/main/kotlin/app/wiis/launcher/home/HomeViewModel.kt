@@ -558,7 +558,10 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** A on an Android widget that has nothing to press: its app. */
     fun openWidgetApp(id: Int) {
         val pkg = runCatching { graph.widgetManager.getAppWidgetInfo(id)?.provider?.packageName }.getOrNull()
-        val intent = pkg?.let { graph.context.packageManager.getLaunchIntentForPackage(it) }
+        val intent = pkg?.let {
+            graph.openGames.openedAsApp(it)
+            graph.context.packageManager.getLaunchIntentForPackage(it)
+        }
         if (intent == null || runCatching { graph.context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) {
             showMessage("This widget has nothing to open.", error = true)
         }

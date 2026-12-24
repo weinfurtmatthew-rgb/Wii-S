@@ -21,6 +21,8 @@ data class OpenRecord(
     val bootCount: Int,
     val updateTime: Long,
     val startedAtMillis: Long,
+    /** The document URI it was started with: it changes when the ROM folder is picked again, the game does not. */
+    val uri: String = "",
     /** The emulator was opened as an app since: the next Continue puts the game's screen back on top. */
     val openedAsApp: Boolean = false,
 ) {
@@ -49,6 +51,9 @@ class OpenGames(
     private val json = Json { ignoreUnknownKeys = true }
     private val _open = MutableStateFlow<Map<String, OpenRecord>>(emptyMap())
 
+    /** Every open record, oldest first. */
+    @Volatile private var records: List<OpenRecord> = emptyList()
+
     /** The open games by [Game.stableKey]; a game open in two emulators shows the latest start. */
     val open: StateFlow<Map<String, OpenRecord>> = _open.asStateFlow()
 
@@ -65,8 +70,12 @@ class OpenGames(
         val stored = runCatching { prefs.all.keys.toList() }.getOrDefault(emptyList())
         val (open, gone) = stored.map { it to record(it) }.partition { (pkg, r) -> r != null && r.stillOpen(boot, updateTime(pkg)) }
         if (gone.isNotEmpty()) prefs.edit { gone.forEach { remove(it.first) } }
-        _open.value = open.mapNotNull { it.second }.sortedBy { it.startedAtMillis }.associateBy { it.gameKey }
+        records = open.mapNotNull { it.second }.sortedBy { it.startedAtMillis }
+        _open.value = records.associateBy { it.gameKey }
     }
+
+    /** Where [gameKey] is open, the latest start first. */
+    fun openFor(gameKey: String): List<OpenRecord> = records.asReversed().filter { it.gameKey == gameKey }
 
     /** A game was started: it replaces whatever was open in that package. */
     @Synchronized

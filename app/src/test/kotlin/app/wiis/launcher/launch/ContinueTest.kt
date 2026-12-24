@@ -67,7 +67,15 @@ class ContinueTest {
 
     @Before fun install() {
         val pm = shadowOf(app.packageManager)
-        for (e in registry.emulators) for (t in e.targets) pm.addActivityIfNotPresent(ComponentName(t.`package`, t.activity))
+        // Exported, as an emulator's game screen is: otherwise nothing could start it, and nothing is closed for it.
+        for (e in registry.emulators) for (t in e.targets) pm.addOrUpdateActivity(exported(t.`package`, t.activity, true))
+    }
+
+    private fun exported(pkg: String, activity: String, exported: Boolean) = android.content.pm.ActivityInfo().also {
+        it.packageName = pkg
+        it.name = activity
+        it.exported = exported
+        it.applicationInfo = android.content.pm.ApplicationInfo().apply { packageName = pkg }
     }
 
     /** Gives [pkg] a launcher activity, as a real emulator has. */
@@ -212,7 +220,7 @@ class ContinueTest {
         assertTrue("$closed", closed.isEmpty())
     }
 
-    @Test fun `a Continue that throws is tried once more as a new start`() {
+    @Test fun `a Continue that throws is tried once more as a new start, closing nothing`() {
         val g = game("gc")
         start(g)
         closed.clear()
@@ -222,10 +230,49 @@ class ContinueTest {
         assertTrue(launcher().launch(g) is LaunchResult.Launched)
         assertEquals(2, tries)
         assertEquals(clearFlags, context.starts.single().flags and clearFlags)
-        assertEquals("the retry is a New start", listOf(packageOf("dolphin")), closed)
+        assertTrue("the emulator holds this game", closed.isEmpty())
         context.refuse = { true }
-        tries = 0
         assertTrue(launcher().launch(g) is LaunchResult.Failed)
+        assertTrue(closed.isEmpty())
+    }
+
+    @Test fun `a switch or a Start over that Android would refuse closes nothing`() {
+        start(game("gc", 1))
+        val target = registry.emulator("dolphin")!!.targets.first()
+        shadowOf(app.packageManager).addOrUpdateActivity(exported(target.`package`, target.activity, false))
+        context.refuse = { true }
+        assertTrue(launcher().launch(game("gc", 2)) is LaunchResult.Failed)
+        assertTrue(launcher().launch(game("gc", 1), startOver = true) is LaunchResult.Failed)
+        assertTrue("$closed", closed.isEmpty())
+    }
+
+    /** As [game], listed under another tree: the ROM folder was picked again. */
+    private fun repicked(system: String) = game(system).let { it.copy(uri = it.uri.replace("tree/primary%3Aroms", "tree/primary%3A")) }
+
+    @Test fun `after the ROM folder is picked again, Continue sends what the game was started with`() {
+        launcherActivity(packageOf("eden"))
+        for (system in listOf("gc", "psp", "wiiu", "n3ds", "ps2", "switch")) {
+            val first = start(game(system))
+            closed.clear()
+            val again = start(repicked(system))
+            assertEquals(system, 0, again.flags and clearFlags)
+            assertTrue("$system: ${again.data}", system == "switch" || again.filterEquals(first))
+            assertEquals(system, first.extras?.keySet()?.sorted()?.map { "${first.extras?.get(it)}" }.takeIf { system != "switch" }, again.extras?.keySet()?.sorted()?.map { "${again.extras?.get(it)}" }.takeIf { system != "switch" })
+            assertTrue(system, closed.isEmpty())
+            assertEquals("still remembered as started", StartKind.Continue, kindOf(repicked(system)))
+        }
+        // Start over uses the folder as it is now.
+        assertTrue(start(repicked("psp"), startOver = true).data.toString().contains("tree/primary%3A/"))
+    }
+
+    @Test fun `with the earlier folder's permission gone, Continue goes back without it`() {
+        start(game("psp"))
+        context.starts.clear()
+        context.refuse = { it.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0 }
+        assertTrue(launcher().launch(repicked("psp")) is LaunchResult.Launched)
+        val sent = context.starts.single()
+        assertEquals(0, sent.flags and (clearFlags or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+        assertNull(sent.clipData)
     }
 
     @Test fun `after the emulator is opened as an app, the next Continue puts the game back on top`() {
@@ -240,8 +287,10 @@ class ContinueTest {
 
     @Test fun `only a switching New start and Start over close the emulator, and a refusal is swallowed`() {
         val wii = game("gc"); val gba = game("gba")
-        start(gba); start(gba)
+        start(gba); start(gba); start(game("gba", 2)); start(gba)
         assertTrue("RetroArch is never closed for a start", closed.isEmpty())
+        start(game("gc", 2))
+        assertTrue("Wii-S has no game open in Dolphin yet", closed.isEmpty())
         start(wii)
         assertEquals(listOf(packageOf("dolphin")), closed)
         start(wii)
