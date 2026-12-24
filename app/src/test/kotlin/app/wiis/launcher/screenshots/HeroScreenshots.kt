@@ -1981,7 +1981,9 @@ class HeroScreenshots {
             compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-unlocks-check-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
             for ((text, l) in placedTexts()) {
                 if (listOf("Thirty", "Legend of", "Second Wind", "Paper Pilots", "Sky Garden", "Third").none { text.contains(it) }) continue
-                if (text.endsWith("…") || l.isLineEllipsized(0)) problems += "'$text' is cut with an ellipsis, where it should be set smaller to 12 dp or left out"
+                // An unlock's title is a name: two lines, and "…" only once set as small as it goes.
+                val cut = text.endsWith("…") || (0 until l.lineCount).any { l.isLineEllipsized(it) }
+                if (cut && (" pts" in text || dpOf(l) > 12.05f)) problems += "'$text' is cut with an ellipsis, where it should be set smaller to 12 dp or left out"
                 if (dpOf(l) < 11.9f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp"
             }
         }
@@ -1989,8 +1991,6 @@ class HeroScreenshots {
     }
 
     @Test fun unlocksWholeAt13x() = unlocksWhole(1.3f, dark = false)
-    @Test fun unlocksWholeAt2x() = unlocksWhole(2f, dark = false)
-    @Test fun unlocksWholeAt2xDark() = unlocksWhole(2f, dark = true)
 
     /** The clock alone on a small tile keeps its last digit at every text size. */
     @Test fun clockTimeFitsItsTileAt1x() = clockFits(1f)
@@ -2076,8 +2076,6 @@ class HeroScreenshots {
 
     @Test fun collectionCountAndSuggestedAt1x() = collectionCountAndBadge(1f, dark = false)
     @Test fun collectionCountAndSuggestedAt13x() = collectionCountAndBadge(1.3f, dark = false)
-    @Test fun collectionCountAndSuggestedAt2x() = collectionCountAndBadge(2f, dark = false)
-    @Test fun collectionCountAndSuggestedAt2xDark() = collectionCountAndBadge(2f, dark = true)
 
     /** The Add a tile menu: a second text shows only where it fits beside the label with 10 dp between; a dropped one leaves its label whole. */
     private fun menuSecondText(scale: Float, dark: Boolean) {
@@ -2199,7 +2197,9 @@ class HeroScreenshots {
                 log.append("'$text' ${"%.2f".format(dpOf(l))}dp lines=${l.lineCount} ellipsized=${(0 until l.lineCount).any { l.isLineEllipsized(it) }}\n")
                 if (text.length <= 1) continue
                 if (scale > 1f) {
-                    if (text.endsWith("…") || (0 until l.lineCount).any { l.isLineEllipsized(it) }) problems += "'$text' is cut with an ellipsis"
+                    // An unlock's title is a name: "…" once set as small as it goes; no other line.
+                    val title = listOf("Thirty", "Supercali", "Legend", "The ").any { text.startsWith(it) }
+                    if ((text.endsWith("…") || (0 until l.lineCount).any { l.isLineEllipsized(it) }) && !(title && dpOf(l) <= 12.05f)) problems += "'$text' is cut with an ellipsis"
                     if (dpOf(l) < 11.9f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp, below 12 dp"
                 }
                 if (tile != null && (b.left < tile.left - 0.5f || b.right > tile.right + 0.5f || b.top < tile.top - 0.5f || b.bottom > tile.bottom + 0.5f)) problems += "'$text' runs out of its tile"
@@ -2227,26 +2227,18 @@ class HeroScreenshots {
     @Test fun t7Ach2x1Short1xDark() = t7Achievements("2x1", false, 1f, true)
     @Test fun t7Ach2x1Short13x() = t7Achievements("2x1", false, 1.3f, false)
     @Test fun t7Ach2x1Short13xDark() = t7Achievements("2x1", false, 1.3f, true)
-    @Test fun t7Ach2x1Short2x() = t7Achievements("2x1", false, 2f, false)
-    @Test fun t7Ach2x1Short2xDark() = t7Achievements("2x1", false, 2f, true)
     @Test fun t7Ach2x1Long1x() = t7Achievements("2x1", true, 1f, false)
     @Test fun t7Ach2x1Long1xDark() = t7Achievements("2x1", true, 1f, true)
     @Test fun t7Ach2x1Long13x() = t7Achievements("2x1", true, 1.3f, false)
     @Test fun t7Ach2x1Long13xDark() = t7Achievements("2x1", true, 1.3f, true)
-    @Test fun t7Ach2x1Long2x() = t7Achievements("2x1", true, 2f, false)
-    @Test fun t7Ach2x1Long2xDark() = t7Achievements("2x1", true, 2f, true)
     @Test fun t7Ach2x2Short1x() = t7Achievements("2x2", false, 1f, false)
     @Test fun t7Ach2x2Short1xDark() = t7Achievements("2x2", false, 1f, true)
     @Test fun t7Ach2x2Short13x() = t7Achievements("2x2", false, 1.3f, false)
     @Test fun t7Ach2x2Short13xDark() = t7Achievements("2x2", false, 1.3f, true)
-    @Test fun t7Ach2x2Short2x() = t7Achievements("2x2", false, 2f, false)
-    @Test fun t7Ach2x2Short2xDark() = t7Achievements("2x2", false, 2f, true)
     @Test fun t7Ach2x2Long1x() = t7Achievements("2x2", true, 1f, false)
     @Test fun t7Ach2x2Long1xDark() = t7Achievements("2x2", true, 1f, true)
     @Test fun t7Ach2x2Long13x() = t7Achievements("2x2", true, 1.3f, false)
     @Test fun t7Ach2x2Long13xDark() = t7Achievements("2x2", true, 1.3f, true)
-    @Test fun t7Ach2x2Long2x() = t7Achievements("2x2", true, 2f, false)
-    @Test fun t7Ach2x2Long2xDark() = t7Achievements("2x2", true, 2f, true)
 
     /** The collection card at [scale]: the count grows to 16.5 dp and stays; "Suggested" is whole beside it, with the gap, or left out where there is no room. */
     private fun t7Collection(scale: Float, dark: Boolean) {
@@ -2296,6 +2288,4 @@ class HeroScreenshots {
     @Test fun t7Cards15xDark() = t7Collection(1.5f, true)
     @Test fun t7Cards175x() = t7Collection(1.75f, false)
     @Test fun t7Cards175xDark() = t7Collection(1.75f, true)
-    @Test fun t7Cards2x() = t7Collection(2f, false)
-    @Test fun t7Cards2xDark() = t7Collection(2f, true)
 }

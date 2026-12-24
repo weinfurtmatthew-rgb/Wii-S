@@ -29,6 +29,8 @@
 - **No All Files Access.** ROM folders are read through SAF. For path-only emulators (RetroArch), the path is derived from the SAF document ID and the emulator opens it with its own storage access. The launcher never needs the broad permission.
 - Detekt/ktlint deferred; CI runs Android Lint and unit tests.
 
+**Text size (2026-12-24):** capped at 1.3x for everything Wii-S draws, in one place (`ui/TextCap.kt`): every activity is a `WiisActivity`, and the bottom window takes `textCapped()`.
+
 ## Milestone 0 spike results (Thor Max, firmware `Thor_V1.0.0.377`, 2026-11-13)
 
 | Finding | Value | Consequence |

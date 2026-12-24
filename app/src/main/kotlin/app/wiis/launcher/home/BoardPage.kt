@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Layout
 import app.wiis.launcher.ui.CoverName
+import app.wiis.launcher.ui.coverNameSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.wiis.launcher.settings.instantItem
 import app.wiis.launcher.settings.instantViewport
@@ -28,6 +29,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -400,7 +402,7 @@ private val PLAY_KINDS = setOf(Board.GAME, Board.RANDOM, Board.LAST_PLAYED)
 
 /** A widget while its page isn't showing: its icon and name. */
 @Composable
-private fun WidgetName(icon: String, name: String) {
+internal fun WidgetName(icon: String, name: String) {
     val style = LocalWiis.current
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
         TileIcon(icon, 24.dp, style.glassTextMuted)
@@ -542,14 +544,22 @@ private fun AppFace(app: AppEntry, wide: Boolean) {
 @Composable
 private fun WideName(modifier: Modifier, name: String, detail: String) {
     val style = LocalWiis.current
-    NameFirst(
-        modifier,
-        above = {},
-        name = { CoverName(name, titleStyle(style, 15), maxLines = 2, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true) },
-        below = { SmallLine(detail, style.label.copy(color = style.glassTextMuted, fontSize = 12.sp)) },
-        between = 0.dp,
-    )
+    val title = titleStyle(style, 15)
+    val floor = drawnFloor()
+    BoxWithConstraints(modifier) {
+        val named = coverNameSize(name, title, constraints.maxWidth, constraints.maxHeight, maxLines = 2, smallest = floor, shrinkFirst = true)
+        NameFirst(
+            Modifier.fillMaxSize(),
+            above = {},
+            name = { CoverName(name, title, maxLines = 2, align = Alignment.CenterStart, smallest = floor, shrinkFirst = true) },
+            below = { SmallLine(detail, style.label.copy(color = style.glassTextMuted, fontSize = 12.sp).notOver(named)) },
+            between = 0.dp,
+        )
+    }
 }
+
+/** A caption beside a name or a value is never set larger than it: [size] is what that one is drawn at, in sp. */
+private fun TextStyle.notOver(size: Float) = if (fontSize.value > size) copy(fontSize = size.sp) else this
 
 /** At large text a line is set smaller, down to 12 dp, before anything of it is lost (as "Launching…"). */
 @Composable
@@ -560,12 +570,12 @@ private fun drawnFloor(): Float = 12f / LocalDensity.current.fontScale
 private fun IconOverName(name: String, size: Int, gap: Int, lines: Int = 1, icon: @Composable () -> Unit) {
     val style = LocalWiis.current
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp)) {
-    // The name is never given so much that the icon becomes a speck.
-    val most = (maxHeight - SMALLEST_TILE_ICON - gap.dp).coerceAtLeast(0.dp)
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f, fill = false).sizeIn(maxWidth = size.dp, maxHeight = size.dp).aspectRatio(1f, matchHeightConstraintsFirst = true), contentAlignment = Alignment.Center) { icon() }
-        CoverName(name, TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = style.glassText, textAlign = TextAlign.Center), Modifier.heightIn(max = most), maxLines = lines, smallest = drawnFloor(), shrinkFirst = true)
-    }
+        // The name is never given so much that the icon becomes a speck.
+        val most = (maxHeight - SMALLEST_TILE_ICON - gap.dp).coerceAtLeast(0.dp)
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f, fill = false).sizeIn(maxWidth = size.dp, maxHeight = size.dp).aspectRatio(1f, matchHeightConstraintsFirst = true), contentAlignment = Alignment.Center) { icon() }
+            CoverName(name, TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = style.glassText, textAlign = TextAlign.Center), Modifier.heightIn(max = most), maxLines = lines, smallest = drawnFloor(), shrinkFirst = true)
+        }
     }
 }
 
@@ -587,11 +597,11 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
                     Cover(game, px, color)
                     ConsoleMark(game.systemId)
                 }
-                NameFirst(
+                NamedLines(
                     Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp),
-                    above = { if (label != null) SmallLine(label, style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)) },
-                    name = { CoverName(game.title, titleStyle(style, 15), maxLines = 2, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true) },
-                    below = { if (played > 0) SmallLine("Played ${formatPlaytime(played)}", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)) },
+                    game.title,
+                    above = label,
+                    below = if (played > 0) "Played ${formatPlaytime(played)}" else null,
                 )
             }
         } else {
@@ -601,10 +611,17 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
                 Column(
                     Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().glassBox(style, RoundedCornerShape(max(8, style.spec.glass.radius - 8).dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    CoverName(game.title, titleStyle(style, 15), maxLines = 2, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true)
                     // "Last played · Played 3 h" says it twice: with a playtime the label drops.
                     val meta = listOfNotNull(label.takeIf { played <= 0 || it != "Last played" }, if (played > 0) "Played ${formatPlaytime(played)}" else null).joinToString(" · ")
-                    if (meta.isNotEmpty()) SmallLine(meta, style.label.copy(color = style.glassTextMuted, fontSize = 11.sp))
+                    val title = titleStyle(style, 15)
+                    val floor = drawnFloor()
+                    BoxWithConstraints {
+                        val named = coverNameSize(game.title, title, constraints.maxWidth, constraints.maxHeight, maxLines = 2, smallest = floor, shrinkFirst = true)
+                        Column {
+                            CoverName(game.title, title, maxLines = 2, align = Alignment.CenterStart, smallest = floor, shrinkFirst = true)
+                            if (meta.isNotEmpty()) SmallLine(meta, style.label.copy(color = style.glassTextMuted, fontSize = 11.sp).notOver(named))
+                        }
+                    }
                 }
             } else if (label != null) {
                 // Beside the console tab where one is drawn, not over it.
@@ -613,6 +630,24 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
             }
         }
         if (ring) SystemRing(color, shape)
+    }
+}
+
+/** A wide game or collection tile's words: the name, and the captions round it, neither set larger than the name. */
+@Composable
+private fun NamedLines(modifier: Modifier, name: String, above: String?, below: String?) {
+    val style = LocalWiis.current
+    val title = titleStyle(style, 15)
+    val floor = drawnFloor()
+    BoxWithConstraints(modifier) {
+        val named = coverNameSize(name, title, constraints.maxWidth, constraints.maxHeight, maxLines = 2, smallest = floor, shrinkFirst = true)
+        val caption = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp).notOver(named)
+        NameFirst(
+            Modifier.fillMaxSize(),
+            above = { if (above != null) SmallLine(above, caption) },
+            name = { CoverName(name, title, maxLines = 2, align = Alignment.CenterStart, smallest = floor, shrinkFirst = true) },
+            below = { if (below != null) SmallLine(below, caption) },
+        )
     }
 }
 
@@ -684,19 +719,19 @@ private fun CollectionFace(entry: CollectionEntry, px: Int, p: PlacedTile) {
     if (p.w > p.h) {
         Row(Modifier.fillMaxSize()) {
             CoverMosaic(entry.games, px, Modifier.fillMaxHeight().aspectSquare())
-            NameFirst(
-                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp),
-                above = { SmallLine("Collection", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)) },
-                name = { CoverName(entry.name, titleStyle(style, 15), maxLines = 2, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true) },
-                below = { SmallLine(gamesCount(entry.games.size), style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)) },
-            )
+            NamedLines(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp), entry.name, above = "Collection", below = gamesCount(entry.games.size))
         }
     } else {
         Column(Modifier.fillMaxSize()) {
             CoverMosaic(entry.games, px, Modifier.weight(1f).fillMaxWidth())
-            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
-                CoverName(entry.name, titleStyle(style, if (p.w > 1) 14 else 12), maxLines = 1, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true)
-                if (p.h > 1) SmallLine(gamesCount(entry.games.size), style.label.copy(color = style.glassTextMuted, fontSize = 11.sp))
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+                val title = titleStyle(style, if (p.w > 1) 14 else 12)
+                val floor = drawnFloor()
+                val named = coverNameSize(entry.name, title, constraints.maxWidth, smallest = floor, shrinkFirst = true)
+                Column {
+                    CoverName(entry.name, title, maxLines = 1, align = Alignment.CenterStart, smallest = floor, shrinkFirst = true)
+                    if (p.h > 1) SmallLine(gamesCount(entry.games.size), style.label.copy(color = style.glassTextMuted, fontSize = 11.sp).notOver(named))
+                }
             }
         }
     }
@@ -821,29 +856,39 @@ private fun WeekFace(days: List<Long>, today: Int, p: PlacedTile) {
             }
         }
     }
+    val caption = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)
     if (p.w == 1) {
-        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SmallLine("This week", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp))
-            CoverName(totalText, titleStyle(style, 14), maxLines = 1, wholeOnly = true, align = Alignment.CenterStart, smallest = smallest)
-            Bars(Modifier.fillMaxWidth().weight(1f), letters = false)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
+            val named = coverNameSize(totalText, titleStyle(style, 14), constraints.maxWidth, wholeOnly = true, smallest = smallest)
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SmallLine("This week", caption.notOver(named))
+                CoverName(totalText, titleStyle(style, 14), maxLines = 1, wholeOnly = true, align = Alignment.CenterStart, smallest = smallest)
+                Bars(Modifier.fillMaxWidth().weight(1f), letters = false)
+            }
         }
     } else if (!big) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // Large text: the total is set smaller until it is whole, and "This week" shows only where it fits above it.
-            NameFirst(
-                Modifier.weight(1.25f).fillMaxHeight(),
-                above = { SmallLine("This week", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)) },
-                name = { CoverName(totalText, titleStyle(style, 17), maxLines = 1, wholeOnly = true, align = Alignment.CenterStart, smallest = smallest) },
-                below = {},
-            )
+            BoxWithConstraints(Modifier.weight(1.25f).fillMaxHeight()) {
+                val named = coverNameSize(totalText, titleStyle(style, 17), constraints.maxWidth, constraints.maxHeight, wholeOnly = true, smallest = smallest)
+                NameFirst(
+                    Modifier.fillMaxSize(),
+                    above = { SmallLine("This week", caption.notOver(named)) },
+                    name = { CoverName(totalText, titleStyle(style, 17), maxLines = 1, wholeOnly = true, align = Alignment.CenterStart, smallest = smallest) },
+                    below = {},
+                )
+            }
             Bars(Modifier.weight(1f).fillMaxHeight(), letters = false)
         }
     } else {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SmallLine("This week", style.label.copy(color = style.glassTextMuted, fontSize = 12.sp))
-            SmallLine(totalText, titleStyle(style, 22))
-            Spacer(Modifier.height(6.dp))
-            Bars(Modifier.fillMaxWidth().weight(1f), letters = true)
+        BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
+            val named = coverNameSize(totalText, titleStyle(style, 22), constraints.maxWidth, wholeOnly = true, smallest = smallest)
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SmallLine("This week", caption.copy(fontSize = 12.sp).notOver(named))
+                SmallLine(totalText, titleStyle(style, 22))
+                Spacer(Modifier.height(6.dp))
+                Bars(Modifier.fillMaxWidth().weight(1f), letters = true)
+            }
         }
     }
 }
@@ -851,67 +896,84 @@ private fun WeekFace(days: List<Long>, today: Int, p: PlacedTile) {
 /** The latest unlocks with their badges, or how to set RetroAchievements up. */
 @Composable
 private fun AchievementsFace(state: RecentUnlocks, p: PlacedTile) {
-    val style = LocalWiis.current
-    val big = p.h > 1
-    val rows: @Composable () -> Unit = {
-        if (big || p.w == 1) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TileIcon("trophy", 16.dp, style.glassTextMuted)
-                SmallLine(if (p.w == 1) "Unlocks" else "Recent achievements", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp))
-            }
-        }
-        when (state) {
-            RecentUnlocks.Loading -> SmallLine("Loading…", style.label.copy(color = style.glassTextMuted))
-            RecentUnlocks.NotSetUp -> {
-                if (!big && p.w > 1) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TileIcon("trophy", 26.dp, style.glassText)
-                    Column {
-                        SmallLine("RetroAchievements", titleStyle(style, 14))
-                        WholeText("Press A to sign in", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 2)
-                    }
-                } else {
-                    WholeText("Sign in to RetroAchievements", titleStyle(style, 14), maxLines = 2)
-                    WholeText("Press A to set it up in Wii-S settings.", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 2)
-                }
-            }
-            is RecentUnlocks.Failed -> FirstWhole(state.message, "Couldn't load achievements.", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = if (big) 4 else 2)
-            is RecentUnlocks.Ready -> {
-                if (state.items.isEmpty()) {
-                    WholeText("Nothing unlocked in the last 30 days", style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 3)
-                } else if (p.w == 1) {
-                    SmallLine("${state.items.size}", titleStyle(style, 24))
-                } else {
-                    if (big) state.items.take(3).forEach { WithWholeTitle(it, 36) { Unlock(it, 36) } }
-                    else Unlock(state.items.first(), 40, label = "Latest achievement")
-                }
-            }
-        }
-    }
     val padded = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)
-    if (big && state is RecentUnlocks.Ready && state.items.isNotEmpty()) {
-        // Large text: as many unlocks as fit whole.
-        WholeRows(padded, 8.dp, rows)
-    } else {
-        Column(padded, verticalArrangement = Arrangement.spacedBy(if (big) 8.dp else 4.dp, if (big) Alignment.Top else Alignment.CenterVertically)) { rows() }
+    BoxWithConstraints(padded) {
+        val style = LocalWiis.current
+        val big = p.h > 1
+        val items = (state as? RecentUnlocks.Ready)?.items.orEmpty()
+        val list = p.w > 1 && items.isNotEmpty()
+        // The header and the game lines are never set larger than the smallest title beside them.
+        var named = Float.MAX_VALUE
+        if (list) {
+            val badge = if (big) 36 else 40
+            val room = (constraints.maxWidth - with(LocalDensity.current) { (badge + 10).dp.roundToPx() }).coerceAtLeast(0)
+            val floor = drawnFloor()
+            items.take(if (big) 3 else 1).forEach { named = minOf(named, coverNameSize(it.title, titleStyle(style, 13), room, maxLines = 2, smallest = floor, shrinkFirst = true)) }
+        } else if (state is RecentUnlocks.NotSetUp) {
+            val room = if (!big && p.w > 1) (constraints.maxWidth - with(LocalDensity.current) { 36.dp.roundToPx() }).coerceAtLeast(0) else constraints.maxWidth
+            val lines = if (!big && p.w > 1) 1 else 2
+            named = coverNameSize(if (lines == 1) "RetroAchievements" else "Sign in to RetroAchievements", titleStyle(style, 14), room, maxLines = lines, wholeOnly = true, smallest = drawnFloor())
+        }
+        val muted = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp).notOver(named)
+        val rows: @Composable () -> Unit = {
+            if (big || p.w == 1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TileIcon("trophy", 16.dp, style.glassTextMuted)
+                    SmallLine(if (p.w == 1) "Unlocks" else "Recent achievements", muted)
+                }
+            }
+            when (state) {
+                RecentUnlocks.Loading -> SmallLine("Loading…", style.label.copy(color = style.glassTextMuted))
+                RecentUnlocks.NotSetUp -> {
+                    if (!big && p.w > 1) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TileIcon("trophy", 26.dp, style.glassText)
+                        Column {
+                            SmallLine("RetroAchievements", titleStyle(style, 14))
+                            WholeText("Press A to sign in", muted, maxLines = 2)
+                        }
+                    } else {
+                        WholeText("Sign in to RetroAchievements", titleStyle(style, 14), maxLines = 2)
+                        WholeText("Press A to set it up in Wii-S settings.", muted, maxLines = 2)
+                    }
+                }
+                is RecentUnlocks.Failed -> FirstWhole(state.message, "Couldn't load achievements.", muted, maxLines = if (big) 4 else 2)
+                is RecentUnlocks.Ready -> {
+                    if (items.isEmpty()) {
+                        WholeText("Nothing unlocked in the last 30 days", muted, maxLines = 3)
+                    } else if (p.w == 1) {
+                        SmallLine("${items.size}", titleStyle(style, 24))
+                    } else {
+                        if (big) items.take(3).forEach { Unlock(it, 36, muted) }
+                        else Unlock(items.first(), 40, muted, label = "Latest achievement")
+                    }
+                }
+            }
+        }
+        if (big && list) {
+            // As many unlocks as fit whole; the first always does.
+            WholeRows(Modifier.fillMaxSize(), 8.dp, rows)
+        } else {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (big) 8.dp else 4.dp, if (big) Alignment.Top else Alignment.CenterVertically)) { rows() }
+        }
     }
 }
 
 @Composable
-private fun Unlock(a: RaRecent, badge: Int, label: String? = null) {
+private fun Unlock(a: RaRecent, badge: Int, muted: TextStyle, label: String? = null) {
     val style = LocalWiis.current
     val images = LocalImageSource.current
     val px = with(LocalDensity.current) { badge.dp.roundToPx() }
     val bitmap by produceState<android.graphics.Bitmap?>(null, a.badgeUrl, images) { value = images.remote(a.badgeUrl, px) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.testTag("unlock"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(badge.dp).clip(RoundedCornerShape(8.dp)).background(style.glassText.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
             bitmap?.let { Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
                 ?: TileIcon("trophy", (badge * 0.55f).dp, style.glassTextMuted)
         }
-        val muted = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)
-        // Larger text: the title and the game line are whole, set smaller if need be, or left out.
-        val large = LocalDensity.current.fontScale > 1f
-        val title: @Composable () -> Unit = { CoverName(a.title, titleStyle(style, 13), maxLines = 1, wholeOnly = large, align = Alignment.CenterStart, smallest = drawnFloor()) }
+        // The title is a name: two lines, set smaller down to 12 dp, then "…". The lines round it give way to it.
+        val title: @Composable () -> Unit = { CoverName(a.title, titleStyle(style, 13), maxLines = 2, align = Alignment.CenterStart, smallest = drawnFloor(), shrinkFirst = true) }
         val game = listOf(a.gameTitle, "${a.points} pts").filter { it.isNotBlank() }.joinToString(" · ")
+        // Larger text: the game line is whole, set smaller if need be, or left out.
+        val large = LocalDensity.current.fontScale > 1f
         val from: @Composable () -> Unit = { if (large) SmallLine(game, muted) else Text(game, style = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (label != null) {
             // The one-row tile: the achievement's name first; the lines round it only where each fits whole.
@@ -922,36 +984,31 @@ private fun Unlock(a: RaRecent, badge: Int, label: String? = null) {
     }
 }
 
-/** A row of the list: at larger text, only where its title is whole, at its own size or set down to 12 dp. */
-@Composable
-private fun WithWholeTitle(a: RaRecent, badge: Int, row: @Composable () -> Unit) {
-    if (LocalDensity.current.fontScale <= 1f) return row()
-    val style = titleStyle(LocalWiis.current, 13).copy(fontSize = minOf(13f, drawnFloor()).sp)
-    val measurer = rememberTextMeasurer()
-    BoxWithConstraints {
-        val room = constraints.maxWidth - with(LocalDensity.current) { (badge + 10).dp.roundToPx() }
-        if (measurer.measure(a.title, style, softWrap = false, maxLines = 1).size.width <= room) row()
-    }
-}
-
 /** A short line of a tile: set smaller at large text rather than cut, and left out if even that doesn't fit. */
 @Composable
 private fun SmallLine(text: String, style: TextStyle) = WholeText(text, style, maxLines = 1)
 
 /** A tile's words, whole or not at all: on up to [maxLines] lines, set smaller down to 12 dp. */
 @Composable
-private fun WholeText(text: String, style: TextStyle, maxLines: Int, align: Alignment = Alignment.CenterStart) =
+internal fun WholeText(text: String, style: TextStyle, maxLines: Int, align: Alignment = Alignment.CenterStart) =
     CoverName(text, style, maxLines = maxLines, wholeOnly = true, align = align, smallest = drawnFloor())
 
-/** [text] where it fits whole at 12 dp or more, else the shorter [other]. */
+/** Whether [WholeText] would draw [text] in this room: whole at 12 dp or more, no word broken. */
 @Composable
-private fun FirstWhole(text: String, other: String, style: TextStyle, maxLines: Int) {
+internal fun BoxWithConstraintsScope.fitsWhole(text: String, style: TextStyle, maxLines: Int): Boolean {
     val measurer = rememberTextMeasurer()
     val smallest = style.copy(fontSize = minOf(style.fontSize.value, drawnFloor()).sp)
+    val laid = measurer.measure(text, smallest, constraints = Constraints(maxWidth = constraints.maxWidth))
+    // A word wider than the line would be broken inside: that is not whole either.
+    val unbroken = text.split(' ').all { measurer.measure(it, smallest, softWrap = false, maxLines = 1).size.width <= constraints.maxWidth }
+    return unbroken && laid.lineCount <= maxLines && laid.size.height <= constraints.maxHeight
+}
+
+/** [text] where it fits whole, else the shorter [other]. */
+@Composable
+private fun FirstWhole(text: String, other: String, style: TextStyle, maxLines: Int) {
     BoxWithConstraints {
-        val laid = measurer.measure(text, smallest, constraints = Constraints(maxWidth = constraints.maxWidth))
-        val whole = laid.lineCount <= maxLines && laid.size.height <= constraints.maxHeight
-        WholeText(if (whole) text else other, style, maxLines)
+        WholeText(if (fitsWhole(text, style, maxLines)) text else other, style, maxLines)
     }
 }
 

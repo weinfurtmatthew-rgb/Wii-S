@@ -27,6 +27,11 @@ import app.wiis.emulator.ra.RaRecent
 import app.wiis.launcher.home.Board
 import app.wiis.launcher.home.BoardTile
 import app.wiis.launcher.home.BoardUi
+import app.wiis.launcher.home.LocalWidgetRenderers
+import app.wiis.launcher.home.WidgetName
+import app.wiis.launcher.home.WidgetNote
+import app.wiis.launcher.home.WidgetPaths
+import app.wiis.launcher.home.WidgetRenderers
 import app.wiis.launcher.home.CollectionEntry
 import app.wiis.launcher.home.HeroFocus
 import app.wiis.launcher.home.HeroHomeScreen
@@ -54,9 +59,11 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Every kind of tile below Home, in every state, with short and very long words, with and without
- * art, in every size it comes in, and every kind of collection card, at 1x, 1.3x, 1.5x and 2x.
+ * art, in every size it comes in, and every kind of collection card, at 1x and 1.3x (the most Wii-S grows
+ * its text to).
  * A line of text is never cut by its box or its tile, broken inside a word or drawn over another,
- * and ends in "…" only where DESIGN.md says so: a name too long even at its smallest.
+ * and ends in "…" only where DESIGN.md says so: a name too long even at its smallest. Every unlock
+ * shown has its title, and no caption is larger than the name or value beside it.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -121,6 +128,8 @@ class EveryTileTextTest {
             "none" to RecentUnlocks.Ready(emptyList()),
             "short" to RecentUnlocks.Ready(listOf(recent("Ok", "Pac"), recent("Second Wind", "Paper Pilots"), recent("First Flight", "Lumen Island"))),
             "long" to RecentUnlocks.Ready(tooLong.map { recent(it, it) }),
+            // A word too long for any line: the fallback line shows, not the word broken.
+            "failed-address" to RecentUnlocks.Failed("Failed to connect to retroachievements.org/[2606:4700:20::681a:f2a]:443"),
             "mixed" to RecentUnlocks.Ready(listOf(recent(tooLong[2], tooLong[2]), recent("Second Wind", tooLong[0]), recent("Third", "Sky Garden"))),
         )
         val out = mutableListOf<Page>()
@@ -140,6 +149,11 @@ class EveryTileTextTest {
         out += pages("shortcuts", specs(Board.SHORTCUT, Board.SHORTCUTS + apps.map { "emu:${it.component.packageName}" } + "emu:gone"))
         out += pages("collections", specs(Board.COLLECTION, names.indices.map { "c:$it" }))
         out += pages("clock", specs(Board.CLOCK, listOf("")))
+        // Widgets, as Wii-S's own words for them: the name of one not running, and its notes.
+        out += pages("html", specs(Board.HTML, names + NOTE))
+        out += pages("android", specs(Board.ANDROID, names.indices.map { "${900 + it}" } + "999")) { s ->
+            s.copy(board = s.board.copy(widgetLabels = names.indices.associate { "${900 + it}" to names[it] }))
+        }
         for ((tag, week) in listOf("empty" to emptyList(), "some" to listOf(3_600_000L, 0L, 7_200_000L, 60_000L, 9_000_000L, 0L, 0L), "huge" to List(7) { 23 * 3_600_000L + 59 * 60_000L })) {
             out += pages("week-$tag", specs(Board.WEEK, listOf(""))) { s -> s.copy(board = s.board.copy(week = week, today = 4)) }
         }
@@ -192,7 +206,11 @@ class EveryTileTextTest {
             val state = shown
             if (ready && state != null) {
                 WiisTheme(spec = ThemeSpec().resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
-                    CompositionLocalProvider(LocalImageSource provides images, LocalSettingsMotion provides MotionLevel.Off) {
+                    val widgets = WidgetRenderers(
+                        html = { ref, _, _, modifier -> if (ref == NOTE) WidgetNote("Choose your widgets folder in Wii-S settings → Widgets.", modifier) else WidgetName("code", WidgetPaths.name(ref)) },
+                        android = { id, _ -> if (state.board.widgetLabels["$id"] == null) WidgetNote("This widget is gone. Remove the tile, then add it again.", androidx.compose.ui.Modifier) else WidgetName("widget", state.board.widgetLabels.getValue("$id")) },
+                    )
+                    CompositionLocalProvider(LocalImageSource provides images, LocalSettingsMotion provides MotionLevel.Off, LocalWidgetRenderers provides widgets) {
                         // A new screen for each page, so nothing is left over from the last one.
                         androidx.compose.runtime.key(state) {
                             HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), NoActions) { _, _ -> }
@@ -207,7 +225,12 @@ class EveryTileTextTest {
     private val always = listOf("App not installed", "Emulator not installed", "Game not found", "Collection not found", "No games yet", "Android settings", "Nothing unlocked in the last 30 days", "Press A to sign in",
         "RetroAchievements", "Sign in to RetroAchievements", "Press A to set it up in Wii-S settings.", "Couldn't load achievements.", "Recent achievements", "App", "Emulator", "Everything else", "Nothing yet", "This week", "Loading…")
 
-    private fun check(page: String, scale: Float, wanted: Int, problems: MutableList<String>) {
+    /** A tile's small lines: none may be set larger than a name or value on the same tile. */
+    private val captions = Regex("Random|Last played|Played .*|(Last played · )?Played .*|This week|Collection|\\d+ games?|Recent achievements|Unlocks|Latest achievement|.* · \\d+ pts|App|Emulator|Everything else")
+
+    private fun check(page: String, state: HomeUiState, scale: Float, wanted: Int, problems: MutableList<String>) {
+        val unlocks = (state.board.achievements as? RecentUnlocks.Ready)?.items.orEmpty()
+        val titles = names + unlocks.map { it.title }
         // The focused tile is drawn lifted: a little room for it.
         val lifted = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().map { it.boundsInRoot }
         val tiles = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
@@ -248,14 +271,36 @@ class EveryTileTextTest {
                 // Cut by CoverName (its own "…") or by the text itself: only a name too long at its smallest.
                 // A cover with no art has its own rule (DESIGN.md): its name, in white, goes down to 12 sp, then ends in "…".
                 val cover = l.layoutInput.style.color == androidx.compose.ui.graphics.Color.White && l.layoutInput.style.fontSize.value <= 12.05f
-                // The achievements tile at 1x keeps its ellipsis (DESIGN.md: whole lines above 1x).
-                if (cover || (scale == 1f && page.startsWith("ach-"))) Unit
+                // The achievements tile: an unlock's title is a name and, at 1x, its other lines keep their ellipsis.
+                val unlockTitle = unlocks.any { it.title.startsWith(start) && it.title.length > 3 } && l.layoutInput.style.fontSize.value * scale <= 12.05f
+                if (cover || unlockTitle || (scale == 1f && page.startsWith("ach-"))) Unit
                 else if (tooLong.none { it.startsWith(start) }) problems += "$at ends in \"…\""
                 else if (l.layoutInput.style.fontSize.value * scale > maxOf(12f, 12f * scale) + 0.1f) problems += "$at ends in \"…\" at ${l.layoutInput.style.fontSize.value * scale} dp, before it is set small"
             }
             for (i in 1 until l.lineCount) {
                 val from = l.getLineStart(i)
                 if (from > 0 && from < text.length && !text[from - 1].isWhitespace() && text[from - 1] != '-') problems += "$at is broken inside a word"
+            }
+        }
+        fun isName(text: String) = text.length > 1 && titles.any { it == text || (text.endsWith("…") && it.startsWith(text.removeSuffix("…"))) }
+        for ((tile, group) in inPage.groupBy { it.third }) {
+            fun size(t: TextLayoutResult) = t.layoutInput.style.fontSize.value * scale
+            // The week's total is the value its caption stands beside.
+            val named = group.filter { val text = it.second.layoutInput.text.text; isName(text) || (page.startsWith("week-") && text != "This week" && text.length > 1) }
+            val name = named.minOfOrNull { size(it.second) } ?: continue
+            for ((_, l, _) in group) {
+                val text = l.layoutInput.text.text
+                if (!isName(text) && captions.matches(text) && size(l) > name + 0.05f) problems += "$page: '$text' at ${size(l)} dp is larger than the name beside it, $name dp, in $tile"
+            }
+        }
+        // Every unlock shown has its title, and a tile with unlocks to list never shows its header alone.
+        if (page.startsWith("ach-") && unlocks.isNotEmpty()) {
+            val rows = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("unlock"), useUnmergedTree = true).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
+            val listing = laid(state.board.tiles.map { Triple(it.kind, it.ref, it.size) }).count { !Board.isGap(it) && Board.cells(it.size).first > 1 }
+            if (rows.size < listing) problems += "$page: ${rows.size} unlocks on $listing tiles that list them"
+            for (row in rows) {
+                val shownTitle = inPage.any { (node, l, _) -> isName(l.layoutInput.text.text) && row.boundsInRoot.contains(node.boundsInRoot.center) }
+                if (!shownTitle) problems += "$page: an unlock at ${row.boundsInRoot} has no title"
             }
         }
         for (i in inPage.indices) for (j in i + 1 until inPage.size) {
@@ -277,7 +322,7 @@ class EveryTileTextTest {
                 shown = state
                 settle()
                 compose.onRoot().captureRoboImage(File(outDir, "every-${"%g".format(scale).take(3)}x-$name.png").path)
-                check(name, scale, state.board.tiles.count { !Board.isGap(it) }.takeIf { it > 0 } ?: state.collections.size, problems)
+                check(name, state, scale, state.board.tiles.count { !Board.isGap(it) }.takeIf { it > 0 } ?: state.collections.size, problems)
             }
             File(outDir, "every-${"%g".format(scale).take(3)}x-${list.first().first}.txt").writeText(problems.joinToString("\n"))
             check(problems.isEmpty()) { "$scale: ${problems.size} problems\n" + problems.distinct().take(60).joinToString("\n") }
@@ -291,11 +336,9 @@ class EveryTileTextTest {
 
     @Test fun everyTileAt1x() = board(1f)
     @Test fun everyTileAt13x() = board(1.3f)
-    @Test fun everyTileAt15x() = board(1.5f)
-    @Test fun everyTileAt2x() = board(2f)
 
     @Test fun everyCardAt1x() = cards(1f)
     @Test fun everyCardAt13x() = cards(1.3f)
-    @Test fun everyCardAt15x() = cards(1.5f)
-    @Test fun everyCardAt2x() = cards(2f)
+
+    private companion object { const val NOTE = "note" }
 }

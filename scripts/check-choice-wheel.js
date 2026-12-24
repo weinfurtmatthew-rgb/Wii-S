@@ -5,8 +5,9 @@ const { chromium } = require('playwright');
   const errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.goto('file://' + process.argv[2]); await page.waitForTimeout(800);
   let fails = 0;
-  // Launch animation at 2x: its cards stand in a row a little taller than the popup (a much taller row is shown as the plain list).
-  await page.selectOption('#popFont', '2');
+  // At 1.3x (the most Wii-S grows its text to) every row of cards fits this screen, so the popup is held shorter to make one scroll.
+  await page.selectOption('#popFont', '1.3');
+  await page.addStyleTag({ content: '.m-popup.ch-pop { max-height: 260px !important; }' });
   await page.evaluate(() => { mock.settings = { card: 'wiis', row: 'clock', pane: 'detail' }; renderAll(); });
   await page.waitForTimeout(1200);
   for (const at of [50, 300, 650]) {

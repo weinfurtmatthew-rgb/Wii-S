@@ -10,6 +10,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.wiis.launcher.ui.WiisRoot
+import app.wiis.launcher.ui.textCapped
 
 /**
  * The bottom screen as a presentation window owned by the top-screen home ("window" method).
@@ -24,7 +25,7 @@ class CompanionPresentation(private val owner: ComponentActivity, display: Displ
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
-        val view = ComposeView(context).apply {
+        val view = ComposeView(context.textCapped()).apply {
             setViewTreeLifecycleOwner(owner)
             setViewTreeSavedStateRegistryOwner(owner)
             setViewTreeViewModelStoreOwner(owner)

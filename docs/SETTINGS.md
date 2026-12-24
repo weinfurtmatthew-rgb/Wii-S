@@ -2,6 +2,8 @@
 
 Every visual value here is a **proposal** until the owner approves it (see DESIGN.md, "Settings"). Build exactly this; where something is unclear, pick the simplest choice that fits the rest of Wii-S and write it down in DESIGN.md as "Proposed".
 
+**Text size (2026-12-24):** Wii-S stops growing its text at 1.3x, whatever the system is set to (DESIGN.md, "Text size cap"). "Large text" below means up to 1.3x.
+
 The owner's answers (2026-12-14):
 
 - **Top screen:** full-screen Settings like their Switch-style concept, plus a quick panel opened by holding Start.

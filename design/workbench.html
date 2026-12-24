@@ -354,7 +354,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
       <label><input type="checkbox" id="previewSound" checked> Play sounds in the preview</label>
       <label><input type="checkbox" id="previewMotion" checked> Animate the preview</label>
       <label><input type="checkbox" id="previewDark"> Dark mode</label>
-      <label>Option popups, font size: <select id="popFont"><option value="1">1×</option><option value="1.3">1.3×</option><option value="2">2×</option></select></label>
+      <label>Option popups, font size: <select id="popFont"><option value="1">1×</option><option value="1.3">1.3× (the most Wii-S grows to)</option></select></label>
       <label><input type="checkbox" id="popNarrow"> Narrow screen (641 dp)</label>
       <label>Settings › Controllers, Home button: <select id="homeButtonState"><option value="off">Off</option><option value="on">On</option><option value="notRunning">Not running</option></select></label>
       <label>Settings › Games folder page: <select id="gamesState"><option value="kept">3 games kept</option><option value="clean">Scanned, nothing kept</option><option value="notScanned">Not scanned yet</option><option value="unreadable">Unreadable folders</option></select></label>
@@ -3140,8 +3140,9 @@ function mosaicHtml(games, w, h) {
 function collectionCardHtml(c, idx, w, h) {
   const t = theme, nameH = 54;
   const badge = c.suggested ? `<span style="padding:3px 8px;border-radius:99px;font:800 10px/1.2 ${fontStack(t.type.bodyFont)};background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">Suggested</span>` : "";
-  const countRow = `<div style="display:flex;align-items:center;gap:8px;height:18px"><span style="${labelStyle()};font-size:11px;color:${css(t.glass.textMuted)}">${c.games.length} games</span>${badge}</div>`;
-  const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:7px 12px;height:${nameH}px;box-sizing:border-box"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:14px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>${countRow}</div></div>${edgeOverlay(t.glass.radius)}`;
+  const named = namePx(c.name, w - 24, 14, 1);
+  const countRow = `<div style="display:flex;align-items:center;gap:8px;height:18px"><span style="${labelStyle()};font-size:${Math.min(11, named)}px;color:${css(t.glass.textMuted)}">${c.games.length} games</span>${badge}</div>`;
+  const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:7px 12px;height:${nameH}px;box-sizing:border-box"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${named}px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>${countRow}</div></div>${edgeOverlay(t.glass.radius)}`;
   return focusableHtml({ w, h, rad: t.glass.radius, idx, data: `data-col="${esc(c.id)}"`, inner, elevated: true, ring: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
 }
 function collectionsHtml(next, room, innerW) {
@@ -3481,7 +3482,7 @@ function tileFaceHtml(t, p, w, h) {
     case "android": return androidMockHtml(t.ref, w, h);
     case "achievements": {
       const badge = (s) => `<div style="width:${s}px;height:${s}px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(${rgb(T.glass.text)},.08)">${tileIcon("trophy", Math.round(s * 0.55), gm)}</div>`;
-      const row = ([name, game, pts], s, label) => `<div style="display:flex;align-items:center;gap:10px">${badge(s)}<div style="min-width:0">${label ? `<div style="${small()}">${label}</div>` : ""}<div style="${title(13, ell)}">${esc(name)}</div><div style="${small()}">${esc(game)} · ${pts} pts</div></div></div>`;
+      const row = ([name, game, pts], s, label) => `<div style="display:flex;align-items:center;gap:10px">${badge(s)}<div style="min-width:0">${label ? `<div style="${small()}">${label}</div>` : ""}<div style="${title(namePx(name, w - 38 - s, 13, 2), TWO_LINES)}">${esc(name)}</div><div style="${small()}">${esc(game)} · ${pts} pts</div></div></div>`;
       if (p.w === 1) return `<div style="position:absolute;inset:0;padding:12px 14px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:6px">${tileIcon("trophy", 16, gm)}<span style="${small()}">Unlocks</span></div><div style="${title(24)}">${RECENT_UNLOCKS.length}</div></div>`;
       if (!big) return `<div style="position:absolute;inset:0;padding:12px 14px;display:flex;flex-direction:column;justify-content:center">${row(RECENT_UNLOCKS[0], 40, "Latest achievement")}</div>`;
       return `<div style="position:absolute;inset:0;padding:12px 14px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;gap:6px">${tileIcon("trophy", 16, gm)}<span style="${small()}">Recent achievements</span></div>${RECENT_UNLOCKS.map((u) => row(u, 36)).join("")}</div>`;
@@ -5370,7 +5371,7 @@ function stPopupTopHtml(c) {
   const r = mock.settings, p = r && r.popup; if (!p) return "";
   const t = theme, scrim = `background:rgba(0,0,0,${isDark() ? 0.55 : 0.4})`;
   // The title's size as the app draws 19 sp: large text grows less than in proportion (Compose's own scaling).
-  const titlePx = { 1: 19, 1.3: 22.6, 2: 32 }[Number($("#popFont")?.value || 1)] || 19;
+  const titlePx = { 1: 19, 1.3: 22.6 }[Number($("#popFont")?.value || 1)] || 19;
   const head = (title, sub, size = 19) => `<div style="padding:0 6px 10px"><div style="font-family:${c.display};font-weight:600;font-size:${size}px;color:${c.text};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div>${sub ? `<div style="${txt(13, 500, c.muted, "margin-top:3px")}">${esc(sub)}</div>` : ""}</div>`;
   const box = (w, inner, extra = "") => `<div class="m-scrim" style="${scrim}"><div class="m-popup${extra}" style="${glassCss(`border-radius:${Math.min(28, t.shape.dialogRadius)}px;`)}width:${w}px;padding:18px;gap:0">${inner}</div></div>`;
   let n = 2000; const idx = () => n++;
@@ -5515,7 +5516,7 @@ function quickPanelBody() {
   let n = 3000; const idx = () => n++;
   const rows = items.map((it) => {
     const key = `q:${it.k}`, w = 288, h = 42;
-    if (it.kind === "slider") return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:3">${tileIcon(it.icon, 20, c.text)}${trackHtml(it.value, c, 6, mock.quick.focus === it.k ? 18 : 14, true)}<span style="${txt(13, 600, c.text, "width:34px;text-align:right")}">${it.value}%</span></div>` });
+    if (it.kind === "slider") return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, fillFocused: css(theme.colors.tileFocused), inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 14px;z-index:3">${tileIcon(it.icon, 20, c.text)}${trackHtml(it.value, c, 6, mock.quick.focus === it.k ? 18 : 14, true)}<span style="${txt(13, 600, c.text, "width:34px;text-align:right")}">${it.value}%</span></div>` });
     if (it.kind === "button") return `<div style="margin-top:4px">${ctlTopHtml(it, key, w, c, true, idx())}</div>`;
     const right = it.kind === "switch" ? `<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>` : `<span style="margin-left:auto;display:flex;align-items:center;gap:2px;${txt(12, 500, c.muted, "white-space:nowrap")}">${esc(it.value)}${tileIcon("chevron", 15, c.muted, 2)}</span>`;
     return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, fillFocused: css(theme.colors.tileFocused), inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3">${tileIcon(it.icon, 19, c.text)}<span style="${txt(14, 600, c.text, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>` });

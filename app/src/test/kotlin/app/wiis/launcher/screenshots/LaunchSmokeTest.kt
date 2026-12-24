@@ -601,7 +601,7 @@ class LaunchSmokeTest {
     }
 
     /** A library like a real one: every system, playtime on some games, box art on most. */
-    private fun seedLibrary(context: Context, pins: Int = 9) {
+    internal fun seedLibrary(context: Context, pins: Int = 9) {
         val systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "gc", "wii", "wiiu", "switch", "genesis", "psx", "ps2", "psp", "xbox360", "steam")
         val titles = listOf("Star Courier", "Puzzle Parade", "Garden Days", "Sky Mail", "Tiny Tactics", "Coral Drift", "Night Lantern", "Pixel Quest (USA)", "The Lumen Island")
         val games = systems.flatMapIndexed { si, sys ->

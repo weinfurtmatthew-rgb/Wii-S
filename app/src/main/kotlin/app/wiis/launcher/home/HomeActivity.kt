@@ -2,8 +2,8 @@ package app.wiis.launcher.home
 
 import android.os.Bundle
 import android.view.Display
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import app.wiis.launcher.ui.WiisActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
@@ -25,7 +25,7 @@ import app.wiis.launcher.graph
 import app.wiis.launcher.ui.WiisRoot
 import app.wiis.system.RefreshRate
 
-class HomeActivity : ComponentActivity() {
+class HomeActivity : WiisActivity() {
 
     private val viewModel: HomeViewModel by viewModels {
         viewModelFactory { initializer { HomeViewModel(graph) } }

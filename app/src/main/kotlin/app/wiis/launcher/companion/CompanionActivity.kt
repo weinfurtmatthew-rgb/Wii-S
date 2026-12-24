@@ -12,8 +12,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import app.wiis.launcher.ui.WiisActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -112,7 +112,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
  * The window is non-focusable: touch works, but it never takes key focus, so the controller
  * always drives the top screen even right after the companion is (re)placed.
  */
-class CompanionActivity : ComponentActivity() {
+class CompanionActivity : WiisActivity() {
 
     /** A crash report is up on the top screen; this screen only points to it. */
     private var reporting = false

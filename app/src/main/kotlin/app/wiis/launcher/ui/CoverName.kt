@@ -189,6 +189,18 @@ private fun fitName(title: String, base: TextStyle, width: Int, height: Int, max
 }
 
 /**
+ * The size in sp that [CoverName] draws [title] at in a box of [width] by [height] px, so that what is
+ * said beside a name is never set larger than it. The style's own size where nothing is drawn.
+ */
+@Composable
+internal fun coverNameSize(title: String, style: TextStyle, width: Int, height: Int = Constraints.Infinity, maxLines: Int = 1, wholeOnly: Boolean = false, smallest: Float = MIN_SIZE, shrinkFirst: Boolean = false): Float {
+    val measurer = rememberTextMeasurer()
+    return remember(title, style, width, height, maxLines, wholeOnly, smallest, shrinkFirst, measurer) {
+        fitName(title, style, width, height, maxLines, wholeOnly, smallest, measurer, shrinkFirst)?.style?.fontSize?.value ?: style.fontSize.value
+    }
+}
+
+/**
  * A game's name where it stands for the cover, or on one: see [fitName]. When no whole line fits,
  * nothing is drawn. A screen reader gets the whole name either way. It is measured again only when
  * the name, its style or its box changes.

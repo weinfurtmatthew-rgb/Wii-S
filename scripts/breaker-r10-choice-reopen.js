@@ -8,8 +8,9 @@ const path = require('path');
   const errs = []; let failed = 0;
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', (e) => errs.push(e.message));
   await page.goto('file://' + path.resolve(__dirname, '../design/workbench.html')); await page.waitForTimeout(1200);
-  // The wide preview: at 2x there the cards still stand in a row a little taller than the popup (narrow shows the plain list).
-  await page.selectOption('#popFont', '2');
+  // At 1.3x (the most Wii-S grows its text to) every row of cards fits this screen, so the popup is held shorter to make one scroll.
+  await page.selectOption('#popFont', '1.3');
+  await page.addStyleTag({ content: '.m-popup.ch-pop { max-height: 260px !important; }' });
   await page.evaluate(() => { mock.settings = { card: 'wiis', row: 'clock', pane: 'detail' }; renderAll(); }); await page.waitForTimeout(600);
   const at = () => page.evaluate(() => { const r = [...document.querySelectorAll('#topScreen .ch-row')].pop(); return r ? { top: Math.round(r.scrollTop), end: r.scrollHeight - r.clientHeight } : null; });
   await page.locator('#topScreen').getByText('Launch animation', { exact: true }).first().click(); await page.waitForTimeout(1500);

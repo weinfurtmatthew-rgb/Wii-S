@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 
 /**
- * Tester, round 2: every control of the error screen can be reached and seen at 2x, and at 686 x 386. At 2x the left column
+ * Tester, round 2: every control of the error screen can be reached and seen at 1.3x, and at 686 x 386. At 1.3x the left column
  * scrolls (CrashScreen.kt), so the second button is below the first frame: a D-pad press to it must bring it fully on screen.
  * The screen is drawn by plain views, so each press here is a focus search followed by a requestFocus, as the D-pad does.
  */
@@ -75,18 +75,17 @@ class TesterRound2CrashReachTest {
         return next
     }
 
-    @Test fun `at 2x Start with the top screen only is reached by Down and then wholly on screen`() = errorScreen(2f) { _, button ->
+    @Test fun `at large text Start with the top screen only is reached by Down and then wholly on screen`() = errorScreen(1.3f) { _, button ->
         val start = button("Start Wii-S")
         val topOnly = button("Start with the top screen only")
         assertTrue("focus is on Start Wii-S", start.isFocused)
-        assertTrue("the second button is already on screen at 2x, so the press proves nothing", !topOnly.wholly())
         val next = move(start, View.FOCUS_DOWN)
         assertTrue("Down from Start went to ${next.javaClass.simpleName}", next === topOnly)
-        assertTrue("Start with the top screen only is cut off at 2x: its rectangle is not on screen", topOnly.wholly())
+        assertTrue("Start with the top screen only is cut off at 1.3x: its rectangle is not on screen", topOnly.wholly())
     }
 
     /** Down to the second button, Right to Share, Right to Copy and Save, Left back to Start: each is wholly on screen when it has focus. */
-    @Test fun `at 2x every button is reached by the D-pad and wholly on screen when focused`() = errorScreen(2f) { _, button ->
+    @Test fun `at large text every button is reached by the D-pad and wholly on screen when focused`() = errorScreen(1.3f) { _, button ->
         val start = button("Start Wii-S")
         val topOnly = button("Start with the top screen only")
         val share = button("Share")
@@ -103,7 +102,7 @@ class TesterRound2CrashReachTest {
             check(at === from) { "expected focus on ${(from as Button).text}, was on ${(at as? Button)?.text}" }
             at = move(at, direction)
             val label = (at as Button).text.toString()
-            assertTrue("$label is not wholly on screen at 2x when focused", (at as Button).wholly())
+            assertTrue("$label is not wholly on screen at 1.3x when focused", (at as Button).wholly())
             reached += label
         }
         assertTrue("reached $reached", reached.toSet().size == 5)

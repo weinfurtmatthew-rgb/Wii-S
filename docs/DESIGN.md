@@ -693,10 +693,12 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Bottom Details facts, large text | The label column grows with the text up to 1.25x, so "Emulator" is not broken | **Proposed** |
 | Cover names with no art, padding under the console tab | 6 dp at the sides and 4 dp at the foot (10 dp all round without the tab), so two lines still fit a small tile | **Proposed** |
 | App and shortcut tiles (1x1) below Home | The icon gives up height and stays square, never under 22 dp; the name is one line, set smaller down to 12 dp until it is whole, and only then ends in "…". "Android settings" takes two lines | **Proposed** |
-| Achievements tile, large text | Above 1x every line is whole: set smaller down to 12 dp, else left out. The 2x2 tile shows only whole unlocks, and leaves out one whose title does not fit at 12 dp. The single unlock keeps its title, then the "Latest achievement" line, then the game line, with no space between | **Proposed** |
-| Achievements tile, no unlocks to list | Signed out, loading, nothing lately: each line whole or left out, set smaller down to 12 dp, on two or three lines where needed. A failed load shows its message where it fits whole (two lines in the 2x1, four in the 2x2), else "Couldn't load achievements." | **Proposed** |
+| Achievements tile, large text | An unlock's title is a name: two lines, set smaller down to 12 dp, then "…", at every text size. Above 1x the other lines are whole (set smaller down to 12 dp) or left out, and the label and the game line give way to the title. Every unlock shown has its title, and a tile with unlocks to list never shows its header alone | **Proposed** |
+| Achievements tile, no unlocks to list | Signed out, loading, nothing lately: each line whole or left out, set smaller down to 12 dp, on two or three lines where needed. A failed load shows its message where it fits whole, no word broken (two lines in the 2x1, four in the 2x2), else "Couldn't load achievements." | **Proposed** |
 | Names on other tiles and cards (2x1 app and shortcut, the panel on a 2x2 game, the 2x2 collection tile, collection cards) | As on wide game tiles: set smaller, down to 12 dp, before any "…", at every text size; two lines on the app, shortcut and game panel, one on the collection tile and card | **Proposed** |
 | A tile with nothing to show ("App not installed" and the like) | The words are whole or left out, up to three lines; above 1.3x 4 dp at the sides, and above 1.5x on a 1x1 tile the words take the icon's place | **Proposed** |
+| Captions beside names | A small line ("Random", "Last played", "Played …", "This week", "Collection", a game count, what an app is, "Recent achievements", an unlock's game) and "Suggested" are never set larger than the name or value beside them | **Proposed** |
+| Widget tile notes ("Choose your widgets folder…", "This widget is gone…") | Whole, set smaller down to 12 dp; where the tile has no room for that, the widget icon alone (a screen reader still gets the note) | **Proposed** |
 | Short lines on tiles below Home (what an app or shortcut is, "Played …", "This week" and its total, "Collection", the game count, "Random" and "Last played" above a name) | Set smaller down to 12 dp, left out if that does not fit, never half shown | **Proposed** |
 | Clock, 1x1 tile, large text | The time shrinks to the tile's width, so its last digit is not cut | **Proposed** |
 | Collection cards, large text | The game count grows with the text up to 1.5x (16.5 dp) and stays that size above; "Suggested" is set smaller beside it, down to 12 dp, and left out if there is no room, word and pill together. Above 1.3x the gap beside the count and the badge's side padding are 4 dp each (8 dp otherwise) | **Proposed** |
@@ -710,6 +712,12 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Empty collections body | 330 dp beside the art, the whole column if 330 dp would leave one word alone on the last line, and the whole column without the art | **Lead's choice** 2026-12-24 |
 | Empty page, large text | The line under "Add a tile" grows to 1.3x at most, like the title | **Lead's choice** 2026-12-24 |
 | Error report, foot and head | 28 dp fade where there is more | **Lead's choice** 2026-12-24 |
+
+### Text size cap (2026-12-24)
+
+| Detail | Value | Status |
+|---|---|---|
+| Largest text | **Cap Wii-S at 1.3x**: "Wii-S stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-S draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. A live Android widget is drawn by its own app and is not covered. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
 
 ### Production polish, round 3 (2026-12-22)
 
