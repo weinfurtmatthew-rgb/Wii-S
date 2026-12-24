@@ -1225,19 +1225,34 @@ class HeroScreenshots {
         check(size < 12f && title < 20f) { "title $title sp, line $size sp" }
     }
 
-    @Test fun aLongWordInTheNameplateIsSetSmallerAndRead() {
-        val word = "Pneumonoultramicroscopicsilicovolcanoconiosisandthensome"
+    /** A nameplate of one [word] at [scale]: the size it is drawn at, in sp, and whether it is ellipsized. */
+    private fun nameplateWord(word: String, scale: Float, name: String): Pair<Float, Boolean> {
         val long = game("nds", word)
         val games = listOf(long) + HomeModel.gamesFor(HomeModel.ALL, library)
-        atFontScale(2f) {
+        var found = 0f to false
+        atFontScale(scale) {
             render({ home(focus = HomeViewModel.gridKey(long)).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
-            compose.onRoot().captureRoboImage(File(outDir, "r2-nameplate-word-2x.png").path)
-            val node = compose.onAllNodes(androidx.compose.ui.test.hasText(word), useUnmergedTree = true).fetchSemanticsNodes()
-                .single { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.first()?.startsWith("$word, ") == true }
-            val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
-            check(!out.first().hasVisualOverflow && !out.first().isLineEllipsized(0)) { "the word is cut" }
+            compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+            // The nameplate's text is the one drawn on a single line (the card's cover wraps).
+            val layouts = compose.onAllNodes(androidx.compose.ui.test.hasText(word), useUnmergedTree = true).fetchSemanticsNodes().mapNotNull { node ->
+                val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+                out.firstOrNull()?.takeIf { it.layoutInput.maxLines == 1 }
+            }
+            val l = layouts.single()
+            found = l.layoutInput.style.fontSize.value to l.isLineEllipsized(0)
         }
+        return found
+    }
+
+    @Test fun aLongWordInTheNameplateIsSetSmaller() {
+        val (size, cut) = nameplateWord("Pneumonoultramicroscopic", 2f, "r2-nameplate-word-2x")
+        check(!cut && size >= 12f && size < spec.type.tileTitleSize) { "$size sp, cut $cut" }
+    }
+
+    @Test fun aWordTooLongForTheNameplateStopsAt12SpAndEndsInDots() {
+        val (size, cut) = nameplateWord("Pneumonoultramicroscopicsilicovolcanoconiosisandthensome", 2f, "r2-nameplate-word-floor-2x")
+        check(cut && size == 12f) { "$size sp, cut $cut" }
     }
 
     // ---- Round 2 plan checks 7, 16, 18 and 20 -----------------------------------------------------

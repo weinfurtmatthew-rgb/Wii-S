@@ -3038,7 +3038,7 @@ function fitNameplate(np) {
   if (cut()) np.querySelector(".np-sub")?.remove();
   const words = title.textContent.split(" ").filter(Boolean);
   for (let n = words.length - 1; n >= 1 && cut(); n--) title.textContent = words.slice(0, n).join(" ").replace(/[ \-:,.(&–]+$/, "") + "…";
-  for (let size = parseFloat(getComputedStyle(title).fontSize); cut() && size > 1; size -= 0.5) title.style.fontSize = `${size - 0.5}px`;
+  for (let size = parseFloat(getComputedStyle(title).fontSize); cut() && size > 12; size -= 0.5) title.style.fontSize = `${Math.max(12, size - 0.5)}px`;
   const low = first + clear, high = Math.max(low, header.clientWidth - last - clear - np.offsetWidth);
   np.style.left = `${Math.max(low, Math.min(high, (header.clientWidth - np.offsetWidth) / 2))}px`;
   np.style.transform = "translate(0, -50%)";

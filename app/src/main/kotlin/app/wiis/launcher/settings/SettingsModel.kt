@@ -81,6 +81,9 @@ data class TextEntry(
 /** The longest text either keyboard takes (UTF-16 units, as String.length). */
 const val TEXT_ENTRY_MAX = 200
 
+/** The first [max] characters at most, never keeping half of a character that takes two (an emoji). */
+fun String.takeWhole(max: Int): String = if (length <= max) this else take(if (max > 0 && this[max - 1].isHighSurrogate()) max - 1 else max)
+
 /** A password or a key: it starts hidden, and both screens offer a Show switch. */
 val TextEntry.secret: Boolean get() = id.contains("password") || id.endsWith(".key")
 

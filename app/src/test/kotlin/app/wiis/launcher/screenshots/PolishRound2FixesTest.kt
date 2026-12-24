@@ -218,9 +218,7 @@ class PolishRound2FixesTest {
     @Test fun keysStayAtLeast44OnAShortScreen() {
         keyboard(password)
         shot("r2-keyboard-short-fixes")
-        fun top(t: String) = dp(compose.onNodeWithText(t).fetchSemanticsNode().boundsInRoot.top)
-        // Rows are 2 dp apart here: a key is the pitch less that.
-        val key = top("q") - top("1") - 2f
+        val key = dp(compose.onNodeWithContentDescription("Delete").fetchSemanticsNode().boundsInRoot.height)
         assertTrue("keys are $key dp", key >= 43.9f)
         assertTrue("the last row is off the screen", dp(compose.onNodeWithText("Join").fetchSemanticsNode().boundsInRoot.bottom) <= 360f)
     }

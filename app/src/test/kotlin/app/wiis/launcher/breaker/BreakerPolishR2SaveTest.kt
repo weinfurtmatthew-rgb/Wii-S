@@ -52,7 +52,8 @@ class BreakerPolishR2SaveTest {
             return ParcelFileDescriptor.open(File(cache, "fake-${rows.size}.txt"), ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_READ_WRITE)
         }
         override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
-        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? =
+            rows[uri]?.let { name -> android.database.MatrixCursor(arrayOf(MediaStore.Downloads.DISPLAY_NAME)).apply { addRow(arrayOf(name)) } }
         override fun getType(uri: Uri): String? = "text/plain"
     }
 

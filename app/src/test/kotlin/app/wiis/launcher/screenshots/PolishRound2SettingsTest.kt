@@ -230,6 +230,7 @@ class PolishRound2SettingsTest {
             val before = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
             val scrollBefore = paneFor(before).config[SemanticsProperties.VerticalScrollAxisRange].value()
             compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+            compose.waitForIdle()
             val scrolledNow = paneFor(compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot).config[SemanticsProperties.VerticalScrollAxisRange].value()
             if (scrolledNow == scrollBefore) continue
             val immediate = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot

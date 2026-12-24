@@ -986,6 +986,9 @@ private fun TabsPill(current: Section, actions: HeroActions, onFocused: (Focused
 
 private data class CaptionInfo(val label: String, val title: String, val meta: String, val color: Color, val hints: List<Pair<String, String>>)
 
+/** The smallest a name too long for the pill is set, in sp. */
+private const val NAMEPLATE_MIN_SIZE = 12f
+
 /** Names the focused item in a pill at the top centre: title, then the system or game count. */
 @Composable
 private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
@@ -1013,9 +1016,11 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
             fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
             val withSub = sub.isNotEmpty() && width(info.title, titleStyle) + with(LocalDensity.current) { 10.dp.roundToPx() } + width(sub, subStyle) <= room
             val title = if (withSub) info.title else wholeWords(info.title) { width(it, titleStyle) <= room }
+            // Down to a size that can still be read; below that the text's own "…" cuts it.
+            val floor = minOf(NAMEPLATE_MIN_SIZE, titleStyle.fontSize.value)
             var drawn = titleStyle
-            while (width(title, drawn) > room && drawn.fontSize.value > 1f) {
-                drawn = drawn.copy(fontSize = drawn.fontSize * (room.toFloat() / width(title, drawn)).coerceAtMost(0.97f))
+            while (width(title, drawn) > room && drawn.fontSize.value > floor) {
+                drawn = drawn.copy(fontSize = (drawn.fontSize.value * (room.toFloat() / width(title, drawn)).coerceAtMost(0.97f)).coerceAtLeast(floor).sp)
             }
             val titleWidth = with(LocalDensity.current) { width(title, drawn).coerceAtMost(room).toDp() }
             // A screen reader gets the whole name and its second line, however little of them is drawn.

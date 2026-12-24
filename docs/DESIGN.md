@@ -677,7 +677,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Bottom screen in Settings, large text | The drawing shrinks to 48 dp, then hides; the title grows to 1.3x at most; hints wrap | Proposed |
 | Error screen, sizes | The report card is 45% of the width, at most 400 dp; under 600 dp one scrolling column; the focus ring (3 dp mint, 1 dp off) also goes round the report | Proposed |
 | Nameplate, widest | 420 dp | Proposed |
-| Nameplate, one word too long | The word is set smaller until it fits; screen readers get the full name and second line | **Lead's choice** 2026-12-24 |
+| Nameplate, one word too long | The word is set smaller until it fits, down to 12 sp; then it ends in "…". Screen readers get the full name and second line | **Lead's choice** 2026-12-24 |
 | Cover names with no art, too long | Cut after a word, ending in "…", as the nameplate | **Lead's choice** 2026-12-24 |
 | "All games" and collection headings | The row is 36 dp at least, taller with large text | **Lead's choice** 2026-12-24 |
 | Quick page, large text | Airplane state two lines at most and capped at 1.3x like the name; both sliders start at the same place (one label width, 78 dp at least); the page's last 28 dp fade while more is below | **Lead's choice** 2026-12-24 |

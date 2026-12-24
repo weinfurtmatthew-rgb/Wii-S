@@ -193,7 +193,8 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 RequestFocusAfterFrame(requesters[start])
                 ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
             } else PopupLayer(onDismiss, popupWidth, modifier = lifted.alpha(if (measured) 1f else 0f), balloon = balloon) {
-                LaunchedEffect(requesters) {
+                // Measured again whenever what reset the decision changes (the window's size can, while the popup is open).
+                LaunchedEffect(requesters, density.fontScale, maxWidth, maxHeight) {
                     withFrameNanos { }
                     withFrameNanos { }
                     if (scroll.maxValue > with(density) { MAX_CARD_OVERFLOW.roundToPx() }) tooTall = true
@@ -437,7 +438,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
             PopupTitle(e.label, "")
             OutlinedTextField(
                 value = e.text,
-                onValueChange = { t -> shared.editText { it.copy(text = t.take(TEXT_ENTRY_MAX)) } },
+                onValueChange = { t -> shared.editText { it.copy(text = t.takeWhole(TEXT_ENTRY_MAX)) } },
                 singleLine = true,
                 textStyle = style.body.copy(color = style.glassText),
                 visualTransformation = if (e.masked) PasswordVisualTransformation() else VisualTransformation.None,
