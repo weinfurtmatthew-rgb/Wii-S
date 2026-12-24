@@ -85,7 +85,7 @@ internal fun BoxScope.SystemRing(color: Color, shape: RoundedCornerShape) {
 }
 
 /** The side of the console tab in a card's corner, in dp. */
-private fun consoleTab(style: WiisStyle): Int = style.spec.tile.consoleIconSize + 10
+internal fun consoleTab(style: WiisStyle): Int = style.spec.tile.consoleIconSize + 10
 
 /** The console mark in the top-right corner: a line drawing on a glass disc, or a name badge. */
 @Composable

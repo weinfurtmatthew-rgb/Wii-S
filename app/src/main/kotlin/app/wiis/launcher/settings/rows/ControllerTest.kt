@@ -100,7 +100,8 @@ private fun DrawScope.drawPad(pressed: Set<String>, s: StickState, ink: Color, f
         val fill = if (lit) ink.copy(alpha = if (on(name)) 1f else 0.25f + 0.75f * level) else paper
         drawRoundRect(fill, p(x, y), Size(w * u, h * u), CornerRadius(r * u))
         drawRoundRect(if (lit) ink else faint, p(x, y), Size(w * u, h * u), CornerRadius(r * u), style = line)
-        val t = measurer.measure(text, label.copy(fontSize = label.fontSize * (u / 1.6f).coerceIn(0.6f, 1.4f), color = if (on(name)) paper else ink))
+        // The letters keep their size at large text: the drawn buttons do not grow.
+        val t = measurer.measure(text, label.copy(fontSize = label.fontSize * ((u / 1.6f).coerceIn(0.6f, 1.4f) / fontScale), color = if (on(name)) paper else ink))
         drawText(t, topLeft = p(x + w / 2, y + h / 2) - Offset(t.size.width / 2f, t.size.height / 2f))
     }
 

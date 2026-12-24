@@ -46,7 +46,7 @@ import app.wiis.launcher.ui.LocalLaunching
 import app.wiis.launcher.ui.TileFace
 import app.wiis.launcher.ui.LaunchVeil
 import app.wiis.launcher.ui.namePieces
-import app.wiis.launcher.ui.oneSpaced
+import app.wiis.emulator.oneSpaced
 import app.wiis.launcher.home.wholeWords
 import app.wiis.launcher.graph
 import app.wiis.launcher.Focus
@@ -120,6 +120,24 @@ class CoverNameTest {
         assertEquals(listOf("Super", "ド", "ラ", "Mario"), namePieces("Super\nドラ Mario").map { it.text })
         assertEquals("ドラゴン…", wholeWords("ドラゴンクエスト") { it.length <= 5 })
         assertEquals("Two Lines…", wholeWords("Two\nLines of names") { it.length <= 10 })
+    }
+
+    /** The Select menu's button badge grows with its letter, as the hint badges do. */
+    @Test fun menuBadgeLetterIsWholeAt2x() {
+        RuntimeEnvironment.setFontScale(2f)
+        render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "X") {}), {}) }
+        shot("r2-menu-badge-2x")
+        val letter = drawn("X").single()
+        assertTrue("the letter is cut: ${letter.size} for ${letter.multiParagraph.height}", !letter.didOverflowHeight && letter.size.height >= letter.multiParagraph.height.toInt())
+    }
+
+    /** Thai is cut between words, as its dictionary finds them, never inside one. */
+    @Test fun thaiBreaksBetweenWords() {
+        // "Adventure in the big forest": adventure is two words, then "in", "forest", "big".
+        val title = "ผจญภัยในป่าใหญ่"
+        assertEquals(listOf("ผจญ", "ภัย", "ใน", "ป่า", "ใหญ่"), namePieces(title).map { it.text })
+        assertEquals("ผจญภัยใน…", wholeWords(title) { it.length <= 11 })
+        assertEquals(listOf("Zelda", "ป่า"), namePieces("Zelda ป่า").map { it.text })
     }
 
     private fun shelves(scale: Float, tag: String) {

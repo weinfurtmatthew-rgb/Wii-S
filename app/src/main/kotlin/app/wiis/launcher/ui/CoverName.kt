@@ -15,7 +15,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
+import app.wiis.emulator.oneSpaced
 import java.text.BreakIterator
+import java.util.Locale
 
 /** The smallest a name is set on a card so that its longest word fits, in sp. */
 private const val MIN_SIZE = 12f
@@ -27,20 +29,24 @@ private const val MOST_CHARS = 200
 @VisibleForTesting
 internal var nameMeasures = 0
 
-/** [title] with every run of white space (new lines and tabs too) as one space. */
-internal fun oneSpaced(title: String): String = title.split(Regex("[\\s\\p{Z}\\u0085]+")).filter { it.isNotEmpty() }.joinToString(" ")
-
-/** A piece of a name that is never broken: a word, or one character of a script written without spaces. */
+/** A piece of a name that is never broken: a word, or one Japanese, Chinese or Korean character or emoji. */
 internal class NamePiece(val text: String, val spaceBefore: Boolean)
 
 private fun breaksAnywhere(c: Int): Boolean = c >= 0x1F000 || c in 0x2600..0x27BF || c in 0x3000..0x30FF || c in 0xFF00..0xFFEF ||
     Character.UnicodeScript.of(c).let {
         it == Character.UnicodeScript.HAN || it == Character.UnicodeScript.HIRAGANA || it == Character.UnicodeScript.KATAKANA ||
-            it == Character.UnicodeScript.HANGUL || it == Character.UnicodeScript.THAI
+            it == Character.UnicodeScript.HANGUL
     }
 
-private fun characters(text: String): List<String> {
-    val at = BreakIterator.getCharacterInstance().apply { setText(text) }
+private fun characters(text: String): List<String> = cuts(text, BreakIterator.getCharacterInstance())
+
+/** Thai is written without spaces between words: its dictionary says where one ends. */
+private fun words(token: String): List<String> =
+    if (token.none { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.THAI }) listOf(token)
+    else cuts(token, BreakIterator.getLineInstance(Locale("th")))
+
+private fun cuts(text: String, at: BreakIterator): List<String> {
+    at.setText(text)
     val out = mutableListOf<String>()
     var from = at.first()
     var to = at.next()
@@ -52,7 +58,7 @@ private fun characters(text: String): List<String> {
     return out
 }
 
-/** The pieces of [title]: its words, and each Japanese, Chinese or Korean character and emoji by itself. */
+/** The pieces of [title]: its words (Thai's found by dictionary), and each Japanese, Chinese or Korean character and emoji by itself. */
 internal fun namePieces(title: String): List<NamePiece> {
     val out = mutableListOf<NamePiece>()
     for (token in oneSpaced(title).split(' ')) {
@@ -62,16 +68,19 @@ internal fun namePieces(title: String): List<NamePiece> {
             out += NamePiece(text, space)
             space = false
         }
-        for (c in characters(token)) {
-            if (breaksAnywhere(c.codePointAt(0))) {
-                if (word.isNotEmpty()) add(word.toString())
-                word.clear()
-                add(c)
-            } else {
-                word.append(c)
+        for (segment in words(token)) {
+            for (c in characters(segment)) {
+                if (breaksAnywhere(c.codePointAt(0))) {
+                    if (word.isNotEmpty()) add(word.toString())
+                    word.clear()
+                    add(c)
+                } else {
+                    word.append(c)
+                }
             }
+            if (word.isNotEmpty()) add(word.toString())
+            word.clear()
         }
-        if (word.isNotEmpty()) add(word.toString())
     }
     return out
 }

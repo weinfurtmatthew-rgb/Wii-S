@@ -1620,6 +1620,30 @@ class HeroScreenshots {
     @Test fun noArtJumpBackAt13x() = noArtJumpBack(1.3f, "1.3x")
     @Test fun noArtJumpBackAt2x() = noArtJumpBack(2f, "2x")
 
+    /** A letter on a fixed-size disc keeps its size at large text: the disc does not grow round it. */
+    @Test fun jumpBackAndPinHintLettersFitTheirDiscsAt2x() = atFontScale(2f) {
+        render({ home(focus = HomeViewModel.KEY_HERO, pinned = emptyList()) }, NoActions)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-badge-letters-2x.png").path)
+        for ((letter, disc) in listOf("A" to 20, "X" to 40)) {
+            val l = layoutOf(letter)
+            val px = with(compose.density) { androidx.compose.ui.unit.Dp(disc.toFloat()).toPx() }
+            check(l.multiParagraph.height <= px && !l.didOverflowHeight) { "$letter is ${l.multiParagraph.height} px tall on a disc of $px" }
+        }
+    }
+
+    /** The chip on a small random-game tile starts beside the console tab, not over it. */
+    @Test fun randomChipLeavesTheConsoleTabClear() {
+        render({ withBoard(boardKey(Board.CLOCK)) }, NoActions)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-random-chip.png").path)
+        val word = textBox("Random")
+        val tile = compose.onAllNodes(androidx.compose.ui.test.hasText("Random")).fetchSemanticsNodes().first().boundsInRoot
+        val tab = with(compose.density) { androidx.compose.ui.unit.Dp((spec.tile.consoleIconSize + 10).toFloat()).toPx() }
+        check(word.width > 0f) { "the chip has no word" }
+        // Before the word: the chip's own padding (7), its icon (12) and the gap (4).
+        val chip = word.left - with(compose.density) { androidx.compose.ui.unit.Dp(23f).toPx() } - tile.left
+        check(chip >= tab) { "the chip starts $chip px into a tile whose tab is $tab px wide" }
+    }
+
     // ---- Tester, round 2, fourth pass: the pinned row with no, one and many pins, at 1x, 1.3x and 2x ----
 
     /** Pinned tiles stay 96 dp square at large text; the hero and the consoles give up height. Names on them stay whole words. */

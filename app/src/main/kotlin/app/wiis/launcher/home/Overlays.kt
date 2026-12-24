@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -237,7 +238,11 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
 private fun HintBadgeOnly(button: String) {
     val style = LocalWiis.current
     Box(
-        Modifier.height(22.dp).background(style.hintColor(button), if (button.length == 1) CircleShape else RoundedCornerShape(7.dp)).padding(horizontal = 7.dp),
+        Modifier
+            // At least 22 dp, growing with the text as the other hint badges do.
+            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+            .background(style.hintColor(button), if (button.length == 1) CircleShape else RoundedCornerShape(7.dp))
+            .padding(horizontal = if (button.length == 1) 3.dp else 7.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(button, style = style.label.copy(color = style.hintBadgeText), maxLines = 1)

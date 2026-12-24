@@ -1,7 +1,7 @@
 package app.wiis.launcher.home
 
 import androidx.compose.ui.layout.SubcomposeLayout
-import app.wiis.launcher.ui.oneSpaced
+import app.wiis.emulator.oneSpaced
 import app.wiis.launcher.ui.namePieces
 import app.wiis.launcher.ui.cutAfter
 import app.wiis.launcher.ui.longest
@@ -1521,7 +1521,9 @@ private fun PromptChip(prompt: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(20.dp).background(style.hintBadgeText, CircleShape), contentAlignment = Alignment.Center) {
-            Text("A", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, lineHeight = 11.sp, color = style.hintBadge))
+            // The badge's letter keeps its size: the circle does not grow.
+            val letter = (11 / LocalDensity.current.fontScale).sp
+            Text("A", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = letter, lineHeight = letter, color = style.hintBadge))
         }
         Text(
             prompt,
@@ -1856,7 +1858,9 @@ private fun PinHintCard(height: Dp) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(badge).background(style.hintColor("X"), CircleShape), contentAlignment = Alignment.Center) {
-                Text("X", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = if (full) 17.sp else 13.sp, lineHeight = if (full) 17.sp else 13.sp, color = style.hintBadgeText))
+                // The badge's letter keeps its size: the circle does not grow.
+                val letter = ((if (full) 17 else 13) / LocalDensity.current.fontScale).sp
+                Text("X", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = letter, lineHeight = letter, color = style.hintBadgeText))
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(

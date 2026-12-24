@@ -15,7 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -40,6 +43,7 @@ import app.wiis.launcher.settings.controls.LocalSystemControls
 import app.wiis.launcher.settings.controls.PreviewSettingsHost
 import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.ui.Cover
+import app.wiis.launcher.ui.CoverName
 import app.wiis.launcher.ui.ImageSource
 import app.wiis.launcher.ui.LocalImageSource
 import app.wiis.launcher.ui.nameMeasures
@@ -137,17 +141,20 @@ class BreakerR2Break3Test {
     /**
      * The name is measured once per name, style and box, not on every recomposition, and a name of
      * many words takes a bounded number of measurements. Counted, so machine speed doesn't matter.
+     * CoverName itself is called, and its alignment changes: it has to run again (a whole Cover
+     * would be skipped, and this could not fail), and alignment is no reason to measure.
      */
     @Test fun aCoverWithALongNameDoesNotSlowEveryRecomposition() {
         val title = mutableStateOf("Echo Run")
-        val tick = mutableStateOf(0)
+        val start = mutableStateOf(false)
         render {
-            val n = tick.value
             val name = title.value
+            val align = if (start.value) Alignment.CenterStart else Alignment.Center
             Column {
-                if (n < 0) return@Column
                 for (r in 0 until 6) Row {
-                    for (c in 0 until 5) Box(Modifier.size(100.dp)) { Cover(game(name), 200 + n, Color(0xFF3355AA), titleSize = 13, marked = true) }
+                    for (c in 0 until 5) Box(Modifier.size(100.dp)) {
+                        CoverName(name, TextStyle(fontSize = 13.sp), Modifier.fillMaxSize(), align = align)
+                    }
                 }
             }
         }
@@ -157,9 +164,11 @@ class BreakerR2Break3Test {
             settle()
             return nameMeasures - before
         }
-        assertTrue("redrawing measures the names again", measuredBy { tick.value++ } == 0)
+        val again = measuredBy { start.value = true }
+        assertTrue("redrawing measures the names again: $again times", again == 0)
         val first = measuredBy { title.value = List(127) { "a" }.joinToString(" ") }
-        assertTrue("thirty covers with a 127-word name take $first measurements", first in 1..30 * 20)
-        assertTrue("redrawing measures the long names again", measuredBy { tick.value++ } == 0)
+        assertTrue("thirty names of 127 words take $first measurements", first in 1..30 * 20)
+        val long = measuredBy { start.value = false }
+        assertTrue("redrawing measures the long names again: $long times", long == 0)
     }
 }

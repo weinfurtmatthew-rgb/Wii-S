@@ -93,6 +93,7 @@ import app.wiis.launcher.ui.regionalDate
 import app.wiis.launcher.formatPlaytime
 import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ConsoleMark
+import app.wiis.launcher.ui.consoleTab
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.CoverMosaic
 import app.wiis.launcher.ui.LocalImageSource
@@ -568,7 +569,9 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
                     if (meta.isNotEmpty()) Text(meta, style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
                 }
             } else if (label != null) {
-                Chip(label, icon, Modifier.align(Alignment.TopStart).padding(7.dp))
+                // Beside the console tab where one is drawn, not over it.
+                val start = if (style.spec.tile.consoleIcon == "tab") consoleTab(style) + 5 else 7
+                Chip(label, icon, Modifier.align(Alignment.TopStart).padding(start = start.dp, top = 7.dp, end = 7.dp, bottom = 7.dp))
             }
         }
         if (ring) SystemRing(color, shape)

@@ -83,6 +83,11 @@ class EmulatorLogicTest {
     @Test fun `titles are cleaned`() {
         assertEquals("Super Game", RomScanner.cleanTitle("Super Game (USA) [!].sfc"))
         assertEquals("my game", RomScanner.cleanTitle("my_game.gba"))
+        // Tabs, new lines and doubled spaces in a file's name are one space in its title.
+        assertEquals("Super Game", RomScanner.cleanTitle("Super\tGame.sfc"))
+        assertEquals("Super Game", RomScanner.cleanTitle("Super\r\nGame.sfc"))
+        assertEquals("Super Game 2", RomScanner.cleanTitle("Super  Game__2 .sfc"))
+        assertEquals("Super Game", RomScanner.cleanTitle(" Super\u3000\u00a0Game.sfc"))
     }
 }
 
