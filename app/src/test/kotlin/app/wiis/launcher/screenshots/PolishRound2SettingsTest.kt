@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -272,6 +273,65 @@ class PolishRound2SettingsTest {
         val focused = compose.onNode(isFocused()).fetchSemanticsNode()
         val words = focused.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
         assertTrue("focus is not on Short with its mark: '$words'", words.startsWith("Short") && "✓" in words)
+    }
+
+    /** Motion Off: Down on the report is there at once. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun motionOffReportScrollIsFinalAtOnce() {
+        show(SettingsRoute("help", "report", page = "report"), 2f)
+        fun at() = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }.maxBy { it.maxValue() }.value()
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+        val now = at()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        assertTrue("the report did not scroll", at() > 0f)
+        assertEquals("the scroll went on after the press", at(), now, 0.5f)
+    }
+
+    // ---- The list popup's fade, and focus after a choice -------------------------------------------
+
+    /** A list too long for its popup fades out at the bottom: the row crossing that edge is all but gone there. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun aLongListFadesAtTheBottom() {
+        popup("screen.timeout", "30000", 2f, "w641dp-h300dp-land-xhdpi")
+        val inList = hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(hasText("10 minutes"))
+        fun list() = compose.onNode(inList, useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue("the list does not scroll", list().config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f)
+        val bottom = list().boundsInRoot.bottom
+        // Put the middle of a row's words on the list's bottom edge.
+        val words = compose.onAllNodesWithText("10 minutes", useUnmergedTree = true).fetchSemanticsNodes().single()
+        val by = words.positionInRoot.y + words.size.height / 2f - bottom
+        compose.onNode(inList, useUnmergedTree = true).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
+        settle()
+        shot("r2-popup-list-fade-2x")
+        val image = android.graphics.BitmapFactory.decodeFile(File(outDir, "r2-popup-list-fade-2x.png").path)
+        fun light(x: Int, y: Int) = android.graphics.Color.luminance(image.getPixel(x, y))
+        val from = words.positionInRoot.x.toInt()
+        val to = from + words.size.width
+        // The darkest the words get just above the edge, against the popup behind them.
+        val behind = light(to + 8, bottom.toInt() - 3)
+        val darkest = (bottom.toInt() - 6 until bottom.toInt() - 1).maxOf { y -> (from until to).maxOf { x -> kotlin.math.abs(light(x, y) - behind) } }
+        assertTrue("words are still strong at the bottom edge: $darkest", darkest < 0.2f)
+    }
+
+    /** After a choice the popup closes and focus is back on the control that opened it. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun focusReturnsToTheRowAfterAChoice() {
+        show(SettingsRoute("wiis", "clock"))
+        fun words() = compose.onNode(isFocused()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
+        fun press(key: Key) { compose.onNode(isFocused()).performKeyInput { pressKey(key) }; settle() }
+        press(Key.ButtonA)
+        var tries = 0
+        while (!words().startsWith("Launch animation") && tries++ < 12) press(Key.DirectionDown)
+        assertTrue("never reached the control: ${words()}", words().startsWith("Launch animation"))
+        press(Key.ButtonA)
+        assertTrue("no popup", graph.shared.settings.value?.popup != null)
+        press(Key.DirectionRight)
+        press(Key.ButtonA)
+        assertEquals("the popup is still open", null, graph.shared.settings.value?.popup)
+        assertEquals("short", graph.launchAnimation.value)
+        assertTrue("focus is not back on the control: ${words()}", words().startsWith("Launch animation"))
     }
 
     /** One help line for every card and row, the same words as the workbench's ST_HELP. */

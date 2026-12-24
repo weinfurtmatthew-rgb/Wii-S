@@ -1,5 +1,6 @@
 package app.wiis.launcher.ui
 
+import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.calculateTargetValue
@@ -129,7 +130,7 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
                 content = { CompositionLocalProvider(LocalBringIntoViewSpec provides inner, LocalWholeCards provides cards) { content() } },
-                modifier = Modifier.fillMaxWidth().onFocusChanged { cards.inside = it.hasFocus }.verticalScroll(scroll).noTouchWhere { !cards.showsAt(it.y) },
+                modifier = Modifier.fillMaxWidth().onFocusChanged { cards.inside = it.hasFocus }.verticalScroll(scroll).instantWhenOff(scroll, cards).noTouchWhere { !cards.showsAt(it.y) },
             ) { measurables, constraints ->
                 val pad = padding.roundToPx()
                 val gap = spacing.roundToPx()
@@ -215,6 +216,8 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val s = scroll.value
+        // An instant scroll (Motion Off) is over before it is ever seen running: what rests is where it is now.
+        if (!scroll.isScrollInProgress) rest = s
         val at = (offset + s).roundToInt()
         val i = bottoms.indices.firstOrNull { at < bottoms[it] }
         if (i == null || tall(i)) {

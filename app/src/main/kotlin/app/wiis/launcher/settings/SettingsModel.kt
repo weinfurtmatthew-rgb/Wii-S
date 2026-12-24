@@ -78,6 +78,9 @@ data class TextEntry(
     val done: Boolean = false,
 )
 
+/** The longest text either keyboard takes (UTF-16 units, as String.length). */
+const val TEXT_ENTRY_MAX = 200
+
 /** A password or a key: it starts hidden, and both screens offer a Show switch. */
 val TextEntry.secret: Boolean get() = id.contains("password") || id.endsWith(".key")
 

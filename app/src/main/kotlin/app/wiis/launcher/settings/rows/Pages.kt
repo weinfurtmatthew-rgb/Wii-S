@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings.rows
 
+import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +76,7 @@ fun SettingsPage(page: String, modifier: Modifier = Modifier, reportScroll: Scro
     if (page == "report") { ReportPage(reportScroll, modifier); return }
     if (page == "test") { ControllerTestPage(modifier); return }
     Column(
-        modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).padding(top = 8.dp, bottom = 4.dp),
+        modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(top = 8.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(if (LocalTouchScreen.current) 6.dp else 8.dp),
     ) {
         when (page) {
@@ -299,7 +300,7 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 color = style.glassText,
-                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).padding(14.dp),
+                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(14.dp),
             )
         }
     }

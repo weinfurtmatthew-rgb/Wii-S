@@ -441,6 +441,22 @@ class LaunchSmokeTest {
         org.junit.Assert.assertEquals("Start Wii-S is cut: ${shown.height()} of ${start.height} px visible", start.height, shown.height())
     }
 
+    /** And its focus ring with it: 4 dp round the button inside the column that scrolls, none of it clipped. */
+    @Test fun `the ring round Start Wii-S is whole at 2x when the screen opens`() = errorScreen("r2-crash-2x-ring", fontScale = 2f) { a, button ->
+        val start = button("Start Wii-S")
+        val bmp = android.graphics.Bitmap.createBitmap(a.window.decorView.width, a.window.decorView.height, android.graphics.Bitmap.Config.ARGB_8888)
+        a.window.decorView.draw(android.graphics.Canvas(bmp))
+        val at = android.graphics.Rect()
+        start.getGlobalVisibleRect(at)
+        // The ring's line is 2.5 dp out from the pill.
+        val out = (2.5f * a.resources.displayMetrics.density).toInt()
+        val mint = 0xFF3FD39A.toInt()
+        listOf("left" to (at.left - out to at.centerY()), "right" to (at.right - 1 + out to at.centerY()), "top" to (at.centerX() to at.top - out), "bottom" to (at.centerX() to at.bottom - 1 + out)).forEach { (side, p) ->
+            org.junit.Assert.assertEquals("the ring's $side is cut", mint, bmp.getPixel(p.first, p.second))
+        }
+        bmp.recycle()
+    }
+
     @Test fun `a report from an older version is dropped after an update`() {
         File(app.filesDir, "last-crash.txt").writeText("Wii-S 0.4.1-i4 on AYN AYN Thor, Android 13 (API 33)\n\njava.lang.ExceptionInInitializerError")
         org.junit.Assert.assertNull(CrashLog.pending(app))

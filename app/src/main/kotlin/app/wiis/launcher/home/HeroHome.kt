@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -864,16 +865,15 @@ private fun HeroHeader(
     val style = LocalWiis.current
     val header = style.spec.header
     if (nameplate != null) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        NameplateRow(
+            start = {
                 if (header.showWordmark) {
                     Text(header.wordmark, style = style.wordmark, maxLines = 1, softWrap = false, modifier = Modifier.lineBox(style.spec.type.wordmarkSize.sp))
                 }
-                Spacer(Modifier.weight(1f))
-                if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText()
-            }
-            nameplate(Modifier)
-        }
+            },
+            end = { if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText() },
+            nameplate = { nameplate(Modifier) },
+        )
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -895,6 +895,34 @@ private fun HeroHeader(
         if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText()
     }
 }
+
+/**
+ * The header with a nameplate: [start] and [end] at the edges, the nameplate at the top centre.
+ * It gets only the room between them, less [NAMEPLATE_CLEAR] each side, and moves off centre
+ * rather than come closer than that to either.
+ */
+@Composable
+private fun NameplateRow(start: @Composable () -> Unit, end: @Composable () -> Unit, nameplate: @Composable () -> Unit) {
+    Layout(content = { Box { start() }; Box { end() }; Box { nameplate() } }, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
+        val first = measurables[0].measure(loose)
+        val last = measurables[1].measure(loose)
+        val clear = NAMEPLATE_CLEAR.roundToPx()
+        val room = (constraints.maxWidth - first.width - last.width - 2 * clear).coerceAtLeast(0)
+        val plate = measurables[2].measure(loose.copy(maxWidth = room))
+        val height = maxOf(first.height, last.height, plate.height)
+        val low = first.width + clear
+        val high = (constraints.maxWidth - last.width - clear - plate.width).coerceAtLeast(low)
+        layout(constraints.maxWidth, height) {
+            first.placeRelative(0, (height - first.height) / 2)
+            last.placeRelative(constraints.maxWidth - last.width, (height - last.height) / 2)
+            plate.placeRelative(((constraints.maxWidth - plate.width) / 2).coerceIn(low, high), (height - plate.height) / 2)
+        }
+    }
+}
+
+/** The least room between the nameplate and the wordmark or the status pill. */
+private val NAMEPLATE_CLEAR = 12.dp
 
 @Composable
 private fun StatusPill(status: DeviceStatus, modifier: Modifier = Modifier) {
@@ -961,25 +989,49 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
         else -> info.meta.ifEmpty { info.label }
     }
     val visible = style.spec.layout.focusCaption && info.title.isNotEmpty()
-    Row(
+    val titleStyle = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(ty.tabWeight.coerceIn(100, 900)), fontSize = ty.tileTitleSize.sp, color = style.glassText)
+    val subStyle = style.label.copy(color = style.glassTextMuted)
+    val measurer = rememberTextMeasurer()
+    Box(
         modifier
             .alpha(if (visible) 1f else 0f)
             .widthIn(max = 420.dp)
             .glassBox(style, CircleShape)
             .padding(horizontal = 20.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            info.title,
-            style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(ty.tabWeight.coerceIn(100, 900)), fontSize = ty.tileTitleSize.sp, color = style.glassText),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).alignByBaseline().lineBox((ty.tileTitleSize * 1.2f).sp),
-        )
-        if (sub.isNotEmpty()) {
-            Text(sub, style = style.label.copy(color = style.glassTextMuted), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+        BoxWithConstraints {
+            // Nothing is cut inside a word: the second line of text goes first, then the title's last words.
+            val room = constraints.maxWidth
+            fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
+            val withSub = sub.isNotEmpty() && width(info.title, titleStyle) + with(LocalDensity.current) { 10.dp.roundToPx() } + width(sub, subStyle) <= room
+            val title = if (withSub) info.title else wholeWords(info.title) { width(it, titleStyle) <= room }
+            val titleWidth = with(LocalDensity.current) { width(title, titleStyle).coerceAtMost(room).toDp() }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    title,
+                    style = titleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(titleWidth).alignByBaseline().lineBox((ty.tileTitleSize * 1.2f).sp),
+                )
+                if (withSub) Text(sub, style = subStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+            }
         }
     }
+}
+
+/**
+ * [title] as it is when it [fits]; else its first whole words and "…". A single word too long to
+ * fit is left to the text's own ellipsis.
+ */
+internal fun wholeWords(title: String, fits: (String) -> Boolean): String {
+    if (fits(title)) return title
+    val words = title.split(' ').filter { it.isNotEmpty() }
+    for (n in words.size - 1 downTo 1) {
+        val cut = words.take(n).joinToString(" ").trimEnd(' ', '-', ':', ',', '.', '(', '&', '–') + "…"
+        if (fits(cut)) return cut
+    }
+    return title
 }
 
 @Composable

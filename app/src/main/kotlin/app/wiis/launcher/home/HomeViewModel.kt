@@ -339,15 +339,17 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** Remove [game] from collection [id]; inside that collection, focus moves to the game that takes its place. */
     fun removeFromCollection(id: String, game: Game) {
         val before = local.value.viewGames
-        editCollections { CollectionsModel.remove(it, id, game.stableKey) }
+        // Taken first: emptying a series can end the view inside editCollections.
         val view = local.value.view
+        editCollections { CollectionsModel.remove(it, id, game.stableKey) }
         if (view is HomeView.InCollection && view.id == id) {
             val i = before.indexOfFirst { it.uri == game.uri }
             val after = local.value.viewGames
             val next = after.getOrNull(i) ?: after.lastOrNull()
             local.update {
                 if (next != null) it.copy(heroFocus = HeroFocus(gridKey(next), token()))
-                else it.copy(view = HomeView.Home, viewGames = emptyList(), heroFocus = HeroFocus(colKey(id), token()))
+                // Emptied: back where it was opened from, as B does (a tile below Home, or its card).
+                else it.copy(view = HomeView.Home, viewGames = emptyList(), section = if (view.back == null) Section.Collections else it.section, heroFocus = HeroFocus(view.back ?: colKey(id), token()))
             }
         }
     }
@@ -528,7 +530,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             val rest = Board.layout(s.board.tiles, boardCols, boardRows)
             rest.minByOrNull { kotlin.math.abs(it.col - gone.col) + 2 * kotlin.math.abs(it.row - gone.row) }?.let { boardKey(it.tile.id) }
         }
-        local.update { it.copy(heroFocus = HeroFocus(key ?: KEY_HERO, token())) }
+        // No tile left: the page shows its empty card.
+        local.update { it.copy(heroFocus = HeroFocus(key ?: KEY_EMPTY_BOARD, token())) }
     }
 
     /** Add a tile in an empty cell [at] or before tile [before]; focus goes to it. False when the page is full. */
@@ -1005,6 +1008,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             else "Couldn't read ${folders.size} folders, so some games may be missing."
 
         const val KEY_HERO = "hero"
+        const val KEY_EMPTY_BOARD = "board:empty"
         fun sysKey(id: String) = "sys:$id"
         fun pinKey(game: Game) = "pin:${game.uri}"
         fun gridKey(game: Game) = "grid:${game.uri}"

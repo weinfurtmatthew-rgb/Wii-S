@@ -11,6 +11,7 @@ import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -206,12 +207,20 @@ object CrashScreen {
             LinearLayout(activity).apply {
                 setBackgroundColor(BACKGROUND)
                 setPadding(px(32), px(32), px(32), px(32))
+                // The left side reaches 6 dp into the padding, for the focus ring: don't clip it off.
+                clipToPadding = false
                 // Each side keeps its scrolled text to itself (clipChildren stays on here).
-                val left = ScrollView(activity).apply {
+                val left = object : ScrollView(activity) {
+                    // Scrolls a focused button on with room for its ring, not just to its edge.
+                    override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int =
+                        super.computeScrollDeltaToGetChildRectOnScreen(Rect(rect).apply { inset(0, -px(6)) })
+                }.apply {
                     // Only its buttons take focus; with large text it scrolls to the one in use.
                     isFocusable = false
                     isFillViewport = true
                     clipToPadding = false
+                    // The ring is drawn outside the column of buttons: it must not be clipped to it.
+                    clipChildren = false
                     // Room for the focus ring round the buttons, also at the edges it is scrolled to.
                     setPadding(px(6), px(6), px(6), px(6))
                     addView(column {

@@ -1,5 +1,10 @@
 package app.wiis.launcher.settings.controls
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import kotlinx.coroutines.CoroutineStart
+import app.wiis.launcher.theme.MotionLevel
+import app.wiis.launcher.settings.rememberMotionLevel
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.animateFloatAsState
@@ -614,17 +619,23 @@ private fun ControlRow(
         // Focus moving into a control that is cut off by its scrolling pane brings it into view, with room for the fade.
         val bring = remember { BringIntoViewRequester() }
         val scope = rememberCoroutineScope()
+        // Motion Off: asked at once, so the press that moves focus also puts the row in place.
+        val start = if (rememberMotionLevel() == MotionLevel.Off) CoroutineStart.UNDISPATCHED else CoroutineStart.DEFAULT
         var size by remember { mutableStateOf(IntSize.Zero) }
+        val me = remember { FocusRequester() }
+        val holder = LocalControlFocus.current
         val margin = with(LocalDensity.current) { 32.dp.toPx() }
         WiisTile(
             onClick = { if (enabled) onClick() else feedback.emit(UiEvent.Bump) },
             modifier = modifier
                 .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
                 .then(tall)
+                .focusRequester(me)
                 .bringIntoViewRequester(bring)
                 .onSizeChanged { size = it }
                 .onFocusChanged { f ->
-                    if (f.isFocused) scope.launch { bring.bringIntoView(Rect(0f, -margin, size.width.toFloat(), size.height + margin)) }
+                    if (f.isFocused) holder?.focused = me else if (holder?.focused === me) holder.focused = null
+                    if (f.isFocused) scope.launch(start = start) { bring.bringIntoView(Rect(0f, -margin, size.width.toFloat(), size.height + margin)) }
                 },
             shape = shape,
             fill = fill ?: style.tile,
@@ -643,6 +654,11 @@ private fun ControlRow(
         }
     }
 }
+
+/** The control on the top screen that has focus, so a popup opened from it can give focus back. */
+class ControlFocus { var focused: FocusRequester? = null }
+
+val LocalControlFocus = staticCompositionLocalOf<ControlFocus?> { null }
 
 /**
  * Line icons the controls use beyond TILE_ICON_PATHS (original drawings on the 24-unit grid):

@@ -448,7 +448,7 @@ private const val EMPTY_OUTLINE_ALPHA = 0.32f
 private fun EmptyBoard(g: Geometry, rows: Int, state: HomeUiState, actions: HeroActions, onFocused: (Focused) -> Unit, onAdd: (AddTarget) -> Unit) {
     val style = LocalWiis.current
     val spec = style.spec
-    val key = "board:empty"
+    val key = HomeViewModel.KEY_EMPTY_BOARD
     val cols = state.board.cols
     val fontScale = LocalDensity.current.fontScale
     val span = min(cols, if (g.w(2) < EMPTY_CARD_MIN_WIDTH || fontScale > 1.3f) 3 else 2)

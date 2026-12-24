@@ -1,6 +1,9 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.semantics.getOrNull
 import app.wiis.launcher.settings.SettingsRoute
 import android.app.Application
 import android.content.ComponentName
@@ -843,7 +846,13 @@ class HeroScreenshots {
             LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard); ready = true }
             if (ready) {
                 WiisTheme(spec = theme, fonts = fonts(), feedback = UiFeedback.None) {
-                    CompositionLocalProvider(LocalImageSource provides images) {
+                    backs = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                    CompositionLocalProvider(
+                        LocalImageSource provides images,
+                        // Quick settings reads the device: a made-up one here, with no app around.
+                        app.wiis.launcher.settings.controls.LocalSystemControls provides app.wiis.system.controls.PreviewSystemControls(),
+                        app.wiis.launcher.settings.controls.LocalSettingsHost provides app.wiis.launcher.settings.controls.PreviewSettingsHost(),
+                    ) {
                         HeroHomeScreen(state(), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
                     }
                 }
@@ -851,6 +860,8 @@ class HeroScreenshots {
         }
         settle()
     }
+
+    private var backs: androidx.activity.OnBackPressedDispatcher? = null
 
     private fun settle() = repeat(30) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle(); Thread.sleep(15) }
 
@@ -1078,6 +1089,146 @@ class HeroScreenshots {
         }
         val own = compose.onAllNodes(androidx.compose.ui.test.hasText("Your own widgets"), useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.maxBy { it.top }
         check(counts.none { kotlin.math.abs((it.center.y - own.center.y) / d) < 12f && it.left > own.left }) { "'Your own widgets' shows a count with no folder" }
+    }
+
+    // ---- The nameplate: whole words, clear of the wordmark and the status pill -----------------------
+
+    private val longTitle = "The Legend of the Long Game: A Very Extended Anniversary Collection Edition"
+
+    private fun nameplate(fontScale: Float, name: String) {
+        org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
+        try {
+            val long = game("nds", longTitle)
+            val games = listOf(long) + HomeModel.gamesFor(HomeModel.ALL, library)
+            render({ home(focus = HomeViewModel.gridKey(long)).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
+            compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+            val plate = compose.onAllNodes(androidx.compose.ui.test.hasText("…", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+                .single { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text.startsWith("The Legend") }
+            val shown = plate.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text.removeSuffix("…")
+            check(longTitle.startsWith(shown) && longTitle.removePrefix(shown).first() in " :") { "cut inside a word: '$shown'" }
+            val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            plate.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+            check(!layout.first().hasVisualOverflow) { "'$shown…' is cut again" }
+            val d = compose.density.density
+            fun box(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
+            // 12 dp clear, and the pill's own 20 dp of padding inside that.
+            val left = (plate.boundsInRoot.left - box("Wii-S").right) / d
+            val right = (box("76%").left - plate.boundsInRoot.right) / d
+            check(left >= 32f && right >= 32f) { "too close: $left dp and $right dp" }
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    @Test fun nameplateCutsALongNameAtAWord() = nameplate(1f, "r2-nameplate-long")
+    @Test fun nameplateCutsALongNameAtAWordAt2x() = nameplate(2f, "r2-nameplate-long-2x")
+
+    // ---- Round 2 plan checks 7, 16, 18 and 20 -----------------------------------------------------
+
+    private fun has(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun focusedWords() = compose.onNode(isFocused()).fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
+    private fun press(key: Key) { compose.onNode(isFocused()).performKeyInput { pressKey(key) }; settle() }
+
+    /** Check 7: the card has focus on entering, the hints are A Select and B Home, and B goes Home. (Select: emptyCollectionsKeys.) */
+    @Test fun emptyCollectionsHintsAndB() {
+        val live = Live(emptyCollections())
+        render({ live.state }, live)
+        check("See all games" in focusedWords()) { "focus is not on the card: '${focusedWords()}'" }
+        check(has("Select") && has("Home")) { "hints A Select, B Home" }
+        // Android turns B into Back.
+        compose.runOnUiThread { backs!!.onBackPressed() }
+        settle()
+        check(live.state.section == Section.Games) { "B stayed on ${live.state.section}" }
+    }
+
+    /** Check 16: the card opens Add a tile; with a tile there is no card; with the last one gone it is back with focus. */
+    @Test fun emptyBoardGoesAndComesBack() {
+        val empty = withBoard("board:empty").copy(board = BoardUi())
+        val live = Live(empty)
+        render({ live.state }, live)
+        press(Key.ButtonA)
+        check(has("Below Home") && has("Shortcuts")) { "A did not open Add a tile" }
+        press(Key.ButtonB)
+        live.state = withBoard(boardKey(Board.CLOCK)).copy(heroFocus = HeroFocus(boardKey(Board.CLOCK), 700L))
+        settle()
+        check(!has("Add a tile")) { "the empty card is still there with tiles placed" }
+        live.state = empty.copy(heroFocus = HeroFocus(HomeViewModel.KEY_EMPTY_BOARD, 701L))
+        settle()
+        check("Add a tile" in focusedWords()) { "focus is not on the card: '${focusedWords()}'" }
+    }
+
+    /** Check 16: arranging an empty page still shows a "+" cell in every place. */
+    @Test fun arrangingAnEmptyBoardShowsItsCells() {
+        var state by mutableStateOf(withBoard("board:empty").copy(board = BoardUi()))
+        render({ state }, NoActions)
+        fun clickable() = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().size
+        val before = clickable()
+        state = state.copy(board = state.board.copy(edit = BoardEdit(true, null)), heroFocus = HeroFocus(HomeViewModel.cellKey(0, 0), 710L))
+        settle()
+        val cells = clickable() - before + 1
+        check(cells == state.board.cols * state.board.rows) { "$cells cells" }
+        check(!has("Add a tile")) { "the card is still drawn while arranging" }
+    }
+
+    /** Check 18: B inside a kind goes back to that kind's line; B again closes, and the card has focus again. */
+    @Test fun addATileBackAndClose() {
+        val live = Live(withBoard("board:empty").copy(board = BoardUi()))
+        render({ live.state }, live)
+        press(Key.ButtonA)
+        press(Key.DirectionDown)
+        check(focusedWords().startsWith("Apps")) { focusedWords() }
+        press(Key.ButtonA)
+        check(has("B to go back")) { "not inside Apps" }
+        press(Key.ButtonB)
+        check(focusedWords().startsWith("Apps")) { "B did not return to the Apps line: '${focusedWords()}'" }
+        press(Key.ButtonB)
+        check(!has("Shortcuts")) { "B did not close Add a tile" }
+        check("Add a tile" in focusedWords()) { "focus is not back on the card: '${focusedWords()}'" }
+    }
+
+    /** Home with Quick settings open, by holding Start as a player does. */
+    private fun quickPanelOpen(settled: Boolean = true) {
+        render({ home(focus = HomeViewModel.KEY_HERO) }, NoActions)
+        compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonStart) }
+        compose.mainClock.advanceTimeBy(spec.motion.holdMs + 40L)
+        compose.waitForIdle()
+        compose.onNode(isFocused()).performKeyInput { keyUp(Key.ButtonStart) }
+        if (settled) settle()
+    }
+
+    private fun panelIsOpen() = has("All settings")
+
+    /** Check 20: focus cannot leave the panel, whichever way it is pushed. */
+    @Test fun quickPanelKeepsFocus() {
+        quickPanelOpen()
+        check(panelIsOpen())
+        for (key in List(8) { Key.DirectionUp } + List(8) { Key.DirectionDown } + listOf(Key.DirectionLeft, Key.DirectionRight)) {
+            press(key)
+            check(panelIsOpen()) { "$key closed the panel" }
+            val at = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot.left / compose.density.density
+            check(at > 833f - 16f - 320f) { "$key took focus out of the panel, to $at dp" }
+        }
+    }
+
+    /** Check 20: B and Start close it. */
+    @Test fun quickPanelClosesWithB() { quickPanelOpen(); press(Key.ButtonB); check(!panelIsOpen()) }
+    @Test fun quickPanelClosesWithStart() { quickPanelOpen(); press(Key.ButtonStart); check(!panelIsOpen()) }
+
+    /** Check 20: a tap outside closes it. */
+    @Test fun quickPanelClosesWithATapOutside() {
+        quickPanelOpen()
+        compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.2f, height * 0.5f)) }
+        settle()
+        check(!panelIsOpen())
+    }
+
+    /** Check 20: B while the panel is still ballooning out closes it too. */
+    @Test fun quickPanelClosesDuringTheBalloon() {
+        quickPanelOpen(settled = false)
+        compose.mainClock.advanceTimeBy(48)
+        compose.waitForIdle()
+        check(panelIsOpen()) { "not opening yet" }
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonB) }
+        settle()
+        check(!panelIsOpen())
     }
 
     private object NoActions : HeroActions {

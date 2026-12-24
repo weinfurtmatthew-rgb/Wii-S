@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings
 
+import app.wiis.launcher.settings.controls.LocalControlFocus
+import app.wiis.launcher.settings.controls.ControlFocus
+import androidx.compose.ui.focus.FocusDirection
 import app.wiis.launcher.ui.WholeCardsColumn
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.wiis.launcher.settings.controls.rememberSystemControls
@@ -9,7 +12,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -183,13 +185,16 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     // Focus goes back to the control that opened a popup (or the quick panel) when it closes.
     val main = remember { FocusRequester() }
     var hadPopup by remember { mutableStateOf(false) }
+    // The control on the right that opened it: Compose's own restore doesn't reach that deep.
+    val controlFocus = remember { ControlFocus() }
+    var opener by remember { mutableStateOf<FocusRequester?>(null) }
     val overlay = route.popup != null || quick?.isOpen == true
     LaunchedEffect(overlay) {
-        if (overlay) { runCatching { main.saveFocusedChild() }; hadPopup = true; return@LaunchedEffect }
+        if (overlay) { opener = controlFocus.focused; runCatching { main.saveFocusedChild() }; hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         hadPopup = false
         withFrameNanos { }
-        runCatching { main.restoreFocusedChild() }
+        if (opener?.let { runCatching { it.requestFocus(FocusDirection.Enter) }.getOrDefault(false) } != true) runCatching { main.restoreFocusedChild() }
     }
 
     // The Wi-Fi and Bluetooth pages only list something once Android allows it: the hints say what A does until then.
@@ -213,6 +218,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     val focusByPage = remember { mutableMapOf<PageKey, SettingsFocus>() }
     fun focusFor(key: PageKey) = focusByPage.getOrPut(key) { SettingsFocus() }
     val reportScroll = rememberScrollState()
+    val motion = rememberMotionLevel()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val test = session.test
@@ -275,7 +281,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
             Key.DirectionUp, Key.DirectionDown -> {
                 if (r.page == "report" && r.popup == null) {
                     val step = with(density) { 96.dp.toPx() } * if (e.key == Key.DirectionUp) -1 else 1
-                    scope.launch { reportScroll.animateScrollBy(step) }
+                    scope.launch { reportScroll.pressScrollBy(step, motion) }
                     true
                 } else false
             }
@@ -350,14 +356,16 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                     // Each page keeps drawing the route it was opened with while it slides away.
                     val routes = remember { mutableMapOf<PageKey, SettingsRoute>() }
                     routes[pageKey] = route
-                    SlideHost(pageKey, forward, Modifier.fillMaxSize()) { k ->
-                        val r = if (k == pageKey) route else routes[k] ?: route
-                        when {
-                            k.page != null -> PageView(r, focusFor(k), reportScroll)
-                            k.card != null -> CardView(r, focusFor(k))
-                            else -> Landing(r) { card ->
-                                feedback.emit(UiEvent.Select)
-                                host.move { SettingsRoute(card = card.id, row = session.lastRow[card.id] ?: card.rows.first().id) }
+                    CompositionLocalProvider(LocalControlFocus provides controlFocus) {
+                        SlideHost(pageKey, forward, Modifier.fillMaxSize()) { k ->
+                            val r = if (k == pageKey) route else routes[k] ?: route
+                            when {
+                                k.page != null -> PageView(r, focusFor(k), reportScroll)
+                                k.card != null -> CardView(r, focusFor(k))
+                                else -> Landing(r) { card ->
+                                    feedback.emit(UiEvent.Select)
+                                    host.move { SettingsRoute(card = card.id, row = session.lastRow[card.id] ?: card.rows.first().id) }
+                                }
                             }
                         }
                     }

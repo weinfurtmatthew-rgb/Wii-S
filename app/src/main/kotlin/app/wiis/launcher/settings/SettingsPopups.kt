@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -199,6 +198,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 }
                 val scope = rememberCoroutineScope()
                 val step = with(density) { SCROLL_STEP.toPx() }
+                val level = rememberMotionLevel()
                 // Set once Up or Down has scrolled the row: from then on a newly focused card leaves the row where it is.
                 val moved = remember { BooleanArray(1) }
                 // The row of cards scrolls when the popup is capped (the controller's Up and Down move it: the cards are side by side, so focus cannot).
@@ -207,7 +207,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                         val down = e.key == Key.DirectionDown
                         if (e.type == KeyEventType.KeyDown && (down || e.key == Key.DirectionUp) && (if (down) scroll.canScrollForward else scroll.canScrollBackward)) {
                             moved[0] = true
-                            scope.launch { scroll.animateScrollBy(if (down) step else -step) }; true
+                            scope.launch { scroll.pressScrollBy(if (down) step else -step, level) }; true
                         } else false
                     },
                 ) {
@@ -217,7 +217,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                     var tallest by remember(density.density, density.fontScale, choice.options) { mutableIntStateOf(0) }
                     // The scrolling area is itself clipped, so the content keeps room above and below for a focused card's ring, growth, lift and bob; a soft fade
                     // shows on each edge that has more beyond it.
-                    Box(Modifier.weight(1f, fill = false).bleed(CARD_ROW_ROOM - 4.dp).scrollFade(scroll).verticalScroll(scroll)) {
+                    Box(Modifier.weight(1f, fill = false).bleed(CARD_ROW_ROOM - 4.dp).scrollFade(scroll).verticalScroll(scroll).instantWhenOff(scroll)) {
                         Row(Modifier.fillMaxWidth().keepRoomInView(CARD_ROW_ROOM, scroll, moved).padding(CARD_ROW_ROOM), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             choice.options.forEachIndexed { i, o ->
                                 ChoiceCard(o, o.id == choice.current, enlarged, tallest, { tallest = maxOf(tallest, it) }, Modifier.weight(1f).focusRequester(requesters[i])) { pick(o.id) }
@@ -265,7 +265,7 @@ private fun ChoiceList(
                 val room = with(LocalDensity.current) { (maxWidth - 38.dp).toPx() }
                 fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false, maxLines = 1).size.width +
                     measurer.measure(o.line, style.label.copy(color = style.glassTextMuted), softWrap = false, maxLines = 1).size.width <= room
-                Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.verticalScroll(scroll).instantWhenOff(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     choice.options.forEachIndexed { i, o ->
                         MenuRow(
                             o.title, null, Modifier.focusRequester(requesters[i]),
@@ -431,7 +431,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
             PopupTitle(e.label, "")
             OutlinedTextField(
                 value = e.text,
-                onValueChange = { t -> shared.editText { it.copy(text = t.take(200)) } },
+                onValueChange = { t -> shared.editText { it.copy(text = t.take(TEXT_ENTRY_MAX)) } },
                 singleLine = true,
                 textStyle = style.body.copy(color = style.glassText),
                 visualTransformation = if (e.masked) PasswordVisualTransformation() else VisualTransformation.None,
