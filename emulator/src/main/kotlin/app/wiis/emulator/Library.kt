@@ -394,10 +394,11 @@ class RomScanner(
 
         /** "Super Game (USA) [!].sfc" -> "Super Game" */
         fun cleanTitle(fileName: String): String =
-            fileName.substringBeforeLast('.')
-                .replace(Regex("""\s*[\(\[][^)\]]*[\)\]]"""), "")
-                .replace('_', ' ')
-                .trim()
-                .ifEmpty { fileName }
+            oneSpaced(
+                fileName.substringBeforeLast('.')
+                    .replace(Regex("""\s*[\(\[][^)\]]*[\)\]]"""), "")
+                    .replace('_', ' '),
+            // trim() also takes the four separator controls (U+001C to U+001F), which are not white space to oneSpaced.
+            ).trim().ifEmpty { fileName }
     }
 }

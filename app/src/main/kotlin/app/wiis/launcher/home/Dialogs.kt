@@ -1,5 +1,9 @@
 package app.wiis.launcher.home
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import app.wiis.launcher.settings.instantItem
+import app.wiis.launcher.settings.instantViewport
+import app.wiis.launcher.settings.rememberInstantViewport
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -66,17 +70,20 @@ fun DockPickerDialog(picker: DockPicker, current: AppEntry?, onPick: (AppEntry) 
         shape = style.dialogShape,
         title = { Text("App for this spot", style = style.heading.copy(fontSize = style.tileTitle.fontSize * 1.2f)) },
         text = {
+            val gridState = rememberLazyGridState()
+            val viewport = rememberInstantViewport()
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Adaptive(112.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.heightIn(max = 260.dp),
+                modifier = Modifier.heightIn(max = 260.dp).instantViewport(viewport),
             ) {
                 items(picker.options, key = { it.key }) { app ->
                     WiisTile(
                         onClick = { onPick(app) },
                         elevated = false,
-                        modifier = if (app.key == startKey) Modifier.focusRequester(start) else Modifier,
+                        modifier = Modifier.instantItem(viewport, gridState).then(if (app.key == startKey) Modifier.focusRequester(start) else Modifier),
                     ) {
                         Column(Modifier.padding(10.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             AppIcon(app, 44)

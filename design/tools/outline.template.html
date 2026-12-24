@@ -283,7 +283,7 @@ const GROUPS = [
     S("layout.systemOrder", "System order", { registry: "Console order", alphabetical: "A to Z", mostGames: "Most games first" }),
     S("layout.scrollAnchor", "Where the focused tile sits in its row", { start: "Near the left", center: "Centred", edge: "Only scroll when needed" }),
     R("layout.heroWidth", "Jump back in card width", "dp"), R("layout.systemColumns", "System columns", ""), R("layout.systemRows", "System rows shown", "", "More systems scroll"),
-    R("layout.systemTileHeight", "System tile height", "dp"), R("layout.recentTileSize", "Recent game tile size", "dp"), R("layout.gridTileSize", "Game tile size inside a system", "dp"),
+    R("layout.systemTileHeight", "System tile height", "dp"), R("layout.recentTileSize", "Recent game tile size", "dp"),
     B("layout.focusCaption", "Caption naming the focused item"),
   ]},
   { n: 3, id: "colors", title: "Colours", items: [
@@ -486,7 +486,7 @@ const SPEC = {
       <div class="specimen"><span class="status-pill" style="${glassCss("border-radius:99px;")}font-size:14px;font-weight:600">Status pill</span><span class="label">Pill</span></div></div>`, `<span>FROSTED GLASS · over a colourful backdrop</span>`, true),
   systems: () => `<div class="palette">${Object.entries(T.systemColors).map(([id, hex]) => `<div class="pal"><div class="fill" style="background:${css(hex)}"></div><div class="meta"><b>${esc(SYSTEMS[id] || id)}</b><span>${esc(hex)}</span></div></div>`).join("")}</div>`,
   shape: () => {
-    const sh = T.shape, size = T.layout.gridTileSize, rad = Math.min(sh.tileRadius, Math.round(size / 4));
+    const sh = T.shape, size = Math.floor((833 - 2 * T.spacing.screenPadding - 5 * T.spacing.tileGap) / 6), rad = Math.min(sh.tileRadius, Math.round(size / 4));
     const anatomy = `<div class="anatomy"><div id="anatomyTile"></div>
       <span class="callout right" style="top:2px">${size} × ${size} dp inside a system</span>
       <span class="callout right" style="top:22px">${T.layout.recentTileSize} dp in the recent row</span>

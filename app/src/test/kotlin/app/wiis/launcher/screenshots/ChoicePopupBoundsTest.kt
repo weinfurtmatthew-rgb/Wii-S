@@ -56,21 +56,21 @@ class ChoicePopupBoundsTest {
     private fun popup() = compose.onNode(hasTestTag("popup"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
     private fun hintTop() = compose.onAllNodes(hasText("Back"), useUnmergedTree = true).fetchSemanticsNodes().maxOf { it.boundsInRoot.top }
 
-    @Test fun `at 2x the popup stops at least 8 dp above the hint bar`() {
-        open("theme.appearance", "light", 2f, "w833dp-h468dp")
+    @Test fun `at 13x the popup stops at least 8 dp above the hint bar`() {
+        open("theme.appearance", "light", 1.3f, "w833dp-h468dp")
         val gap = hintTop() - popup().bottom
         assertTrue("gap to the hint bar is $gap px, needs at least 16 (8 dp)", gap >= 16f - 0.5f)
     }
 
-    @Test fun `at 2x four cards make the popup at most the screen less 64 dp wide`() {
-        open("theme.appearance", "light", 2f, "w833dp-h468dp")
+    @Test fun `at 13x four cards make the popup at most the screen less 64 dp wide`() {
+        open("theme.appearance", "light", 1.3f, "w833dp-h468dp")
         val w = popup().width
         assertTrue("popup is $w px wide, the limit is ${(833 - 64) * 2} px", w <= (833 - 64) * 2 + 0.5f)
         assertTrue("and the cap is the thing that sets it (not a narrower layout): $w", w >= (833 - 64) * 2 - 2f)
     }
 
     @Test fun `with the hint bar very high the popup is still at least 140 dp tall`() {
-        open("theme.appearance", "light", 2f, "w833dp-h200dp")
+        open("theme.appearance", "light", 1.3f, "w833dp-h200dp")
         val h = popup().height
         assertTrue("popup is $h px tall, the minimum is 280", h >= 280f - 0.5f)
     }

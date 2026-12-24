@@ -8,6 +8,12 @@ import java.io.File
 class ThemeSpecTest {
     private val defaultJson = File("src/main/assets/theme/default.json").readText()
 
+    /** A theme made before the grid was six across still loads; its tile size is ignored. */
+    @Test fun aThemeWithAGridTileSizeStillLoads() {
+        val old = defaultJson.replace("\"recentTileSize\"", "\"gridTileSize\": 96, \"recentTileSize\"")
+        check("gridTileSize" in old)
+        assertEquals(ThemeSpec(), ThemeSpec.parse(old))
+    }
     @Test fun `bundled default theme equals the Kotlin defaults`() {
         assertEquals(ThemeSpec(), ThemeSpec.parse(defaultJson))
     }

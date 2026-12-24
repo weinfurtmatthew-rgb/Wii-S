@@ -144,11 +144,9 @@ class CompanionScreenshots {
     }
 
     @Test fun statsGameLarge13() = statsShots("1.3x-light", false, 1.3f)
-    @Test fun statsGameLarge2() = statsShots("2x-light", false, 2f)
-    @Test fun statsGameLarge2Dark() = statsShots("2x-dark", true, 2f)
+    @Test fun statsGameLarge13Dark() = statsShots("13x-dark", true, 1.3f)
     @Test fun statsGameBig() = statsShots("big-light", false, 1f)
     @Test fun statsConsole13() = shoot("polish-stats-console-1.3x", 1, scale = 1.3f, content = tinted("n64") { SystemStatsPage(bigSystem, "Nintendo 64", it) })
-    @Test fun statsConsole2() = shoot("polish-stats-console-2x", 1, scale = 2f, content = tinted("wii") { SystemStatsPage(bigSystem, "Wii", it) })
     @Test fun statsAllDark() = shoot("polish-stats-all-dark", 1, dark = true, content = tinted("all") { SystemStatsPage(bigSystem, "all systems", it) })
     @Test fun statsNotPlayed() = shoot("polish-stats-not-played", 1, content = tinted("nds") { GameStatsPage(gameStats.copy(totalMillis = 0, sessions = 0, recent = emptyList()), it) })
     @Test fun statsNotPlayedDark() = shoot("polish-stats-not-played-dark", 1, dark = true, content = tinted("nds") { GameStatsPage(gameStats.copy(totalMillis = 0, sessions = 0, recent = emptyList()), it) })
@@ -196,8 +194,7 @@ class CompanionScreenshots {
     }
 
     @Test fun achievements13() = gameList("polish-achievements-1.3x", scale = 1.3f, p = longProgress)
-    @Test fun achievements2() = gameList("polish-achievements-2x", scale = 2f, p = longProgress)
-    @Test fun achievements2Dark() = gameList("polish-achievements-2x-dark", dark = true, scale = 2f, p = longProgress)
+    @Test fun achievements13Dark() = gameList("polish-achievements-13x-dark", dark = true, scale = 1.3f, p = longProgress)
     @Test fun achievementsNothingHere() = gameList("polish-achievements-empty-filter", p = progress.copy(achievements = progress.achievements.map { it.copy(dateEarned = null, dateEarnedHardcore = null) }), after = {
         compose.onNodeWithText("Unlocked").performClick()
         repeat(10) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
@@ -209,7 +206,7 @@ class CompanionScreenshots {
     @Test fun achievementsConsoleLong() = shoot("polish-achievements-console", 2) {
         AchievementsPage(manyGames, LocalWiis.current.systemColor("gb"), {}, {}, systemId = "all", facts = facts)
     }
-    @Test fun achievementsConsoleLongDark2() = shoot("polish-achievements-console-2x-dark", 2, dark = true, scale = 2f) {
+    @Test fun achievementsConsoleLongDark13() = shoot("polish-achievements-console-13x-dark", 2, dark = true, scale = 1.3f) {
         AchievementsPage(manyGames, LocalWiis.current.systemColor("gb"), {}, {}, systemId = "all", facts = facts)
     }
 

@@ -143,9 +143,7 @@ class ClippingScreenshots {
     @Test fun tabsFour() = tabs(1f, false, four, 0, "clip-tabs-four-1x")
     @Test fun tabsLarge() = tabs(1.3f, false, three, 2, "clip-tabs-achievements-1.3x")
     @Test fun tabsLargeDark() = tabs(1.3f, true, four, 2, "clip-tabs-four-1.3x-dark")
-    @Test fun tabsLargest() = tabs(2f, false, three, 2, "clip-tabs-achievements-2x")
-    @Test fun tabsLargestDark() = tabs(2f, true, four, 2, "clip-tabs-four-2x-dark")
-    @Test fun tabsLargestStats() = tabs(2f, false, three, 1, "clip-tabs-stats-2x")
+    @Test fun tabsLargestStats() = tabs(1.3f, false, three, 1, "clip-tabs-stats-13x")
 
     /** Two tabs with short names have room for both labels. */
     @Test fun tabsTwoShowBothLabels() {
@@ -177,15 +175,6 @@ class ClippingScreenshots {
     @Test fun achievements1xDark() = achievements(1f, true, "clip-achievements-1x-dark")
     @Test fun achievements13x() { achievements(1.3f, false, "clip-achievements-1.3x"); dragged("clip-achievements-1.3x-dragged") }
     @Test fun achievements13xDark() = achievements(1.3f, true, "clip-achievements-1.3x-dark")
-    @Test fun achievements2x() {
-        achievements(2f, false, "clip-achievements-2x")
-        assertTrue("the rows below are counted", compose.onAllNodesWithText(" more", substring = true).fetchSemanticsNodes().isNotEmpty())
-        dragged("clip-achievements-2x-dragged", 2)
-        dragged("clip-achievements-2x-dragged-more", 3)
-        // To the end of the one list: the facts and the ring, which found no room beside it, are its last cards.
-        dragged("clip-achievements-2x-end", 14)
-        assertWhole("clip-achievements-2x-end", nodes("6 of 12").single())
-    }
     /** The page as it opens: one whole achievement over the "N more" line. */
     private fun firstRowWhole(name: String, first: String = "Achievement 1") {
         val row = nodes(first).single()
@@ -196,15 +185,13 @@ class ClippingScreenshots {
             row.boundsInRoot.height >= row.size.height - 1 && description.boundsInRoot.bottom + 8 * compose.density.density <= more.boundsInRoot.top)
     }
 
-    @Test fun achievements2xOpensOnARow() { achievements(2f, false, "clip-achievements-2x-first"); firstRowWhole("2x") }
+    @Test fun achievements13xOpensOnARow() { achievements(1.3f, false, "clip-achievements-13x-first"); firstRowWhole("13x") }
 
-    @Test fun achievements2xDark() { achievements(2f, true, "clip-achievements-2x-dark"); firstRowWhole("2x dark"); dragged("clip-achievements-2x-dark-dragged", 2) }
-
-    @Test fun achievementsConsole2x() {
+    @Test fun achievementsConsole13x() {
         val games = RaResult.OfSystem("Nintendo DS", List(8) { RaCompletionEntry(it, "Game number ${it + 1}", null, 18, "Nintendo DS", 12, it, 0, "2026-11-10 10:00:00", highestAwardKind = null) })
-        achievements(2f, false, "clip-achievements-console-2x", games, listOf(PlayFact(PageIcon.Clock, "Total time", "6.1 h"), PlayFact(PageIcon.Games, "Games played", "12 of 22"), PlayFact(PageIcon.Calendar, "Last played", "Today")))
-        dragged("clip-achievements-console-2x-dragged", 2)
-        dragged("clip-achievements-console-2x-end", 12)
+        achievements(1.3f, false, "clip-achievements-console-13x", games, listOf(PlayFact(PageIcon.Clock, "Total time", "6.1 h"), PlayFact(PageIcon.Games, "Games played", "12 of 22"), PlayFact(PageIcon.Calendar, "Last played", "Today")))
+        dragged("clip-achievements-console-13x-dragged", 2)
+        dragged("clip-achievements-console-13x-end", 12)
     }
 
     // ---- The Clock widget's AM/PM word ----
@@ -218,7 +205,7 @@ class ClippingScreenshots {
             compose.mainClock.autoAdvance = false
             compose.setContent {
                 val d = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(d.density, 2f)) {
+                CompositionLocalProvider(LocalDensity provides Density(d.density, 1.3f)) {
                     WiisTheme(spec = ThemeSpec().resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
                         Box(Modifier.size(230.dp, 200.dp).wiisBackground(LocalWiis.current)) {
                             ClockFace(PlacedTile(BoardTile(1, Board.CLOCK, size = "2x2"), 0, 0, 2, 2))
@@ -239,8 +226,8 @@ class ClippingScreenshots {
         }
     }
 
-    @Test fun clockWordEnglish2x() = clock(java.util.Locale.US, "clip-clock-en-2x")
-    @Test fun clockWordTamil2x() = clock(java.util.Locale("ta", "IN"), "clip-clock-ta-2x")
+    @Test fun clockWordEnglish13x() = clock(java.util.Locale.US, "clip-clock-en-13x")
+    @Test fun clockWordTamil13x() = clock(java.util.Locale("ta", "IN"), "clip-clock-ta-13x")
 
     // ---- The play-time chart's range menu ----
 
@@ -255,8 +242,7 @@ class ClippingScreenshots {
 
     @Test fun rangeMenu1x() = rangeMenu(1f, false, "clip-range-1x")
     @Test fun rangeMenu13xDark() = rangeMenu(1.3f, true, "clip-range-1.3x-dark")
-    @Test fun rangeMenu2x() = rangeMenu(2f, false, "clip-range-2x")
-    @Test fun rangeMenu2xDark() = rangeMenu(2f, true, "clip-range-2x-dark")
+    @Test fun rangeMenu13x() = rangeMenu(1.3f, false, "clip-range-13x")
 
     // ---- Stats with nothing recorded ----
 
@@ -269,5 +255,5 @@ class ClippingScreenshots {
     }
 
     @Test fun noSessions1x() = noSessions(1f, "clip-stats-none-1x", true)
-    @Test fun noSessions2x() = noSessions(2f, "clip-stats-none-2x", false)
+    @Test fun noSessions13x() = noSessions(1.3f, "clip-stats-none-13x", true)
 }

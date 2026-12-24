@@ -303,7 +303,8 @@ fun CollectionDetailsPage(name: String, games: List<Game>, played: Int) {
 @Composable
 fun Fact(label: String, value: String, style: WiisStyle) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = style.label, modifier = Modifier.width(110.dp))
+        // The column grows with large text, so "Emulator" is not broken.
+        Text(label, style = style.label, modifier = Modifier.width(110.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.25f)))
         Text(value, style = style.body)
     }
 }
@@ -357,15 +358,12 @@ fun SystemStatsPage(stats: SystemStats, name: String, color: Color) {
             StatFact("Time per week", if (none) "–" else hours(h.perWeekMillis)),
         ),
         week = stats.week,
-        // With the largest text not one game's row fits beside the chart: the chart has the width instead of an empty card.
-        side = if (LocalDensity.current.fontScale > LARGE_TEXT) null else ({ TopGames(stats.top, it) }),
+        side = { TopGames(stats.top, it) },
     )
 }
 
 @Composable
-private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: (@Composable (Modifier) -> Unit)?, sideProbe: (@Composable (Modifier) -> Unit)? = null) {
-    // Past 1.3x the total and the facts don't fit side by side: each gets the page's width, and the list below a little more of it.
-    val large = LocalDensity.current.fontScale > LARGE_TEXT
+private fun StatsLayout(total: Long, history: History, color: Color, facts: List<StatFact>, week: Week, side: @Composable (Modifier) -> Unit, sideProbe: (@Composable (Modifier) -> Unit)? = null) {
     val style = LocalWiis.current
     var range by rememberSaveable { mutableStateOf(style.spec.companion.chartRange) }
     var menu by remember { mutableStateOf(false) }
@@ -374,34 +372,25 @@ private fun StatsLayout(total: Long, history: History, color: Color, facts: List
     var button by remember { mutableStateOf(Rect.Zero) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (large) {
-            StatLead(total, history, color, Modifier.fillMaxWidth(), pad = 8.dp)
-            StatFacts(facts, Modifier.fillMaxWidth(), pad = 8.dp)
-        } else {
-            // Both cards as tall as the taller one, at least 88 dp.
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatLead(total, history, color, Modifier.weight(1.55f).fillMaxHeight().heightIn(min = 88.dp))
-                StatFacts(facts, Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp))
-            }
+        // Both cards as tall as the taller one, at least 88 dp.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatLead(total, history, color, Modifier.weight(1.55f).fillMaxHeight().heightIn(min = 88.dp))
+            StatFacts(facts, Modifier.weight(1f).fillMaxHeight().heightIn(min = 88.dp))
         }
-        val chartShare = if (large) 1f else 1.55f
-        val sideShare = if (large) 1.2f else 1f
         val below: @Composable (Boolean) -> Unit = { withSide ->
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // With large text the chart keeps its height by dropping its title: the range says what it shows.
                 PlayChart(
                     week, history, color, range,
-                    Modifier.weight(chartShare).fillMaxHeight(),
-                    title = !large,
+                    Modifier.weight(CHART_SHARE).fillMaxHeight(),
                     onRange = { menu = !menu },
                     onButtonPlaced = { button = it },
                 )
-                if (withSide) side?.invoke(Modifier.weight(sideShare).fillMaxHeight())
+                if (withSide) side(Modifier.weight(1f).fillMaxHeight())
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val sideWidth = (maxWidth - 10.dp) * (sideShare / (chartShare + sideShare))
-            if (side != null && sideProbe != null) {
+            val sideWidth = (maxWidth - 10.dp) / (CHART_SHARE + 1f)
+            if (sideProbe != null) {
                 IfFits(probe = { sideProbe(Modifier.width(sideWidth)) }, modifier = Modifier.fillMaxSize(), fits = { below(true) }, otherwise = { below(false) })
             } else {
                 below(true)
@@ -414,17 +403,15 @@ private fun StatsLayout(total: Long, history: History, color: Color, facts: List
 
 private const val LONG_SESSION = (9 * 60 + 59) * 60_000L
 
-/** Past this font scale Stats stacks its cards, and the big total stops growing. */
-private const val LARGE_TEXT = 1.3f
+/** The chart's width beside the list, which is 1. */
+private const val CHART_SHARE = 1.55f
 
 /** The one big total, and its trend line beside it (never under the words). */
 @Composable
-private fun StatLead(total: Long, history: History, color: Color, modifier: Modifier, pad: Dp = 12.dp) {
+private fun StatLead(total: Long, history: History, color: Color, modifier: Modifier) {
     val style = LocalWiis.current
-    // As a long big value in Settings: the total stops growing with the font past 1.3x.
-    val fontScale = LocalDensity.current.fontScale
-    val size = 36f * (if (fontScale > LARGE_TEXT) LARGE_TEXT / fontScale else 1f)
-    Row(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = pad), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    val size = 36f
+    Row(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
         Column {
             Text(hours(total), style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = size.sp, color = style.glassText), maxLines = 1, softWrap = false, modifier = Modifier.lineBox((size * 1.1f).sp))
             Text("Played in total", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = style.glassTextMuted))
@@ -437,7 +424,7 @@ private fun StatLead(total: Long, history: History, color: Color, modifier: Modi
 
 /** Three plain lines: the name (which wraps if it must) and its value, never cut. */
 @Composable
-private fun StatFacts(facts: List<StatFact>, modifier: Modifier, pad: Dp = 10.dp) {
+private fun StatFacts(facts: List<StatFact>, modifier: Modifier) {
     val style = LocalWiis.current
     val nameStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = style.glassTextMuted)
     val valueStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = style.glassText)
@@ -445,7 +432,7 @@ private fun StatFacts(facts: List<StatFact>, modifier: Modifier, pad: Dp = 10.dp
     // asked for before it is laid out, and that answer leaves baseline alignment out, cutting the last line.
     val measurer = rememberTextMeasurer()
     val drop = with(LocalDensity.current) { (measurer.measure("0", valueStyle).firstBaseline - measurer.measure("0", nameStyle).firstBaseline).coerceAtLeast(0f).roundToInt().toDp() }
-    Column(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = pad), verticalArrangement = EvenlyApart) {
+    Column(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = EvenlyApart) {
         facts.forEach { f ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(f.name, style = nameStyle, modifier = Modifier.weight(1f).padding(top = drop))
@@ -500,7 +487,7 @@ private val RANGES = listOf("week" to "This week", "12w" to "Last 12 weeks", "ye
 /** Play time as bars: this week by day, the last 12 weeks, or the last 12 months, picked from a menu. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlayChart(week: Week, history: History, color: Color, range: String, modifier: Modifier, title: Boolean, onRange: () -> Unit, onButtonPlaced: (Rect) -> Unit) {
+private fun PlayChart(week: Week, history: History, color: Color, range: String, modifier: Modifier, onRange: () -> Unit, onButtonPlaced: (Rect) -> Unit) {
     val style = LocalWiis.current
     val today = remember { LocalDate.now() }
     val locale = Locale.getDefault()
@@ -517,9 +504,9 @@ private fun PlayChart(week: Week, history: History, color: Color, range: String,
     }
     val shape = cardShape(style)
     Box(modifier.glassBox(style, shape)) {
-        Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = if (title) 12.dp else 8.dp, bottom = if (title) 10.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(if (title) 10.dp else 6.dp)) {
+        Column(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (title) CardTitle("Play time", Modifier.align(Alignment.CenterVertically))
+                CardTitle("Play time", Modifier.align(Alignment.CenterVertically))
                 Row(
                     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp)).clickable(onClick = onRange).onGloballyPositioned { onButtonPlaced(it.boundsInRoot()) }.padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -581,21 +568,18 @@ private fun Bars(minutes: List<Float>, labels: List<String>, current: Int, color
     val axis = TextStyle(fontFamily = style.fonts.body, fontSize = 10.5.sp, color = style.glassTextMuted)
     val now = axis.copy(color = style.glassText, fontWeight = FontWeight.SemiBold)
     val top = niceTop(minutes.maxOrNull() ?: 0f)
-    val fontScale = LocalDensity.current.fontScale
     Canvas(modifier) {
-        // With large text the chart is short: the guides keep their lines but lose their numbers, which would run into each other.
-        val large = fontScale > LARGE_TEXT
-        val guides = listOf(0f, 0.5f, 1f).map { it to if (large) null else measurer.measure(axisLabel(top * it), axis) }
-        val left = if (large) 0f else 30.dp.toPx()
-        val labelH = maxOf(if (large) 0f else 16.dp.toPx(), measurer.measure("Now", now).size.height.toFloat())
-        val plotTop = (if (large) 4 else 8).dp.toPx()
+        val guides = listOf(0f, 0.5f, 1f).map { it to measurer.measure(axisLabel(top * it), axis) }
+        val left = 30.dp.toPx()
+        val labelH = maxOf(16.dp.toPx(), measurer.measure("Now", now).size.height.toFloat())
+        val plotTop = 8.dp.toPx()
         val plotH = (size.height - labelH - plotTop).coerceAtLeast(0f)
         val base = plotTop + plotH
         val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
         for ((f, t) in guides) {
             val y = base - plotH * f
             drawLine(style.glassText.copy(alpha = if (f == 0f) 0.22f else 0.12f), Offset(left, y), Offset(size.width, y), strokeWidth = 1.dp.toPx(), pathEffect = dash)
-            if (t != null) drawText(t, topLeft = Offset(left - 6.dp.toPx() - t.size.width, y - t.size.height / 2f))
+            drawText(t, topLeft = Offset(left - 6.dp.toPx() - t.size.width, y - t.size.height / 2f))
         }
         val n = minutes.size
         val gap = (if (n > 7) 6 else 12).dp.toPx()
@@ -1311,9 +1295,7 @@ private fun RingCard(fraction: Float, big: String, small: String, color: Color, 
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 TrophyIcon(16.dp, trophyColor(Tier.Gold))
-                // Inside the ring, so as a big value it stops growing with the font past 1.3x.
-                val fontScale = LocalDensity.current.fontScale
-                val size = 20f * (if (fontScale > LARGE_TEXT) LARGE_TEXT / fontScale else 1f)
+                val size = 20f
                 Text("${(fraction * 100).roundToInt()}%", style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = size.sp, color = style.glassText), modifier = Modifier.lineBox((size * 1.1f).sp))
             }
         }

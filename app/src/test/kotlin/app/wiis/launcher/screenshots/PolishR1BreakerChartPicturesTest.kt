@@ -66,7 +66,7 @@ class PolishR1BreakerChartPicturesTest {
 
     @Test fun twelveWeeksAndTwelveMonthsAtEverySizeAndScale() {
         show()
-        for (w in listOf(500, 538, 580)) for (s in listOf(1f, 1.3f, 2f)) {
+        for (w in listOf(500, 538, 580)) for (s in listOf(1f, 1.3f)) {
             width = w; scale = s
             compose.waitForIdle()
             compose.onRoot().captureRoboImage(File(outDir, "breaker-chart-12w-${w}dp-${s}x.png").path)
@@ -76,7 +76,7 @@ class PolishR1BreakerChartPicturesTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Last 12 months")[0].performClick()
         compose.waitForIdle()
-        for (w in listOf(538, 580)) for (s in listOf(1f, 1.3f, 2f)) {
+        for (w in listOf(538, 580)) for (s in listOf(1f, 1.3f)) {
             width = w; scale = s
             compose.waitForIdle()
             compose.onRoot().captureRoboImage(File(outDir, "breaker-chart-12m-${w}dp-${s}x.png").path)

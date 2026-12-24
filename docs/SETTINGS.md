@@ -2,6 +2,8 @@
 
 Every visual value here is a **proposal** until the owner approves it (see DESIGN.md, "Settings"). Build exactly this; where something is unclear, pick the simplest choice that fits the rest of Wii-S and write it down in DESIGN.md as "Proposed".
 
+**Text size (2026-12-24):** Wii-S stops growing its text at 1.3x, whatever the system is set to (DESIGN.md, "Text size cap"). "Large text" below means up to 1.3x.
+
 The owner's answers (2026-12-14):
 
 - **Top screen:** full-screen Settings like their Switch-style concept, plus a quick panel opened by holding Start.
@@ -65,7 +67,7 @@ The owner's answers (2026-12-14):
 | Box art | "On · 3 sources" | Switch (off now also hides art already fetched). **Fetch missing art now**. "Last problem: …" after a fetch that failed. **Sources** (page) | `sources`: 1 art folder (choose or remove), 2 libretro (switch), 3 SteamGridDB (key: Text popup masked "Save and test"; Get a key; Remove key with confirm) |
 | Widgets | folder name or "No folder" | Leads with the number of your own widgets. **Choose a folder…**, **Remove folder** (confirm). How your own widgets and Android widgets work, in two short lines | — |
 | Games folder | folder name | The ROM folder, games and systems found ("Not scanned yet" when the saved library belongs to another folder; the page reloads whenever the library is saved). A note when the last scan couldn't read some folders (it names them; a quiet scan like that keeps the old list; one you ask for replaces the list for the folders it read in full, but a folder it couldn't finish reading, or that was cut off by an error or the file limit, keeps the games it already had, with their pins and collections, until a clean scan of it says they are gone; Settings then says "N games kept from folders that couldn't be read" with a **Drop them** button that removes them from the library (their pins and collection entries stay saved but hidden, and come back if a later scan finds the games). Which folder a game was in is read from its document id, so a provider whose ids don't name their folders keeps nothing), else the "very big" note. **Change folder…**, **Look for new games** (rescan) | — |
-| Bottom screen | "On" / "Off" | Switch: Show the bottom screen (also undoes the crash screen's "Top screen only"). Drawn by: Wii-S or A separate app (choice). **Re-place it** (A separate app only) | — |
+| Bottom screen | "On" / "Off" | Switch: Show the bottom screen (also undoes the crash screen's "Start with the top screen only"). Drawn by: Wii-S or A separate app (choice). **Re-place it** (A separate app only) | — |
 | Home app | "Wii-S" or "Another app" | Whether Wii-S is Android's home app. **Make Wii-S the home app** (Android's role dialog) | — |
 | RetroAchievements | username or "Not signed in" | Signed in: user and points, **Sign out** (confirm). Not signed in: **Sign in** → Text popups Username, then Web API key (masked), "Save and test". **Get your key** (browser) | — |
 | Report a problem | — | What the report includes. **Create the report** (page) | `report`: the report text, scrollable with the D-pad (Up/Down scroll it), **Share**, **Save to Downloads** |
@@ -157,13 +159,15 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 - Home stays visible and dimmed 25% to the left of it.
 
 **Contents, top to bottom**
-1. Time, date and battery percent.
-2. A Brightness slider and a Volume slider (the same controls as Settings).
+1. Time (28 sp, 12 or 24 hour) and the regional date, the battery at the right.
+2. The brightness and volume sliders: icon, track and percent, no word (screen readers hear "Brightness" / "Volume" and the value). Without write access, brightness is a row "Brightness … Allow" (or "Not allowed") with an arrow.
 3. A Wi-Fi row (network name; A opens Settings › Wi-Fi networks).
 4. A Bluetooth row (state; A opens Settings › Bluetooth devices).
-5. A Light/Dark row: a choice that cycles As the theme says, Light, Dark.
+5. A "Light or dark" row (moon icon): a choice that cycles As the theme says, Light, Dark.
 6. A Menu sounds switch.
-7. **All settings**.
+7. **All settings** (48 dp).
+
+Rows are at least 42 dp and grow with the text; the panel scrolls if it is taller than the screen.
 
 **Buttons:** B, Back or Start close it. Focus never leaves it.
 
@@ -173,39 +177,36 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 
 All of this is touch only: the window never takes focus.
 
-**While Settings is open on top (`SettingsBottom`): the card, large (2026-12-16)**
+**While Settings is open on top (`SettingsBottom`): the card, large**
 - No copy of the lists, rows or switches: the top screen is the one place Settings is drawn, and `SharedState.settings` stays the shared route.
-- One glass card (radius `shape.cardRadius` less 4 dp) with the card's colour edge (2 dp): the card's drawing (120 dp tall, in its colour), its title (28 sp bold) and, under it, the page or the row (15 sp muted). On the landing page it shows the focused card. No label and no sentence: the label "On the top screen" and the controller line are gone.
-- The same button hints as the top screen's footer, in a row under the title.
-- **‹ Back**, 56 dp tall: moves the shared route back one step, like B (a text popup also clears its field). On the landing page it says "Close Settings" and closes.
-- **Done**, 56 dp tall, 0.6 times the width of Back: closes Settings. Shown wherever Back would not already close it.
+- One glass card with the card's colour edge fills the space above the buttons: a drawing (176 x 132) of the highlighted row, its name (28 sp), one line on what it is for (17 sp, `SETTINGS_HELP`, the same texts as `ST_HELP` in the workbench) and the top screen's button hints. On the landing page it shows the focused card; inside a page the title is the page's. A popup leaves the row's drawing in place.
+- With large text the drawing shrinks to 48 dp and then hides; hints wrap.
+- **‹ Back** (56 dp): back one step, like B (a text popup also clears its field); "Close Settings" on the landing page.
+- **Done** (56 dp, 0.6 times Back's width): closes Settings.
 - The keyboard (`BottomKeyboard`) fills the screen instead, only while a text popup is open.
-- Everything that used to be touched here (rows, switches, sliders) is done with the controller on top. The Quick page is still there when Settings is not open.
+- Everything that used to be touched here is done with the controller on top. The Quick page is still there when Settings is not open.
 
 **Keyboard (`BottomKeyboard`)**
-- The field's label and text at the top: masked dots, or the text with a caret.
-- A QWERTY layout, 4 rows plus a bottom row:
+- A top row: **Cancel** (does `setText(null)`), the field's label, and **Show** / **Hide** for passwords and keys only (a new one starts hidden).
+- The field (56 dp): "Type here", or the text with a caret.
+- Keys 60 dp tall (down to 40 on short screens), corners 12, 4 dp apart:
   - 1234567890
   - qwertyuiop
   - asdfghjkl
   - ⇧ zxcvbnm ⌫
-  - The bottom row: ?123 (symbols), Space, and the action key ("Join"/"Save"/"Done").
-- Keys 46 dp tall, glass, radius 10, 4 dp apart.
-- Shift lasts for one letter (double tap locks it).
-- The symbols page has the usual ASCII punctuation.
-- Each tap plays the Move sound.
-- The action key sets `done = true`; the "Cancel" button at top left does `setText(null)`.
+  - ?123 / ABC, space, and the action key ("Join"/"Save"/"Done", sets `done = true`).
+- Shift, Delete, ?123 and ABC are the soft grey. Shift turns dark when on, with a bar under the arrow for caps lock (double tap).
+- The symbols page has the usual ASCII punctuation. Each tap plays the Move sound.
 
 **Quick page (`QuickPage`)**
-- A 2 × 2 grid of large tiles: Wi-Fi, Bluetooth, Airplane mode, Menu sounds.
-  - Each tile has its icon, name and state.
+- Four white tiles (2 × 2): Wi-Fi, Bluetooth, Airplane mode, Menu sounds. Only the icon's 42 dp well turns dark when something is on.
   - Tapping Wi-Fi or Bluetooth opens Settings at that page on top.
-  - Tapping Airplane sends an `OpenAndroid(InternetPanel)` command.
+  - Airplane reads "On/Off · Android's panel"; tapping it sends `OpenAndroid(InternetPanel)`.
   - Tapping Menu sounds toggles it.
-- Two full-width sliders: Brightness and Volume. Drag them; they read the same values as the top screen.
-- A battery card: percent bar, charging, temperature.
-- **All settings**: opens Settings on top.
-- Wherever a permission is missing, the control shows **Allow on the top screen**.
+- Two slider cards (44 dp): Brightness and Volume, the same values as the top screen. Dragging one never swipes the pages.
+- A battery card (48 dp): percent, bar, charging, temperature.
+- **All settings** (48 dp) at the bottom. Nothing scrolls at 538 x 468 with normal text; with large text the tiles grow and the page scrolls.
+- Wherever a permission is missing, the control says **Allow on the top screen**.
 
 **artDock layout:** a small "quick settings" button in its dock opens the same page over it. The page has a close button.
 

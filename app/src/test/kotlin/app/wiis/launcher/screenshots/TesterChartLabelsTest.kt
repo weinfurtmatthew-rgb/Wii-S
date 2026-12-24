@@ -97,9 +97,7 @@ class TesterChartLabelsTest {
     @Test fun twelveWeeksAt1x() = chart(1f, false, "tester-chart-12w-1x-light", year = false)
     @Test fun twelveWeeksAt13xDark() = chart(1.3f, true, "tester-chart-12w-1.3x-dark", year = false)
     @Test fun twelveWeeksAt13x() = chart(1.3f, false, "tester-chart-12w-1.3x-light", year = false)
-    @Test fun twelveWeeksAt2x() = chart(2f, false, "tester-chart-12w-2x-light", year = false)
     @Test fun twelveMonthsAt1x() = chart(1f, false, "tester-chart-12m-1x-light", year = true)
     @Test fun twelveMonthsAt13x() = chart(1.3f, false, "tester-chart-12m-1.3x-light", year = true)
     @Test fun twelveMonthsAt13xDark() = chart(1.3f, true, "tester-chart-12m-1.3x-dark", year = true)
-    @Test fun twelveMonthsAt2x() = chart(2f, false, "tester-chart-12m-2x-light", year = true)
 }

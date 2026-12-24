@@ -85,7 +85,7 @@ class BreakerChoicePopupR4Test {
 
     /** Control: right-to-left. Four equal cards, the popup clear of the hint bar. */
     @Test fun `control - right to left keeps four equal cards clear of the hint bar`() {
-        open("theme.appearance", "light", 2f, rtl = true)
+        open("theme.appearance", "light", 1.3f, rtl = true)
         val c = cards().map { it.boundsInRoot }
         assertTrue("4 cards ${c.size}", c.size == 4)
         assertTrue("equal widths ${c.map { it.width }}", c.maxOf { it.width } - c.minOf { it.width } < 2f)
@@ -93,8 +93,8 @@ class BreakerChoicePopupR4Test {
     }
 
     /** Control: two cards at 2x are clear of the hint bar and share the width evenly. */
-    @Test fun `control - two cards at 2x font`() {
-        open("screen.timeout".let { "bottom.method" }, "window", 2f)
+    @Test fun `control - two cards at 13x font`() {
+        open("screen.timeout".let { "bottom.method" }, "window", 1.3f)
         val c = cards().map { it.boundsInRoot }
         assertTrue("2 cards ${c.size}", c.size == 2)
         assertTrue("equal widths ${c.map { it.width }}", c.maxOf { it.width } - c.minOf { it.width } < 2f)
@@ -117,7 +117,7 @@ class BreakerChoicePopupR4Test {
 
     /** Control: the same embedded page with no header (offset 0) is clear. */
     @Test fun `control - an embedded settings page at the top of the window keeps its popup clear`() {
-        open("theme.appearance", "light", 2f, embedded = true)
+        open("theme.appearance", "light", 1.3f, embedded = true)
         assertTrue("the popup ends at ${popup().bottom} px, the hint bar starts at ${hintTop()} px", popup().bottom <= hintTop())
     }
 
@@ -126,8 +126,8 @@ class BreakerChoicePopupR4Test {
      * size on a small window): the 140 dp floor wins over the hint bar and the popup is drawn over it, with only about 50 dp of its card row showing.
      * Should: the popup never covers the hint bar (move it up to the top of the screen, or let the bar give way), even at the floor.
      */
-    @Test fun `a very short window at 2x font does not draw the popup over the hint bar`() {
-        open("theme.appearance", "light", 2f, "w640dp-h200dp")
+    @Test fun `a very short window at 13x font does not draw the popup over the hint bar`() {
+        open("theme.appearance", "light", 1.3f, "w640dp-h200dp")
         assertTrue("the popup ends at ${popup().bottom} px, the hint bar starts at ${hintTop()} px", popup().bottom <= hintTop())
     }
 }

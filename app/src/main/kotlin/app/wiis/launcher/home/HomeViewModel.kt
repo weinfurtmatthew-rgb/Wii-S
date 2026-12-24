@@ -79,7 +79,8 @@ data class EmulatorPicker(val game: Game, val options: List<EmulatorOption>)
 /** Hero layout: a section's first page, one system's games (A on its tile) or one collection's (A on its card). */
 sealed interface HomeView {
     data object Home : HomeView
-    data class InSystem(val systemId: String) : HomeView
+    /** [back]: the key focus returns to on B (the empty Collections card), or null for the system's tile. */
+    data class InSystem(val systemId: String, val back: String? = null) : HomeView
     /** [back]: the key focus returns to on B (the collection's card, or the tile below Home that opened it). */
     data class InCollection(val id: String, val back: String? = null) : HomeView
 }
@@ -235,7 +236,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         // Hero layout, as in the workbench: a section always opens on its first item (Home: the card).
         val heroTarget = when (section) {
             Section.Games -> homeFocus(s)
-            Section.Collections -> s.collections.firstOrNull()?.let { HeroFocus(colKey(it.id), token()) }
+            Section.Collections -> HeroFocus(s.collections.firstOrNull()?.let { colKey(it.id) } ?: KEY_NO_COLLECTIONS, token())
             Section.Apps -> null
         }
         s.copy(section = section, focusTarget = target ?: s.focusTarget, view = HomeView.Home, viewGames = emptyList(), heroFocus = heroTarget, board = s.board.copy(edit = null))
@@ -277,21 +278,31 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     // ---- Hero layout --------------------------------------------------------------------------
 
     /** A on a system tile: its games, A to Z, with focus on the first. B comes back to the tile. */
-    fun openSystem(id: String) {
+    fun openSystem(id: String, back: String? = null) {
         val list = HomeModel.gamesFor(id, games)
         local.update { s ->
-            s.copy(view = HomeView.InSystem(id), viewGames = list, heroFocus = list.firstOrNull()?.let { HeroFocus(gridKey(it), token()) })
+            s.copy(view = HomeView.InSystem(id, back), viewGames = list, heroFocus = list.firstOrNull()?.let { HeroFocus(gridKey(it), token()) })
         }
     }
 
     /** B inside a system or a collection: back to its tile or card. False if not inside one. */
     fun closeView(): Boolean {
-        val back = when (val view = local.value.view) {
-            is HomeView.InSystem -> sysKey(view.systemId)
-            is HomeView.InCollection -> view.back ?: colKey(view.id)
+        val s = local.value
+        var section = s.section
+        val back = when (val view = s.view) {
+            // Back to the empty card; if a collection was made meanwhile, its grid, on the first card.
+            is HomeView.InSystem -> when (val key = view.back ?: sysKey(view.systemId)) {
+                KEY_NO_COLLECTIONS -> s.collections.firstOrNull()?.let { colKey(it.id) } ?: key
+                else -> key
+            }
+            is HomeView.InCollection -> {
+                // Opened from its card: back to the card, even after a game moved the section to Games.
+                if (view.back == null) section = Section.Collections
+                view.back ?: colKey(view.id)
+            }
             HomeView.Home -> return false
         }
-        local.update { it.copy(view = HomeView.Home, viewGames = emptyList(), heroFocus = HeroFocus(back, token())) }
+        local.update { it.copy(section = section, view = HomeView.Home, viewGames = emptyList(), heroFocus = HeroFocus(back, token())) }
         return true
     }
 
@@ -320,7 +331,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
         editCollections { CollectionsModel.hide(it, id) }
         val now = local.value.collections
         val next = now.getOrNull(i) ?: now.lastOrNull()
-        local.update { it.copy(heroFocus = next?.let { n -> HeroFocus(colKey(n.id), token()) }) }
+        local.update { it.copy(heroFocus = HeroFocus(next?.let { n -> colKey(n.id) } ?: KEY_NO_COLLECTIONS, token())) }
     }
 
     fun addToCollection(id: String, game: Game) = editCollections { CollectionsModel.add(it, id, game.stableKey) }
@@ -328,15 +339,17 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     /** Remove [game] from collection [id]; inside that collection, focus moves to the game that takes its place. */
     fun removeFromCollection(id: String, game: Game) {
         val before = local.value.viewGames
-        editCollections { CollectionsModel.remove(it, id, game.stableKey) }
+        // Taken first: emptying a series can end the view inside editCollections.
         val view = local.value.view
+        editCollections { CollectionsModel.remove(it, id, game.stableKey) }
         if (view is HomeView.InCollection && view.id == id) {
             val i = before.indexOfFirst { it.uri == game.uri }
             val after = local.value.viewGames
             val next = after.getOrNull(i) ?: after.lastOrNull()
             local.update {
                 if (next != null) it.copy(heroFocus = HeroFocus(gridKey(next), token()))
-                else it.copy(view = HomeView.Home, viewGames = emptyList(), heroFocus = HeroFocus(colKey(id), token()))
+                // Emptied: back where it was opened from, as B does (a tile below Home, or its card).
+                else it.copy(view = HomeView.Home, viewGames = emptyList(), section = if (view.back == null) Section.Collections else it.section, heroFocus = HeroFocus(view.back ?: colKey(id), token()))
             }
         }
     }
@@ -517,7 +530,8 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             val rest = Board.layout(s.board.tiles, boardCols, boardRows)
             rest.minByOrNull { kotlin.math.abs(it.col - gone.col) + 2 * kotlin.math.abs(it.row - gone.row) }?.let { boardKey(it.tile.id) }
         }
-        local.update { it.copy(heroFocus = HeroFocus(key ?: KEY_HERO, token())) }
+        // No tile left: the page shows its empty card.
+        local.update { it.copy(heroFocus = HeroFocus(key ?: KEY_EMPTY_BOARD, token())) }
     }
 
     /** Add a tile in an empty cell [at] or before tile [before]; focus goes to it. False when the page is full. */
@@ -923,9 +937,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                 )
                 // Hero layout: the game just played is now the Jump back in card; inside a system, stay on
                 // its tile; started from a tile below Home, back to that tile.
-                val inSystem = home.view is HomeView.InSystem && home.viewGames.any { g -> g.uri == ended.game.uri }
+                // A grid opened from the Collections section stays open on that game too, and B from All games goes to its tile.
+                val inSystem = (home.view is HomeView.InSystem || home.view is HomeView.InCollection) && home.viewGames.any { g -> g.uri == ended.game.uri }
                 val back = returnKey?.takeIf { key -> home.board.tiles.any { boardKey(it.id) == key } }
                 home.copy(
+                    view = (home.view as? HomeView.InSystem)?.copy(back = null) ?: home.view,
                     heroFocus = HeroFocus(back ?: if (inSystem) gridKey(ended.game) else KEY_HERO, token()),
                     board = home.board.copy(random = games.randomOrNull() ?: home.board.random),
                 )
@@ -992,12 +1008,15 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             else "Couldn't read ${folders.size} folders, so some games may be missing."
 
         const val KEY_HERO = "hero"
+        const val KEY_EMPTY_BOARD = "board:empty"
         fun sysKey(id: String) = "sys:$id"
         fun pinKey(game: Game) = "pin:${game.uri}"
         fun gridKey(game: Game) = "grid:${game.uri}"
         fun navKey(section: Section) = "nav:${section.name}"
         fun dockKey(slot: Int) = "dock:$slot"
         fun colKey(id: String) = "col:$id"
+        /** The "Make your first collection" card. */
+        const val KEY_NO_COLLECTIONS = "collections:empty"
         fun boardKey(id: Int) = "board:$id"
         fun cellKey(col: Int, row: Int) = "cell:$col,$row"
     }

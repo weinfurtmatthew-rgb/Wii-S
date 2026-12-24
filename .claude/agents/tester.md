@@ -1,7 +1,7 @@
 ---
 name: tester
 description: Third step of every Wii-S change. Tests everything the builder built against every acceptance check in the plan, and writes the tests that are missing.
-model: haiku
+model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---

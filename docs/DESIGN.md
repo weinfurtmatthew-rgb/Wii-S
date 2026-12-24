@@ -2,6 +2,8 @@
 
 **Rule (owner's instruction, 2026-11-13):** the owner has complete control over the design. Every detail, however small, is theirs to decide. Values I put in are proposals until they're approved.
 
+**Free range (owner's instruction, 2026-12-23):** "I'm giving you free range to alter the design plan as you see fit in order to make the front end more polished." Design decisions made under it are marked **Lead's choice** with the date: they can be built without asking first, the owner is shown them, and the owner can change any of them. "Approved" still means the owner said so. What the owner has rejected or chosen stays as they chose it.
+
 ## How it works
 
 - **Theme as data.** Every visual and audio detail is a token in one theme file (`theme.json`, schema 1). The launcher draws only from it; nothing visual is hard-coded in screens. The proposal lives in `core/designsystem/src/main/assets/theme/default.json`.
@@ -140,7 +142,7 @@ New settings the launcher draws from 0.5.0: `companion.sparklines`, `companion.c
 | Overflow | Only rows that fit completely are drawn, nothing cut and no sliver (or shadow) of the next row; moving past the last row scrolls one whole row in. Systems stay 3 × 2, the third row slides in when you move down. Also the Apps grid, a system's games and the pinned row | **Your answer** (whole rows only) |
 | System pages | Whole cards only: a card that doesn't fit waits below until focus moves into it, then the page scrolls so it sits at the top. A card taller than the page (the Report text, the RetroAchievements sign-in) can't fit whole and stays cut | Proposed, how your answer applies to the settings cards |
 | Focus near hidden rows | From outside a grid, only the rows it shows take focus, so Up from the pinned row or the dock never lands on a row out of sight | Proposed |
-| A system's games | Covers shrink from the theme's 132 dp just enough for two whole rows: about 121 dp on the Thor (`layout.gridTileSize` stays the largest size) | **Your report** (one row was an issue); the size rule is proposed |
+| A system's games | Covers shrink from the theme's 132 dp just enough for two whole rows: about 121 dp on the Thor (`layout.gridTileSize` stays the largest size). **Superseded** by round 2: six a row, about 114 dp; the token is gone | **Your report** (one row was an issue); the size rule is proposed |
 | Dock place | Its left edge lines up with the content above and never moves; the hints follow it, 18 dp after the dock and 14 dp apart | **Your answer** (dock fixed left); the gaps are proposed |
 | Hints that don't fit | Left out whole from the last one back (in a system's games, "B Back" goes first; the B badge stays in the header) | Proposed |
 | Bottom row | Games you pin, newest first; no limit (it scrolls a whole tile at a time). Jump back in still shows the last game played | **Your answer** (only pins); the order is proposed |
@@ -207,7 +209,7 @@ Your answers: keep pressing Down to reach it, a grid of sized tiles like Cocoon 
 | Moving | One cell per press; a cell it can't take is skipped. Into empty cells it simply goes; otherwise the arrangement that moves the fewest other tiles wins (a swap on a full page, a big tile pushed along) | Proposed |
 | Removing | Leaves its cells empty; nothing else moves. While arranging the cells show "+" | Proposed |
 | Adding | "Add a tile here…" (Select) or A on "+": Apps…, Games…, Collections…, Widgets…, Shortcuts…, then the one you want. It goes in that cell (or before the tile), at its kind's size, smaller where that doesn't fit; "There's no room on this page" when it is full | Proposed |
-| Empty page | One card: "Add tiles to this page", A opens Add | Proposed |
+| Empty page | One card: "Add tiles to this page", A opens Add | **Superseded** by Production polish, round 2 |
 | Bottom screen | Follows the tile: a game, an app, a collection. This week and Recent achievements show All games' stats and achievements | Proposed |
 | Hints | A tile: its buttons, then "Hold A Arrange" and "Select Menu". Arranging: A Pick up, Y Size, B Done. Carrying: D-pad Move, Y Size, A Drop | Proposed |
 | Nameplate | A widget says "Widget" under its name (it said "Clock Clock"); This week shows its total, Recent achievements how many | Proposed |
@@ -252,7 +254,7 @@ Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts
 | Scrolling | Detail panes and lists scroll to the focused item and fade at the bottom (28 dp) when more is below | Proposed |
 | Choice popup | Option cards 176 dp wide (was 150); the unfocused cards at 75 percent (was 55) | Proposed |
 | Quick panel | Rows 7 dp apart (was 4) so the focus ring never touches the next row; a row without permission says "Allow" | Proposed |
-| Quick tiles | A tile that needs a permission looks off, with a 15 dp lock and its subtitle | Proposed |
+| Quick tiles | A tile that needs a permission looks off, with a 15 dp lock and its subtitle | **Superseded** by round 2 (your answer: the workbench's look, words only, no lock) |
 | Bottom screen in Settings | Replaces the touch twin (2026-12-15, your answer): the breadcrumb and page title, a card with one line on what the controller does and its button hints, a 56 dp Back ("Close Settings" on the landing page) and a Done 0.6 times its width; no copy of the lists or switches; the keyboard fills it while a text popup is open | **Superseded** by Settings feel (2026-12-16): the card, large |
 | Bottom tabs | With more than three pages only the open tab shows its label; the strip is 44 dp tall | Proposed |
 | Quick button (art dock) | A round 40 dp glass button at the top right under the clock opens the Quick page | Proposed |
@@ -318,7 +320,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Storage and About leads | Storage: the free space ("301 GB free", "of 512 GB"); About: the device name with "Wii-S 0.8.1" beside it | Proposed |
 | Rows column width | 324 dp (was 300), so "Signed out" fits beside "RetroAchievements" | Proposed |
 | Calm hand-over | Home fades out over the first 45% of the 220 ms, then Settings fades in over the rest, so their text never mixes; the theme's background sits under both so the window never shows between | Proposed |
-| Hint-bar badges | Each badge is at least 22 dp and grows with its letters, so a large font does not cut them; at 1.3x and above the bar sits 14 dp under the panes (was 6 dp) | Proposed |
+| Hint-bar badges | Each badge is at least 22 dp and grows with its letters, so a large font does not cut them; the bar sits 6 dp under the panes at every size | Proposed |
 | Card colour fallback | A theme that lacks a card's system colour gets the default palette's, still through the 3:1 guard, so the three cards always differ | Proposed |
 | Large font | The landing card title may take two lines; the header and hint bar grow instead of clipping | Proposed |
 | Landing header | The title "Settings" keeps the tail of its "g" (the line's full height is kept) | Proposed |
@@ -606,8 +608,8 @@ From the review of every screen for anything that looks generated or unfinished.
 | Dates | Follow the device's region everywhere ("Dec 14" or "14 Dec") | **Your answer** |
 | Plain words | "HTML widgets" is "Your own widgets"; "Method: Window / App" is "Drawn by: Wii-S / A separate app"; the theme's name "Draft 4" is "Wii-S"; "13 (API 33)" is "13" | **Approved** by the user 2026-12-22, as shown |
 | Big value and its caption | The caption drops under the value when the two don't fit on one line | **Proposed** |
-| Stats at large text: top cards | The total stops growing past 1.3x; fact names wrap and values are never cut; the two cards grow past 88 dp. Past 1.3x the total and the facts are stacked, each the page's width, with 8 dp above and below | **Proposed** |
-| Stats at large text: below them | Past 1.3x the chart drops its "Play time" title and its guide numbers (the range button stays) and is as wide as 1 to the list's 1.2. A console's "Top games" is left out, since not one of its rows fits, and the chart takes the width | **Proposed** |
+| Stats at large text: top cards | The total stops growing past 1.3x; fact names wrap and values are never cut; the two cards grow past 88 dp. Past 1.3x the total and the facts are stacked, each the page's width, with 8 dp above and below | Replaced by "Text size cap" (2026-12-24) |
+| Stats at large text: below them | Past 1.3x the chart drops its "Play time" title and its guide numbers (the range button stays) and is as wide as 1 to the list's 1.2. A console's "Top games" is left out, since not one of its rows fits, and the chart takes the width | Replaced by "Text size cap" (2026-12-24) |
 | Achievements at large text | If not one whole row fits, the list scrolls like any list, with no "9 more" | Replaced by "Achievements when a row and \"N more\" don't fit" below |
 | Achievements with Motion off | Nothing glides: a slow release jumps to the row, and a fling (over 400 dp a second) jumps to the whole row nearest to where it would have carried the list, and at least one row on from where the drag started (a fling back the other way may return there), stopping at either end. One exception: a list that scrolls like any list (a row too tall to come to rest whole, or the first row drawn cut) still glides | **Proposed** |
 | Clock widget | The short date where the long one doesn't fit. On a one-row tile with large text the lines close up and the time and AM/PM shrink, so the date is never cut | **Proposed** |
@@ -645,9 +647,107 @@ From the review of every screen for anything that looks generated or unfinished.
 
 ### Production polish, round 2 (2026-12-22)
 
-From the second review (quick panel, Quick page, grids, empty pages, keyboard, bottom screen in Settings, Add a tile, error screen). Not built yet.
+From the second review (quick panel, Quick page, grids, empty pages, keyboard, bottom screen in Settings, Add a tile, error screen). Built in 0.8.6, app and workbench.
 
 | Detail | Value | Status |
 |---|---|---|
 | Quick page and quick panel | The app takes the workbench's look: white cards where only the icon turns dark when something is on, visible slider cards, long sliders in the panel. The app's plane icon and 12-hour clock stay | **Your answer** |
 | Game grids | Six games a row, lined up with the title and the right edge (tiles about 114 dp, were 116) | **Your answer** |
+| Collections grid | Four cards a row on the same edges as the title and the status pill | **Approved** by the user 2026-12-22, as shown |
+| Collections, none yet | One card, full width and 262 dp tall: "Make your first collection" (28 sp), "Keep games together, from any console. On a game, press Select, then Add to collection.", a pill "See all games" (A) that opens All games, and three original console cards | **Approved** by the user 2026-12-22, as shown |
+| Page below Home, empty | All 18 places drawn as dashed outlines (32%), the first two holding "Add a tile", "Game, app or widget" | **Approved** by the user 2026-12-22, as shown |
+| Keyboard | Keys 60 dp tall (were 46), letters 21 sp, corners 12; Shift, Delete, ?123 and ABC in the soft button grey so they stand out; the characters stay as in the app | **Approved** by the user 2026-12-22, as shown |
+| Bottom screen in Settings | The card fills the space above the buttons: the highlighted row's own drawing (176 x 132), its name (28 sp) and one line on what it is for (17 sp); the card's drawing and line on the landing page | **Approved** by the user 2026-12-22, as shown |
+| Bottom screen in Settings: the lines | One for each of the 3 cards and 20 rows (`ST_HELP` in the workbench) | **Approved** by the user 2026-12-22, from the full list |
+| Add a tile | An icon and a count on every line, Games first, no "..." (nothing leaves Wii-S) | **Approved** by the user 2026-12-22, as shown |
+| Error screen | "Start Wii-S" is the one light button, "Start with the top screen only" under it with "Leaves the bottom screen off until the next update."; the report in its own card with Share, Copy and Save. Text: "Something went wrong last time. Start it again, and share the report if it keeps happening." | **Approved** by the user 2026-12-22, as shown |
+| Large text: choice popups | When the row of cards would overflow by more than 60 dp (opening at its end would hide the titles), the plain list instead, decided before focus. A list row's caption shows only where it fits whole; rows 4 dp apart; the list's last 28 dp fade while more is below | **Lead's choice** 2026-12-23 |
+| Settings detail panes | The top 28 dp fade while there is more above (the bottom already did); the focused control is never under a fade | **Lead's choice** 2026-12-23 |
+| Nameplate, not enough room | It takes only the room between the wordmark and the status pill, at least 12 dp from each, and moves off centre if it must. No word is cut: the second line of text (the place or count) goes first, then the title's last words, ending in "…" | **Lead's choice** 2026-12-24 |
+| Game grids, short screens or large text | Covers shrink so two whole rows fit, never under 72 dp; then six columns stay, left aligned | Proposed |
+| Collections grid, height | 136 dp at 833 x 468: the rows' focus room reaches up to 8 dp past the grid's area | Proposed |
+| Empty collections, small or large text | The art hides when the words would get less than 330 dp; the title grows to 1.3x at most; the body gives up first (full, then only how, then none); the pill is always whole | Proposed |
+| Empty page, small or large text | The card takes 3 places instead of 2 when two are under 240 dp or the text is over 1.3x; the title grows to 1.3x at most, the line under it takes two lines | Proposed; "or the text is over 1.3x" replaced by "Text size cap" (2026-12-24) |
+| Quick page heights | Slider and Allow cards 44 dp, battery 48, All settings 48 (the mock-up's 382 dp page, no scrolling at 538 x 468) | Proposed |
+| Quick page, large text | Tiles grow from 74 dp, their state takes two lines, names grow to 1.3x at most, the page scrolls | Proposed |
+| Quick panel sliders | The row keeps its 20 dp icon; track 6 dp, thumb 14 to 18 dp | Proposed |
+| Quick panel rows | Name 14 sp semibold, value 12 sp medium, 8 dp after the icon (the mock-up's sizes), so "As the theme says" stays beside "Light or dark" | Proposed |
+| Keyboard, short screens | Keys shrink to 40 dp at least; the field is 48 dp when the keys are under 44 | Proposed |
+| Keyboard, large text | Letters scale within their key; Cancel, Show, ?123/ABC, the action and the title grow to 1.3x at most, the action takes two lines; Cancel and Show keep a 44 dp touch height | Proposed |
+| Bottom screen in Settings, large text | The drawing shrinks to 48 dp, then hides; the title grows to 1.3x at most; hints wrap | Proposed |
+| Error screen, sizes | The report card is 45% of the width, at most 400 dp; under 600 dp one scrolling column; the focus ring (3 dp mint, 1 dp off) also goes round the report | Proposed |
+| Nameplate, widest | 420 dp | Proposed |
+| Nameplate, one word too long | The word is set smaller until it fits, down to 12 sp; then it ends in "…". Screen readers get the full name and second line | **Lead's choice** 2026-12-24 |
+| Cover names with no art, too long | No Latin word is broken over two lines: set smaller until the longest word fits, down to 12 sp. A word still too wide is cut with "…" and the name ends there. Japanese, Chinese, Korean and emoji wrap between characters; Thai wraps between words, found by Android's dictionary (BreakIterator); a run of Thai the dictionary cannot break, too wide even at 12 sp, wraps between letters at the usual size. A name with too many lines ends after a word, in "…". New lines and tabs count as spaces. Under the console tab the name starts below it (a top inset of the tab's 28 dp) | **Lead's choice** 2026-12-24 |
+| Cover names with no art, no room | Where not one whole line fits (a tile too small for the tab's inset and a line), no name is drawn; a screen reader still gets it | **Lead's choice** 2026-12-24 |
+| Cover names with no art, collection covers | The whole name (smaller if need be, down to 11 sp) or none: a cell never shows a cut name | **Lead's choice** 2026-12-24 |
+| Jump back card, large text | When the "Played" line, or the name's first word, would not fit beside the chip, the chip goes on its own line 8 dp below; the name is cut after a word. Where the card is too short for all three (a top screen narrower than the Thor), the "Played" line is left out | **Proposed** |
+| Home, large text with pinned games | The pinned tiles stay their full size; the Jump back in card and the console tiles give up height (console tiles never under 56 dp) | **Proposed** |
+| Wide game tiles below Home, little room | The name comes first. At every text size, 1x included, a name that does not fit is set smaller, down to 12 dp, until it is whole in two lines, and only then ends in "…" (wide collection tiles too); "Played …" and then the label show only where each fits whole | **Lead's choice** 2026-12-24 |
+| Week card (2x1) and wide collection tile, large text | The week's total is whole, set smaller if need be (down to 12 dp); "This week" and "Collection" show only where each fits above without cutting the rest | **Proposed** |
+| "Random" chip on a small tile, large text | Where the dice and the word don't both fit, the word alone (1.15x and 1.3x on the Thor); where the word doesn't fit either, the dice alone | **Proposed** |
+| "Random" chip on a small tile, where the console tab is drawn | Beside the tab, 5 dp after it, not over it (without a tab, 7 dp from the corner as before) | **Proposed** |
+| Button letters on fixed round badges, large text | The letter keeps its drawn size (the A on "Jump back in", the X on "Pin your games here", the controller test's buttons). Every hint badge, those included (A, X, B, L1, R1, and the badge at the end of a menu row), is never narrower than it is tall | **Proposed** |
+| "Launching…" on a small tile, large text | May go below 12 sp (to 12 dp) so the word stays whole | **Proposed** |
+| Bottom Details and Now playing, long name | The name takes the lines left after the rest of the column (three at most), so Play and Pin stay; no word is broken | **Proposed** |
+| Bottom Details facts, large text | The label column grows with the text up to 1.25x, so "Emulator" is not broken | **Proposed** |
+| Cover names with no art, padding under the console tab | 6 dp at the sides and 4 dp at the foot (10 dp all round without the tab), so two lines still fit a small tile | **Proposed** |
+| App and shortcut tiles (1x1) below Home | The icon gives up height and stays square, never under 22 dp; the name is one line, set smaller down to 12 dp until it is whole, and only then ends in "…". "Android settings" takes two lines | **Proposed** |
+| Achievements tile, large text | An unlock's title is a name: two lines, set smaller down to 12 dp, then "…", at every text size. Above 1x the other lines are whole (set smaller down to 12 dp) or left out, and the label and the game line give way to the title. A line left out takes no room (a screen reader still gets it), so an unlock's words stay centred on its badge. Every unlock shown has its title, and a tile with unlocks to list never shows its header alone | **Proposed** |
+| Achievements tile, no unlocks to list | Signed out, loading, nothing lately: each line whole or left out, set smaller down to 12 dp, on two or three lines where needed. A failed load shows its message where it fits whole, no word broken (two lines in the 2x1, four in the 2x2), else "Couldn't load achievements." | **Proposed** |
+| Names on other tiles and cards (2x1 app and shortcut, the panel on a 2x2 game, the 2x2 collection tile, collection cards) | As on wide game tiles: set smaller, down to 12 dp, before any "…", at every text size; two lines on the app, shortcut and game panel, one on the collection tile and card | **Proposed** |
+| A tile with nothing to show ("App not installed" and the like) | The words are whole or left out, up to three lines, 12 dp at the sides | **Proposed** |
+| Captions beside names | A small line ("Random", "Last played", "Played …", "This week", "Collection", a game count, what an app is, "Recent achievements", an unlock's game) and "Suggested" are never set larger than the name or value beside them | **Proposed** |
+| Widget tile notes ("Choose your widgets folder…", "This widget is gone…") | Whole, set smaller down to 12 dp; where the tile has no room for that, the widget icon alone (a screen reader still gets the note) | **Proposed** |
+| Short lines on tiles below Home (what an app or shortcut is, "Played …", "This week" and its total, "Collection", the game count, "Random" and "Last played" above a name) | Set smaller down to 12 dp, left out if that does not fit, never half shown | **Proposed** |
+| Clock, 1x1 tile, large text | The time shrinks to the tile's width, so its last digit is not cut | **Proposed** |
+| Collection cards, large text | The game count and "Suggested" grow with the text, never larger than the name; "Suggested" is set smaller where needed, down to 12 dp, and left out if there is no room, word and pill together. 8 dp beside the count and at the badge's sides | **Proposed** |
+| Menu rows with a second text (Add a tile, Widgets), large text | The second text shows only where both fit on the row with 10 dp between | **Proposed** |
+| "All games" and collection headings | The row is 36 dp at least, taller with large text | **Lead's choice** 2026-12-24 |
+| Quick page, large text | Airplane state two lines at most and capped at 1.3x like the name; both sliders start at the same place (one label width, 78 dp at least); the page's last 28 dp fade while more is below | **Lead's choice** 2026-12-24 |
+| Quick panel, large text | The last 28 dp fade while more is below, and the first 28 dp while there is more above; the date takes its own full-width line when it cannot sit beside the battery | **Lead's choice** 2026-12-24 |
+| Keyboard under 380 dp high | Rows 6 dp apart and keys 2 dp apart, so keys stay at least 44 dp | **Lead's choice** 2026-12-24 |
+| Keyboard Cancel and Show, pressed | The focused-tile fill | **Lead's choice** 2026-12-24 |
+| Collection cards | The count row is as tall as the "Suggested" badge with or without it, so names line up | **Lead's choice** 2026-12-24 |
+| Empty collections body | 330 dp beside the art, the whole column if 330 dp would leave one word alone on the last line, and the whole column without the art | **Lead's choice** 2026-12-24 |
+| Empty page, large text | The line under "Add a tile" grows to 1.3x at most, like the title | **Lead's choice** 2026-12-24 |
+| Error report, foot and head | 28 dp fade where there is more | **Lead's choice** 2026-12-24 |
+
+### Text size cap (2026-12-24)
+
+| Detail | Value | Status |
+|---|---|---|
+| Largest text | **Cap Wii-S at 1.3x**: "Wii-S stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-S draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
+| What the cap reaches, noted after the approval | Not covered, being drawn by others: a live Android widget (its own app) and Android's toasts (the system). Your own HTML widgets get the same capped text size | **Proposed** (not shown to the user) |
+
+### Production polish, round 3 (2026-12-22)
+
+From looking at the menus and the pages inside Settings. Mocked up in the workbench; not built yet.
+
+| Detail | Value | Status |
+|---|---|---|
+| Menus (Select) | A 20 dp line icon before every line, chosen by what the line does; a tile's size sits at the right ("1 x 1") instead of in the label; no "..." on lines that stay in Wii-S; under a tile's name only "Below Home" | **Approved** by the user 2026-12-22, as shown |
+| Add a tile, inside a kind | "Add a tile" under the title instead of "B to go back" | **Approved** by the user 2026-12-22, as shown |
+| Choose sounds | The workbench's page: the sounds in a list, the highlighted one's buttons (Play, Use my file, and Use the theme's sound once you have picked your own file) in a pane beside it, instead of a button floating beside every row | **Approved** by the user 2026-12-22, as shown |
+| Box art sources | The workbench's page: full-width rows with the value, switch or arrow inside the row; no small lines under the names and no key note | **Approved** by the user 2026-12-22, as shown |
+| Wi-Fi networks | The workbench's page: the mint ring on the focused row, "Connected" in the card's colour and a tick; the line "Saved and hidden networks are in Android's Wi-Fi panel." stays under the list | **Approved** by the user 2026-12-22, as shown |
+| Report | The workbench's page: the report first, Share and Save to Downloads as two equal buttons under it | **Approved** by the user 2026-12-22, as shown |
+| Menu lines not in the mock-up | "Remove from <collection>": the collection card with a minus. "Change app": the four-squares Apps icon | **Lead's choice** 2026-12-23 |
+| SteamGridDB popup | "Fills: Games the others miss" (it is asked for any game the others don't have); "Get a key" stays once a key is saved | **Lead's choice** 2026-12-23 |
+| Bluetooth devices | The same row look as Wi-Fi networks | **Lead's choice** 2026-12-23 |
+
+### Production polish, round 4 (2026-12-23)
+
+Made under the owner's free range. Mocked up in the workbench; not built yet.
+
+| Detail | Value | Status |
+|---|---|---|
+| Home: shared right edge | The consoles and the pinned row end on the status pill's edge (consoles were 18 dp short, the row ran 3 dp past). The pinned tiles follow the theme's size, nudged so whole tiles fill the width (95.6 dp at 833) | **Lead's choice** 2026-12-23 |
+| Apps: shared right edge | Five tiles across, 141 x 120 dp (were 136 wide and 25 dp short) | **Lead's choice** 2026-12-23 |
+| Bottom Details, a game | A larger cover (up to 236 x 280 dp) with the console, title (28 sp), Play and Pin beside it; Played, Last played and Emulator as three 72 dp tiles along the bottom | **Lead's choice** 2026-12-23 |
+| Bottom Details, a console | A 96 dp card washed in the console's colour with its drawing (72 dp), name (26 sp) and one line ("3 games · 1 played · RetroArch"); under it "Tap to play" and up to eight of its games that an installed emulator can open, last played first and then A to Z (4 across at 117 dp, or up to 3 at 160 dp). Replaces the tall empty panel | **Lead's choice** 2026-12-23 |
+| Bottom Details, a collection | The same page with the collection's covers as its picture and "4 games · 4 consoles" | **Lead's choice** 2026-12-23 |
+| Bottom Details, an app | Its icon (128 dp), name (28 sp) and an Open button (220 x 52 dp), centred | **Lead's choice** 2026-12-23 |
+| Bottom Details, nothing to play | No tiles; one line instead: "No emulator for Nintendo DS is installed." with "Install melonDS to play these games.", "No emulator is set up for Nintendo DS.", "No installed emulator opens these games.", or for an empty collection "On a game, press Select, then Add to collection." A game page says "No installed emulator opens this game." and leaves out Play | **Lead's choice** 2026-12-23 |
+| Bottom Details: small values | Tap tiles 12 dp apart, corners 14, never under 88 dp, 12% black while pressed; heading and card line 14 sp; the wash 22% to 4%; fact tiles 10 dp apart, corners 16, value 16 sp; covers load after the highlight rests 120 ms | **Lead's choice** 2026-12-23 |
+| Bottom Details: large text and short screens | Titles, names and fact values stop growing at 1.3x; a long title goes from 28 to 22 sp; the fact tiles leave before Play and Pin would be cut | **Lead's choice** 2026-12-23 |

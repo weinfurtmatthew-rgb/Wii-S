@@ -1,7 +1,7 @@
 ---
 name: breaker
 description: Runs alongside the tester on every Wii-S change. Its job is to break what the builder built - find bugs, loopholes, crashes, leaks and edge cases - and prove each one with repeatable steps or a failing test.
-model: haiku
+model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---

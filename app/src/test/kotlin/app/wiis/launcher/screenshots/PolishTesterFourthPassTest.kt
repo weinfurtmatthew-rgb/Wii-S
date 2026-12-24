@@ -176,7 +176,7 @@ class PolishTesterFourthPassTest {
         set(dated = true) { pager() }
         val bad = mutableListOf<String>()
         var narrowest = 999f
-        for (s in listOf(1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f)) for (n in 2..4) for (o in 0 until n) for (w in 500..580) {
+        for (s in listOf(1f, 1.15f, 1.3f)) for (n in 2..4) for (o in 0 until n) for (w in 500..580) {
             scale = s; count = n; open = o; width = w; subject++
             settle(2)
             val widths = tabs()
@@ -235,7 +235,7 @@ class PolishTesterFourthPassTest {
             }
         }
         val bad = mutableListOf<String>()
-        for (d in listOf(false, true)) for (s in listOf(1f, 1.15f, 1.3f, 1.6f, 2f)) {
+        for (d in listOf(false, true)) for (s in listOf(1f, 1.15f, 1.3f)) {
             dark = d; scale = s; subject++
             settle()
             val what = "tester4-$name-${s}x-${if (d) "dark" else "light"}"

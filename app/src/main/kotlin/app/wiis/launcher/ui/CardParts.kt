@@ -1,5 +1,8 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import app.wiis.designsystem.WiisStyle
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,10 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -28,7 +29,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.ConsoleGlyph
@@ -43,9 +43,13 @@ import kotlin.math.roundToInt
 
 // The parts of a game card, shared by the top screen's tiles and the bottom screen's cover.
 
-/** Box art cropped to fill, or the system-colour panel (with the title when [titleSize] is set). */
+/**
+ * Box art cropped to fill, or the system-colour panel (with the title when [titleSize] is set).
+ * [marked]: a [ConsoleMark] is drawn over this cover, so the title keeps below the console tab.
+ * [wholeOnly]: the title is drawn whole or not at all.
+ */
 @Composable
-internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: Int? = null) {
+internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: Int? = null, marked: Boolean = false, wholeOnly: Boolean = false) {
     val style = LocalWiis.current
     val art = rememberArt(game, sizePx)
     if (art != null) {
@@ -55,22 +59,19 @@ internal fun BoxScope.Cover(game: Game, sizePx: Int, color: Color, titleSize: In
             Modifier
                 .matchParentSize()
                 .drawBehind { drawRect(cssLinearGradient(135f, size, listOf(mix(color, Color.White, 0.2f), mix(color, Color.Black, 0.45f)))) }
-                .padding(10.dp),
+                // Under the console tab the name starts below it, and takes back room at the sides and foot so two lines still fit a small tile.
+                .then(if (marked && style.spec.tile.consoleIcon == "tab") Modifier.padding(start = 6.dp, end = 6.dp, top = consoleTab(style).dp, bottom = 4.dp) else Modifier.padding(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (titleSize != null) {
-                Text(
-                    game.title,
-                    style = TextStyle(
-                        fontFamily = style.fonts.body,
-                        fontWeight = FontWeight(style.spec.type.tileTitleWeight.coerceIn(100, 900)),
-                        fontSize = titleSize.sp,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                    ),
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
+                val text = TextStyle(
+                    fontFamily = style.fonts.body,
+                    fontWeight = FontWeight(style.spec.type.tileTitleWeight.coerceIn(100, 900)),
+                    fontSize = titleSize.sp,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
                 )
+                CoverName(game.title, text, wholeOnly = wholeOnly)
             }
         }
     }
@@ -83,6 +84,9 @@ internal fun BoxScope.SystemRing(color: Color, shape: RoundedCornerShape) {
     if (ring > 0) Box(Modifier.matchParentSize().border(ring.dp, color, shape))
 }
 
+/** The side of the console tab in a card's corner, in dp. */
+internal fun consoleTab(style: WiisStyle): Int = style.spec.tile.consoleIconSize + 10
+
 /** The console mark in the top-right corner: a line drawing on a glass disc, or a name badge. */
 @Composable
 internal fun BoxScope.ConsoleMark(systemId: String) {
@@ -94,7 +98,7 @@ internal fun BoxScope.ConsoleMark(systemId: String) {
         "badge" -> SystemBadge(systemId, style, color, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
         // iiSU-style: the frame's top-left corner grows into a tab holding the console in white (dark where white is too faint).
         "tab" -> {
-            val box = tile.consoleIconSize + 10
+            val box = consoleTab(style)
             Box(
                 Modifier.align(Alignment.TopStart).size(box.dp).background(color, RoundedCornerShape(bottomEnd = (box * 0.42f).dp)),
                 contentAlignment = Alignment.Center,
@@ -123,7 +127,7 @@ internal fun BoxScope.ConsoleMark(systemId: String) {
 internal fun CoverMosaic(games: List<Game>, sizePx: Int, modifier: Modifier = Modifier) {
     val style = LocalWiis.current
     @Composable
-    fun Cell(game: Game, m: Modifier) = Box(m.clipToBounds()) { Cover(game, sizePx, style.systemColor(game.systemId), titleSize = 11) }
+    fun Cell(game: Game, m: Modifier) = Box(m.clipToBounds()) { Cover(game, sizePx, style.systemColor(game.systemId), titleSize = 11, wholeOnly = true) }
     val gap = Arrangement.spacedBy(2.dp)
     val g = games.take(4)
     Box(modifier) {
@@ -165,12 +169,13 @@ internal fun BoxScope.LaunchVeil(game: Game, withTitle: Boolean = false) {
     if (launching?.uri != game.uri) return
     val style = LocalWiis.current
     Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
-        Text(
+        CoverName(
             if (withTitle) "Launching ${game.title}…" else "Launching…",
-            style = style.label.copy(color = Color.White, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center),
+            style.label.copy(color = Color.White, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center),
+            Modifier.padding(horizontal = 10.dp),
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp),
+            // The fixed word alone may go below 12 sp with large text, so a small tile still says it whole.
+            smallest = if (withTitle) 12f else 12f / LocalDensity.current.fontScale,
         )
     }
 }

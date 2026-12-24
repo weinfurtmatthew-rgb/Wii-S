@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
+import app.wiis.launcher.settings.rows.bottomFade
 import app.wiis.launcher.settings.rows.scrollFade
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -146,7 +148,6 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
     val choice = rememberChoice(id) ?: return
     val requesters = remember(choice.options.size) { List(choice.options.size) { FocusRequester() } }
     val start = choice.options.indexOfFirst { it.id == choice.current }.coerceAtLeast(0)
-    RequestFocusAfterFrame(requesters[start])
     val pick: (String) -> Unit = { choice.pick(it); onDismiss() }
     if (choice.options.size <= 4) {
         // At the default font size a card is about 176 dp wide and its caption is limited to 4 lines. With a larger font the cards widen (as far as the
@@ -182,11 +183,29 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 }
             }
             val lifted = if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier
-            if (!fits) ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
-            else PopupLayer(onDismiss, popupWidth, modifier = lifted, balloon = balloon) {
-                val scroll = rememberScrollState()
+            // Cards that would open scrolled to their end with their titles out of sight are shown as the list instead. That is only known
+            // once the cards are laid out, so it is decided before any of them asks for focus (which is what scrolls the row).
+            var tooTall by remember(id, density.fontScale, maxWidth, maxHeight) { mutableStateOf(false) }
+            // Until that is decided the cards are laid out but not drawn: they must not flash up and turn into a list.
+            var measured by remember(id, density.fontScale, maxWidth, maxHeight) { mutableStateOf(false) }
+            val scroll = rememberScrollState()
+            if (!fits || tooTall) {
+                RequestFocusAfterFrame(requesters[start])
+                ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
+            } else PopupLayer(onDismiss, popupWidth, modifier = lifted.alpha(if (measured) 1f else 0f), balloon = balloon) {
+                // Measured again whenever what reset the decision changes (the window's size can, while the popup is open).
+                LaunchedEffect(requesters, density.fontScale, maxWidth, maxHeight) {
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    if (scroll.maxValue > with(density) { MAX_CARD_OVERFLOW.roundToPx() }) tooTall = true
+                    else {
+                        measured = true
+                        runCatching { requesters[start].requestFocus() }
+                    }
+                }
                 val scope = rememberCoroutineScope()
                 val step = with(density) { SCROLL_STEP.toPx() }
+                val level = rememberMotionLevel()
                 // Set once Up or Down has scrolled the row: from then on a newly focused card leaves the row where it is.
                 val moved = remember { BooleanArray(1) }
                 // The row of cards scrolls when the popup is capped (the controller's Up and Down move it: the cards are side by side, so focus cannot).
@@ -195,7 +214,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                         val down = e.key == Key.DirectionDown
                         if (e.type == KeyEventType.KeyDown && (down || e.key == Key.DirectionUp) && (if (down) scroll.canScrollForward else scroll.canScrollBackward)) {
                             moved[0] = true
-                            scope.launch { scroll.animateScrollBy(if (down) step else -step) }; true
+                            scope.launch { scroll.pressScrollBy(if (down) step else -step, level) }; true
                         } else false
                     },
                 ) {
@@ -205,7 +224,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                     var tallest by remember(density.density, density.fontScale, choice.options) { mutableIntStateOf(0) }
                     // The scrolling area is itself clipped, so the content keeps room above and below for a focused card's ring, growth, lift and bob; a soft fade
                     // shows on each edge that has more beyond it.
-                    Box(Modifier.weight(1f, fill = false).bleed(CARD_ROW_ROOM - 4.dp).scrollFade(scroll).verticalScroll(scroll)) {
+                    Box(Modifier.weight(1f, fill = false).bleed(CARD_ROW_ROOM - 4.dp).scrollFade(scroll).verticalScroll(scroll).instantWhenOff(scroll)) {
                         Row(Modifier.fillMaxWidth().keepRoomInView(CARD_ROW_ROOM, scroll, moved).padding(CARD_ROW_ROOM), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             choice.options.forEachIndexed { i, o ->
                                 ChoiceCard(o, o.id == choice.current, enlarged, tallest, { tallest = maxOf(tallest, it) }, Modifier.weight(1f).focusRequester(requesters[i])) { pick(o.id) }
@@ -216,6 +235,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             }
         }
     } else {
+        RequestFocusAfterFrame(requesters[start])
         ChoiceList(choice, requesters, pick, onDismiss, balloon)
     }
 }
@@ -243,20 +263,23 @@ private fun ChoiceList(
     val style = LocalWiis.current
     val title = strong(15, FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
-    // The popup less its 18 dp and the row's 14 dp of padding on each side, less the 10 dp before the caption.
-    val room = with(LocalDensity.current) { (LIST_WIDTH - 74.dp).toPx() }
-    fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false).size.width +
-        measurer.measure(o.line, style.label, softWrap = false).size.width <= room
     PopupLayer(onDismiss, LIST_WIDTH, modifier = modifier, balloon = balloon) {
         Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - 36.dp).coerceAtLeast(0.dp))) {
             PopupTitle(choice.title, "")
-            Column(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                choice.options.forEachIndexed { i, o ->
-                    MenuRow(
-                        o.title, null, Modifier.focusRequester(requesters[i]),
-                        selected = o.id == choice.current,
-                        detail = if (o.id == choice.current) "✓" else o.line.takeIf { it.isNotEmpty() && captionFits(o) },
-                    ) { pick(o.id) }
+            val scroll = rememberScrollState()
+            BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).bottomFade(scroll)) {
+                // The row less its 14 dp of padding on each side and the 10 dp before the caption; measured in the styles the row draws.
+                val room = with(LocalDensity.current) { (maxWidth - 38.dp).toPx() }
+                fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false, maxLines = 1).size.width +
+                    measurer.measure(o.line, style.label.copy(color = style.glassTextMuted), softWrap = false, maxLines = 1).size.width <= room
+                Column(Modifier.verticalScroll(scroll).instantWhenOff(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    choice.options.forEachIndexed { i, o ->
+                        MenuRow(
+                            o.title, null, Modifier.focusRequester(requesters[i]),
+                            selected = o.id == choice.current,
+                            detail = if (o.id == choice.current) "✓" else o.line.takeIf { it.isNotEmpty() && captionFits(o) },
+                        ) { pick(o.id) }
+                    }
                 }
             }
         }
@@ -363,6 +386,9 @@ private val MIN_POPUP_HEIGHT = 140.dp
 private val CARD_ROW_ROOM = 20.dp
 /** One press of Up or Down moves the card row this far (was 120 px). */
 private val SCROLL_STEP = 60.dp
+
+/** A card row that overflows by more than this would hide its titles when opened at its end: the list instead. */
+private val MAX_CARD_OVERFLOW = 60.dp
 /** A card's picture or icon keeps this clear of the card's side for the check mark: the check's 22 dp, its 12 dp inset, and 34 dp on the other side (Proposed). */
 private val CHECK_CLEARANCE = 68.dp
 private val ICON_SIZE = 40.dp
@@ -412,7 +438,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
             PopupTitle(e.label, "")
             OutlinedTextField(
                 value = e.text,
-                onValueChange = { t -> shared.editText { it.copy(text = t.take(200)) } },
+                onValueChange = { t -> shared.editText { it.copy(text = t.takeWhole(TEXT_ENTRY_MAX)) } },
                 singleLine = true,
                 textStyle = style.body.copy(color = style.glassText),
                 visualTransformation = if (e.masked) PasswordVisualTransformation() else VisualTransformation.None,
@@ -424,7 +450,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
                 ),
                 modifier = Modifier.fillMaxWidth().focusRequester(field),
             )
-            if (e.id.contains("password") || e.id.endsWith(".key")) {
+            if (e.secret) {
                 SettingSwitch("Show", !e.masked, onChange = { show -> shared.editText { it.copy(masked = !show) } })
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

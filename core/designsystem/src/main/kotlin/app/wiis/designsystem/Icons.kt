@@ -131,7 +131,7 @@ fun ConsoleGlyph(systemId: String, size: Dp, color: Color, modifier: Modifier = 
  * Line icons for the tiles below Home (original drawings on the 24-unit grid, the same path data
  * as tileIcon() in design/workbench.html): "wifi", "bluetooth", "display", "sound", "settings",
  * "clock", "week", "trophy", "dice", "play", "plus", "code" (HTML widgets), "widget" (Android widgets); and for
- * Settings: "gamepad", "battery", "storage", "palette", "music", "image", "folder", "screens", "home", "report", "info", "lock", "chevron", "external", "check", "moon", and the Bluetooth kinds "headphones" and "keyboard".
+ * Settings: "phone", "gamepad", "battery", "storage", "palette", "music", "image", "folder", "screens", "home", "report", "info", "lock", "chevron", "external", "check", "moon", and the Bluetooth kinds "headphones" and "keyboard".
  */
 val TILE_ICON_PATHS: Map<String, String> = mapOf(
     "wifi" to "M3.2 9.2a12.5 12.5 0 0 1 17.6 0M6.3 12.4a8 8 0 0 1 11.4 0M9.4 15.6a3.6 3.6 0 0 1 5.2 0M12 19.2h.01",
@@ -148,6 +148,7 @@ val TILE_ICON_PATHS: Map<String, String> = mapOf(
     "code" to "M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13",
     "widget" to "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM16.75 13.5v6.5M13.5 16.75H20",
     // Settings (0.7.0): row icons and small marks.
+    "phone" to "M8.5 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10.8 17.8h2.4",
     "gamepad" to "M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.4 2.4 0 0 1-4.1 2.1L15.6 15H8.4l-2.1 2.3a2.4 2.4 0 0 1-4.1-2.1l.9-4.6A4.5 4.5 0 0 1 7.5 7zM7.5 9.5v3.5M5.75 11.25h3.5M15.5 10.5h.01M18 12h.01",
     "battery" to "M5 7.5h12a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM21.5 10.5v3M6.5 10.5v3M9.5 10.5v3M12.5 10.5v3",
     "storage" to "M8 3.5h7.5l3.5 3.5v12a1.5 1.5 0 0 1-1.5 1.5h-9.5A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM9.5 6.5v2.5M12 6.5v2.5M14.5 6.5v2.5M9.5 16.5h5",

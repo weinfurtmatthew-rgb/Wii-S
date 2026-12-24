@@ -128,5 +128,5 @@ class PolishR1HiddenAchievementsTest {
     /** The same drags reach all of them at 1x: the control for the test below. */
     @Test fun `at 1x every achievement can be brought into view`() = everyBadge(1f)
 
-    @Test fun `at 2x every achievement can be brought into view`() = everyBadge(2f)
+    @Test fun `at 13x every achievement can be brought into view`() = everyBadge(1.3f)
 }

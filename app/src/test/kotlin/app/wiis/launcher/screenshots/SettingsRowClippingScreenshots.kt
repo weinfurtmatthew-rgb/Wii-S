@@ -88,12 +88,11 @@ class SettingsRowClippingScreenshots {
             }
     }
 
-    @Test fun about2x() = names("help" to "about", 2f, false, "clip-rows-help-2x", "RetroAchievements", "Report a problem")
-    @Test fun theme2x() = names("wiis" to "theme", 2f, false, "clip-rows-wiis-2x", "Clock, hints & motion", "Menu sounds", "Appearance")
-    @Test fun theme2xDark() = names("wiis" to "theme", 2f, true, "clip-rows-wiis-2x-dark", "Clock, hints & motion")
+    @Test fun about13x() = names("help" to "about", 1.3f, false, "clip-rows-help-13x", "RetroAchievements", "Report a problem")
+    @Test fun theme13x() = names("wiis" to "theme", 1.3f, false, "clip-rows-wiis-13x", "Clock, hints & motion", "Menu sounds", "Appearance")
+    @Test fun theme13xDark() = names("wiis" to "theme", 1.3f, true, "clip-rows-wiis-13x-dark", "Clock, hints & motion")
     @Test fun theme1x() = names("wiis" to "theme", 1f, false, "clip-rows-wiis-1x", "Clock, hints & motion", "Appearance")
-    @Test fun clock2x() = names("wiis" to "clock", 2f, false, "clip-rows-clock-2x", "Clock, hints & motion", "These win over the theme on this Thor; the theme itself stays as it is.")
-    @Test fun bottom2x() = names("wiis" to "bottom", 2f, false, "clip-rows-bottom-2x", "Show the bottom screen", "Clock, hints & motion")
+    @Test fun clock13x() = names("wiis" to "clock", 1.3f, false, "clip-rows-clock-13x", "Clock, hints & motion", "These win over the theme on this Thor; the theme itself stays as it is.")
     @Test fun bottom13x() = names("wiis" to "bottom", 1.3f, false, "clip-rows-bottom-1.3x", "Show the bottom screen")
-    @Test fun screen2x() = names("thor" to "screen", 2f, false, "clip-rows-screen-2x", "Brightness", "Auto-brightness")
+    @Test fun screen13x() = names("thor" to "screen", 1.3f, false, "clip-rows-screen-13x", "Brightness", "Auto-brightness")
 }

@@ -17,6 +17,7 @@ import app.wiis.emulator.art.ArtIndex
 import app.wiis.emulator.art.ArtRepository
 import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.CrashLog
+import app.wiis.launcher.CrashScreen
 import app.wiis.launcher.Focus
 import app.wiis.launcher.Session
 import app.wiis.launcher.graph
@@ -340,6 +341,194 @@ class LaunchSmokeTest {
         CrashLog.clear(app)
     }
 
+    // ---- The error screen (design polish 2) -----------------------------------------------------
+
+    private fun android.view.View.views(): List<android.view.View> =
+        listOf(this) + if (this is android.view.ViewGroup) (0 until childCount).flatMap { getChildAt(it).views() } else emptyList()
+
+    private fun errorScreen(save: String, fontScale: Float = 1f, check: (android.app.Activity, (String) -> android.widget.Button) -> Unit) {
+        org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
+        val long = (1..80).joinToString("\n") { "at app.wiis.launcher.Line$it(Source.kt:$it)" }
+        CrashLog.record(app, IllegalStateException(long))
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        try {
+            ActivityScenario.launch(HomeActivity::class.java).use { s ->
+                run(1000)
+                s.onActivity { a ->
+                    draw(a, save = save)
+                    val all = a.window.decorView.views()
+                    check(a) { label -> all.filterIsInstance<android.widget.Button>().single { it.text.toString() == label } }
+                }
+            }
+        } finally {
+            CrashLog.clear(app)
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    private fun checkButtons(a: android.app.Activity, button: (String) -> android.widget.Button) {
+        val d = a.resources.displayMetrics.density
+        listOf("Start Wii-S", "Start with the top screen only", "Share", "Copy", "Save").forEach {
+            val b = button(it)
+            org.junit.Assert.assertTrue("$it is ${b.height / d} dp tall", b.height >= 44 * d - 1)
+            org.junit.Assert.assertTrue("$it is cut", b.layout != null && b.layout.height <= b.height && (0 until b.layout.lineCount).none { l -> b.layout.getEllipsisCount(l) > 0 })
+        }
+    }
+
+    @Test fun `the error screen starts on Start Wii-S and the D-pad reaches everything`() = errorScreen("r2-crash") { a, button ->
+        checkButtons(a, button)
+        val start = button("Start Wii-S")
+        val topOnly = button("Start with the top screen only")
+        val share = button("Share")
+        org.junit.Assert.assertTrue("focus is on Start Wii-S", start.isFocused)
+        org.junit.Assert.assertSame(topOnly, start.focusSearch(android.view.View.FOCUS_DOWN))
+        org.junit.Assert.assertSame(start, topOnly.focusSearch(android.view.View.FOCUS_UP))
+        org.junit.Assert.assertSame(share, start.focusSearch(android.view.View.FOCUS_RIGHT))
+        org.junit.Assert.assertSame(share, topOnly.focusSearch(android.view.View.FOCUS_RIGHT))
+        org.junit.Assert.assertSame(button("Copy"), share.focusSearch(android.view.View.FOCUS_RIGHT))
+        org.junit.Assert.assertSame(button("Save"), button("Copy").focusSearch(android.view.View.FOCUS_RIGHT))
+        org.junit.Assert.assertSame(start, share.focusSearch(android.view.View.FOCUS_LEFT))
+        val report = share.focusSearch(android.view.View.FOCUS_UP) as android.widget.ScrollView
+        // The text stays in the report's own box: its frame clips it, so it never draws over Share, Copy and Save.
+        org.junit.Assert.assertTrue((report.parent as android.view.ViewGroup).clipChildren)
+        org.junit.Assert.assertTrue(report.requestFocus())
+        fun key(code: Int) = report.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+        // Up at the top stays; Down scrolls to the end, then goes on to Share.
+        key(android.view.KeyEvent.KEYCODE_DPAD_UP)
+        org.junit.Assert.assertTrue(report.isFocused)
+        var presses = 0
+        while (report.isFocused && presses < 200) { key(android.view.KeyEvent.KEYCODE_DPAD_DOWN); presses++ }
+        org.junit.Assert.assertTrue("scrolled to the end first: ${report.scrollY}", report.scrollY > 0 && !report.canScrollVertically(1))
+        org.junit.Assert.assertTrue("then Share", share.isFocused)
+    }
+
+    /** Presses [button] and returns the activities it asked to start, with the process left running. */
+    private fun press(a: android.app.Activity, button: android.widget.Button, byController: Boolean = false): List<android.content.Intent> {
+        val shadow = shadowOf(app)
+        shadow.clearNextStartedActivities()
+        var ended = 0
+        val real = CrashScreen.endProcess
+        CrashScreen.endProcess = { ended++ }
+        try {
+            if (byController) {
+                for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+                    button.dispatchKeyEvent(android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_BUTTON_A))
+                }
+                run(200)
+            } else {
+                button.performClick()
+            }
+        } finally { CrashScreen.endProcess = real }
+        return generateSequence { shadow.nextStartedActivity }.toList()
+    }
+
+    private fun starts(intents: List<android.content.Intent>) = intents.any { it.component?.packageName == app.packageName && it.flags and android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK != 0 }
+
+    @Test fun `A on Start Wii-S starts the app and leaves the bottom screen on`() = errorScreen("r2-crash-a") { a, button ->
+        org.junit.Assert.assertTrue("A did not start the app", starts(press(a, button("Start Wii-S"), byController = true)))
+        org.junit.Assert.assertNull("the report was kept", CrashLog.pending(app))
+        org.junit.Assert.assertFalse(CrashLog.bottomScreenPaused(app))
+    }
+
+    @Test fun `the second button starts with the bottom screen off`() = errorScreen("r2-crash-top-only") { a, button ->
+        org.junit.Assert.assertTrue("the app was not started", starts(press(a, button("Start with the top screen only"), byController = true)))
+        org.junit.Assert.assertTrue("the bottom screen was not paused", CrashLog.bottomScreenPaused(app))
+    }
+
+    @Test fun `Share offers the whole report to another app`() = errorScreen("r2-crash-share") { a, button ->
+        val chooser = press(a, button("Share")).single()
+        org.junit.Assert.assertEquals(android.content.Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION") val send = chooser.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!
+        org.junit.Assert.assertEquals(android.content.Intent.ACTION_SEND, send.action)
+        org.junit.Assert.assertTrue("Line80(Source.kt:80)" in send.getStringExtra(android.content.Intent.EXTRA_TEXT).orEmpty())
+    }
+
+    @Test fun `Save writes the whole report to Downloads and says so`() {
+        val saved = java.io.ByteArrayOutputStream()
+        val uri = android.net.Uri.parse("content://media/external/downloads/1")
+        org.robolectric.Robolectric.setupContentProvider(Downloads::class.java, "media").uri = uri
+        shadowOf(app.contentResolver).registerOutputStream(uri, saved)
+        errorScreen("r2-crash-save") { a, button ->
+            press(a, button("Save"))
+            val said = org.robolectric.shadows.ShadowToast.getTextOfLatestToast()
+            org.junit.Assert.assertTrue("said '$said'", said.startsWith("Saved to Downloads as \""))
+            org.junit.Assert.assertTrue("Line80(Source.kt:80)" in saved.toString("UTF-8"))
+        }
+    }
+
+    /** The system's Downloads, as far as Save needs it. */
+    class Downloads : android.content.ContentProvider() {
+        var uri: android.net.Uri? = null
+        override fun onCreate() = true
+        override fun insert(u: android.net.Uri, values: android.content.ContentValues?) = uri
+        override fun query(u: android.net.Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): android.database.Cursor? = null
+        override fun getType(u: android.net.Uri): String? = null
+        override fun delete(u: android.net.Uri, s: String?, a: Array<out String>?) = 0
+        override fun update(u: android.net.Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+    }
+
+    @Test fun `the report's cut line fades rather than showing sliced`() = errorScreen("r2-crash-fade") { a, button ->
+        val report = button("Share").focusSearch(android.view.View.FOCUS_UP) as android.widget.ScrollView
+        org.junit.Assert.assertTrue(report.isVerticalFadingEdgeEnabled)
+        org.junit.Assert.assertEquals((28 * a.resources.displayMetrics.density).toInt(), report.verticalFadingEdgeLength)
+    }
+
+    @Config(qualifiers = "w686dp-h386dp-land-night-xhdpi")
+    @Test fun `the error screen fits a smaller screen`() = errorScreen("r2-crash-686", check = ::checkButtons)
+
+    @Test fun `the error screen holds large text`() = errorScreen("r2-crash-13x", fontScale = 1.3f, check = ::checkButtons)
+
+    @Config(qualifiers = "w538dp-h468dp-land-night-xhdpi")
+    @Test fun `the error screen is one column when narrow`() = errorScreen("r2-crash-narrow", check = ::checkButtons)
+
+    // ---- Tester, round 2: the error screen's controller path, Copy, selection and large text -----
+
+    /** Up from Copy and Save reaches the report; Left from the report reaches Start Wii-S. */
+    @Test fun `tester the report is reached from Copy and Save, and Left from it reaches Start Wii-S`() = errorScreen("r2-crash-nav") { _, button ->
+        val report = button("Share").focusSearch(android.view.View.FOCUS_UP)
+        org.junit.Assert.assertTrue("Up from Share is the report: ${report?.javaClass}", report is android.widget.ScrollView)
+        org.junit.Assert.assertSame("Up from Copy", report, button("Copy").focusSearch(android.view.View.FOCUS_UP))
+        org.junit.Assert.assertSame("Up from Save", report, button("Save").focusSearch(android.view.View.FOCUS_UP))
+        org.junit.Assert.assertSame("Left from the report", button("Start Wii-S"), report!!.focusSearch(android.view.View.FOCUS_LEFT))
+    }
+
+    /** Copy puts the whole report on the clipboard, not just what is on screen. */
+    @Test fun `tester Copy puts the whole report on the clipboard`() = errorScreen("r2-crash-copy") { a, button ->
+        button("Copy").performClick()
+        val text = a.getSystemService(android.content.ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        org.junit.Assert.assertTrue("the last line is missing from the clipboard (${text.length} characters)", "Line80(Source.kt:80)" in text)
+    }
+
+    /** Selectable text takes focus and swallows the arrows, so the report must not be selectable. */
+    @Test fun `tester the report text is not selectable`() = errorScreen("r2-crash-select") { a, _ ->
+        val report = a.window.decorView.views().filterIsInstance<android.widget.TextView>().first { "Line1(Source.kt:1)" in it.text.toString() }
+        org.junit.Assert.assertFalse("the report can be selected", report.isTextSelectable)
+    }
+
+    /** At 1.3x the focused Start Wii-S is drawn whole on the screen when the error screen opens. */
+    @Test fun `tester Start Wii-S is wholly on screen at 13x when the screen opens`() = errorScreen("r2-crash-13x-start", fontScale = 1.3f) { _, button ->
+        val start = button("Start Wii-S")
+        val shown = android.graphics.Rect()
+        org.junit.Assert.assertTrue("Start Wii-S has no place on the screen", start.getGlobalVisibleRect(shown))
+        org.junit.Assert.assertEquals("Start Wii-S is cut: ${shown.height()} of ${start.height} px visible", start.height, shown.height())
+    }
+
+    /** And its focus ring with it: 4 dp round the button inside the column that scrolls, none of it clipped. */
+    @Test fun `the ring round Start Wii-S is whole at 13x when the screen opens`() = errorScreen("r2-crash-13x-ring", fontScale = 1.3f) { a, button ->
+        val start = button("Start Wii-S")
+        val bmp = android.graphics.Bitmap.createBitmap(a.window.decorView.width, a.window.decorView.height, android.graphics.Bitmap.Config.ARGB_8888)
+        a.window.decorView.draw(android.graphics.Canvas(bmp))
+        val at = android.graphics.Rect()
+        start.getGlobalVisibleRect(at)
+        // The ring's line is 2.5 dp out from the pill.
+        val out = (2.5f * a.resources.displayMetrics.density).toInt()
+        val mint = 0xFF3FD39A.toInt()
+        listOf("left" to (at.left - out to at.centerY()), "right" to (at.right - 1 + out to at.centerY()), "top" to (at.centerX() to at.top - out), "bottom" to (at.centerX() to at.bottom - 1 + out)).forEach { (side, p) ->
+            org.junit.Assert.assertEquals("the ring's $side is cut", mint, bmp.getPixel(p.first, p.second))
+        }
+        bmp.recycle()
+    }
+
     @Test fun `a report from an older version is dropped after an update`() {
         File(app.filesDir, "last-crash.txt").writeText("Wii-S 0.4.1-i4 on AYN AYN Thor, Android 13 (API 33)\n\njava.lang.ExceptionInInitializerError")
         org.junit.Assert.assertNull(CrashLog.pending(app))
@@ -412,7 +601,7 @@ class LaunchSmokeTest {
     }
 
     /** A library like a real one: every system, playtime on some games, box art on most. */
-    private fun seedLibrary(context: Context, pins: Int = 9) {
+    internal fun seedLibrary(context: Context, pins: Int = 9) {
         val systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "gc", "wii", "wiiu", "switch", "genesis", "psx", "ps2", "psp", "xbox360", "steam")
         val titles = listOf("Star Courier", "Puzzle Parade", "Garden Days", "Sky Mail", "Tiny Tactics", "Coral Drift", "Night Lantern", "Pixel Quest (USA)", "The Lumen Island")
         val games = systems.flatMapIndexed { si, sys ->

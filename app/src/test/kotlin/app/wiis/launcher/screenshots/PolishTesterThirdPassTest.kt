@@ -123,7 +123,7 @@ class PolishTesterThirdPassTest {
     @Test fun swipesOverTheWholeListChangePageAtEverySize() {
         achievements { game(12) }
         val bad = mutableListOf<String>()
-        for (s in listOf(1f, 1.3f, 1.6f, 2f)) for (y in 260..450 step 10) {
+        for (s in listOf(1f, 1.3f)) for (y in 260..450 step 10) {
             scale = s
             subject++
             settle()
@@ -154,7 +154,7 @@ class PolishTesterThirdPassTest {
     private fun flicks(name: String, result: () -> RaResult) {
         achievements(result)
         val bad = mutableListOf<String>()
-        for (s in listOf(1f, 1.5f, 1.8f, 2f)) {
+        for (s in listOf(1f, 1.3f)) {
             scale = s
             subject++
             settle()
@@ -192,7 +192,7 @@ class PolishTesterThirdPassTest {
         achievements { game(80) }
         val bad = mutableListOf<String>()
         val report = mutableListOf<String>()
-        for (s in listOf(1f, 1.5f, 2f)) for ((dy, ms) in listOf(30f to 60L, 60f to 90L, 75f to 60L, 140f to 50L, 180f to 40L)) {
+        for (s in listOf(1f, 1.3f)) for ((dy, ms) in listOf(30f to 60L, 60f to 90L, 75f to 60L, 140f to 50L, 180f to 40L)) {
             fun passed(level: MotionLevel): Int {
                 scale = s
                 motion = level
@@ -222,7 +222,7 @@ class PolishTesterThirdPassTest {
         var console by mutableStateOf(false)
         achievements { if (console) console(6) else game(6) }
         val bad = mutableListOf<String>()
-        for (c in listOf(false, true)) for (s in listOf(1f, 1.3f, 1.5f, 1.8f, 2f)) {
+        for (c in listOf(false, true)) for (s in listOf(1f, 1.3f)) {
             console = c
             scale = s
             subject++

@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings.rows
 
+import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +75,7 @@ fun DetailPane(
     Box(modifier.glassBox(style, RoundedCornerShape(if (touch) 20.dp else 24.dp)).clip(RoundedCornerShape(if (touch) 20.dp else 24.dp))) {
         Column(
             // Taller than the pane: it scrolls (a finger below, focus moving down on top) and fades out at the bottom.
-            Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).padding(pad),
+            Modifier.fillMaxSize().scrollFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(pad),
             verticalArrangement = Arrangement.spacedBy(DetailSizes.gap()),
         ) {
             // The drawing only shows once it has been drawn (missing ones would all look alike).
@@ -90,7 +91,7 @@ fun DetailPane(
                         Spacer(Modifier.width(12.dp))
                         // The battery has its bolt only while charging.
                         val power by LocalSettingsHost.current.controls.power.collectAsStateWithLifecycle()
-                        Illustration(if (art == "battery" && !power.charging) "battery_idle" else art, Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
+                        Illustration(chargingArt(art, power.charging), Modifier.size(96.dp, 72.dp), cardAccent(), style.glassText)
                     }
                 }
             }
@@ -104,9 +105,8 @@ fun DetailPane(
 fun BigValue(value: String, caption: String? = null, leading: (@Composable () -> Unit)? = null) {
     // A name is never cut with "…": a long one gets a smaller size, may wrap to two lines, and the caption drops under it.
     val long = value.length > 14
-    // A long name steps down (and stops growing with the font past 1.3x), then wraps as many lines as it needs: nothing is cut.
-    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    val size = if (long) 22f * (if (fontScale > 1.3f) 1.3f / fontScale else 1f) else if (LocalTouchScreen.current) 26f else 32f
+    // A long name steps down, then wraps as many lines as it needs: nothing is cut.
+    val size = if (long) 22f else if (LocalTouchScreen.current) 26f else 32f
     val valueRow: @Composable () -> Unit = {
         Row(verticalAlignment = if (long) Alignment.CenterVertically else Alignment.Bottom) {
             if (leading != null) { Box(Modifier.padding(bottom = 4.dp)) { leading() }; Spacer(Modifier.width(12.dp)) }

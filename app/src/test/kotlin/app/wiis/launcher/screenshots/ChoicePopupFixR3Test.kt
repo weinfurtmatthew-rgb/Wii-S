@@ -77,20 +77,16 @@ class ChoicePopupFixR3Test {
     @Test fun `appearance 1x dark stays clear of the hint bar`() = clear("theme.appearance", "light", 1f, true)
     @Test fun `appearance 1_3x light stays clear of the hint bar`() = clear("theme.appearance", "light", 1.3f, false)
     @Test fun `appearance 1_3x dark stays clear of the hint bar`() = clear("theme.appearance", "light", 1.3f, true)
-    @Test fun `appearance 2x light stays clear of the hint bar`() = clear("theme.appearance", "light", 2f, false)
-    @Test fun `appearance 2x dark stays clear of the hint bar`() = clear("theme.appearance", "light", 2f, true)
     @Test fun `launch 1x light stays clear of the hint bar`() = clear("launch.anim", "on", 1f, false)
     @Test fun `launch 1x dark stays clear of the hint bar`() = clear("launch.anim", "on", 1f, true)
     @Test fun `launch 1_3x light stays clear of the hint bar`() = clear("launch.anim", "on", 1.3f, false)
     @Test fun `launch 1_3x dark stays clear of the hint bar`() = clear("launch.anim", "on", 1.3f, true)
-    @Test fun `launch 2x light stays clear of the hint bar`() = clear("launch.anim", "on", 2f, false)
-    @Test fun `launch 2x dark stays clear of the hint bar`() = clear("launch.anim", "on", 2f, true)
 
-    @Test fun `at 2x the card row is a scroll area inside the popup and it scrolls`() {
-        open("launch.anim", "on", 2f, false)
+    @Test fun `at 13x the card row is a scroll area inside the popup and it scrolls`() {
+        open("launch.anim", "on", 1.3f, false, "w833dp-h360dp")
         val card = { compose.onAllNodes(isFocusable(), useUnmergedTree = true).fetchSemanticsNodes().filter { it.boundsInRoot.width > 150f && it.boundsInRoot.height > 100f }.minOf { it.boundsInRoot.top } }
         val before = card()
-        // The popup is capped at 2x (the picture of it shows the last caption line cut), so its card row scrolls: dragging up brings the rest into view.
+        // The popup is capped at the screen (the picture of it shows the last caption line cut), so its card row scrolls: dragging up brings the rest into view.
         compose.onNode(androidx.compose.ui.test.hasScrollAction().and(androidx.compose.ui.test.hasAnyAncestor(hasTestTag("popup"))), useUnmergedTree = true)
             .performTouchInput { swipeUp() }
         repeat(10) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }

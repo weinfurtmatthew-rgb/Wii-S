@@ -101,19 +101,14 @@ class HomeButtonScreenshots {
     @Test fun offDark() = walkSection(State.Off, 1f, true)
     @Test fun off13() = walkSection(State.Off, 1.3f, false)
     @Test fun off13Dark() = walkSection(State.Off, 1.3f, true)
-    @Test fun off2() = walkSection(State.Off, 2f, false)
-    @Test fun off2Dark() = walkSection(State.Off, 2f, true)
     @Test fun onHold() = walkSection(State.On, 1f, false)
     @Test fun onHoldDark() = walkSection(State.On, 1f, true)
     @Test fun onHold13() = walkSection(State.On, 1.3f, false)
     @Test fun onHold13Dark() = walkSection(State.On, 1.3f, true)
-    @Test fun onHold2() = walkSection(State.On, 2f, false)
-    @Test fun onHold2Dark() = walkSection(State.On, 2f, true)
     @Test fun notRunning() = walkSection(State.NotRunning, 1f, false)
     @Test fun notRunningDark() = walkSection(State.NotRunning, 1f, true)
     @Test fun notRunning13() = walkSection(State.NotRunning, 1.3f, false)
-    @Test fun notRunning2() = walkSection(State.NotRunning, 2f, false)
-    @Test fun notRunning2Dark() = walkSection(State.NotRunning, 2f, true)
+    @Test fun notRunning13Dark() = walkSection(State.NotRunning, 1.3f, true)
 
     private fun shootChosen(mode: String, dark: Boolean) {
         graph.setHomeButtonMode(mode)
@@ -134,18 +129,17 @@ class HomeButtonScreenshots {
     @Test fun choicePopup() = popup(1f)
     @Test fun choicePopupDark() = popup(1f, true)
     @Test fun choicePopup13() = popup(1.3f)
-    @Test fun choicePopup2() = popup(2f)
-    @Test fun choicePopup2Dark() = popup(2f, true)
+    @Test fun choicePopup13Dark() = popup(1.3f, true)
 
-    /** At 2x the section is taller than the pane: going back up shows its beginning again. */
-    @Test fun off2BackUp() {
-        show(State.Off, fontScale = 2f)
+    /** At 1.3x the section is taller than the pane: going back up shows its beginning again. */
+    @Test fun off13BackUp() {
+        show(State.Off, fontScale = 1.3f)
         compose.press(Key.DirectionRight)
         compose.downTo("App info…")
         compose.press(Key.DirectionUp)
         compose.press(Key.DirectionUp)
         assertWhole("AYN controller settings…")
-        shot("home-button-off-font2.0-back-up")
+        shot("home-button-off-font1.3-back-up")
     }
 
     @Config(qualifiers = "w538dp-h468dp-land-xhdpi")

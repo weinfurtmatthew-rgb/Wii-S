@@ -3,6 +3,21 @@ package app.wiis.launcher.settings
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.em
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wiis.launcher.settings.controls.rememberSystemControls
+import app.wiis.launcher.settings.rows.rowArt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.Illustration
@@ -34,55 +48,52 @@ import app.wiis.launcher.settings.rows.strong
 import app.wiis.launcher.ui.Hint
 
 /**
- * The bottom screen while Settings is open on top: the card Settings is in, drawn large in its
- * colour (its drawing and its title, and the page or row under it), the buttons the controller
- * has right now, and a large Back (and Done) for fingers. Back moves the shared route one step,
- * like B. On the landing page it shows the focused card. The keyboard is CompanionScreen's job,
- * while a text popup is open.
+ * The bottom screen while Settings is open on top: the card Settings is in, filling the space above the buttons in its colour, with the
+ * drawing of the highlighted card or row, its name, one line about it ([SETTINGS_HELP]), what the buttons do right now, and a large Back
+ * (and Done) for fingers. Back moves the shared route one step, like B. The keyboard is CompanionScreen's job, while a text popup is open.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsBottom(route: SettingsRoute) {
     val graph = LocalContext.current.graph
     val style = LocalWiis.current
     val back = route.back()
+    val controls = rememberSystemControls()
+    DisposableEffect(controls) {
+        controls.start()
+        onDispose { controls.stop() }
+    }
+    val power by controls.power.collectAsStateWithLifecycle()
     // The card in play: the focused one on the landing page, else the one Settings is in.
     val card = SettingsTree.card(route.card ?: route.row) ?: SettingsTree.cards.first()
     val colour = cardColour(card)
     val shape = RoundedCornerShape(style.spec.shape.cardRadius.minus(4).coerceAtLeast(10).dp)
-    val under = when {
-        route.page != null -> PAGE_TITLES[route.page] ?: route.page
-        route.card != null -> card.rows.firstOrNull { it.id == route.row }?.title
-        else -> null
-    }
+    // Inside a card (or one of its pages, or a popup over it) the highlighted row's own drawing and line; else the card's.
+    val row = route.card?.let { card.rows.firstOrNull { it.id == route.row } }
+    val art = row?.let { rowArt(it.id, power.charging) } ?: card.art
+    val name = route.page?.let { PAGE_TITLES[it] ?: it } ?: row?.title ?: card.title
+    val line = SETTINGS_HELP[row?.id ?: card.id].orEmpty()
     Column(
         Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
-        // The card hugs its content and sits right above the buttons; the space left over is above it.
-        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // The card: its drawing and title in its colour, and what the buttons do now.
         Column(
             Modifier
+                .weight(1f)
                 .fillMaxWidth()
                 .glassBox(style, shape)
                 .border(style.spec.shape.cardEdgeWidth.dp, colour, shape)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // The drawing gives way when the font is large, so the title and hints keep their room.
-            val largeFont = LocalDensity.current.fontScale > 1.3f
-            if (largeFont) Illustration(card.art, Modifier.fillMaxWidth().height(CARD_ART_HEIGHT_LARGE_FONT), colour, style.glassText)
-            else Illustration(card.art, Modifier.fillMaxWidth().height(CARD_ART_HEIGHT), colour, style.glassText)
-            // The title is large type already: past 1.3x it stops growing, so it stays whole beside the hints.
-            val fontScale = LocalDensity.current.fontScale
-            val titleScale = if (fontScale > 1.3f) 1.3f / fontScale else 1f
-            Text(
-                card.title,
-                style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = (28 * titleScale).sp, lineHeight = (34 * titleScale).sp, color = style.glassText),
-                maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-            )
-            if (under != null && !largeFont) Text(under, style = strong(15, FontWeight.Medium).copy(color = style.glassTextMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            About(art, name, line, colour, Modifier.weight(1f).fillMaxWidth())
+            // Hints wrap rather than go off the card.
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 hintsFor(route).forEach { (button, label) -> Hint(button, label) }
             }
         }
@@ -111,9 +122,62 @@ fun SettingsBottom(route: SettingsRoute) {
     }
 }
 
-/** The card's drawing on the bottom screen. */
-private val CARD_ART_HEIGHT = 140.dp
-private val CARD_ART_HEIGHT_LARGE_FONT = 48.dp
+/**
+ * The drawing, name and line in the middle of the card. The words keep their room; the drawing shrinks from 176 × 132 as they grow and,
+ * below 48 dp high, goes. Should the words alone be taller than the room, they scroll.
+ */
+@Composable
+private fun About(art: String, name: String, line: String, colour: Color, modifier: Modifier) {
+    val style = LocalWiis.current
+    BoxWithConstraints(modifier) {
+        val room = constraints.maxHeight
+        Layout(
+            content = {
+                Illustration(art, Modifier.fillMaxSize(), colour, style.glassText)
+                Text(
+                    name,
+                    style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, color = style.glassText),
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    line,
+                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 1.4.em, color = style.glassTextMuted, lineBreak = LineBreak.Heading),
+                    textAlign = TextAlign.Center,
+                )
+            },
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+        ) { (drawing, title, words), constraints ->
+            val width = constraints.maxWidth
+            val gap = ABOUT_GAP.roundToPx()
+            val above = TITLE_ABOVE.roundToPx()
+            // Each takes its whole width, so what it reports is what it draws (centred text).
+            val t = title.measure(Constraints(minWidth = width, maxWidth = width))
+            val lineWidth = minOf(width, LINE_MAX_WIDTH.roundToPx())
+            val w = words.measure(Constraints(minWidth = lineWidth, maxWidth = lineWidth))
+            val textHeight = t.height + gap + w.height
+            val artHeight = minOf(CARD_ART_HEIGHT.roundToPx(), room - textHeight - gap - above)
+            val picture = if (artHeight >= CARD_ART_MIN.roundToPx()) drawing.measure(Constraints.fixed(artHeight * 4 / 3, artHeight)) else null
+            val total = textHeight + (picture?.let { it.height + gap + above } ?: 0)
+            val height = maxOf(total, constraints.minHeight)
+            layout(width, height) {
+                var y = (height - total) / 2
+                if (picture != null) {
+                    picture.place((width - picture.width) / 2, y)
+                    y += picture.height + gap + above
+                }
+                t.place((width - t.width) / 2, y)
+                w.place((width - w.width) / 2, y + t.height + gap)
+            }
+        }
+    }
+}
+
+/** The drawing on the bottom screen, 4:3, and the least height worth drawing. */
+private val CARD_ART_HEIGHT = 132.dp
+private val CARD_ART_MIN = 48.dp
+private val ABOUT_GAP = 8.dp
+private val TITLE_ABOVE = 8.dp
+private val LINE_MAX_WIDTH = 400.dp
 
 /** Large touch buttons: 56 dp tall, over the 44 dp minimum. */
 private val BUTTON_HEIGHT = 56.dp

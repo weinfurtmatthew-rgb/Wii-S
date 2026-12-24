@@ -54,6 +54,6 @@ class PolishR1TabsDateBreakTest {
     }
 
     @Test fun `control - en-US at 1x`() = tabs(1f, Locale.US)
-    @Test fun `pt-BR at 2x`() = tabs(2f, Locale("pt", "BR"))
-    @Test fun `en-US at 2x`() = tabs(2f, Locale.US)
+    @Test fun `pt-BR at 13x`() = tabs(1.3f, Locale("pt", "BR"))
+    @Test fun `en-US at 13x`() = tabs(1.3f, Locale.US)
 }

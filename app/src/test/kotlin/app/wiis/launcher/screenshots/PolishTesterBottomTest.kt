@@ -202,11 +202,9 @@ class PolishTesterBottomTest {
     }
 
     @Test fun `9 session times keep AM and PM at 13x`() = everydayStats(1.3f)
-    @Test fun `9 session times keep AM and PM at 2x`() = everydayStats(2f)
 
     @Test fun `9 long totals at 1x`() = largeStats(1f)
     @Test fun `9 long totals at 13x`() = largeStats(1.3f)
-    @Test fun `9 long totals at 2x`() = largeStats(2f)
 
     // ---- 13 to 15: the achievements list ------------------------------------------------------
 
@@ -303,7 +301,7 @@ class PolishTesterBottomTest {
     }
 
     @Test fun `13 every row is reachable at 1x`() = lastReachable(1f)
-    @Test fun `13 every row is reachable at 2x with a very long title`() = lastReachable(2f)
+    @Test fun `13 every row is reachable at 13x with a very long title`() = lastReachable(1.3f)
 
     // ---- 16: Pin --------------------------------------------------------------------------------
 
@@ -345,9 +343,9 @@ class PolishTesterMoreLineTest {
     @get:Rule val compose = createComposeRule()
     private val graph get() = ApplicationProvider.getApplicationContext<WiisApplication>().graph
 
-    @Test fun `the report names 0_8_5`() {
+    @Test fun `the report names 0_8_6`() {
         val report = app.wiis.launcher.settings.rows.buildReport(ApplicationProvider.getApplicationContext(), graph)
-        assertTrue(report.lines().take(6).joinToString(), "Launcher 0.8.5" in report)
+        assertTrue(report.lines().take(6).joinToString(), "Launcher 0.8.6" in report)
     }
 
     private fun moreLine(scale: Float) {
@@ -374,5 +372,5 @@ class PolishTesterMoreLineTest {
     }
 
     @Test fun `the more line is whole at 1x`() = moreLine(1f)
-    @Test fun `the more line is whole at 2x`() = moreLine(2f)
+    @Test fun `the more line is whole at 13x`() = moreLine(1.3f)
 }

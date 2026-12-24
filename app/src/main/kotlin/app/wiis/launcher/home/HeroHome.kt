@@ -1,5 +1,22 @@
 package app.wiis.launcher.home
 
+import app.wiis.launcher.ui.atLeastAsWideAsTall
+import app.wiis.launcher.ui.CoverName
+import app.wiis.launcher.ui.coverNameSize
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.SubcomposeLayout
+import app.wiis.emulator.oneSpaced
+import app.wiis.launcher.ui.namePieces
+import app.wiis.launcher.ui.cutAfter
+import app.wiis.launcher.ui.longest
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.wiis.launcher.settings.instantItem
+import app.wiis.launcher.settings.instantViewport
+import app.wiis.launcher.settings.rememberInstantViewport
+import app.wiis.launcher.settings.instantWhenOff
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -211,6 +228,8 @@ interface HeroActions {
     fun cycleSection(delta: Int)
     fun onStart()
     fun openSystem(id: String)
+    /** As [openSystem]; B comes back to [back] instead of the system's tile. */
+    fun openSystemFrom(id: String, back: String) = openSystem(id)
     fun closeView(): Boolean
     fun openCollection(id: String)
     fun focusCollection(entry: CollectionEntry)
@@ -280,6 +299,7 @@ fun HeroHomeRoute(vm: HomeViewModel, onPickFolder: () -> Unit) {
             override fun cycleSection(delta: Int) = vm.cycleSection(delta)
             override fun onStart() = vm.onStart()
             override fun openSystem(id: String) = vm.openSystem(id)
+            override fun openSystemFrom(id: String, back: String) = vm.openSystem(id, back)
             override fun closeView() = vm.closeView()
             override fun openCollection(id: String) = vm.openCollection(id)
             override fun focusCollection(entry: CollectionEntry) = vm.focusCollection(entry)
@@ -343,6 +363,8 @@ internal sealed interface Focused {
     data class DockApp(val app: AppEntry) : Focused
     data class AppTile(val app: AppEntry) : Focused
     data class Collection(val entry: CollectionEntry) : Focused
+    /** The "Make your first collection" card: A shows all games. */
+    data object SeeAll : Focused
     /** A tile below Home, with what it shows. */
     data class Tile(val tile: BoardTile, val game: Game? = null, val app: AppEntry? = null, val collection: CollectionEntry? = null, val title: String = "") : Focused
     /** An empty cell below Home while arranging ("+"). */
@@ -553,7 +575,7 @@ fun HeroHomeScreen(
                         if (e.nativeKeyEvent.repeatCount > 0) return@onPreviewKeyEvent true
                         feedback.emit(UiEvent.Select)
                         when (focused) {
-                            is Focused.Nav, Focused.Other, Focused.None -> openPopup { actions.openSettings(null) }
+                            is Focused.Nav, Focused.SeeAll, Focused.Other, Focused.None -> openPopup { actions.openSettings(null) }
                             else -> openPopup { menu = focused }
                         }
                         true
@@ -561,7 +583,8 @@ fun HeroHomeScreen(
                     // X pins the highlighted game to the bottom row, or unpins it (not while arranging).
                     Key.ButtonX -> {
                         val game = gameOf(focused)
-                        if (editing != null) true else if (game == null || state.section != Section.Games) false else {
+                        // Any game on Home, and any game in a system's or a collection's grid, whichever section it is in.
+                        if (editing != null) true else if (game == null || (state.section != Section.Games && state.view == HomeView.Home)) false else {
                             feedback.emit(if (state.isPinned(game)) UiEvent.Back else UiEvent.Select)
                             actions.togglePin(game, fromRow = focused is Focused.Pinned)
                             true
@@ -858,16 +881,15 @@ private fun HeroHeader(
     val style = LocalWiis.current
     val header = style.spec.header
     if (nameplate != null) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        NameplateRow(
+            start = {
                 if (header.showWordmark) {
                     Text(header.wordmark, style = style.wordmark, maxLines = 1, softWrap = false, modifier = Modifier.lineBox(style.spec.type.wordmarkSize.sp))
                 }
-                Spacer(Modifier.weight(1f))
-                if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText()
-            }
-            nameplate(Modifier)
-        }
+            },
+            end = { if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText() },
+            nameplate = { nameplate(Modifier) },
+        )
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -889,6 +911,34 @@ private fun HeroHeader(
         if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText()
     }
 }
+
+/**
+ * The header with a nameplate: [start] and [end] at the edges, the nameplate at the top centre.
+ * It gets only the room between them, less [NAMEPLATE_CLEAR] each side, and moves off centre
+ * rather than come closer than that to either.
+ */
+@Composable
+private fun NameplateRow(start: @Composable () -> Unit, end: @Composable () -> Unit, nameplate: @Composable () -> Unit) {
+    Layout(content = { Box { start() }; Box { end() }; Box { nameplate() } }, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val loose = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
+        val first = measurables[0].measure(loose)
+        val last = measurables[1].measure(loose)
+        val clear = NAMEPLATE_CLEAR.roundToPx()
+        val room = (constraints.maxWidth - first.width - last.width - 2 * clear).coerceAtLeast(0)
+        val plate = measurables[2].measure(loose.copy(maxWidth = room))
+        val height = maxOf(first.height, last.height, plate.height)
+        val low = first.width + clear
+        val high = (constraints.maxWidth - last.width - clear - plate.width).coerceAtLeast(low)
+        layout(constraints.maxWidth, height) {
+            first.placeRelative(0, (height - first.height) / 2)
+            last.placeRelative(constraints.maxWidth - last.width, (height - last.height) / 2)
+            plate.placeRelative(((constraints.maxWidth - plate.width) / 2).coerceIn(low, high), (height - plate.height) / 2)
+        }
+    }
+}
+
+/** The least room between the nameplate and the wordmark or the status pill. */
+private val NAMEPLATE_CLEAR = 12.dp
 
 @Composable
 private fun StatusPill(status: DeviceStatus, modifier: Modifier = Modifier) {
@@ -945,6 +995,9 @@ private fun TabsPill(current: Section, actions: HeroActions, onFocused: (Focused
 
 private data class CaptionInfo(val label: String, val title: String, val meta: String, val color: Color, val hints: List<Pair<String, String>>)
 
+/** The smallest a name too long for the pill is set, in sp. */
+private const val NAMEPLATE_MIN_SIZE = 12f
+
 /** Names the focused item in a pill at the top centre: title, then the system or game count. */
 @Composable
 private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
@@ -955,24 +1008,61 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
         else -> info.meta.ifEmpty { info.label }
     }
     val visible = style.spec.layout.focusCaption && info.title.isNotEmpty()
-    Row(
+    val titleStyle = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(ty.tabWeight.coerceIn(100, 900)), fontSize = ty.tileTitleSize.sp, color = style.glassText)
+    val subStyle = style.label.copy(color = style.glassTextMuted)
+    val measurer = rememberTextMeasurer()
+    Box(
         modifier
             .alpha(if (visible) 1f else 0f)
             .widthIn(max = 420.dp)
             .glassBox(style, CircleShape)
             .padding(horizontal = 20.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            info.title,
-            style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(ty.tabWeight.coerceIn(100, 900)), fontSize = ty.tileTitleSize.sp, color = style.glassText),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).alignByBaseline().lineBox((ty.tileTitleSize * 1.2f).sp),
-        )
-        if (sub.isNotEmpty()) {
-            Text(sub, style = style.label.copy(color = style.glassTextMuted), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+        BoxWithConstraints {
+            // Nothing is cut inside a word: the second line of text goes first, then the title's last words, and a
+            // single word still too long is set smaller.
+            val room = constraints.maxWidth
+            fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
+            val name = oneSpaced(info.title)
+            val withSub = sub.isNotEmpty() && width(name, titleStyle) + with(LocalDensity.current) { 10.dp.roundToPx() } + width(sub, subStyle) <= room
+            val title = if (withSub) name else wholeWords(name) { width(it, titleStyle) <= room }
+            // Down to a size that can still be read; below that the text's own "…" cuts it.
+            val floor = minOf(NAMEPLATE_MIN_SIZE, titleStyle.fontSize.value)
+            var drawn = titleStyle
+            while (width(title, drawn) > room && drawn.fontSize.value > floor) {
+                drawn = drawn.copy(fontSize = (drawn.fontSize.value * (room.toFloat() / width(title, drawn)).coerceAtMost(0.97f)).coerceAtLeast(floor).sp)
+            }
+            val titleWidth = with(LocalDensity.current) { width(title, drawn).coerceAtMost(room).toDp() }
+            // A screen reader gets the whole name and its second line, however little of them is drawn.
+            val spoken = if (title != name || (sub.isNotEmpty() && !withSub)) listOf(info.title, sub).filter { it.isNotEmpty() }.joinToString(", ") else null
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    title,
+                    style = drawn,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier).width(titleWidth).alignByBaseline().lineBox((ty.tileTitleSize * 1.2f).sp),
+                )
+                if (withSub) Text(sub, style = subStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+            }
         }
+    }
+}
+
+/**
+ * [title] on one line, as it is when it [fits]; else cut after a word (or after a character, in a
+ * script written without spaces), with "…". When not even the first word fits, that word (and "…")
+ * comes back for the caller to set smaller.
+ */
+internal fun wholeWords(title: String, fits: (String) -> Boolean): String {
+    val whole = oneSpaced(title)
+    if (fits(whole)) return whole
+    val pieces = namePieces(whole)
+    val n = longest(pieces.size - 1) { fits(pieces.cutAfter(it)) }
+    return when {
+        n > 0 -> pieces.cutAfter(n)
+        pieces.size > 1 -> pieces.first().text + "…"
+        else -> whole
     }
 }
 
@@ -1036,6 +1126,7 @@ private fun captionFor(f: Focused, state: HomeUiState, style: WiisStyle): Captio
             val at = state.apps.indexOfFirst { it.key == f.app.key }
             CaptionInfo("Apps", if (at >= 0) "${at + 1} of ${state.apps.size}" else "", "", style.accent, listOf("A" to "Open", "Select" to "Menu"))
         }
+        Focused.SeeAll -> CaptionInfo("", "", "", style.accent, listOf("A" to "Select", "B" to "Home"))
         is Focused.Collection -> CaptionInfo(
             "Collection", "", "",
             style.accent, listOf("A" to "Open", "Select" to "Menu"),
@@ -1152,6 +1243,8 @@ private fun HeroBody(
             Section.Apps -> GlassApps(state.apps, actions, onFocused)
             Section.Collections -> when (val view = key.view) {
                 is HomeView.InCollection -> CollectionGames(view.id, state, actions, onFocused)
+                // All games, from the empty page's "See all games".
+                is HomeView.InSystem -> SystemGames(view.systemId, state, actions, onFocused)
                 else -> CollectionsHome(state, actions, onFocused)
             }
         }
@@ -1255,15 +1348,25 @@ internal fun room(style: WiisStyle, size: Int): Int {
     return ceil(size * (m.focusScale - 1f) / 2f).toInt() + m.focusLift + m.idleBobAmplitude + 4
 }
 
+/** A console tile never gets shorter than this to keep the pinned row whole. */
+private const val MIN_SYSTEM_HEIGHT = 56
+
+/** Games across in a system's, All games' and a collection's grid. */
+private const val GAME_COLUMNS = 6
+/** How far the Collections grid's focus room may reach past its area, above and below. */
+private const val ROOM_PAST = 8
+/** A cover never gets smaller than this to fit two rows. */
+private const val MIN_COVER = 72
+
 /**
- * Cover size inside a system: the theme's (layout.gridTileSize), or smaller so that two whole rows
- * and their focus room fit in [heightPx]. 132 dp covers leave room for one row on the Thor.
+ * Cover size in the game grids: six across [width] dp, lined up with the title and the status pill, or smaller so that two whole rows and
+ * their focus room fit in [heightPx]; never under [MIN_COVER] (a very short screen then shows one row).
  */
-private fun twoRowCover(style: WiisStyle, heightPx: Int, density: Float): Int {
+private fun gridCover(style: WiisStyle, width: Float, heightPx: Int, density: Float): Int {
     fun px(dp: Int) = (dp * density).roundToInt()
     val gap = style.spec.spacing.tileGap
-    var size = style.spec.layout.gridTileSize
-    while (size > 72 && 2 * px(size) + px(gap) + 2 * px(room(style, size)) > heightPx) size--
+    var size = floor((width - (GAME_COLUMNS - 1) * gap) / GAME_COLUMNS).toInt().coerceAtLeast(MIN_COVER)
+    while (size > MIN_COVER && 2 * px(size) + px(gap) + 2 * px(room(style, size)) > heightPx) size--
     return size
 }
 
@@ -1277,7 +1380,9 @@ private fun HomePage(hero: Game, state: HomeUiState, actions: HeroActions, onFoc
         val innerW = floor(maxWidth.value).toInt()
         val rows = max(1, l.systemRows)
         val cols = max(1, l.systemColumns)
-        val sysH = l.systemTileHeight
+        // Large text makes the page shorter. The pinned tiles stay whole: the card and the consoles give up the height.
+        val pins = l.showRecent && state.pinned.isNotEmpty() && LocalDensity.current.fontScale > 1f
+        val sysH = if (pins) min(l.systemTileHeight, floor((maxHeight.value - gap - l.recentTileSize - (rows - 1) * gap) / rows).toInt().coerceAtLeast(MIN_SYSTEM_HEIGHT)) else l.systemTileHeight
         val blockH = rows * sysH + (rows - 1) * gap
         val heroW = min(l.heroWidth, innerW - 160).coerceAtLeast(120)
         val roomS = room(style, max(140, sysH))
@@ -1332,48 +1437,79 @@ private fun HeroCard(
                 if (spec.hero.showSystem) systems.firstOrNull { it.id == game.systemId }?.name ?: game.systemId else null,
                 if (spec.hero.showPlaytime && playedMillis > 0) "Played ${formatPlaytime(playedMillis)}" else null,
             ).joinToString(" · ")
-            Row(
+            JumpBackStrip(
+                game.title,
+                meta,
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(10.dp)
                     .fillMaxWidth()
                     .glassBox(style, RoundedCornerShape(max(8, radius - 8).dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    val titleSize = (spec.type.tileTitleSize * 1.2f).roundToInt()
-                    Text(
-                        game.title,
-                        style = TextStyle(
-                            fontFamily = style.fonts.display,
-                            fontWeight = FontWeight(spec.type.wordmarkWeight.coerceIn(100, 900)),
-                            fontSize = titleSize.sp,
-                            color = style.glassText,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.lineBox((titleSize * 1.15f).sp),
-                    )
-                    if (meta.isNotEmpty()) {
-                        // As in the workbench (white-space: nowrap), the line may run past its box rather than clip.
-                        Text(
-                            meta,
-                            style = style.label.copy(color = style.glassTextMuted),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Visible,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-                PromptChip(spec.hero.prompt)
-            }
+            )
             // The console-colour edge steps aside for the focus ring: one ring at a time.
             if (!focused) SystemRing(color, shape)
             ConsoleMark(game.systemId)
             LaunchVeil(game, withTitle = true)
+        }
+    }
+}
+
+/**
+ * The card's name and "Played" line with the chip beside them. When the line, or the name's first
+ * word, would not fit beside the chip (large text), the chip goes on its own line below.
+ */
+@Composable
+private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
+    val style = LocalWiis.current
+    val spec = style.spec
+    val titleSize = (spec.type.tileTitleSize * 1.2f).roundToInt()
+    val titleStyle = TextStyle(
+        fontFamily = style.fonts.display,
+        fontWeight = FontWeight(spec.type.wordmarkWeight.coerceIn(100, 900)),
+        fontSize = titleSize.sp,
+        color = style.glassText,
+    )
+    val metaStyle = style.label.copy(color = style.glassTextMuted)
+    val measurer = rememberTextMeasurer()
+    SubcomposeLayout(modifier) { constraints ->
+        fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val chip = subcompose("chip") { PromptChip(spec.hero.prompt) }.single().measure(loose)
+        val gap = 12.dp.roundToPx()
+        val room = constraints.maxWidth
+        val left = room - chip.width - gap
+        val name = oneSpaced(title)
+        val pieces = namePieces(name)
+        val least = if (pieces.size > 1) pieces.first().text + "…" else name
+        val beside = width(meta, metaStyle) <= left && width(least, titleStyle) <= left
+        val textWidth = (if (beside) left else room).coerceAtLeast(0)
+        val shown = wholeWords(name) { width(it, titleStyle) <= textWidth }
+        val between = 8.dp.roundToPx()
+        fun words(slot: String, line: String) = subcompose(slot) {
+            Column {
+                Text(
+                    shown,
+                    style = titleStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.then(if (shown != title) Modifier.semantics { contentDescription = title } else Modifier).lineBox((titleSize * 1.15f).sp),
+                )
+                if (line.isNotEmpty()) Text(line, style = metaStyle, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+        }.single().measure(loose.copy(minWidth = textWidth, maxWidth = textWidth))
+        var text = words("text", meta)
+        // A card too short for all three (a narrow screen and large text) leaves out the "Played" line.
+        if (!beside && text.height + between + chip.height > constraints.maxHeight) text = words("name", "")
+        val height = if (beside) maxOf(text.height, chip.height) else text.height + between + chip.height
+        layout(room, height) {
+            if (beside) {
+                text.place(0, (height - text.height) / 2)
+                chip.place(room - chip.width, (height - chip.height) / 2)
+            } else {
+                text.place(0, 0)
+                chip.place(0, text.height + between)
+            }
         }
     }
 }
@@ -1389,7 +1525,9 @@ private fun PromptChip(prompt: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(20.dp).background(style.hintBadgeText, CircleShape), contentAlignment = Alignment.Center) {
-            Text("A", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, lineHeight = 11.sp, color = style.hintBadge))
+            // The badge's letter keeps its size: the circle does not grow.
+            val letter = (11 / LocalDensity.current.fontScale).sp
+            Text("A", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = letter, lineHeight = letter, color = style.hintBadge))
         }
         Text(
             prompt,
@@ -1458,6 +1596,7 @@ private fun SystemsGrid(
                 .bleed(room, room)
                 .onFocusChanged { inside = it.hasFocus }
                 .verticalScroll(scroll)
+                .instantWhenOff(scroll, spec)
                 .padding(room),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
@@ -1673,12 +1812,13 @@ private fun PinnedRow(games: List<Game>, innerW: Int, target: HeroFocus?, action
         }
     }
     val window = remember(padPx, windowPx) { WindowSpec(padPx.toFloat(), windowPx.toFloat()) }
+    val viewport = rememberInstantViewport()
     CompositionLocalProvider(LocalBringIntoViewSpec provides window) {
         LazyRow(
             state = rowState,
             // The row spans the screen edge to edge (it scrolls under the side padding); the end
             // padding makes its last scroll position a whole tile too.
-            modifier = Modifier.fillMaxWidth().height(size.dp).bleed(pad.dp, roomR.dp).onFocusChanged { inside = it.hasFocus },
+            modifier = Modifier.fillMaxWidth().height(size.dp).bleed(pad.dp, roomR.dp).onFocusChanged { inside = it.hasFocus }.instantViewport(viewport),
             contentPadding = PaddingValues(start = pad.dp, end = (innerW + 2 * pad - pad - windowW).coerceAtLeast(0).dp, top = roomR.dp, bottom = roomR.dp),
             horizontalArrangement = Arrangement.spacedBy(gap.dp),
         ) {
@@ -1688,6 +1828,7 @@ private fun PinnedRow(games: List<Game>, innerW: Int, target: HeroFocus?, action
                 ArtTile(
                     game, size, key, target, actions,
                     Modifier
+                        .instantItem(viewport, rowState, window, horizontal = true)
                         .graphicsLayer { alpha = if (rowState.itemShown(i, windowPx)) 1f else 0f }
                         .navSpot(key, "pins", enabled, page = 0),
                 ) { onFocused(Focused.Pinned(game)) }
@@ -1721,7 +1862,9 @@ private fun PinHintCard(height: Dp) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(badge).background(style.hintColor("X"), CircleShape), contentAlignment = Alignment.Center) {
-                Text("X", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = if (full) 17.sp else 13.sp, lineHeight = if (full) 17.sp else 13.sp, color = style.hintBadgeText))
+                // The badge's letter keeps its size: the circle does not grow.
+                val letter = ((if (full) 17 else 13) / LocalDensity.current.fontScale).sp
+                Text("X", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = letter, lineHeight = letter, color = style.hintBadgeText))
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
@@ -1764,7 +1907,7 @@ private fun ArtTile(game: Game, size: Int, key: String, target: HeroFocus?, acti
             .onFocusChanged { if (it.isFocused) onFocus() },
     ) { focused ->
         Box(Modifier.fillMaxSize().launchFace(game, focused, radius)) {
-            Cover(game, sizePx, color, titleSize = max(11, (style.spec.type.tileTitleSize * size / 160f).roundToInt()))
+            Cover(game, sizePx, color, titleSize = max(11, (style.spec.type.tileTitleSize * size / 160f).roundToInt()), marked = true)
             if (!focused) SystemRing(color, shape)
             ConsoleMark(game.systemId)
             LaunchVeil(game)
@@ -1782,7 +1925,7 @@ private fun SystemGames(systemId: String, state: HomeUiState, actions: HeroActio
     val games = state.viewGames
     val name = state.systems.firstOrNull { it.id == systemId }?.name ?: if (systemId == HomeModel.ALL) HomeModel.ALL_NAME else systemId
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.height(36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ButtonBadge("B")
             if (systemId != HomeModel.ALL) {
                 Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
@@ -1813,7 +1956,7 @@ private fun CollectionGames(id: String, state: HomeUiState, actions: HeroActions
     val entry = state.collections.firstOrNull { it.id == id }
     val games = state.viewGames
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.height(36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ButtonBadge("B")
             Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
                 SectionIcon("collections", 20.dp, style.glassText)
@@ -1844,16 +1987,31 @@ private fun ColumnScope.GamesGrid(games: List<Game>, state: HomeUiState, actions
         val i = target?.let { t -> games.indexOfFirst { HomeViewModel.gridKey(it) == t.key } } ?: -1
         if (i >= 0) gridState.scrollToItem(i)
     }
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-        // Whole rows only, and at least two of them: the covers shrink from the theme's size just enough.
-        val size = twoRowCover(style, constraints.maxHeight, LocalDensity.current.density)
-        WholeRowsGrid(games, { HomeViewModel.gridKey(it) }, "games", size.dp, size.dp, room(style, size).dp, gridState, Modifier, { HomeViewModel.gridKey(it) == target?.key }) { game, whole ->
-            ArtTile(game, size, HomeViewModel.gridKey(game), target, actions, whole) { onFocused(Focused.InGrid(game)) }
+    // Clipped above and below only: the focus room of the first and sixth column lies past the sides.
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().drawWithContent { clipRect(left = -size.width, right = 2 * size.width) { this@drawWithContent.drawContent() } }) {
+        // Whole rows only, and at least two of them: six across the width, shrunk just enough to fit two rows.
+        val density = LocalDensity.current
+        val cover = gridCover(style, maxWidth.value, constraints.maxHeight, density.density)
+        val gapDp = style.spec.spacing.tileGap.dp
+        // The full width, or (when height limits the covers) just six of them, kept on the title's edge.
+        val gridWidth = if (cover >= floor((maxWidth.value - (GAME_COLUMNS - 1) * style.spec.spacing.tileGap) / GAME_COLUMNS).toInt()) {
+            maxWidth
+        } else {
+            with(density) { (GAME_COLUMNS * cover.dp.roundToPx() + (GAME_COLUMNS - 1) * gapDp.roundToPx()).toDp() }
+        }
+        val room = room(style, cover).dp
+        Box(Modifier.width(gridWidth).fillMaxHeight()) {
+            WholeRowsGrid(games, { HomeViewModel.gridKey(it) }, "games", cover.dp, cover.dp, room, gridState, Modifier.bleed(room, 0.dp), { HomeViewModel.gridKey(it) == target?.key }, GridCells.Fixed(GAME_COLUMNS)) { game, whole ->
+                ArtTile(game, cover, HomeViewModel.gridKey(game), target, actions, whole) { onFocused(Focused.InGrid(game)) }
+            }
         }
     }
 }
 
 // ---- Collections --------------------------------------------------------------------------
+
+/** Collection cards across. */
+private const val COLLECTION_COLUMNS = 4
 
 /**
  * The Collections section: a card per collection (four of its covers, its name and count), yours
@@ -1864,18 +2022,9 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
     val style = LocalWiis.current
     val spec = style.spec
     if (state.collections.isEmpty()) {
-        Box(Modifier.fillMaxSize().onFocusEvent { if (it.hasFocus) onFocused(Focused.Other) }, contentAlignment = Alignment.TopStart) {
-            Column(
-                Modifier.padding(top = 8.dp).widthIn(max = 520.dp).glassBox(style, RoundedCornerShape(spec.glass.radius.dp)).padding(horizontal = 24.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("No collections yet", style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(spec.type.tabWeight.coerceIn(100, 900)), fontSize = spec.type.tileTitleSize.sp, color = style.glassText))
-                Text(
-                    "Wii-S looks for series in your games' titles, like Sonic or Pokémon, and offers them here. To make your own, press Select on a game and choose Add to collection.",
-                    style = style.label.copy(color = style.glassTextMuted),
-                )
-            }
-        }
+        // See all games only when there are games to see; otherwise the card is only words.
+        val canOpen = state.library == LibraryStatus.Ready && state.games.isNotEmpty()
+        EmptyCollections(canOpen, state.heroFocus, actions, onFocused)
         return
     }
     val gridState = rememberLazyGridState()
@@ -1887,28 +2036,55 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gap = spec.spacing.tileGap
         val density = LocalDensity.current.density
-        // Four cards across; two rows of them fit with their focus room.
-        val width = ((maxWidth.value - 2 * room(style, 160) - 3 * gap) / 4f).toInt().coerceAtLeast(120)
+        // Four cards across, edge to edge with the title and the status pill; two rows of them fit with their focus room, which lies outside those edges.
+        val width = floor((maxWidth.value - 3 * gap) / COLLECTION_COLUMNS).toInt()
         val pad = max(room(style, width), gap + 1)
-        val height = ((constraints.maxHeight / density - gap - 2 * pad) / 2f).toInt().coerceIn(96, 160)
-        WholeRowsGrid(state.collections, { HomeViewModel.colKey(it.id) }, "collections", width.dp, height.dp, room(style, width).dp, gridState, Modifier, { HomeViewModel.colKey(it.id) == target?.key }) { entry, whole ->
+        // The rows' focus room may reach a little past this area (into the gaps above and below), so two full-height cards fit on the Thor.
+        val area = constraints.maxHeight / density
+        val height = ((area + 2 * ROOM_PAST - gap - 2 * pad) / 2f).toInt().coerceIn(96, 136)
+        val past = ceil((2 * height + gap + 2 * pad - area) / 2f).toInt().coerceIn(0, ROOM_PAST)
+        val room = room(style, width).dp
+        Box(Modifier.fillMaxSize().bleed(0.dp, past.dp)) { WholeRowsGrid(state.collections, { HomeViewModel.colKey(it.id) }, "collections", width.dp, height.dp, room, gridState, Modifier.bleed(room, 0.dp), { HomeViewModel.colKey(it.id) == target?.key }, GridCells.Fixed(COLLECTION_COLUMNS)) { entry, whole ->
             CollectionCard(entry, width.dp, height.dp, target, actions, whole) { onFocused(Focused.Collection(entry)) }
-        }
+        } }
     }
 }
 
 /** The dark "Suggested" badge: on a collection's card, and beside a suggested collection in the Add menu. */
 @Composable
-internal fun SuggestedBadge(modifier: Modifier = Modifier) {
+internal fun SuggestedBadge(modifier: Modifier = Modifier, most: Float = 10f) {
     val style = LocalWiis.current
-    Text(
-        "Suggested",
-        style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText),
-        maxLines = 1,
-        softWrap = false,
-        modifier = modifier.background(style.hintBadge, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
-    )
+    // Large text on a narrow card: the word is set smaller, down to 12 dp, rather than cut;
+    // where it still does not fit there is no badge at all: no word, and no pill.
+    val words = badgeWords(style)
+    val scale = LocalDensity.current.fontScale
+    // [most]: never larger than the name it marks.
+    val top = minOf(10f, most)
+    val floor = minOf(top, 12f / scale)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth - with(LocalDensity.current) { 2 * BADGE_SIDE.roundToPx() }
+        val (size, fits) = remember(room, scale, words, top, measurer) {
+            fun wide(size: Float) = measurer.measure("Suggested", words.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width
+            var size = top
+            while (size > floor && wide(size) > room) size = max(floor, size - 0.25f)
+            size to (wide(size) <= room)
+        }
+        Text(
+            if (fits) "Suggested" else "",
+            style = words.copy(fontSize = size.sp),
+            maxLines = 1,
+            softWrap = false,
+            modifier = (if (fits) Modifier.background(style.hintBadge, CircleShape) else Modifier.semantics { contentDescription = "Suggested" })
+                .padding(horizontal = BADGE_SIDE, vertical = 3.dp),
+        )
+    }
 }
+
+/** The "Suggested" badge's sides, and its gap from the count. */
+private val BADGE_SIDE = 8.dp
+
+private fun badgeWords(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText)
 
 /** A collection: four covers edge to edge, a glass strip with its name and count; "Suggested" until you keep it. */
 @Composable
@@ -1934,16 +2110,24 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, target: HeroFoc
             // Its covers above, the name and count below; nothing overlaps.
             CoverMosaic(entry.games, px, Modifier.weight(1f).fillMaxWidth())
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
-                Text(
-                    entry.name,
-                    style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(spec.type.tabWeight.coerceIn(100, 900)), fontSize = 14.sp, color = style.glassText),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // A long name is set smaller before any "…"; its line keeps the full height, so counts line up.
+                val naming = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(spec.type.tabWeight.coerceIn(100, 900)), fontSize = 14.sp, color = style.glassText)
+                val floor = 12f / LocalDensity.current.fontScale
+                val named = coverNameSize(entry.name, naming, with(LocalDensity.current) { w.roundToPx() - 2 * 12.dp.roundToPx() }, smallest = floor, shrinkFirst = true)
+                Box(Modifier.fillMaxWidth()) {
+                    Text("", style = naming, maxLines = 1)
+                    CoverName(entry.name, naming, Modifier.matchParentSize(), maxLines = 1, align = Alignment.CenterStart, smallest = floor, shrinkFirst = true)
+                }
                 // The badge sits with the count under the name, never over the covers.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-                    if (entry.suggested) SuggestedBadge()
+                Row(horizontalArrangement = Arrangement.spacedBy(BADGE_SIDE), verticalAlignment = Alignment.CenterVertically) {
+                    // Neither the count nor the badge is ever larger than the name.
+                    val count = minOf(11f, named).sp
+                    Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = count), maxLines = 1)
+                    // With no badge the row is as tall all the same, so names line up from card to card.
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        Text("", style = badgeWords(style), maxLines = 1, modifier = Modifier.padding(vertical = 3.dp))
+                        if (entry.suggested) SuggestedBadge(most = named)
+                    }
                 }
             }
         }
@@ -2021,6 +2205,7 @@ private fun <T> WholeRowsGrid(
     state: LazyGridState,
     modifier: Modifier,
     targeted: (T) -> Boolean,
+    columns: GridCells = GridCells.FixedSize(cellW),
     tile: @Composable (T, Modifier) -> Unit,
 ) {
     val gap = LocalWiis.current.spec.spacing.tileGap.dp
@@ -2038,10 +2223,11 @@ private fun <T> WholeRowsGrid(
         val padPx = max(roomPx, gapPx + 1)
         val edge = remember(padPx) { EdgeSpec(padPx.toFloat()) }
         val pad = with(density) { padPx.toDp() }
+        val viewport = rememberInstantViewport()
         CompositionLocalProvider(LocalBringIntoViewSpec provides edge) {
             LazyVerticalGrid(
                 state = state,
-                columns = GridCells.FixedSize(cellW),
+                columns = columns,
                 contentPadding = PaddingValues(start = room, end = room, top = pad, bottom = pad),
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap),
@@ -2050,13 +2236,15 @@ private fun <T> WholeRowsGrid(
                     .height(with(density) { heightPx.toDp() })
                     .then(modifier)
                     .bleed(0.dp, with(density) { (padPx - roomPx).toDp() })
-                    .onFocusChanged { inside = it.hasFocus },
+                    .onFocusChanged { inside = it.hasFocus }
+                    .instantViewport(viewport),
             ) {
                 itemsIndexed(items, key = { _, item -> key(item) }) { i, item ->
                     val enabled = { inside || targeted(item) || state.rowShown(i) }
                     tile(
                         item,
                         Modifier
+                            .instantItem(viewport, state, edge)
                             .graphicsLayer { alpha = if (state.rowShown(i)) 1f else 0f }
                             .navSpot(key(item), group, enabled) { state.cellOf(i) },
                     )
@@ -2464,6 +2652,7 @@ private fun ButtonBadge(label: String, presses: Int = 0) {
         label,
         style = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText),
         maxLines = 1,
+        textAlign = TextAlign.Center,
         modifier = Modifier
             .graphicsLayer {
                 val s = 1f - 0.16f * dip.value
@@ -2471,7 +2660,7 @@ private fun ButtonBadge(label: String, presses: Int = 0) {
                 scaleY = s
                 translationY = dip.value * 1.5.dp.toPx()
             }
-            .background(style.hintBadge, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 4.dp).lineBox(10.sp),
+            .atLeastAsWideAsTall().background(style.hintBadge, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 4.dp).lineBox(10.sp),
     )
 }
 

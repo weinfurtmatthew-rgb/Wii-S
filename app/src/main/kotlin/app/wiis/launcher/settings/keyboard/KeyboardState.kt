@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings.keyboard
 
+import app.wiis.launcher.settings.TEXT_ENTRY_MAX
+import app.wiis.launcher.settings.takeWhole
+
 /** Shift on the bottom keyboard: off, for the next letter only, or locked (caps). */
 enum class Shift { Off, Once, Locked }
 
@@ -32,7 +35,7 @@ data class KeyboardState(
 
     /** [text] after typing [key], and the state after it (a one-letter shift is used up). */
     fun type(text: String, key: Char): Pair<String, KeyboardState> {
-        val typed = text + label(key)
+        val typed = if (text.length >= TEXT_ENTRY_MAX) text else (text + label(key)).takeWhole(TEXT_ENTRY_MAX)
         val next = if (shift == Shift.Once && key.isLetter()) copy(shift = Shift.Off, shiftTappedAt = NEVER) else this
         return typed to next
     }

@@ -79,7 +79,7 @@ object CrashLog {
     }
 
     /**
-     * The bottom screen stays off: chosen on the crash report ("Top screen only", until the next
+     * The bottom screen stays off: chosen on the crash report ("Start with the top screen only", until the next
      * update) or turned off in Settings › Wii-S › Bottom screen.
      */
     fun bottomScreenPaused(context: Context): Boolean {
@@ -89,7 +89,7 @@ object CrashLog {
 
     /**
      * Settings › Bottom screen › Show the bottom screen. Turning it on also undoes the crash
-     * report's "Top screen only".
+     * report's "Start with the top screen only".
      */
     fun setBottomScreenShown(context: Context, shown: Boolean) {
         context.getSharedPreferences("wiis", Context.MODE_PRIVATE).edit().apply {
@@ -109,7 +109,17 @@ object CrashLog {
             put(MediaStore.Downloads.MIME_TYPE, "text/plain")
         }
         val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Couldn't create the file")
-        context.contentResolver.openOutputStream(uri)?.use { it.write(report.toByteArray()) } ?: error("Couldn't write the file")
-        return name
+        try {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(report.toByteArray()) } ?: error("Couldn't write the file")
+        } catch (e: Exception) {
+            // No empty report is left behind in Downloads.
+            runCatching { context.contentResolver.delete(uri, null, null) }
+            throw e
+        }
+        // Downloads renames a clash ("… (1).txt"): report the name it actually gave.
+        val stored = runCatching {
+            context.contentResolver.query(uri, arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull()
+        return stored ?: name
     }
 }

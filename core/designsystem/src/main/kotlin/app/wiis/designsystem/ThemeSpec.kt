@@ -198,8 +198,6 @@ data class LayoutTokens(
     val systemTileHeight: Int = 96,
     /** Hero layout: size of the square game tiles in the recent row. */
     val recentTileSize: Int = 96,
-    /** Size of game tiles inside a system's game grid. */
-    val gridTileSize: Int = 132,
     /** A line under the recent row naming the focused game or system. */
     val focusCaption: Boolean = true,
     /** The page below Home: a grid of tiles in sizes 1×1, 2×1 and 2×2, this many cells across and down. */

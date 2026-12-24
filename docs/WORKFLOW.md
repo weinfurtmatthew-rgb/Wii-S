@@ -22,7 +22,7 @@ Your rule (2026-12-15): every change runs through five agents. Nothing ships unt
 
 ## How well the tester and breaker catch faults
 
-Since 2026-12-23 the tester and breaker run on a lighter model. Your answer, 2026-12-23: if their results drop by 5 to 10%, the lead switches them back without asking.
+The tester and breaker ran on a lighter model from 2026-12-23 to 2026-12-24. Your answer, 2026-12-23: if their results drop by 5 to 10%, the lead switches them back without asking.
 
 - **Measure**: of the app faults found before a version ships, the share that the tester or breaker found. Faults only the reviewer found count as missed. Design and docs mismatches, code style and workbench-only findings don't count.
 - **Before the switch**: design polish round 1 (0.8.5), up to its fourth review: about 16 of 27, or 59%. A rough figure, since some of those faults were added after their last check.
@@ -33,6 +33,9 @@ Since 2026-12-23 the tester and breaker run on a lighter model. Your answer, 202
 |---|---|---|---|
 | 0.8.5, before the switch | 16 | 11 | 59% |
 | 0.8.5, after the switch | 1 | 0 | too few to judge |
+| 0.8.6 | about 30 | about 28 | 52% |
+
+2026-12-24: 0.8.6 came out at about 52% (a rough count), below the 54% line, so the tester and breaker are back on their earlier model.
 
 ## What no agent may do
 

@@ -260,19 +260,21 @@ class SettingsFeelBreakerTest {
         val node = compose.onAllNodesWithText(text).fetchSemanticsNodes().first()
         val results = mutableListOf<TextLayoutResult>()
         node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
-        return results.first().hasVisualOverflow
+        val l = results.first()
+        // hasVisualOverflow also counts the paragraph's spare width, so lines and the words' own width are looked at.
+        return l.multiParagraph.didExceedMaxLines || l.didOverflowHeight || (l.lineCount == 1 && l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1.5f)
     }
 
-    /** With Android's largest font (2x) a landing card's title is still whole: "Accounts & help" is cut to "Accounts &" at the moment. */
+    /** With the largest text Wii-S draws (1.3x) a landing card's title is still whole: "Accounts & help" is cut to "Accounts &" at the moment. */
     @Test fun landingCardTitleIsWholeAtLargestFont() {
-        showScreen(2f, SettingsRoute())
-        check(!overflowed("Accounts & help")) { "the card title is cut at font scale 2" }
+        showScreen(1.3f, SettingsRoute())
+        check(!overflowed("Accounts & help")) { "the card title is cut at font scale 1.3" }
     }
 
     /** The bottom card at the largest font keeps its title whole and its hints above the buttons. */
     @Test fun bottomCardAtLargestFontStaysInside() {
-        showScreen(2f, SettingsRoute("help", "ra"), bottom = true)
-        check(!overflowed("Accounts & help")) { "the bottom card's title is cut at font scale 2" }
+        showScreen(1.3f, SettingsRoute("help", "ra"), bottom = true)
+        check(!overflowed("RetroAchievements")) { "the bottom card's title is cut at font scale 1.3" }
         val hintBottom = compose.onNodeWithText("Back").fetchSemanticsNode().boundsInRoot.bottom
         val button = compose.onNodeWithText("‹ Back").fetchSemanticsNode().boundsInRoot
         check(hintBottom <= button.top) { "the hint row ($hintBottom) runs into the Back button (${button.top})" }

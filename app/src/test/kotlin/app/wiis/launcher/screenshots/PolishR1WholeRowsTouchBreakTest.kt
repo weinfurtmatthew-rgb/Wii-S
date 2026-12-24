@@ -164,10 +164,10 @@ class PolishR1WholeRowsTouchBreakTest {
     }
 
     @Test fun `control - at 1x a flick carries on`() = flickCarries(1f)
-    @Test fun `at 1_5x a flick carries on`() = flickCarries(1.5f)
+    @Test fun `at 13x a flick carries on`() = flickCarries(1.3f)
 
-    @Test fun `at 2x choosing an empty filter leaves its chip under the finger`() {
-        achievements(2f, count = 12, earned = 0)
+    @Test fun `at 13x choosing an empty filter leaves its chip under the finger`() {
+        achievements(1.3f, count = 12, earned = 0)
         val before = compose.onNodeWithText("Unlocked").fetchSemanticsNode().positionInRoot.y
         compose.onNodeWithText("Unlocked").performClick()
         compose.waitForIdle()
@@ -175,8 +175,8 @@ class PolishR1WholeRowsTouchBreakTest {
         assertEquals("the Unlocked chip's top, before and after tapping it", before, after, 4f)
     }
 
-    @Test fun `at 1_6x Nothing here is not followed by N more`() {
-        achievements(1.6f, count = 12, earned = 0)
+    @Test fun `at 13x Nothing here is not followed by N more`() {
+        achievements(1.3f, count = 12, earned = 0)
         compose.onNodeWithText("Unlocked").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Nothing here").assertExists()

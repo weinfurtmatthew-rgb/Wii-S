@@ -215,8 +215,10 @@ private class SandboxClient(private val folder: WidgetFolder) : WebViewClient() 
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-private fun sandboxedWebView(context: Context, folder: WidgetFolder, ref: String, widthPx: Int, heightPx: Int, dark: Boolean, interactive: Boolean, onClose: () -> Unit): WebView =
+internal fun sandboxedWebView(context: Context, folder: WidgetFolder, ref: String, widthPx: Int, heightPx: Int, dark: Boolean, interactive: Boolean, onClose: () -> Unit): WebView =
     WebView(context).apply {
+        // Its text grows with the system's size as far as Wii-S's own does, and no further (context is capped).
+        settings.textZoom = (context.resources.configuration.fontScale * 100).roundToInt()
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
         isFocusable = interactive
         isFocusableInTouchMode = interactive
@@ -469,10 +471,13 @@ private fun WidgetStandIn(icon: String, title: String, note: String, modifier: M
 }
 
 @Composable
-private fun WidgetNote(text: String, modifier: Modifier) {
+internal fun WidgetNote(text: String, modifier: Modifier) {
     val style = LocalWiis.current
-    Box(modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
+    BoxWithConstraints(modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.Center) {
+        // Whole, set smaller if need be; where even that is too much for the tile, the widget icon.
+        val words = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp, textAlign = TextAlign.Center)
+        if (!fitsWhole(text, words, maxLines = 5)) TileIcon("widget", 24.dp, style.glassTextMuted)
+        WholeText(text, words, maxLines = 5, align = Alignment.Center)
     }
 }
 

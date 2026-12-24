@@ -1,5 +1,8 @@
 package app.wiis.launcher.home
 
+import app.wiis.launcher.settings.instantWhenOff
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import app.wiis.launcher.ui.atLeastAsWideAsTall
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -160,15 +165,23 @@ fun MenuRow(
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null) { leading(); Box(Modifier.width(10.dp)) }
-            Text(
-                label,
-                style = TextStyle(fontFamily = style.fonts.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = trailing == null),
-            )
-            if (trailing != null) { Box(Modifier.width(8.dp)); trailing(); Box(Modifier.weight(1f)) }
-            if (detail != null) Text(detail, style = style.label.copy(color = style.glassTextMuted), maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+            val name: @Composable (Modifier) -> Unit = { m ->
+                Text(
+                    label,
+                    style = TextStyle(fontFamily = style.fonts.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = m,
+                )
+            }
+            val more: @Composable () -> Unit = { if (detail != null) Text(detail, style = style.label.copy(color = style.glassTextMuted), maxLines = 1) }
+            if (trailing != null) {
+                name(Modifier.weight(1f, fill = false))
+                Box(Modifier.width(8.dp)); trailing(); Box(Modifier.weight(1f))
+                if (detail != null) Box(Modifier.padding(start = 10.dp)) { more() }
+            } else {
+                LabelAndDetail({ name(Modifier) }, more, Modifier.weight(1f))
+            }
             if (button != null) HintBadgeOnly(button)
         }
     }
@@ -183,7 +196,8 @@ fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPi
     PopupLayer(onDismiss, 400.dp) {
         Column {
             PopupTitle("Add to collection", gameTitle)
-            Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val scroll = rememberScrollState()
+            Column(Modifier.heightIn(max = 250.dp).verticalScroll(scroll).instantWhenOff(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MenuRow("New collection…", null, Modifier.focusRequester(first), leading = { TileIcon("plus", 16.dp, style.glassText) }, onClick = onNew)
                 collections.forEach { c ->
                     // A check for the collections that already hold the game; suggested ones wear the Collections page's badge.
@@ -230,12 +244,35 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
     }
 }
 
+/** The label at the start and the detail at the end; where both don't fit whole, the label alone. */
+@Composable
+private fun LabelAndDetail(label: @Composable () -> Unit, detail: @Composable () -> Unit, modifier: Modifier) {
+    Layout(listOf(label, detail), modifier) { (first, second), constraints ->
+        val free = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = Constraints.Infinity)
+        val gap = 10.dp.roundToPx()
+        var more = second.map { it.measure(free) }
+        val wide = first.maxOfOrNull { it.maxIntrinsicWidth(constraints.maxHeight) } ?: 0
+        if (wide + gap + more.sumOf { it.width } > constraints.maxWidth) more = emptyList()
+        val name = first.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val height = (name + more).maxOfOrNull { it.height } ?: 0
+        layout(constraints.maxWidth, height) {
+            name.forEach { it.placeRelative(0, (height - it.height) / 2) }
+            more.forEach { it.placeRelative(constraints.maxWidth - it.width, (height - it.height) / 2) }
+        }
+    }
+}
+
 /** The badge of a button hint without its label, for the end of a menu row. */
 @Composable
 private fun HintBadgeOnly(button: String) {
     val style = LocalWiis.current
     Box(
-        Modifier.height(22.dp).background(style.hintColor(button), if (button.length == 1) CircleShape else RoundedCornerShape(7.dp)).padding(horizontal = 7.dp),
+        Modifier
+            // At least 22 dp, growing with the text as the other hint badges do.
+            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+            .atLeastAsWideAsTall()
+            .background(style.hintColor(button), if (button.length == 1) CircleShape else RoundedCornerShape(7.dp))
+            .padding(horizontal = if (button.length == 1) 3.dp else 7.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(button, style = style.label.copy(color = style.hintBadgeText), maxLines = 1)

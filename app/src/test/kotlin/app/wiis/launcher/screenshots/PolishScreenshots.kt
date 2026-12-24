@@ -146,8 +146,7 @@ class PolishScreenshots {
 
     @Test fun settingsDark() = settings(dark = true, scale = 1f, tag = "dark")
     @Test fun settingsLargeText() = settings(dark = false, scale = 1.3f, tag = "1.3x")
-    @Test fun settingsLargestText() = settings(dark = false, scale = 2f, tag = "2x")
-    @Test fun settingsLargestTextDark() = settings(dark = true, scale = 2f, tag = "2x-dark")
+    @Test fun settingsLargeTextDark() = settings(dark = true, scale = 1.3f, tag = "1.3x-dark")
 
     // ---- Home app when another app holds Home, and the battery on charge ----
 
@@ -179,10 +178,8 @@ class PolishScreenshots {
 
     @Test fun anotherHomeApp() = anotherHomeAndCharging(1f, "1x")
     @Test fun anotherHomeAppLargeText() = anotherHomeAndCharging(1.3f, "1.3x")
-    @Test fun anotherHomeAppLargestText() = anotherHomeAndCharging(2f, "2x")
     @Test fun anotherHomeAppDark() = anotherHomeAndCharging(1f, "1x-dark", dark = true)
     @Test fun anotherHomeAppLargeTextDark() = anotherHomeAndCharging(1.3f, "1.3x-dark", dark = true)
-    @Test fun anotherHomeAppLargestTextDark() = anotherHomeAndCharging(2f, "2x-dark-home", dark = true)
 
     // ---- The one big value ----
 

@@ -1,6 +1,7 @@
 package app.wiis.launcher.ui
 
 import android.graphics.Bitmap
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -155,6 +156,13 @@ fun HintBar(hints: List<Pair<String, String>>, modifier: Modifier = Modifier, fi
     }
 }
 
+/** A round badge stays round as its letter grows: never narrower than it is tall. */
+internal fun Modifier.atLeastAsWideAsTall(): Modifier = layout { measurable, constraints ->
+    val tall = maxOf(constraints.minHeight, measurable.maxIntrinsicHeight(constraints.maxWidth))
+    val placeable = measurable.measure(constraints.copy(minWidth = maxOf(constraints.minWidth, tall).coerceAtMost(constraints.maxWidth)))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
 /** One button hint: the badge, then what it does. */
 @Composable
 fun Hint(button: String, label: String, modifier: Modifier = Modifier) {
@@ -170,6 +178,7 @@ fun Hint(button: String, label: String, modifier: Modifier = Modifier) {
             Modifier
                 // At least 22 dp, growing with the text so a large font does not cut the glyphs.
                 .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+                .atLeastAsWideAsTall()
                 .background(style.hintColor(button), shape)
                 .padding(horizontal = if (button.length == 1) 3.dp else 7.dp, vertical = 1.dp),
             contentAlignment = Alignment.Center,

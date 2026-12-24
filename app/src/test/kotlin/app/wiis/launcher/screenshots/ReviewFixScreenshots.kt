@@ -207,14 +207,14 @@ class ReviewFixScreenshots {
     @Test fun threeTabsWithoutAchievements() = threeTabs(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Quick), 1, "fix-tabs-noachievements")
     @Test fun threeTabsWithoutQuick() = threeTabs(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, "fix-tabs-noquick")
 
-    // ---- 5: the first view of Achievements at 2x ----
+    // ---- 5: the first view of Achievements at 1.3x ----
 
     private val long = progress.copy(achievements = progress.achievements.mapIndexed { i, a ->
         if (i == 0) a.copy(title = "Row 1 with a very long title that goes on and on and on past the end of the row") else a
     })
 
     private fun firstView(height: Dp?, name: String) {
-        page(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, 2f) {
+        page(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, 1.3f) {
             Box(if (height == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(height)) {
                 AchievementsPage(RaResult.OfGame(long), LocalWiis.current.systemColor("nds"), {}, {})
             }
@@ -222,8 +222,8 @@ class ReviewFixScreenshots {
         shot(name)
     }
 
-    @Test fun aWholeAchievementShowsAt2xWithPlayFactsOff() {
-        firstView(null, "fix-achievements-long-2x")
+    @Test fun aWholeAchievementShowsAt13xWithPlayFactsOff() {
+        firstView(null, "fix-achievements-long-13x")
         val row = nodes("Row 1 with", substring = true).single()
         val bottom = nodes("Deliver a parcel", substring = true).first().boundsInRoot
         assertTrue("${row.boundsInRoot} $bottom", row.boundsInRoot.height >= row.size.height - 1 && bottom.height > 0 && bottom.bottom < 468 * compose.density.density)
@@ -231,7 +231,7 @@ class ReviewFixScreenshots {
 
     /** Too short even with the ring at the end: the first row is drawn, cut, and no "more" line covers it. */
     @Test fun theFirstAchievementIsDrawnCutWhereNoneCanShow() {
-        firstView(230.dp, "fix-achievements-cut-2x")
+        firstView(230.dp, "fix-achievements-cut-13x")
         assertEquals(1, nodes("Row 1 with", substring = true).size)
         assertEquals(0, nodes(" more", substring = true).size)
     }
@@ -250,7 +250,6 @@ class ReviewFixScreenshots {
     /** The approved picture: both top cards 88 dp; with large text they grow and nothing is cut. */
     @Test fun statsTopCardsAreEightyEight() = statsCards(1f)
     @Test fun statsTopCardsGrowAt13x() = statsCards(1.3f)
-    @Test fun statsTopCardsStackAt2x() = statsCards(2f)
 
     private fun statsCards(scale: Float) {
         val stats = GameStats(3_600_000L * 3, 9, 21 * min, 32 * min, 0, 0, week, History.EMPTY, emptyList())
@@ -306,8 +305,8 @@ class ReviewFixScreenshots {
         val now = System.currentTimeMillis()
         val played = List(3) { i -> Played("k", "nds", now - (i + 1) * 86_400_000L, now - (i + 1) * 86_400_000L + 20 * min) }
         val stats = GameStats(3_600_000L * 20, 9, 3_600_000L, 3_600_000L, 0, 0, week, History.EMPTY, played)
-        page(listOf(CompanionPage.Details, CompanionPage.Stats), 1, 2f) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
-        shot("fix-stats-sessions-2x")
+        page(listOf(CompanionPage.Details, CompanionPage.Stats), 1, 1.3f) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
+        shot("fix-stats-sessions-13x")
         assertTrue("no sessions shown", nodes("20 min").isNotEmpty())
         val title = nodes("Recent sessions").single()
         val card = title.layoutInfo.parentInfo!!.coordinates
@@ -443,12 +442,12 @@ class ReviewFixScreenshots {
 
     @Test fun nMoreCountsOnlyTheRowsOfTheFilter() {
         val some = progress.copy(achievements = progress.achievements.mapIndexed { i, a -> if (i < 5) a.copy(dateEarned = "2026-11-01 18:00:00") else a })
-        page(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, 1.6f) {
+        page(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, 1.3f) {
             AchievementsPage(RaResult.OfGame(some), LocalWiis.current.systemColor("nds"), {}, {}, facts = facts)
         }
         compose.onAllNodesWithText("Unlocked")[0].performClick()
         settle()
-        shot("fix-achievements-filter-1.6x")
+        shot("fix-achievements-filter-13x")
         // Rows of the five that lie whole on the page, and the number said to be below.
         val line = nodes(" more", substring = true).single { layout(it).layoutInput.text.text != "0 more" }
         // Rows of the five that lie above the line: with the number on it, all five and no card.
@@ -484,9 +483,8 @@ class ReviewFixScreenshots {
     }
 
     @Test fun datedTabs1x() = dated(1f, java.util.Locale.US, "fix-tabs-date-1x")
-    @Test fun datedTabs16x() = dated(1.6f, java.util.Locale.US, "fix-tabs-date-1.6x")
-    @Test fun datedTabs2x() = dated(2f, java.util.Locale.US, "fix-tabs-date-2x")
-    @Test fun datedTabs16xPortuguese() = dated(1.6f, java.util.Locale("pt", "BR"), "fix-tabs-date-1.6x-pt")
+    @Test fun datedTabs13x() = dated(1.3f, java.util.Locale.US, "fix-tabs-date-13x")
+    @Test fun datedTabs13xPortuguese() = dated(1.3f, java.util.Locale("pt", "BR"), "fix-tabs-date-13x-pt")
 
     // ---- Motion Off: a fling lands at once ----
 
@@ -566,7 +564,7 @@ class ReviewFixScreenshots {
     }
 
     @Test fun motionOffFlickAt1x() = flickWithMotionOff(1f)
-    @Test fun motionOffFlickAt2x() = flickWithMotionOff(2f)
+    @Test fun motionOffFlickAt13x() = flickWithMotionOff(1.3f)
 
     /** A fling from near the end stops at the last row, on a whole row, in no more than the one layout the end needs. */
     @Test fun motionOffStopsAtTheLastRow() {

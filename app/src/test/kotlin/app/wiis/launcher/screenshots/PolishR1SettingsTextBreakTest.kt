@@ -80,8 +80,8 @@ class PolishR1SettingsTextBreakTest {
     }
 
     @Test fun `en-US at 1x`() = securityPatchNameIsWhole(1f, Locale.US)
-    @Test fun `en-US at 2x`() = securityPatchNameIsWhole(2f, Locale.US)
+    @Test fun `en-US at 13x`() = securityPatchNameIsWhole(1.3f, Locale.US)
     @Test fun `es-ES at 1_3x`() = securityPatchNameIsWhole(1.3f, Locale("es", "ES"))
 
-    @Test fun `the bottom screen's line at 2x`() = isWhole("wiis" to "bottom", "Turning it on also undoes", 2f, Locale.US)
+    @Test fun `the bottom screen's line at 13x`() = isWhole("wiis" to "bottom", "Turning it on also undoes", 1.3f, Locale.US)
 }
