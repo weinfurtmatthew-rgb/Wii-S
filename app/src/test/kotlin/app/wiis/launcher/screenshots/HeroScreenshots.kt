@@ -2054,7 +2054,7 @@ class HeroScreenshots {
     @Test fun leftOutWordsStillSpokenAt13x() = leftOutWordsStillSpoken(1.3f)
     @Test fun leftOutWordsStillSpokenAt2x() = leftOutWordsStillSpoken(2f)
 
-    /** Collection cards: past 1.5x the game count is drawn at 12 dp, and "Suggested" fits beside it, whole. */
+    /** Collection cards: the game count never shrinks as the text grows (16.5 dp from 1.5x), and "Suggested" fits beside it, whole. */
     private fun collectionCountAndBadge(scale: Float, dark: Boolean) {
         val problems = mutableListOf<String>()
         atFontScale(scale) {
@@ -2065,7 +2065,7 @@ class HeroScreenshots {
             compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-cards-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
             val counts = placedTexts().filter { Regex("\\d+ games?").matches(it.first) }
             if (counts.isEmpty()) problems += "no game count is drawn"
-            val wanted = if (scale > 1.5f) 12f else 11f * scale
+            val wanted = minOf(11f * scale, 16.5f)
             for ((text, l) in counts) if (kotlin.math.abs(dpOf(l) - wanted) > 0.1f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp, not ${"%.1f".format(wanted)}"
             val badge = placedTexts().filter { it.first == "Suggested" }
             if (badge.isEmpty()) problems += "'Suggested' is not whole on the card (a cut or left-out badge)"

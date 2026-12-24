@@ -2053,15 +2053,26 @@ private fun CollectionsHome(state: HomeUiState, actions: HeroActions, onFocused:
 @Composable
 internal fun SuggestedBadge(modifier: Modifier = Modifier) {
     val style = LocalWiis.current
-    // Large text on a narrow card: the word is set smaller, down to its drawn size, rather than cut.
-    CoverName(
-        "Suggested",
-        TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText),
-        modifier.background(style.hintBadge, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
-        maxLines = 1,
-        wholeOnly = true,
-        smallest = 10f / LocalDensity.current.fontScale,
-    )
+    // Large text on a narrow card: the word is set smaller, down to 12 dp, rather than cut;
+    // where it still does not fit there is no badge at all, not an empty one.
+    val words = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText)
+    val scale = LocalDensity.current.fontScale
+    val smallest = 12f / scale
+    // Very large text: a little less padding, so the word still fits beside the count.
+    val side = if (scale > 1.5f) 4.dp else 8.dp
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth - with(LocalDensity.current) { (side * 2).roundToPx() }
+        val fits = measurer.measure("Suggested", words.copy(fontSize = minOf(10f, smallest).sp), softWrap = false, maxLines = 1).size.width <= room
+        CoverName(
+            "Suggested",
+            words,
+            (if (fits) Modifier.background(style.hintBadge, CircleShape) else Modifier).padding(horizontal = side, vertical = 3.dp),
+            maxLines = 1,
+            wholeOnly = true,
+            smallest = smallest,
+        )
+    }
 }
 
 /** A collection: four covers edge to edge, a glass strip with its name and count; "Suggested" until you keep it. */
@@ -2095,10 +2106,9 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, target: HeroFoc
                     overflow = TextOverflow.Ellipsis,
                 )
                 // The badge sits with the count under the name, never over the covers.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Very large text: the count is drawn smaller, so the badge's word has room beside it.
-                    val scale = LocalDensity.current.fontScale
-                    val count = if (scale > 1.5f) (12f / scale).sp else 11.sp
+                Row(horizontalArrangement = Arrangement.spacedBy(if (LocalDensity.current.fontScale > 1.5f) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // The count grows with the text up to 1.5x and then stays that size, leaving the badge room.
+                    val count = minOf(11f, 16.5f / LocalDensity.current.fontScale).sp
                     Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = count), maxLines = 1)
                     // With no badge the row is as tall all the same, so names line up from card to card.
                     Box(contentAlignment = Alignment.CenterStart) {

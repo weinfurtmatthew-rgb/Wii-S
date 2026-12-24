@@ -861,7 +861,8 @@ private fun AchievementsFace(state: RecentUnlocks, p: PlacedTile) {
                 } else if (p.w == 1) {
                     SmallLine("${state.items.size}", titleStyle(style, 24))
                 } else {
-                    state.items.take(if (big) 3 else 1).forEach { Unlock(it, if (big) 36 else 40, label = if (big) null else "Latest achievement") }
+                    if (big) state.items.take(3).forEach { WithWholeTitle(it, 36) { Unlock(it, 36) } }
+                    else Unlock(state.items.first(), 40, label = "Latest achievement")
                 }
             }
         }
@@ -887,14 +888,29 @@ private fun Unlock(a: RaRecent, badge: Int, label: String? = null) {
                 ?: TileIcon("trophy", (badge * 0.55f).dp, style.glassTextMuted)
         }
         val muted = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp)
-        val title: @Composable () -> Unit = { CoverName(a.title, titleStyle(style, 13), maxLines = 1, align = Alignment.CenterStart, smallest = drawnFloor()) }
-        val from: @Composable () -> Unit = { Text(listOf(a.gameTitle, "${a.points} pts").filter { it.isNotBlank() }.joinToString(" · "), style = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        // Larger text: the title and the game line are whole, set smaller if need be, or left out.
+        val large = LocalDensity.current.fontScale > 1f
+        val title: @Composable () -> Unit = { CoverName(a.title, titleStyle(style, 13), maxLines = 1, wholeOnly = large, align = Alignment.CenterStart, smallest = drawnFloor()) }
+        val game = listOf(a.gameTitle, "${a.points} pts").filter { it.isNotBlank() }.joinToString(" · ")
+        val from: @Composable () -> Unit = { if (large) SmallLine(game, muted) else Text(game, style = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (label != null) {
             // The one-row tile: the achievement's name first; the lines round it only where each fits whole.
             NameFirst(Modifier.weight(1f).fillMaxHeight(), above = { SmallLine(label, muted) }, name = title, below = from, between = 0.dp)
         } else {
             Column(Modifier.weight(1f)) { title(); from() }
         }
+    }
+}
+
+/** A row of the list: at larger text, only where its title is whole, at its own size or set down to 12 dp. */
+@Composable
+private fun WithWholeTitle(a: RaRecent, badge: Int, row: @Composable () -> Unit) {
+    if (LocalDensity.current.fontScale <= 1f) return row()
+    val style = titleStyle(LocalWiis.current, 13).copy(fontSize = minOf(13f, drawnFloor()).sp)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val room = constraints.maxWidth - with(LocalDensity.current) { (badge + 10).dp.roundToPx() }
+        if (measurer.measure(a.title, style, softWrap = false, maxLines = 1).size.width <= room) row()
     }
 }
 
@@ -912,6 +928,8 @@ private fun WholeRows(modifier: Modifier, gap: Dp, rows: @Composable () -> Unit)
         val shown = mutableListOf<Placeable>()
         for (measurable in measurables) {
             val row = measurable.measure(free)
+            // A row that left itself out takes no gap either.
+            if (row.height == 0) continue
             if (used + row.height > constraints.maxHeight) break
             shown += row
             used += row.height + space
