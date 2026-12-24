@@ -1619,4 +1619,52 @@ class HeroScreenshots {
     @Test fun noArtJumpBackAt1x() = noArtJumpBack(1f, "1x")
     @Test fun noArtJumpBackAt13x() = noArtJumpBack(1.3f, "1.3x")
     @Test fun noArtJumpBackAt2x() = noArtJumpBack(2f, "2x")
+
+    // ---- Tester, round 2, fourth pass: the pinned row with no, one and many pins, at 1x, 1.3x and 2x ----
+
+    /** Pinned tiles stay 96 dp square at large text; the hero and the consoles give up height. Names on them stay whole words. */
+    private fun pinCount(scale: Float, tag: String) = atFontScale(scale) {
+        val many = noArtNames.map { game("nds", it) } + listOf(game("gc", "Coral Drift"), game("ps2", "Kite Festival"))
+        val problems = mutableListOf<String>()
+        val live = Live(home(focus = HomeViewModel.KEY_HERO, pinned = emptyList()))
+        render({ live.state }, live)
+        for ((n, pins) in listOf("none" to emptyList<Game>(), "one" to many.take(1), "many" to many)) {
+            live.state = home(focus = HomeViewModel.KEY_HERO, pinned = pins)
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-pincount-$tag-$n.png").path)
+            if (pins.isEmpty()) continue
+            val d = compose.density.density
+            val side = spec.layout.recentTileSize * d
+            val sizes = clickableTiles().map { "${it.width / d}x${it.height / d}" }
+            println("PINCOUNT $tag $n: tiles ${sizes.joinToString(" ")}")
+            // At 1x the pinned tiles are 96 x 88 dp, as before this round (the change only applies above 1x), so only large text is held to square.
+            val squares = clickableTiles().filter { kotlin.math.abs(it.height - side) < side * 0.1f && kotlin.math.abs(it.width - it.height) < 2f }
+            if (scale > 1f && squares.size < minOf(pins.size, 2)) problems += "pins $tag $n: the pinned tiles are not ${spec.layout.recentTileSize} dp square: $sizes"
+            for (title in pins.map { it.title }.filter { t -> nameNodes(t).isNotEmpty() }) {
+                problems += runCatching { checkCoverName(title, "pins $tag $n", tab = true) }.exceptionOrNull()?.message.orEmpty()
+            }
+        }
+        check(problems.none { it.isNotEmpty() }) { problems.filter { it.isNotEmpty() }.joinToString("\n") }
+    }
+
+    @Test fun pinCountAt1x() = pinCount(1f, "1x")
+    @Test fun pinCountAt13x() = pinCount(1.3f, "1.3x")
+    @Test fun pinCountAt2x() = pinCount(2f, "2x")
+
+    /** A collection cell shows a game's whole name or none, for CJK, emoji and a space-free name too (no art). */
+    private fun cellNames(scale: Float, tag: String) = atFontScale(scale) {
+        val cjk = listOf("ドラゴンクエストモンスターズテリーのワンダーランド", "Rocket 🚀 Dream 🌙 Lunar", "Wiisolongword".repeat(5).take(60), "Castlevania Dawn of Sorrow")
+        val live = Live(home(focus = HomeViewModel.colKey("c:c0")).copy(section = Section.Collections, collections = cjk.mapIndexed { i, t -> CollectionEntry("c:c$i", "Shelf $i", listOf(game("nds", t), game("gc", "Coral Drift")), false) }))
+        render({ live.state }, live)
+        compose.onRoot().captureRoboImage(File(outDir, "tester-r2-4-cells-$tag.png").path)
+        val problems = mutableListOf<String>()
+        for (title in cjk) {
+            problems += runCatching { checkCoverName(title, "cell $tag", tab = false, wholeOnly = true) }.exceptionOrNull()?.message.orEmpty()
+        }
+        check(problems.none { it.isNotEmpty() }) { problems.filter { it.isNotEmpty() }.joinToString("\n") }
+    }
+
+    @Test fun cellNamesAt1x() = cellNames(1f, "1x")
+    @Test fun cellNamesAt13x() = cellNames(1.3f, "1.3x")
+    @Test fun cellNamesAt2x() = cellNames(2f, "2x")
 }
