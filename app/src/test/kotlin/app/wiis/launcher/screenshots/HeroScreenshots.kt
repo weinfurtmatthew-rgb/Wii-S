@@ -1861,4 +1861,289 @@ class HeroScreenshots {
     @Test fun randomChipWithoutTabAt13x() = randomChip(1.3f, "1.3x", tab = false)
     @Test fun randomChipWithoutTabAt2x() = randomChip(2f, "2x", tab = false)
     @Test fun randomChipBesideTabDarkAt1x() = randomChip(1f, "1x", tab = true, dark = true)
+
+    // ---- Tester, round 2, sixth pass (7557efd, 2e3dca3): words set smaller or left out on the board, collections and menus ----
+
+    private val semText = androidx.compose.ui.semantics.SemanticsProperties.Text
+    private val semDesc = androidx.compose.ui.semantics.SemanticsProperties.ContentDescription
+
+    /** Each text on screen that is placed and has a size, with its layout. */
+    private fun placedTexts(): List<Pair<String, androidx.compose.ui.text.TextLayoutResult>> =
+        compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes().mapNotNull { n ->
+                if (!n.layoutInfo.isPlaced || n.size.width <= 0 || n.size.height <= 0) return@mapNotNull null
+                val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+                out.firstOrNull()?.let { it.layoutInput.text.text to it }
+            }
+
+    /** The size a text is drawn at, in dp: its sp size times the text scale. */
+    private fun dpOf(l: androidx.compose.ui.text.TextLayoutResult) = l.layoutInput.style.fontSize.value * compose.density.fontScale
+
+    /** Whether any node in the tree (shown, or only spoken, placed or not) has [words] as its text or content description. */
+    private fun anyNodeSays(words: String): Boolean =
+        compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(semText), useUnmergedTree = true).fetchSemanticsNodes()
+            .any { n -> n.config[semText].any { it.text.contains(words) } } ||
+            compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(semDesc), useUnmergedTree = true).fetchSemanticsNodes()
+                .any { n -> n.config[semDesc].any { it.contains(words) } }
+
+    /** The boards and collections of the sixth pass: each with the words its tiles should keep or speak. */
+    private fun sixthPassStates(): List<Triple<String, HomeUiState, List<String>>> {
+        val big = tilesOf(
+            100, Triple(Board.WEEK, "2x2", ""), Triple(Board.COLLECTION, "2x2", "c:1"), Triple(Board.ACHIEVEMENTS, "2x2", ""),
+            Triple(Board.APP, "2x1", app("Music").key), Triple(Board.RANDOM, "2x1", ""), Triple(Board.CLOCK, "1x1", ""),
+        )
+        val small = tilesOf(
+            200, Triple(Board.ACHIEVEMENTS, "1x1", ""), Triple(Board.SHORTCUT, "2x1", "wifi"), Triple(Board.LAST_PLAYED, "2x1", ""),
+            Triple(Board.APP, "1x1", app("Settings").key), Triple(Board.APP, "1x1", app("Camera").key), Triple(Board.SHORTCUT, "1x1", "bluetooth"),
+        )
+        val longGame = game("ps2", "The Legend of the Long Game: A Very Extended Anniversary Collection Edition Deluxe")
+        val wide = sampleBoard.copy(
+            tiles = Board.normalize(
+                listOf(BoardTile(300, Board.GAME, longGame.uri, "2x1"), BoardTile(301, Board.LAST_PLAYED, "", "2x1"), BoardTile(302, Board.COLLECTION, "c:1", "2x1"), BoardTile(303, Board.SHORTCUT, "wifi", "2x1")),
+                6, 3,
+            ),
+            games = sampleBoard.games + (longGame.uri to longGame),
+        )
+        val unlocks = sampleBoard.copy(
+            tiles = tilesOf(400, Triple(Board.ACHIEVEMENTS, "2x2", ""), Triple(Board.ACHIEVEMENTS, "1x1", ""), Triple(Board.ACHIEVEMENTS, "2x1", "")).tiles,
+            achievements = RecentUnlocks.Ready(
+                listOf(
+                    RaRecent(11, "Thirty Perfect Dungeon Runs In The Hardest Mode Available", "", 50, "11", 11, "The Legend of the Long Game: A Very Extended Anniversary Collection", "Nintendo DS", "2026-11-20 18:04:11", true),
+                    RaRecent(12, "Second Wind", "", 5, "12", 12, "Paper Pilots", "Nintendo 64", "2026-11-19 22:40:00", false),
+                    RaRecent(13, "Third", "", 10, "13", 13, "Sky Garden", "Nintendo DS", "2026-11-18 09:12:00", false),
+                ),
+            ),
+        )
+        return listOf(
+            Triple("collections", collectionsHome(HomeViewModel.colKey("c:1")), listOf("Favourites")),
+            Triple("suggested", collectionsHome(HomeViewModel.colKey("s:t:paper")), listOf("Suggested")),
+            Triple("big", withBoard(HomeViewModel.boardKey(100)).copy(board = big), listOf("This week", "Recent achievements")),
+            Triple("small", withBoard(HomeViewModel.boardKey(200)).copy(board = small), listOf("Unlocks", "Android settings", "Played")),
+            Triple("wide", withBoard(HomeViewModel.boardKey(300)).copy(board = wide), listOf("Collection", "Android settings", "4 games")),
+            Triple("unlocks", withBoard(HomeViewModel.boardKey(400)).copy(board = unlocks), listOf("Recent achievements", "Unlocks", "Latest achievement")),
+        )
+    }
+
+    /** Every state of the sixth pass at [scale], light or dark: a picture of each, for the eye. */
+    private fun sixthPass(scale: Float, dark: Boolean) = atFontScale(scale) {
+        val live = Live(home(focus = HomeViewModel.KEY_HERO))
+        render({ live.state }, live, dark)
+        for ((name, state, _) in sixthPassStates()) {
+            live.state = state
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-$name-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
+        }
+    }
+
+    /** At large text no word on the board, the collections or the menus is drawn below 12 dp, but a button's letter keeps its size. */
+    private fun shrunkWordsStayAt12dp(scale: Float, dark: Boolean) {
+        val problems = mutableListOf<String>()
+        atFontScale(scale) {
+            val live = Live(home(focus = HomeViewModel.KEY_HERO))
+            render({ live.state }, live, dark)
+            for ((name, state, _) in sixthPassStates()) {
+                live.state = state
+                settle()
+                for ((text, l) in placedTexts()) {
+                    val dp = dpOf(l)
+                    if (text.length > 1 && dp < 11.9f) problems += "$name: '$text' is drawn at ${"%.2f".format(dp)} dp"
+                }
+            }
+        }
+        check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
+    }
+
+    @Test fun shrunkWordsStayAt12dpAt13x() = shrunkWordsStayAt12dp(1.3f, dark = false)
+    @Test fun shrunkWordsStayAt12dpAt2x() = shrunkWordsStayAt12dp(2f, dark = false)
+    @Test fun shrunkWordsStayAt12dpAt13xDark() = shrunkWordsStayAt12dp(1.3f, dark = true)
+    @Test fun shrunkWordsStayAt12dpAt2xDark() = shrunkWordsStayAt12dp(2f, dark = true)
+
+    /** Pictures of every state at 1x, 1.3x and 2x, light and dark, for the eye. */
+    private fun sixthPassPictures(scale: Float, dark: Boolean) = sixthPass(scale, dark)
+
+    @Test fun sixthPassPicturesAt1x() = sixthPassPictures(1f, false)
+    @Test fun sixthPassPicturesAt1xDark() = sixthPassPictures(1f, true)
+    @Test fun sixthPassPicturesAt13x() = sixthPassPictures(1.3f, false)
+    @Test fun sixthPassPicturesAt13xDark() = sixthPassPictures(1.3f, true)
+    @Test fun sixthPassPicturesAt2x() = sixthPassPictures(2f, false)
+    @Test fun sixthPassPicturesAt2xDark() = sixthPassPictures(2f, true)
+
+    /** The achievements tile at large text: no line is cut with "…"; each is set smaller to 12 dp, or left out. */
+    private fun unlocksWhole(scale: Float, dark: Boolean) {
+        val problems = mutableListOf<String>()
+        atFontScale(scale) {
+            val live = Live(home(focus = HomeViewModel.KEY_HERO))
+            render({ live.state }, live, dark)
+            val state = sixthPassStates().single { it.first == "unlocks" }.second
+            live.state = state
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-unlocks-check-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
+            for ((text, l) in placedTexts()) {
+                if (listOf("Thirty", "Legend of", "Second Wind", "Paper Pilots", "Sky Garden", "Third").none { text.contains(it) }) continue
+                if (text.endsWith("…") || l.isLineEllipsized(0)) problems += "'$text' is cut with an ellipsis, where it should be set smaller to 12 dp or left out"
+                if (dpOf(l) < 11.9f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp"
+            }
+        }
+        check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
+    }
+
+    @Test fun unlocksWholeAt13x() = unlocksWhole(1.3f, dark = false)
+    @Test fun unlocksWholeAt2x() = unlocksWhole(2f, dark = false)
+    @Test fun unlocksWholeAt2xDark() = unlocksWhole(2f, dark = true)
+
+    /** The clock alone on a small tile keeps its last digit at every text size. */
+    @Test fun clockTimeFitsItsTileAt1x() = clockFits(1f)
+    @Test fun clockTimeFitsItsTileAt13x() = clockFits(1.3f)
+    @Test fun clockTimeFitsItsTileAt2x() = clockFits(2f)
+
+    private fun clockFits(scale: Float) = atFontScale(scale) {
+        // A 1x1 clock (the sample board's own clock is 2x1), at the top left of a page with other tiles.
+        val page = withBoard(HomeViewModel.boardKey(500)).copy(board = tilesOf(500, Triple(Board.CLOCK, "1x1", ""), Triple(Board.WEEK, "2x2", ""), Triple(Board.APP, "1x1", app("Music").key)))
+        val live = Live(home(focus = HomeViewModel.KEY_HERO))
+        render({ live.state }, live)
+        live.state = page
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-clock-1x1-${"%g".format(scale)}x.png").path)
+        val times = placedTexts().filter { Regex("\\d{1,2}:\\d{2}").matches(it.first) }
+        check(times.isNotEmpty()) { "no clock time is drawn at $scale" }
+        for ((text, l) in times) check(l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.5f && !l.isLineEllipsized(0)) { "'$text' is cut at $scale: ${l.size.width} px for ${l.multiParagraph.maxIntrinsicWidth} px" }
+    }
+
+    /** The name of a wide tile comes first: set smaller to 12 dp before any "…", and the short lines are whole or left out. */
+    private fun wideWordsWhole(scale: Float, dark: Boolean) {
+        val problems = mutableListOf<String>()
+        atFontScale(scale) {
+            val live = Live(home(focus = HomeViewModel.KEY_HERO))
+            render({ live.state }, live, dark)
+            live.state = sixthPassStates().single { it.first == "wide" }.second
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-wide-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
+            for ((text, l) in placedTexts()) {
+                // The tile's name is two lines; the nameplate above the page is one line and keeps its own rule.
+                if (text.endsWith("…") && text.contains("Legend") && l.lineCount >= 2 && dpOf(l) > 12.05f) problems += "name '$text' is cut at ${"%.2f".format(dpOf(l))} dp, before it is set to 12 dp"
+                if ((text.startsWith("Played") || text == "Android settings") && (text.endsWith("…") || l.isLineEllipsized(0))) problems += "'$text' is cut, not whole or left out"
+                // At 1x these lines are their usual 11 sp (or 12 sp); the floor applies to the larger text only.
+                if (scale > 1f && (text.startsWith("Played") || text == "Android settings") && dpOf(l) < 11.9f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp"
+            }
+        }
+        check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
+    }
+
+    @Test fun wideWordsWholeAt1x() = wideWordsWhole(1f, dark = false)
+    @Test fun wideWordsWholeAt13x() = wideWordsWhole(1.3f, dark = false)
+    @Test fun wideWordsWholeAt2x() = wideWordsWhole(2f, dark = false)
+    @Test fun wideWordsWholeAt2xDark() = wideWordsWhole(2f, dark = true)
+
+    /** Every word the sixth pass's states draw is on screen or spoken: a short line left out still has its content description. */
+    private fun leftOutWordsStillSpoken(scale: Float) {
+        val missing = mutableListOf<String>()
+        atFontScale(scale) {
+            val live = Live(home(focus = HomeViewModel.KEY_HERO))
+            render({ live.state }, live, dark = false)
+            for ((name, state, words) in sixthPassStates()) {
+                live.state = state
+                settle()
+                for (w in words) if (!anyNodeSays(w)) missing += "$name: '$w' is neither drawn nor spoken"
+            }
+        }
+        check(missing.isEmpty()) { "${"%g".format(scale)}x:\n" + missing.joinToString("\n") }
+    }
+
+    @Test fun leftOutWordsStillSpokenAt1x() = leftOutWordsStillSpoken(1f)
+    @Test fun leftOutWordsStillSpokenAt13x() = leftOutWordsStillSpoken(1.3f)
+    @Test fun leftOutWordsStillSpokenAt2x() = leftOutWordsStillSpoken(2f)
+
+    /** Collection cards: past 1.5x the game count is drawn at 12 dp, and "Suggested" fits beside it, whole. */
+    private fun collectionCountAndBadge(scale: Float, dark: Boolean) {
+        val problems = mutableListOf<String>()
+        atFontScale(scale) {
+            val live = Live(home(focus = HomeViewModel.colKey("s:t:paper")))
+            render({ live.state }, live, dark)
+            live.state = sixthPassStates().first { it.first == "suggested" }.second
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-cards-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
+            val counts = placedTexts().filter { Regex("\\d+ games?").matches(it.first) }
+            if (counts.isEmpty()) problems += "no game count is drawn"
+            val wanted = if (scale > 1.5f) 12f else 11f * scale
+            for ((text, l) in counts) if (kotlin.math.abs(dpOf(l) - wanted) > 0.1f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp, not ${"%.1f".format(wanted)}"
+            val badge = placedTexts().filter { it.first == "Suggested" }
+            if (badge.isEmpty()) problems += "'Suggested' is not whole on the card (a cut or left-out badge)"
+            for ((text, l) in badge) if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.5f || l.isLineEllipsized(0)) problems += "'$text' is cut"
+        }
+        check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
+    }
+
+    @Test fun collectionCountAndSuggestedAt1x() = collectionCountAndBadge(1f, dark = false)
+    @Test fun collectionCountAndSuggestedAt13x() = collectionCountAndBadge(1.3f, dark = false)
+    @Test fun collectionCountAndSuggestedAt2x() = collectionCountAndBadge(2f, dark = false)
+    @Test fun collectionCountAndSuggestedAt2xDark() = collectionCountAndBadge(2f, dark = true)
+
+    /** The Add a tile menu: a second text shows only where it fits beside the label with 10 dp between; a dropped one leaves its label whole. */
+    private fun menuSecondText(scale: Float, dark: Boolean) {
+        val problems = mutableListOf<String>()
+        atFontScale(scale) {
+            val live = Live(withBoard("board:empty").copy(board = BoardUi()))
+            render({ live.state }, live, dark)
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonA) }
+            settle()
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-add-a-tile-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
+            val d = compose.density.density
+            val placed = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(semText), useUnmergedTree = true).fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
+            fun textOf(n: androidx.compose.ui.semantics.SemanticsNode) = n.config[semText].firstOrNull()?.text.orEmpty()
+            val counts = placed.filter { Regex("\\d+").matches(textOf(it)) }
+            for (line in listOf("Games", "Apps", "Collections", "Widgets", "Android widgets", "Shortcuts")) {
+                val labelNode = placed.filter { textOf(it) == line || (textOf(it).endsWith("…") && line.startsWith(textOf(it).dropLast(1))) }.maxByOrNull { it.boundsInRoot.top }
+                if (labelNode == null) { problems += "'$line' is not drawn"; continue }
+                val label = labelNode.boundsInRoot
+                val count = counts.firstOrNull { abs(it.boundsInRoot.center.y - label.center.y) < 12 * d && it.boundsInRoot.left > label.left }
+                if (count == null) {
+                    if (textOf(labelNode).endsWith("…")) problems += "'$line' is cut and its count is left out"
+                    if (scale <= 1f) problems += "'$line' has no count at 1x"
+                    continue
+                }
+                val gap = (count.boundsInRoot.left - label.right) / d
+                if (gap < 10f - 0.5f) problems += "'$line' and its count have ${"%.1f".format(gap)} dp between them, not 10"
+                if (textOf(count).isEmpty()) problems += "a count beside '$line' is empty"
+            }
+        }
+        check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
+    }
+
+    @Test fun menuSecondTextAt1x() = menuSecondText(1f, dark = false)
+    @Test fun menuSecondTextAt13x() = menuSecondText(1.3f, dark = false)
+    @Test fun menuSecondTextAt2x() = menuSecondText(2f, dark = false)
+    @Test fun menuSecondTextAt2xDark() = menuSecondText(2f, dark = true)
+
+    /** The Random tile's chip: the word and the dice, the word alone where they don't both fit, the dice alone where not even the word does. */
+    private fun randomChipKeepsWordOrDice(scale: Float, dark: Boolean = false) {
+        val problems = mutableListOf<String>()
+        atFontScale(scale) {
+            render({ withBoard(boardKey(Board.CLOCK)) }, NoActions, dark = dark)
+            compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-random-${"%g".format(scale)}x${if (dark) "-dark" else ""}.png").path)
+            val d = compose.density.density
+            val chip = chipBox()
+            val wordNode = compose.onAllNodes(androidx.compose.ui.test.hasText("Random"), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()
+            val tile = clickableTiles().first { it.contains(chip.center) }
+            if (chip.right > tile.right + 0.5f) problems += "the chip runs past its tile"
+            if (wordNode != null) {
+                val word = wordNode.boundsInRoot.width / d
+                val extra = chip.width / d - word
+                // 14 dp of padding alone; 30 dp with the dice (12 dp) and its gap (4 dp).
+                if (!(abs(extra - 14f) <= 1f || abs(extra - 30f) <= 1f)) problems += "the word is ${"%.1f".format(word)} dp with ${"%.1f".format(extra)} dp around it"
+                if (scale >= 1.15f && abs(extra - 14f) > 1f) problems += "at ${"%g".format(scale)}x the dice are kept beside the word; DESIGN says the word alone here"
+            } else {
+                val width = chip.width / d
+                if (abs(width - 26f) > 1f) problems += "without its word the chip is ${"%.1f".format(width)} dp, not the 26 dp of the dice alone"
+                if (compose.onAllNodes(androidx.compose.ui.test.hasTestTag("tile-chip") and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(semDesc), useUnmergedTree = true).fetchSemanticsNodes().none { it.config[semDesc].contains("Random") }) problems += "the chip without its word does not speak 'Random'"
+            }
+        }
+        check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
+    }
+
+    @Test fun randomChipWordOrDiceAt1x() = randomChipKeepsWordOrDice(1f)
+    @Test fun randomChipWordOrDiceAt115x() = randomChipKeepsWordOrDice(1.15f)
+    @Test fun randomChipWordOrDiceAt13x() = randomChipKeepsWordOrDice(1.3f)
+    @Test fun randomChipWordOrDiceAt2x() = randomChipKeepsWordOrDice(2f)
+    @Test fun randomChipWordOrDiceAt2xDark() = randomChipKeepsWordOrDice(2f, dark = true)
 }
