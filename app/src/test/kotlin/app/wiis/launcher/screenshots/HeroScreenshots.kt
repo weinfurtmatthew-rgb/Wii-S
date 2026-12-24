@@ -72,6 +72,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -837,8 +838,8 @@ class HeroScreenshots {
     @Test fun polishAllConsolesLight() = allConsoles(false, "light")
     @Test fun polishAllConsolesDark() = allConsoles(true, "dark")
 
-    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false) {
-        val theme = spec.resolve(dark)
+    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec) {
+        val theme = look.resolve(dark)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val inputMode = LocalInputModeManager.current
@@ -1691,4 +1692,53 @@ class HeroScreenshots {
     @Test fun cellNamesAt1x() = cellNames(1f, "1x")
     @Test fun cellNamesAt13x() = cellNames(1.3f, "1.3x")
     @Test fun cellNamesAt2x() = cellNames(2f, "2x")
+
+    // ---- Tester, round 2, fifth pass: badge letters at 1x and 1.3x, the Random chip at each text size ----
+
+    /** The size a letter is drawn at, in dp: its sp size times the text scale (1 sp is 1 dp times the text scale). */
+    private fun letterDp(letter: String): Float = layoutOf(letter).layoutInput.style.fontSize.value * compose.density.fontScale
+
+    /** The A on Jump back in keeps 11 dp at every text size; the X on the pin hint is 13 or 17 dp, never the text size's larger one. */
+    private fun badgeLetters(scale: Float, tag: String, dark: Boolean = false) = atFontScale(scale) {
+        render({ home(focus = HomeViewModel.KEY_HERO, pinned = emptyList()) }, NoActions, dark = dark)
+        compose.onRoot().captureRoboImage(File(outDir, "tester-r2-5-badge-letters-$tag.png").path)
+        val a = letterDp("A")
+        val x = letterDp("X")
+        check(abs(a - 11f) <= 1f) { "$tag: the A is $a dp; it is drawn at 11 dp on its 20 dp disc" }
+        check(x in 12f..18f) { "$tag: the X is $x dp; it is drawn at 13 or 17 dp on its disc" }
+    }
+
+    @Test fun badgeLettersAt1x() = badgeLetters(1f, "1x")
+    @Test fun badgeLettersAt13x() = badgeLetters(1.3f, "1.3x")
+    @Test fun badgeLettersDarkAt1x() = badgeLetters(1f, "1x-dark", dark = true)
+
+    /** The chip sits beside the console tab, 5 dp after it, and where there is no tab, 7 dp from the corner. Where the word does not fit, only the icon shows: checked on the screenshot. */
+    private fun randomChip(scale: Float, tag: String, tab: Boolean, dark: Boolean = false) = atFontScale(scale) {
+        val look = if (tab) spec else spec.copy(tile = spec.tile.copy(consoleIcon = "badge"))
+        render({ withBoard(boardKey(Board.CLOCK)) }, NoActions, dark = dark, look = look)
+        compose.onRoot().captureRoboImage(File(outDir, "tester-r2-5-random-chip-$tag-${if (tab) "tab" else "no-tab"}${if (dark) "-dark" else ""}.png").path)
+        val word = compose.onAllNodes(androidx.compose.ui.test.hasText("Random"), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+        if (word == null) {
+            println("tester-r2-5 random chip $tag tab=$tab: the word does not fit, the icon stands alone")
+            return@atFontScale
+        }
+        // The tile is the merged node that holds the word; the word's chip starts with its padding (7), icon (12) and gap (4).
+        val tile = compose.onAllNodes(androidx.compose.ui.test.hasText("Random")).fetchSemanticsNodes().first().boundsInRoot
+        val d = compose.density.density
+        val start = (word.left - 23f * d - tile.left) / d
+        if (tab) {
+            val tabDp = (spec.tile.consoleIconSize + 10).toFloat()
+            check(start >= tabDp) { "$tag: the chip starts $start dp into the tile, past a tab $tabDp dp wide" }
+        } else {
+            check(abs(start - 7f) <= 0.5f) { "$tag: without a tab the chip starts $start dp in, not 7 dp" }
+        }
+    }
+
+    @Test fun randomChipBesideTabAt1x() = randomChip(1f, "1x", tab = true)
+    @Test fun randomChipBesideTabAt13x() = randomChip(1.3f, "1.3x", tab = true)
+    @Test fun randomChipBesideTabAt2x() = randomChip(2f, "2x", tab = true)
+    @Test fun randomChipWithoutTabAt1x() = randomChip(1f, "1x", tab = false)
+    @Test fun randomChipWithoutTabAt13x() = randomChip(1.3f, "1.3x", tab = false)
+    @Test fun randomChipWithoutTabAt2x() = randomChip(2f, "2x", tab = false)
+    @Test fun randomChipBesideTabDarkAt1x() = randomChip(1f, "1x", tab = true, dark = true)
 }

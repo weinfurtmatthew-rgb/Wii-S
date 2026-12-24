@@ -87,10 +87,10 @@ class CoverNameTest {
 
     @After fun reset() = RuntimeEnvironment.setFontScale(1f)
 
-    private fun render(spec: ThemeSpec = ThemeSpec(), content: @Composable () -> Unit) {
+    private fun render(spec: ThemeSpec = ThemeSpec(), dark: Boolean = false, content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+            WiisTheme(spec = spec.resolve(dark), fonts = settingsFonts(), feedback = UiFeedback.None) {
                 CompositionLocalProvider(LocalImageSource provides noArt, LocalSettingsMotion provides MotionLevel.Off) {
                     Box(Modifier.fillMaxSize().wiisBackground(LocalWiis.current)) { content() }
                 }
@@ -139,6 +139,66 @@ class CoverNameTest {
         assertEquals("ผจญภัยใน…", wholeWords(title) { it.length <= 11 })
         assertEquals(listOf("Zelda", "ป่า"), namePieces("Zelda ป่า").map { it.text })
     }
+
+    /** Tester, round 2, fifth pass: the menu row's badge letter at 1x and 1.3x; the badge grows with it, the letter is never cut. */
+    private fun menuBadge(scale: Float, tag: String, dark: Boolean = false) {
+        RuntimeEnvironment.setFontScale(scale)
+        render(dark = dark) { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "X") {}), {}) }
+        shot("tester-r2-5-menu-badge-$tag")
+        val letter = drawn("X").single()
+        assertTrue("$tag: the letter is cut: ${letter.size} for ${letter.multiParagraph.height}", !letter.didOverflowHeight && letter.size.height >= letter.multiParagraph.height.toInt())
+    }
+
+    @Test fun menuBadgeAt1x() = menuBadge(1f, "1x")
+    @Test fun menuBadgeAt13x() = menuBadge(1.3f, "1.3x")
+    @Test fun menuBadgeDarkAt1x() = menuBadge(1f, "1x-dark", dark = true)
+
+    /** Tester, round 2, fifth pass: Thai names on the tiles at each text size, cut only between words the dictionary finds, one space for white space. */
+    private val thai = listOf("ผจญภัยในป่าใหญ่ Zelda", "ตำนานแห่งซีลดาเพ็นกวิน", "ไทย  \n  เกม ที่ยาวมากมายจริงๆ")
+
+    /** Where Android's own dictionary (ICU, the one its text breaks lines with) allows a line to start in [text]. */
+    private fun icuLineStarts(text: String): Set<Int> {
+        val at = android.icu.text.BreakIterator.getLineInstance(android.icu.util.ULocale("th"))
+        at.setText(text)
+        val out = mutableSetOf<Int>()
+        var b = at.next()
+        while (b != android.icu.text.BreakIterator.DONE) {
+            out += b
+            b = at.next()
+        }
+        return out
+    }
+
+    private fun thaiShelves(scale: Float, tag: String, dark: Boolean = false) {
+        RuntimeEnvironment.setFontScale(scale)
+        render(dark = dark) {
+            val spec = LocalWiis.current.spec
+            Row { thai.forEach { Box(Modifier.size(spec.shape.tileWidth.dp, spec.shape.tileHeight.dp)) { TileFace(game(it), inRecent = false, focused = false) } } }
+        }
+        shot("tester-r2-5-thai-$tag")
+        val all = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+        var checked = 0
+        for (n in all) {
+            val l = mutableListOf<TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.firstOrNull() ?: continue
+            val text = l.layoutInput.text.text
+            if (text.isEmpty()) continue
+            thai.firstOrNull { oneSpaced(it).startsWith(text.trimEnd('…')) } ?: continue
+            checked++
+            // White space in a name is one space, new lines and doubled spaces gone.
+            assertTrue("$tag: '$text' keeps a run of white space", !text.contains("  ") && !text.contains('\n'))
+            val allowed = icuLineStarts(text)
+            for (line in 1 until l.lineCount) {
+                val at = l.getLineStart(line)
+                assertTrue("$tag: '$text' breaks at $at, where Android's Thai dictionary has no word break", at in allowed)
+            }
+        }
+        assertTrue("$tag: no Thai name was drawn", checked >= thai.size)
+    }
+
+    @Test fun thaiShelvesAt1x() = thaiShelves(1f, "1x")
+    @Test fun thaiShelvesAt13x() = thaiShelves(1.3f, "1.3x")
+    @Test fun thaiShelvesAt2x() = thaiShelves(2f, "2x")
+    @Test fun thaiShelvesDarkAt1x() = thaiShelves(1f, "1x-dark", dark = true)
 
     private fun shelves(scale: Float, tag: String) {
         RuntimeEnvironment.setFontScale(scale)

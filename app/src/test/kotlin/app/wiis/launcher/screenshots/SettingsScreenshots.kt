@@ -212,6 +212,20 @@ class SettingsScreenshots {
         shot("settings-24-controller-test")
     }
 
+    /** Tester, round 2, fifth pass: the letters on the drawn buttons keep their size at 1.3x and 2x, as at 1x. */
+    private fun controllerTestAt(scale: Float, tag: String, dark: Boolean = false) {
+        RuntimeEnvironment.setFontScale(scale)
+        open(SettingsRoute("thor", "controllers", page = "test"), dark = dark)
+        graph.settingsSession.test.pressed.value = setOf("A", "R1", "Left")
+        graph.settingsSession.test.sticks.value = app.wiis.launcher.settings.rows.StickState(lx = 0.8f, ly = -0.4f, rt = 0.6f)
+        shot("tester-r2-5-controller-test-$tag")
+    }
+
+    @Test fun controllerTestLettersAt1x() = controllerTestAt(1f, "1x")
+    @Test fun controllerTestLettersAt13x() = controllerTestAt(1.3f, "1.3x")
+    @Test fun controllerTestLettersAt2x() = controllerTestAt(2f, "2x")
+    @Test fun controllerTestLettersDarkAt2x() = controllerTestAt(2f, "2x-dark", dark = true)
+
     @Test fun screenWithoutPermission() {
         open(SettingsRoute("thor", "screen"), PreviewSystemControls(access = Access(nearby = true, writeSettings = false, home = true)))
         shot("settings-25-screen-no-permission")
