@@ -1645,6 +1645,22 @@ class HeroScreenshots {
         check(chip >= tab) { "the chip starts $chip px into a tile whose tab is $tab px wide" }
     }
 
+    /**
+     * Breaker, round 2, fifth pass: the chip starts 33 dp in on a small random-game tile (the tab is 28 dp, then 5).
+     * Its word has less room than before, so at larger text the word may go, leaving the dice alone. A tile
+     * that kept its word at 1.3x before should keep it now.
+     */
+    private fun randomWordAt(scale: Float, tag: String) = atFontScale(scale) {
+        render({ withBoard(boardKey(Board.CLOCK)) }, NoActions)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-break5-random-chip-$tag.png").path)
+        val words = compose.onAllNodes(androidx.compose.ui.test.hasText("Random"), useUnmergedTree = true).fetchSemanticsNodes()
+        check(words.isNotEmpty()) { "at $tag the random tile's chip has no word: the dice alone" }
+    }
+
+    @Test fun randomWordStaysOnTheSmallTileAt1x() = randomWordAt(1f, "1x")
+    @Test fun randomWordStaysOnTheSmallTileAt115x() = randomWordAt(1.15f, "1.15x")
+    @Test fun randomWordStaysOnTheSmallTileAt13x() = randomWordAt(1.3f, "1.3x")
+
     // ---- Tester, round 2, fourth pass: the pinned row with no, one and many pins, at 1x, 1.3x and 2x ----
 
     /** Pinned tiles stay 96 dp square at large text; the hero and the consoles give up height. Names on them stay whole words. */
