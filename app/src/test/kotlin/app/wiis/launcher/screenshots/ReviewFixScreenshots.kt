@@ -207,7 +207,7 @@ class ReviewFixScreenshots {
     @Test fun threeTabsWithoutAchievements() = threeTabs(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Quick), 1, "fix-tabs-noachievements")
     @Test fun threeTabsWithoutQuick() = threeTabs(listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements), 2, "fix-tabs-noquick")
 
-    // ---- 5: the first view of Achievements at 2x ----
+    // ---- 5: the first view of Achievements at 1.3x ----
 
     private val long = progress.copy(achievements = progress.achievements.mapIndexed { i, a ->
         if (i == 0) a.copy(title = "Row 1 with a very long title that goes on and on and on past the end of the row") else a

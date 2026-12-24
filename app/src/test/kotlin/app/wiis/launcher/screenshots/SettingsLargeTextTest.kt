@@ -90,7 +90,7 @@ class SettingsLargeTextTest {
 
     private fun shot(name: String) = compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
 
-    /** 2x font: the landing header and the hint bar stay whole, on screen, and the hint bar does not run into the cards. */
+    /** 1.3x font: the landing header and the hint bar stay whole, on screen, and the hint bar does not run into the cards. */
     @Test fun landingHeaderAndHintBarAtLargestFont() {
         show(1.3f, SettingsRoute())
         shot("settings-large-13x-landing")

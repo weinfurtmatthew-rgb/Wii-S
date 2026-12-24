@@ -1249,7 +1249,7 @@ class HeroScreenshots {
         check(cut && size == 12f) { "$size sp, cut $cut" }
     }
 
-    /** All games at 2x with cards that have no art; each name is checked in its real grid tile: whole words only, below the console tab. */
+    /** All games at 1.3x with cards that have no art; each name is checked in its real grid tile: whole words only, below the console tab. */
     @Test fun coverNamesBreakOnlyAtSpacesAndKeepBelowTheTabAt13x() = atFontScale(1.3f) {
         val titles = listOf("Castlevania", "Castlevania Dawn of Sorrow", "The Castlevania Collection", "Echo Run", "Paper Pilots")
         val games = listOf(game("gc", "Coral Drift")) + titles.map { game("nds", it) }
@@ -1420,7 +1420,7 @@ class HeroScreenshots {
     // ---- Breaker, round 2: each check below is meant to fail until the fault is fixed ----
 
     /**
-     * At 2x (833 x 468) the empty page's nameplate title must be drawn whole. The bold line "This page is empty" is cut to
+     * At 1.3x (833 x 468) the empty page's nameplate title must be drawn whole. The bold line "This page is empty" is cut to
      * "This page is ..." by the nameplate's 420 dp cap (HeroHome.kt, Nameplate). The picture is written beside the test results.
      */
     @Test fun breakerNameplateTitleAt13x() {
@@ -2024,7 +2024,7 @@ class HeroScreenshots {
     @Test fun leftOutWordsStillSpokenAt1x() = leftOutWordsStillSpoken(1f)
     @Test fun leftOutWordsStillSpokenAt13x() = leftOutWordsStillSpoken(1.3f)
 
-    /** Collection cards: the game count never shrinks as the text grows (16.5 dp from 1.5x), and "Suggested" fits beside it, whole. */
+    /** Collection cards: the game count never shrinks as the text grows (never larger than the name), and "Suggested" fits beside it, whole. */
     private fun collectionCountAndBadge(scale: Float, dark: Boolean) {
         val problems = mutableListOf<String>()
         atFontScale(scale) {

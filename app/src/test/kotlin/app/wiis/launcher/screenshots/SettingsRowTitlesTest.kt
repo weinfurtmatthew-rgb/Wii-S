@@ -97,7 +97,7 @@ class SettingsRowTitlesTest {
     @Test fun androidRowTitleAt1x() { show(1f, SettingsRoute("help", "android")); whole("Android settings") }
     @Test fun androidRowTitleAt1_3x() { show(1.3f, SettingsRoute("help", "android")); whole("Android settings") }
 
-    /** At 2x the hint bar's badges are at least as tall as their letters (not the fixed 22 dp) and the bar clears the panes. */
+    /** At 1.3x the hint bar's badges are at least as tall as their letters (not the fixed 22 dp) and the bar clears the panes. */
     @Test fun hintBadgesGrowWithTheFont() {
         show(1.3f, SettingsRoute("thor", "battery"))
         compose.onRoot().captureRoboImage(File(outDir, "settings-large-13x-hint-badges.png").path)

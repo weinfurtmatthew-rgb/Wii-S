@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Launch round 2, fix round 3 (tester): at 2x the capped choice popup's card row scrolls from the controller. Down scrolls it forward, Up back,
+ * Launch round 2, fix round 3 (tester): on a short screen the capped choice popup's card row scrolls from the controller. Down scrolls it forward, Up back,
  * and neither does anything when the row is already at that end (so focus can still move). Keys go to the root, as the controller's do.
  */
 @RunWith(AndroidJUnit4::class)

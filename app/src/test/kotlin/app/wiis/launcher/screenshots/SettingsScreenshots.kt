@@ -170,8 +170,8 @@ class SettingsScreenshots {
             val gBottom = bottomOf(210, 252)
             check(sBottom > 0 && gBottom > 0) { "$name: no title ink found" }
             println("TITLE $name sBottom=$sBottom gBottom=$gBottom")
-            check(sBottom in 107..113) { "$name: the title moved (S ends at $sBottom px, 13x; was 110)" }
-            check(gBottom - sBottom >= 8) { "$name: the g reaches only ${gBottom - sBottom}px (13x) below the baseline; its tail is clipped" }
+            check(sBottom in 107..113) { "$name: the title moved (S ends at $sBottom px, 2x; was 110)" }
+            check(gBottom - sBottom >= 8) { "$name: the g reaches only ${gBottom - sBottom}px (2x) below the baseline; its tail is clipped" }
         }
     }
 
@@ -256,10 +256,10 @@ class SettingsScreenshots {
     @Test fun choiceMotionDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "calm")), dark = true); shot("settings-33-choice-motion-dark") }
     @Test fun choiceIcons() { open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons") }
     @Test fun choiceLaunchFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on"))); shot("settings-36-choice-launch-font1.3") }
-    @Test fun choiceLaunchFont13Dark() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), dark = true); shot("settings-36-choice-launch-font2.0-dark") }
+    @Test fun choiceLaunchFont13Dark() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), dark = true); shot("settings-36-choice-launch-font1.3-dark") }
     @Test fun choiceAppearanceFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "theme", popup = SettingsPopup.Choice("theme.appearance", "theme"))); shot("settings-30-choice-cards-font1.3") }
     @Test fun choiceMotionFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "normal"))); shot("settings-33-choice-motion-font1.3") }
-    @Test fun choiceIconsFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons-font2.0") }
+    @Test fun choiceIconsFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons-font1.3") }
 
     /**
      * Every card's icon and title sit at the same height, whatever the length of the text under them.

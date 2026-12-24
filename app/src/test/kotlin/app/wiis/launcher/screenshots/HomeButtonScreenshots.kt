@@ -131,15 +131,15 @@ class HomeButtonScreenshots {
     @Test fun choicePopup13() = popup(1.3f)
     @Test fun choicePopup13Dark() = popup(1.3f, true)
 
-    /** At 2x the section is taller than the pane: going back up shows its beginning again. */
-    @Test fun off2BackUp() {
+    /** At 1.3x the section is taller than the pane: going back up shows its beginning again. */
+    @Test fun off13BackUp() {
         show(State.Off, fontScale = 1.3f)
         compose.press(Key.DirectionRight)
         compose.downTo("App info…")
         compose.press(Key.DirectionUp)
         compose.press(Key.DirectionUp)
         assertWhole("AYN controller settings…")
-        shot("home-button-off-font2.0-back-up")
+        shot("home-button-off-font1.3-back-up")
     }
 
     @Config(qualifiers = "w538dp-h468dp-land-xhdpi")

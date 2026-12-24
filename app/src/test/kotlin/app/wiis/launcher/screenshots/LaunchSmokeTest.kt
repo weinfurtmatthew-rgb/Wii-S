@@ -505,7 +505,7 @@ class LaunchSmokeTest {
         org.junit.Assert.assertFalse("the report can be selected", report.isTextSelectable)
     }
 
-    /** At 2x the focused Start Wii-S is drawn whole on the screen when the error screen opens. */
+    /** At 1.3x the focused Start Wii-S is drawn whole on the screen when the error screen opens. */
     @Test fun `tester Start Wii-S is wholly on screen at 13x when the screen opens`() = errorScreen("r2-crash-13x-start", fontScale = 1.3f) { _, button ->
         val start = button("Start Wii-S")
         val shown = android.graphics.Rect()
