@@ -114,7 +114,7 @@ class FactsDatesTest {
         for (locale in listOf(Locale.US, Locale.UK, Locale.FRANCE, Locale("es", "ES"), Locale.GERMANY, Locale("pt", "BR"), Locale("th", "TH"))) {
             // The words for a recent day are English in every locale.
             val dates = listOf("Today", "Yesterday", "6 days ago", "Never") + (0 until 365).map { regionalDate("yMMMd", first + it * 86_400_000L, locale) }.distinct()
-            for (s in listOf(0.85f, 1f, 1.15f, 1.3f, 1.6f, 2f)) {
+            for (s in listOf(0.85f, 1f, 1.15f, 1.3f)) {
                 scale = s
                 for (date in dates) {
                     last = date
@@ -128,7 +128,7 @@ class FactsDatesTest {
 
     @Test fun picturesAtTheDatesThatLayOverTheirLabel() {
         show()
-        for ((date, name) in listOf("Dec 20, 2026" to "dec-20", "Aug 20, 2026" to "aug-20", "Yesterday" to "yesterday")) for (s in listOf(1f, 1.3f, 2f)) {
+        for ((date, name) in listOf("Dec 20, 2026" to "dec-20", "Aug 20, 2026" to "aug-20", "Yesterday" to "yesterday")) for (s in listOf(1f, 1.3f)) {
             last = date
             scale = s
             compose.waitForIdle()

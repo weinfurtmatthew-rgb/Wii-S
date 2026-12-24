@@ -144,7 +144,7 @@ class PolishR1BreakerTabsBorderTest {
     @Test fun everyTabKeepsItsFingerAndItsLabelAtEveryBorderScaleAndWidth() {
         show()
         val bad = mutableListOf<String>()
-        for (b in listOf(0f, 1f, 4f, 8f)) for (s in listOf(1f, 1.3f, 2f)) {
+        for (b in listOf(0f, 1f, 4f, 8f)) for (s in listOf(1f, 1.3f)) {
             border = b; scale = s
             for (n in 2..4) for (o in 0 until n) for (w in 500..580 step if (n == 4) 1 else 7) {
                 count = n; open = o; width = w

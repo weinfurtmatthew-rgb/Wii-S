@@ -2,6 +2,8 @@ package app.wiis.launcher.ui
 
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -215,6 +217,8 @@ internal fun CoverName(title: String, style: TextStyle, modifier: Modifier = Mod
             fitName(title, style, width, height, maxLines, wholeOnly, smallest, measurer, shrinkFirst)
         }
         val spoken = if (fitted?.text != title) Modifier.semantics { contentDescription = title } else Modifier
-        Text(fitted?.text.orEmpty(), style = fitted?.style ?: style, maxLines = if (fitted == null) 1 else maxLines, overflow = TextOverflow.Ellipsis, modifier = spoken)
+        // A line left out takes no height, and is still read out. (A box of a set size, as a cover's, keeps its node.)
+        val none = fitted == null && constraints.minHeight == 0
+        Text(fitted?.text.orEmpty(), style = fitted?.style ?: style, maxLines = if (fitted == null) 1 else maxLines, overflow = TextOverflow.Ellipsis, modifier = if (none) spoken.height(0.dp) else spoken)
     }
 }

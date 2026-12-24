@@ -468,8 +468,7 @@ private fun EmptyBoard(g: Geometry, rows: Int, state: HomeUiState, actions: Hero
     val spec = style.spec
     val key = HomeViewModel.KEY_EMPTY_BOARD
     val cols = state.board.cols
-    val fontScale = LocalDensity.current.fontScale
-    val span = min(cols, if (g.w(2) < EMPTY_CARD_MIN_WIDTH || fontScale > 1.3f) 3 else 2)
+    val span = min(cols, if (g.w(2) < EMPTY_CARD_MIN_WIDTH) 3 else 2)
     val outline = style.glassText.copy(alpha = EMPTY_OUTLINE_ALPHA)
     // Only a drawing: no focus, no tap, nothing to announce.
     for (r in 0 until rows) for (c in (if (r == 0) span else 0) until cols) {
@@ -492,11 +491,8 @@ private fun EmptyBoard(g: Geometry, rows: Int, state: HomeUiState, actions: Hero
             Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).background(style.hintBadge, CircleShape), contentAlignment = Alignment.Center) { TileIcon("plus", 24.dp, style.hintBadgeText, strokeUnits = 2.4f) }
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    // The title is large already: it stops growing past 1.3x, and the line under it with it.
-                    val cap = if (fontScale > 1.3f) 1.3f / fontScale else 1f
-                    val titleSize = 20f * cap
-                    Text("Add a tile", style = titleStyle(style, 20).copy(fontSize = titleSize.sp, fontWeight = FontWeight.Bold, lineHeight = 1.2.em), maxLines = 1)
-                    Text("Game, app or widget", style = style.label.copy(color = style.glassTextMuted, fontSize = style.label.fontSize * cap, lineHeight = 1.3.em), maxLines = 2)
+                    Text("Add a tile", style = titleStyle(style, 20).copy(fontWeight = FontWeight.Bold, lineHeight = 1.2.em), maxLines = 1)
+                    Text("Game, app or widget", style = style.label.copy(color = style.glassTextMuted, lineHeight = 1.3.em), maxLines = 2)
                 }
             }
             if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
@@ -516,13 +512,8 @@ private fun titleStyle(style: WiisStyle, size: Int) = TextStyle(
 @Composable
 private fun Missing(t: BoardTile, text: String) {
     val style = LocalWiis.current
-    // Large text: less room at the sides, so the words still fit a small tile; on the smallest, past
-    // 1.5x, the words take the icon's place.
-    val scale = LocalDensity.current.fontScale
-    val side = if (scale > 1.3f) 4.dp else 12.dp
-    val wordsOnly = t.size == "1x1" && scale > 1.5f
-    Column(Modifier.fillMaxSize().padding(horizontal = side, vertical = if (wordsOnly) 4.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!wordsOnly) SectionIcon(if (t.kind == Board.APP || t.kind == Board.SHORTCUT) "apps" else "collections", 22.dp, style.glassTextMuted)
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+        SectionIcon(if (t.kind == Board.APP || t.kind == Board.SHORTCUT) "apps" else "collections", 22.dp, style.glassTextMuted)
         WholeText(text, style.label.copy(color = style.glassTextMuted, fontSize = 11.sp, textAlign = TextAlign.Center), maxLines = 3, align = Alignment.Center)
     }
 }
@@ -662,7 +653,9 @@ private fun NameFirst(modifier: Modifier, above: @Composable () -> Unit, name: @
         var used = title.sumOf { it.height }
         fun take(from: List<Measurable>): List<Placeable> {
             val line = from.map { it.measure(free) }
-            val more = line.sumOf { it.height } + gap
+            val height = line.sumOf { it.height }
+            // A line that left its words out takes no room, and no gap, but is still there to be read out.
+            val more = if (height == 0) 0 else height + gap
             if (line.isEmpty() || used + more > constraints.maxHeight) return emptyList()
             used += more
             return line
@@ -671,7 +664,7 @@ private fun NameFirst(modifier: Modifier, above: @Composable () -> Unit, name: @
         val first = take(top)
         layout(constraints.maxWidth, constraints.maxHeight) {
             var y = (constraints.maxHeight - used) / 2
-            for (p in first) { p.place(0, y); y += p.height + gap }
+            for (p in first) { p.place(0, y); if (p.height > 0) y += p.height + gap }
             for (p in title) { p.place(0, y); y += p.height + gap }
             for (p in second) p.place(0, y)
         }
@@ -998,10 +991,14 @@ internal fun WholeText(text: String, style: TextStyle, maxLines: Int, align: Ali
 internal fun BoxWithConstraintsScope.fitsWhole(text: String, style: TextStyle, maxLines: Int): Boolean {
     val measurer = rememberTextMeasurer()
     val smallest = style.copy(fontSize = minOf(style.fontSize.value, drawnFloor()).sp)
-    val laid = measurer.measure(text, smallest, constraints = Constraints(maxWidth = constraints.maxWidth))
-    // A word wider than the line would be broken inside: that is not whole either.
-    val unbroken = text.split(' ').all { measurer.measure(it, smallest, softWrap = false, maxLines = 1).size.width <= constraints.maxWidth }
-    return unbroken && laid.lineCount <= maxLines && laid.size.height <= constraints.maxHeight
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    return remember(text, smallest, maxLines, width, height, measurer) {
+        val laid = measurer.measure(text, smallest, constraints = Constraints(maxWidth = width))
+        // A word wider than the line would be broken inside: that is not whole either.
+        val unbroken = text.split(' ').all { measurer.measure(it, smallest, softWrap = false, maxLines = 1).size.width <= width }
+        unbroken && laid.lineCount <= maxLines && laid.size.height <= height
+    }
 }
 
 /** [text] where it fits whole, else the shorter [other]. */

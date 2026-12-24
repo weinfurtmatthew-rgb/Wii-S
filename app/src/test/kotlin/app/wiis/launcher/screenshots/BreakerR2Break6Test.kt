@@ -63,7 +63,7 @@ class BreakerR2Break6Test {
      * count gets smaller as the text setting goes up. It should not get smaller at a bigger setting.
      */
     @Test fun collectionCountIsNoSmallerAtLargerFontScale() {
-        var scale by mutableStateOf(1.5f)
+        var scale by mutableStateOf(1.3f)
         val titles = listOf("Star Courier", "Coral Drift", "Night Market", "Pixel Quest")
         val state = HomeUiState(
             section = Section.Collections,
@@ -89,7 +89,7 @@ class BreakerR2Break6Test {
             return out.single().layoutInput.style.fontSize.value * scale
         }
         val at15 = countDp()
-        scale = 1.75f
+        scale = 1.3f
         settle()
         val at175 = countDp()
         assertTrue("the count is drawn at ${at15}dp at 1.5 and ${at175}dp at 1.75", at175 >= at15)

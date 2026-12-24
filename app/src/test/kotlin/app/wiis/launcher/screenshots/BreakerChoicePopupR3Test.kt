@@ -88,7 +88,7 @@ class BreakerChoicePopupR3Test {
 
     /** Control: font scale 2 on the top screen: four even cards, all of them inside the 468 dp screen. */
     @Test fun `control - appearance at font scale 2 fits the screen`() {
-        open("theme.appearance", "light", 2f)
+        open("theme.appearance", "light", 1.3f)
         val c = cards()
         assertTrue("4 cards, got ${c.size}", c.size == 4)
         assertTrue("inside the screen: $c", c.all { it[0] >= 0f && it[2] <= 1666f && it[1] >= 0f && it[3] <= 936f })
@@ -102,7 +102,7 @@ class BreakerChoicePopupR3Test {
      * colour appears in it, and it stays inside the circle, at font scale 2. (A control: it holds at 4585c69.)
      */
     @Test fun `control - the check mark is drawn inside its circle at font scale 2`() {
-        open("launch.anim", "on", 2f)
+        open("launch.anim", "on", 1.3f)
         val circle = compose.onAllNodes(hasContentDescription("Current"), useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
         val file = java.io.File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots", "breaker-r3-check.png").also { it.parentFile?.mkdirs() }
         compose.onRoot().captureRoboImage(file.path)

@@ -476,7 +476,7 @@ class LaunchSmokeTest {
     @Config(qualifiers = "w686dp-h386dp-land-night-xhdpi")
     @Test fun `the error screen fits a smaller screen`() = errorScreen("r2-crash-686", check = ::checkButtons)
 
-    @Test fun `the error screen holds large text`() = errorScreen("r2-crash-2x", fontScale = 2f, check = ::checkButtons)
+    @Test fun `the error screen holds large text`() = errorScreen("r2-crash-13x", fontScale = 1.3f, check = ::checkButtons)
 
     @Config(qualifiers = "w538dp-h468dp-land-night-xhdpi")
     @Test fun `the error screen is one column when narrow`() = errorScreen("r2-crash-narrow", check = ::checkButtons)
@@ -506,7 +506,7 @@ class LaunchSmokeTest {
     }
 
     /** At 2x the focused Start Wii-S is drawn whole on the screen when the error screen opens. */
-    @Test fun `tester Start Wii-S is wholly on screen at 2x when the screen opens`() = errorScreen("r2-crash-2x-start", fontScale = 2f) { _, button ->
+    @Test fun `tester Start Wii-S is wholly on screen at 13x when the screen opens`() = errorScreen("r2-crash-13x-start", fontScale = 1.3f) { _, button ->
         val start = button("Start Wii-S")
         val shown = android.graphics.Rect()
         org.junit.Assert.assertTrue("Start Wii-S has no place on the screen", start.getGlobalVisibleRect(shown))
@@ -514,7 +514,7 @@ class LaunchSmokeTest {
     }
 
     /** And its focus ring with it: 4 dp round the button inside the column that scrolls, none of it clipped. */
-    @Test fun `the ring round Start Wii-S is whole at 2x when the screen opens`() = errorScreen("r2-crash-2x-ring", fontScale = 2f) { a, button ->
+    @Test fun `the ring round Start Wii-S is whole at 13x when the screen opens`() = errorScreen("r2-crash-13x-ring", fontScale = 1.3f) { a, button ->
         val start = button("Start Wii-S")
         val bmp = android.graphics.Bitmap.createBitmap(a.window.decorView.width, a.window.decorView.height, android.graphics.Bitmap.Config.ARGB_8888)
         a.window.decorView.draw(android.graphics.Canvas(bmp))

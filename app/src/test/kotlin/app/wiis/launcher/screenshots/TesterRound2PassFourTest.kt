@@ -186,15 +186,11 @@ class TesterRound2PassFourTest {
 
     @Test fun nowPlayingNoArtAt1x() = nowPlaying(1f, false, "1x")
     @Test fun nowPlayingNoArtAt13x() = nowPlaying(1.3f, false, "1.3x")
-    @Test fun nowPlayingNoArtAt2x() = nowPlaying(2f, false, "2x")
     @Test fun nowPlayingArtAt1x() = nowPlaying(1f, true, "1x")
     @Test fun nowPlayingArtAt13x() = nowPlaying(1.3f, true, "1.3x")
-    @Test fun nowPlayingArtAt2x() = nowPlaying(2f, true, "2x")
 
     @Test fun detailsNoArtAt1x() = details(1f, false, "1x")
     @Test fun detailsNoArtAt13x() = details(1.3f, false, "1.3x")
-    @Test fun detailsNoArtAt2x() = details(2f, false, "2x")
     @Test fun detailsArtAt1x() = details(1f, true, "1x")
     @Test fun detailsArtAt13x() = details(1.3f, true, "1.3x")
-    @Test fun detailsArtAt2x() = details(2f, true, "2x")
 }

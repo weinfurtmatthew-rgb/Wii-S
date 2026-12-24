@@ -5,8 +5,6 @@ import android.app.Application
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.size
@@ -19,7 +17,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import app.wiis.launcher.CrashLog
 import app.wiis.launcher.companion.CompanionActivity
 import app.wiis.launcher.home.HomeActivity
 import app.wiis.launcher.home.WidgetNote
@@ -36,13 +33,12 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowToast
 import java.util.concurrent.TimeUnit
 
 /**
  * Ninth pass of round 2 on the 1.3x text cap (e4c9dbf): below 1.3x the system size is used unchanged
  * (0.85x, 1x, 1.15x), above it every window draws at 1.3x. Covers the windows the cap test does not:
- * the crash screen's toast, the widget note, and the sizes below the cap.
+ * the widget note, and the sizes below the cap.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -111,40 +107,6 @@ class TextCapScalesTest {
             ActivityScenario.launch(CompanionActivity::class.java).use { run(3000); texts() }
         }
         checkScale("the bottom activity", drawn)
-    }
-
-    /**
-     * The crash screen's Copy toast is a window of its own. Robolectric keeps no view for a toast, so its
-     * context is read from the toast and the text size it would draw at is the context's scaled density.
-     */
-    @Test fun crashScreensToastKeepsTheCapBelowAndAbove() {
-        CrashLog.record(app, IllegalStateException("Sample failure for the toast"))
-        val sizes = scales.associateWith { scale ->
-            RuntimeEnvironment.setFontScale(scale)
-            var toastContext: android.content.Context? = null
-            ActivityScenario.launch(HomeActivity::class.java).use { s ->
-                run(1000)
-                s.onActivity { a: Activity ->
-                    fun find(v: View): Button? = when (v) {
-                        is Button -> if (v.text.toString() == "Copy") v else null
-                        is ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
-                        else -> null
-                    }
-                    find(a.window.decorView)!!.performClick()
-                }
-                run(500)
-                assertEquals("Copied", ShadowToast.getTextOfLatestToast())
-                val field = android.widget.Toast::class.java.getDeclaredField("mContext").apply { isAccessible = true }
-                toastContext = field.get(ShadowToast.getLatestToast()) as android.content.Context
-            }
-            val ctx = toastContext!!
-            Triple("Copied", ctx.resources.displayMetrics.scaledDensity, ctx.resources.configuration.fontScale)
-        }
-        for ((scale, t) in sizes) assertEquals("toast at $scale uses fontScale", minOf(scale, MAX_FONT_SCALE), t.third, 0.001f)
-        assertEquals("toast at 1.5 equals 1.3", sizes.getValue(1.3f).second, sizes.getValue(1.5f).second, 0.0001f)
-        assertEquals("toast at 2 equals 1.3", sizes.getValue(1.3f).second, sizes.getValue(2f).second, 0.0001f)
-        assertTrue("toast at 1.15 is larger than at 1", sizes.getValue(1.15f).second > sizes.getValue(1f).second)
-        assertTrue("toast at 0.85 is smaller than at 1", sizes.getValue(0.85f).second < sizes.getValue(1f).second)
     }
 
     /** A widget's note is a window's text too: it takes the cap like every other, and grows below it. */

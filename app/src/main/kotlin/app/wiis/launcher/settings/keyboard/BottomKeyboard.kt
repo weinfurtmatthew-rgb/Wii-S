@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
+import app.wiis.launcher.ui.MAX_FONT_SCALE
 import app.wiis.launcher.settings.secret
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,16 +101,6 @@ private val RowInset = 24.dp
 private val WideKey = 74.dp
 private val NarrowKey = 48.dp
 private val ActionKeyWidth = 122.dp
-/** Words on the keyboard stop growing past this font scale. */
-private const val WORD_MAX_SCALE = 1.3f
-
-/** [size] sp that stops growing past [WORD_MAX_SCALE]. */
-@Composable
-private fun capped(size: Float): TextUnit {
-    val scale = LocalDensity.current.fontScale
-    return (size * if (scale > WORD_MAX_SCALE) WORD_MAX_SCALE / scale else 1f).sp
-}
-
 /** A letter's size: it grows with the font but never past its key. */
 @Composable
 private fun inKey(size: Float, key: Dp, share: Float): TextUnit = minOf(size, key.value * share / LocalDensity.current.fontScale).sp
@@ -181,12 +172,12 @@ fun KeyboardPanel(
 @Composable
 private fun TopRow(entry: TextEntry, onCancel: () -> Unit, onShow: () -> Unit) {
     val style = LocalWiis.current
-    val label = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = capped(14f), lineHeight = 1.25.em, color = style.text, textAlign = TextAlign.Center)
+    val label = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 1.25.em, color = style.text, textAlign = TextAlign.Center)
     Layout(
         content = {
-            Pill("Cancel", capped(14f), PaddingValues(horizontal = 16.dp), onClick = onCancel)
+            Pill("Cancel", 14.sp, PaddingValues(horizontal = 16.dp), onClick = onCancel)
             Box {
-                if (entry.secret) Pill(if (entry.masked) "Show" else "Hide", capped(13f), PaddingValues(horizontal = 14.dp), lit = !entry.masked, onClick = onShow)
+                if (entry.secret) Pill(if (entry.masked) "Show" else "Hide", 13.sp, PaddingValues(horizontal = 14.dp), lit = !entry.masked, onClick = onShow)
             }
             Text(entry.label, style = label, maxLines = 2, overflow = TextOverflow.Ellipsis)
         },
@@ -267,7 +258,7 @@ private fun Field(entry: TextEntry, height: Dp) {
         Box(Modifier.padding(start = 2.dp).width(2.dp).height(24.dp).alpha(blink.value).background(style.accent, RoundedCornerShape(1.dp)))
         if (entry.text.isEmpty()) {
             Spacer(Modifier.width(8.dp))
-            Text("Type here", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = capped(15f), color = style.glassTextMuted), maxLines = 1)
+            Text("Type here", style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = style.glassTextMuted), maxLines = 1)
         }
     }
 }
@@ -364,14 +355,14 @@ private fun CharKey(key: Char, state: KeyboardState, height: Dp, modifier: Modif
 @Composable
 private fun SpaceKey(height: Dp, modifier: Modifier, type: (Char) -> Unit) {
     val style = LocalWiis.current
-    Key(modifier, { type(' ') }) { Text("space", style = keyText(style).copy(fontSize = minOf(capped(14f).value, inKey(14f, height, 0.6f).value).sp, color = style.glassTextMuted), maxLines = 1) }
+    Key(modifier, { type(' ') }) { Text("space", style = keyText(style).copy(fontSize = inKey(14f, height, 0.6f), color = style.glassTextMuted), maxLines = 1) }
 }
 
 /** ?123 / ABC: soft grey, so they read apart from the letters. */
 @Composable
 private fun SpecialKey(label: String, height: Dp, modifier: Modifier, onTap: () -> Unit) {
     val style = LocalWiis.current
-    val size = minOf(capped(15f).value, inKey(15f * WORD_MAX_SCALE, height, 0.5f).value).sp
+    val size = minOf(15f, inKey(15f * MAX_FONT_SCALE, height, 0.5f).value).sp
     Key(modifier, onTap, fill = softFill(style)) { Text(label, style = keyText(style).copy(fontSize = size, fontWeight = FontWeight.SemiBold), maxLines = 1) }
 }
 
@@ -379,7 +370,7 @@ private fun SpecialKey(label: String, height: Dp, modifier: Modifier, onTap: () 
 @Composable
 private fun ActionKey(label: String, height: Dp, modifier: Modifier, onTap: () -> Unit) {
     val style = LocalWiis.current
-    val size = minOf(capped(16f).value, inKey(16f * WORD_MAX_SCALE, height, 0.4f).value).sp
+    val size = minOf(16f, inKey(16f * MAX_FONT_SCALE, height, 0.4f).value).sp
     Key(modifier, onTap, fill = style.tabActiveFill) {
         Text(
             label,

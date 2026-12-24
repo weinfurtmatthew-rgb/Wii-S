@@ -372,7 +372,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
                 HintBar(
                     hintsFor(route, networksState, devicesState),
-                    Modifier.heightIn(min = 32.dp).padding(top = if (LocalDensity.current.fontScale > 1.3f) 14.dp else 6.dp)
+                    Modifier.heightIn(min = 32.dp).padding(top = 6.dp)
                         // Where the bar starts: a choice popup stops above it.
                         .onGloballyPositioned { hintTop.intValue = it.positionInRoot().y.toInt() },
                 )
@@ -450,7 +450,7 @@ private fun Modifier.overflowBelow(): Modifier = layout { measurable, constraint
 private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean, pill: PillAnchor) {
     val style = LocalWiis.current
     val (crumb, title) = breadcrumb(route)
-    Row(Modifier.fillMaxWidth().then(if (LocalDensity.current.fontScale > 1.3f) Modifier.heightIn(min = 44.dp) else Modifier.height(44.dp)), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
                 crumb,

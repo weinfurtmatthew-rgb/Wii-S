@@ -66,9 +66,6 @@ private val ART_HEIGHT = 200.dp
 private val PILL_HEIGHT = 44.dp
 private val BADGE = 24.dp
 
-/** The title stops growing past this font scale. */
-private const val TITLE_MAX_SCALE = 1.3f
-
 /**
  * No collections and no suggested series left: one card saying how to make one, with what a collection looks like and one thing to press.
  * A or a tap shows all games. Without games to show ([canOpen] false) it is words only, with no button and no focus.
@@ -81,8 +78,7 @@ internal fun EmptyCollections(canOpen: Boolean, target: HeroFocus?, actions: Her
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = CARD_TOP)) {
         val height = minOf(CARD_MAX_HEIGHT, maxHeight)
         val cardWidth = maxWidth
-        val titleScale = if (density.fontScale > TITLE_MAX_SCALE) TITLE_MAX_SCALE / density.fontScale else 1f
-        val title = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = (28 * titleScale).sp, lineHeight = 1.15.em, color = style.glassText)
+        val title = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 1.15.em, color = style.glassText)
         val body = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 15.sp, lineHeight = 1.45.em, color = style.glassTextMuted)
         val pillText = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = style.tabActiveText)
         val measurer = rememberTextMeasurer()

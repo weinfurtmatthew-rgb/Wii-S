@@ -96,11 +96,11 @@ class PolishR1LargeTextBreakTest {
         compose.waitForIdle()
     }
 
-    private fun achievements() = show(2, 2f) {
+    private fun achievements() = show(2, 1.3f) {
         AchievementsPage(RaResult.OfGame(progress), LocalWiis.current.systemColor("nds"), {}, {}, Game("sample:nds/s", "sample", "Star Courier", "Star Courier", "s.rom", "nds", 1), facts = facts)
     }
 
-    @Test fun `at 2x the N more line is not cut`() {
+    @Test fun `at 13x the N more line is not cut`() {
         achievements()
         val node = compose.onNode(hasText(" more", substring = true)).fetchSemanticsNode()
         val layout = mutableListOf<TextLayoutResult>()
@@ -120,6 +120,5 @@ class PolishR1LargeTextBreakTest {
     }
 
     @Test fun `at 1x the chart's range menu offers every range`() = rangeMenu(1f)
-    @Test fun `at 1_5x the chart's range menu offers every range`() = rangeMenu(1.5f)
-    @Test fun `at 2x the chart's range menu offers every range`() = rangeMenu(2f)
+    @Test fun `at 13x the chart's range menu offers every range`() = rangeMenu(1.3f)
 }

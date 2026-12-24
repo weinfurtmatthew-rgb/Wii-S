@@ -47,7 +47,9 @@ class ChoicePopupScrollKeysTest {
 
     @After fun close() { graph.shared.closeSettings(); RuntimeEnvironment.setFontScale(1f); RuntimeEnvironment.setQualifiers("+w833dp-h468dp-land-xhdpi") }
 
-    private fun open(fontScale: Float, id: String = "launch.anim", current: String = "on") {
+    private fun open(fontScale: Float, id: String = "launch.anim", current: String = "on", screen: String? = "w833dp-h360dp") {
+        // At 1.3x every row of cards fits the Thor's screen: a lower one makes it scroll.
+        if (screen != null) RuntimeEnvironment.setQualifiers("+$screen-land-xhdpi")
         RuntimeEnvironment.setFontScale(fontScale)
         graph.setAppearance("light")
         graph.shared.openSettings(SettingsRoute("wiis", "clock").copy(popup = SettingsPopup.Choice(id, current)))
@@ -69,8 +71,8 @@ class ChoicePopupScrollKeysTest {
     private fun cardTop() = compose.onAllNodes(isFocusable(), useUnmergedTree = true).fetchSemanticsNodes()
         .filter { it.boundsInRoot.width > 150f && it.boundsInRoot.height > 100f }.minOf { it.boundsInRoot.top }
 
-    @Test fun `at 2x Up and Down scroll the card row, and at either end the key does nothing`() {
-        open(2f)
+    @Test fun `at 13x Up and Down scroll the card row, and at either end the key does nothing`() {
+        open(1.3f)
         // Taking focus brings the focused card into view, so the row starts scrolled to its end: Up goes back first.
         val atEnd = cardTop()
         press(Key.DirectionDown)
@@ -92,31 +94,29 @@ class ChoicePopupScrollKeysTest {
         .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange] }.filter { it.maxValue() > 0f }
 
     /** Round 2: a card row that overflows by more than 60 dp would open with its titles out of sight, so it is the list instead. */
-    @Config(qualifiers = "w833dp-h320dp-land-xhdpi") @Test fun `a row that would overflow by more than 60 dp is a list`() {
-        open(2f, "theme.appearance", "light")
+    @Config(qualifiers = "w833dp-h200dp-land-xhdpi") @Test fun `a row that would overflow by more than 60 dp is a list`() {
+        open(1.3f, "theme.appearance", "light", screen = null)
         val focused = compose.onNode(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("a list row, not a card: $focused", focused.height < 150f)
     }
 
     /**
-     * Accepted by the user 2026-12-22: at 2x a focused card taller than the row opens at the card's end; the top fade covers the card's top until Up.
+     * Accepted by the user 2026-12-22: at large text a focused card taller than the row opens at the card's end; the top fade covers the card's top until Up.
      * Shown on a lower screen: since the theme's name left the first card, these cards fit whole at 468 dp.
      */
-    @Config(qualifiers = "w833dp-h410dp-land-xhdpi")
-    @Test fun `at 2x the row opens at the card's end and Up brings its top back`() {
-        open(2f, "theme.appearance", "dark")
+    @Test fun `at 13x the row opens at the card's end and Up brings its top back`() {
+        open(1.3f, "theme.appearance", "dark", screen = "w833dp-h270dp")
         val before = range().last()
-        assertTrue("the row scrolls at 2x", before.maxValue() > 0f)
+        assertTrue("the row scrolls at 1.3x", before.maxValue() > 0f)
         assertEquals("it opens at the card's end (its bottom and ring in view), so the top fade is on", before.maxValue(), before.value(), 0.5f)
         val was = before.value()
         press(Key.DirectionUp)
-        assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, was - 120f), range().last().value(), 2f)
+        assertEquals("one Up (60 dp, 120 px) brings the top back", maxOf(0f, was - 120f), range().last().value(), 1.3f)
     }
 
     /** What Up has uncovered stays uncovered while focus moves along the cards. */
     private fun sidewaysKeepsTheScroll(screen: String, id: String, current: String, sideways: Key) {
-        RuntimeEnvironment.setQualifiers("+$screen-land-xhdpi")
-        open(2f, id, current)
+        open(1.3f, id, current, screen)
         fun at() = range().last().value()
         val end = range().last().maxValue()
         assertEquals("opens at the end", end, at(), 0.5f)
@@ -127,11 +127,11 @@ class ChoicePopupScrollKeysTest {
         assertEquals("$sideways leaves the row where Up put it", up, at(), 0.5f)
     }
 
-    @Test fun `after Up, Right leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h468dp", "launch.anim", "on", Key.DirectionRight)
-    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h410dp", "theme.appearance", "light", Key.DirectionLeft)
+    @Test fun `after Up, Right leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h360dp", "launch.anim", "on", Key.DirectionRight)
+    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h270dp", "theme.appearance", "light", Key.DirectionLeft)
 
     private fun reopened(afterMs: Int) {
-        open(2f)
+        open(1.3f)
         val end = range().last().maxValue()
         press(Key.DirectionUp); press(Key.DirectionUp)
         press(Key.ButtonB, afterMs)
@@ -150,8 +150,7 @@ class ChoicePopupScrollKeysTest {
      * gets at the top (pixels, on the column through the card's middle), the thickness of its side, and when that was.
      */
     private fun thinnestTop(scale: Float, screen: String, id: String, current: String): Triple<Int, Int, Int> {
-        RuntimeEnvironment.setQualifiers("+$screen-land-xhdpi")
-        open(scale, id, current)
+        open(scale, id, current, screen)
         val file = java.io.File.createTempFile("ring", ".png")
         var worst = Triple(Int.MAX_VALUE, 0, 0)
         for (t in 0 until 4_000 step 100) {
@@ -182,15 +181,15 @@ class ChoicePopupScrollKeysTest {
     @Test fun `the ring's top is never cut while the card bobs, launch 1_3x on a narrow screen`() = ringNotCut(1.3f, "w641dp-h468dp", "launch.anim", "on")
 
     private fun focusShot(name: String, scale: Float, id: String = "launch.anim", current: String = "on") {
-        open(scale, id, current)
+        open(scale, id, current, screen = null)
         val dir = java.io.File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
         compose.onRoot().captureRoboImage(java.io.File(dir, "$name.png").path)
         assertTrue("one card has focus", compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().size == 1)
     }
     @Test fun `focused card shot 1x`() = focusShot("choice-r3-focused-1.0x-light", 1f)
-    @Test fun `focused card shot 2x`() = focusShot("choice-r3-focused-2.0x-light", 2f)
-    @Test fun `focused card shot 2x at the start of the scroll`() {
-        focusShot("choice-r3-focused-2.0x-appearance-light", 2f, "theme.appearance", "light")
+    @Test fun `focused card shot 13x`() = focusShot("choice-r3-focused-13x-light", 1.3f)
+    @Test fun `focused card shot 13x at the start of the scroll`() {
+        focusShot("choice-r3-focused-13x-appearance-light", 1.3f, "theme.appearance", "light")
     }
 
     /** True when a mint pixel (the focus ring) lies within [reach] px of [y] on the column [x]. */
@@ -198,7 +197,7 @@ class ChoicePopupScrollKeysTest {
         (maxOf(0, y - reach)..minOf(img.height - 1, y + reach)).any { yy -> val p = img.getPixel(x, yy); val r = (p shr 16) and 255; val g = (p shr 8) and 255; val b = p and 255; g > r + 80 && g > b + 30 }
 
     private fun ringIsWhole(scale: Float) {
-        open(scale)
+        open(scale, screen = null)
         val file = java.io.File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots", "choice-r3-ring-${scale}x.png").also { it.parentFile!!.mkdirs() }
         compose.onRoot().captureRoboImage(file.path)
         val img = android.graphics.BitmapFactory.decodeFile(file.path)
@@ -214,7 +213,7 @@ class ChoicePopupScrollKeysTest {
     @Test fun `the focus ring of the focused card is whole at 1x`() = ringIsWhole(1f)
 
     @Test fun `at 1x nothing scrolls on Up or Down`() {
-        open(1f)
+        open(1f, screen = null)
         val top0 = cardTop()
         press(Key.DirectionDown); press(Key.DirectionUp)
         assertEquals(top0, cardTop(), 0.5f)

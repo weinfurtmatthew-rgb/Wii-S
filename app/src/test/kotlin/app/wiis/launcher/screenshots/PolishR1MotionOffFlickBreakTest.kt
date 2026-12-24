@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Motion Off at large text: a short, gentle flick must move the achievements list, as it does with Motion on and as a slower drag does. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w538dp-h468dp-land-mdpi", application = Application::class)
+@Config(sdk = [33], qualifiers = "w538dp-h360dp-land-mdpi", application = Application::class)
 class PolishR1MotionOffFlickBreakTest {
     @get:Rule val compose = createComposeRule()
     private val pages = listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements)
@@ -47,7 +47,7 @@ class PolishR1MotionOffFlickBreakTest {
     private fun headerTop(): Float? = compose.onAllNodes(hasText("Star Courier"), useUnmergedTree = true).fetchSemanticsNodes()
         .firstOrNull { it.layoutInfo.isPlaced && it.boundsInRoot.height > 0 && it.boundsInRoot.top > 60f }?.boundsInRoot?.top
 
-    /** 40 px of finger travel upwards over [millis], at 2x. */
+    /** 40 px of finger travel upwards over [millis], at 1.3x, on a screen low enough for the header to scroll. */
     private fun moves(level: MotionLevel, millis: Long) {
         val progress = RaGameProgress(
             1, "Star Courier", "Nintendo DS", null,
@@ -59,7 +59,7 @@ class PolishR1MotionOffFlickBreakTest {
         )
         compose.setContent {
             val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, 2f), LocalSettingsMotion provides level) {
+            CompositionLocalProvider(LocalDensity provides Density(d.density, 1.3f), LocalSettingsMotion provides level) {
                 WiisTheme(spec = ThemeSpec(), fonts = settingsFonts(), feedback = UiFeedback.None) {
                     Box(Modifier.fillMaxSize()) {
                         val state = rememberPagerState(2) { pages.size }
@@ -72,7 +72,7 @@ class PolishR1MotionOffFlickBreakTest {
         }
         compose.waitForIdle()
         val before = headerTop()
-        compose.onRoot().performTouchInput { swipe(Offset(150f, 420f), Offset(150f, 380f), millis) }
+        compose.onRoot().performTouchInput { swipe(Offset(150f, 320f), Offset(150f, 280f), millis) }
         compose.waitForIdle()
         val after = headerTop()
         assertTrue("$level, 40 px in $millis ms: the header was at $before and is at $after", after != before)

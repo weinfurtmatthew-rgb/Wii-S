@@ -25,9 +25,8 @@ const path = require('path');
         const a = list.getBoundingClientRect(), b = f.getBoundingClientRect();
         return { list: true, shown: b.top >= a.top - 1 && b.bottom <= a.bottom + 1 };
       });
-      // Cards opened at their end, or the plain list with the focused row in sight.
-      const asList = !!m && !!m.list;
-      const ok = !!m && (asList ? !!m.list && m.shown : !m.list && m.at >= m.max - 1); if (!ok) failed++;
+      // At 1.3x every popup here is a row of cards, opened at its end.
+      const ok = !!m && !m.list && m.at >= m.max - 1; if (!ok) failed++;
       console.log(ok ? 'ok  ' : 'FAIL', `1.3x ${narrow ? 'narrow' : 'wide'} open ${++n} (${label}): ${m && m.list ? `plain list, focused row in sight: ${m.shown}` : `scrollTop ${m && m.at} of ${m && m.max}`}`);
       await p.keyboard.press('Backspace'); await p.waitForTimeout(1500);
     }

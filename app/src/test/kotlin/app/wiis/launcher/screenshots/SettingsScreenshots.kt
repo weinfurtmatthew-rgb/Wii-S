@@ -223,8 +223,7 @@ class SettingsScreenshots {
 
     @Test fun controllerTestLettersAt1x() = controllerTestAt(1f, "1x")
     @Test fun controllerTestLettersAt13x() = controllerTestAt(1.3f, "1.3x")
-    @Test fun controllerTestLettersAt2x() = controllerTestAt(2f, "2x")
-    @Test fun controllerTestLettersDarkAt2x() = controllerTestAt(2f, "2x-dark", dark = true)
+    @Test fun controllerTestLettersDarkAt13x() = controllerTestAt(1.3f, "13x-dark", dark = true)
 
     @Test fun screenWithoutPermission() {
         open(SettingsRoute("thor", "screen"), PreviewSystemControls(access = Access(nearby = true, writeSettings = false, home = true)))
@@ -257,13 +256,10 @@ class SettingsScreenshots {
     @Test fun choiceMotionDark() { open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "calm")), dark = true); shot("settings-33-choice-motion-dark") }
     @Test fun choiceIcons() { open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons") }
     @Test fun choiceLaunchFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on"))); shot("settings-36-choice-launch-font1.3") }
-    @Test fun choiceLaunchFont2() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on"))); shot("settings-36-choice-launch-font2.0") }
-    @Test fun choiceLaunchFont2Dark() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), dark = true); shot("settings-36-choice-launch-font2.0-dark") }
+    @Test fun choiceLaunchFont13Dark() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), dark = true); shot("settings-36-choice-launch-font2.0-dark") }
     @Test fun choiceAppearanceFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "theme", popup = SettingsPopup.Choice("theme.appearance", "theme"))); shot("settings-30-choice-cards-font1.3") }
-    @Test fun choiceAppearanceFont2() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "theme", popup = SettingsPopup.Choice("theme.appearance", "theme"))); shot("settings-30-choice-cards-font2.0") }
     @Test fun choiceMotionFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "normal"))); shot("settings-33-choice-motion-font1.3") }
-    @Test fun choiceMotionFont2() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("motion.level", "normal"))); shot("settings-33-choice-motion-font2.0") }
-    @Test fun choiceIconsFont2() { RuntimeEnvironment.setFontScale(2f); open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons-font2.0") }
+    @Test fun choiceIconsFont13() { RuntimeEnvironment.setFontScale(1.3f); open(SettingsRoute("wiis", "bottom", popup = SettingsPopup.Choice("bottom.method", "window"))); shot("settings-34-choice-icons-font2.0") }
 
     /**
      * Every card's icon and title sit at the same height, whatever the length of the text under them.
@@ -290,7 +286,7 @@ class SettingsScreenshots {
 
     /** Every card in a popup is as tall as the tallest one, at the normal font size and at 2x. */
     @Test fun choiceCardsAreAllTheSameHeight() = cardsEven(1f)
-    @Test fun choiceCardsAreAllTheSameHeightAtDoubleFont() = cardsEven(2f)
+    @Test fun choiceCardsAreAllTheSameHeightAtLargestFont() = cardsEven(1.3f)
 
     private fun cardsEven(fontScale: Float) {
         RuntimeEnvironment.setFontScale(fontScale)

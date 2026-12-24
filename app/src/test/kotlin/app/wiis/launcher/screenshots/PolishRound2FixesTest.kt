@@ -134,7 +134,7 @@ class PolishRound2FixesTest {
     }
 
     @Test fun motionOffTheQuickPanelDoesNotGlide() {
-        RuntimeEnvironment.setFontScale(2f)
+        RuntimeEnvironment.setFontScale(1.3f)
         render { QuickPanel(onClose = {}, onOpenSettings = {}) }
         var moved = 0
         for (key in List(10) { Key.DirectionDown } + List(10) { Key.DirectionUp }) {
@@ -159,8 +159,8 @@ class PolishRound2FixesTest {
         }
     }
 
-    @Test fun quickPageAt2xKeepsTheStateUnderItsNameAndTheTracksLevel() {
-        RuntimeEnvironment.setFontScale(2f)
+    @Test fun quickPageAt13xKeepsTheStateUnderItsNameAndTheTracksLevel() {
+        RuntimeEnvironment.setFontScale(1.3f)
         quickPage()
         shot("r2-quick-page-2x-fixes")
         val state = layout("Off · Android's panel")
@@ -172,8 +172,8 @@ class PolishRound2FixesTest {
         assertTrue("the names' rooms end at $ends, so the tracks don't start together", abs(ends[0] - ends[1]) < 0.5f)
     }
 
-    @Test fun quickPanelDateKeepsItsDayWithItsMonthAt2x() {
-        RuntimeEnvironment.setFontScale(2f)
+    @Test fun quickPanelDateKeepsItsDayWithItsMonthAt13x() {
+        RuntimeEnvironment.setFontScale(1.3f)
         render { QuickPanel(onClose = {}, onOpenSettings = {}) }
         shot("r2-quick-panel-2x-fixes")
         val date = app.wiis.launcher.ui.regionalDate("EEEEdMMMM", System.currentTimeMillis()).let { d ->
@@ -236,7 +236,7 @@ class PolishRound2FixesTest {
     // ---- Covers without art ----------------------------------------------------------------------
 
     @Test fun aCoverNameTooLongIsCutAfterAWord() {
-        RuntimeEnvironment.setFontScale(2f)
+        RuntimeEnvironment.setFontScale(1.3f)
         val title = "The Legend of the Long Game: A Very Extended Anniversary Collection Edition"
         render { Box(Modifier.size(120.dp, 140.dp)) { Cover(Game("t:long", "t", title, title, "long.nds", "nds", 1), 200, Color(0xFF3355AA), titleSize = 13) } }
         shot("r2-cover-long-2x")

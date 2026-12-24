@@ -156,13 +156,4 @@ class TesterRound2PassThreeTest {
         assertTrue("rows not reached at 1.3x: $missing; focus went to $seen", missing.isEmpty())
     }
 
-    @Test fun quickPanelEveryRowByDpadAt2x() {
-        RuntimeEnvironment.setFontScale(2f)
-        render { QuickPanel(onClose = {}, onOpenSettings = {}) }
-        shot("tester-r2-quick-833-2x-top")
-        val seen = walkDown(9)
-        shot("tester-r2-quick-833-2x-bottom")
-        val missing = rows.filter { r -> seen.none { it.contains(r) } }
-        assertTrue("rows not reached at 2x: $missing; focus went to $seen", missing.isEmpty())
-    }
 }

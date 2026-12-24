@@ -117,7 +117,7 @@ class PolishRound2QuickTest {
     }
 
     @Test fun quickPageDark() { quickPage(dark = true); shot("r2-quick-page-dark") }
-    @Test fun quickPageAt2x() { RuntimeEnvironment.setFontScale(2f); quickPage(); shot("r2-quick-page-2x"); wholeWords("quick page 2x") }
+    @Test fun quickPageAt13x() { RuntimeEnvironment.setFontScale(1.3f); quickPage(); shot("r2-quick-page-13x"); wholeWords("quick page 13x") }
 
     @Test fun draggingASliderDoesNotTurnThePage() {
         quickPage()
@@ -146,7 +146,7 @@ class PolishRound2QuickTest {
     }
 
     @Config(qualifiers = "w833dp-h468dp-land-xhdpi")
-    @Test fun panelAt2x() { RuntimeEnvironment.setFontScale(2f); panel(); shot("r2-quick-panel-2x"); wholeWords("panel 2x") }
+    @Test fun panelAt13x() { RuntimeEnvironment.setFontScale(1.3f); panel(); shot("r2-quick-panel-13x"); wholeWords("panel 13x") }
 
     // ---- Tester, round 2 -------------------------------------------------------------------------
 
@@ -286,8 +286,8 @@ class PolishRound2QuickTest {
 
     @Test fun keyboardDark() { keyboard(password, dark = true); shot("r2-keyboard-dark") }
 
-    @Test fun keyboardAt2x() {
-        RuntimeEnvironment.setFontScale(2f)
+    @Test fun keyboardAt13x() {
+        RuntimeEnvironment.setFontScale(1.3f)
         keyboard(TextEntry("x.key", "SteamGridDB key", "", action = "Save and test"))
         shot("r2-keyboard-2x")
         wholeWords("keyboard 2x")

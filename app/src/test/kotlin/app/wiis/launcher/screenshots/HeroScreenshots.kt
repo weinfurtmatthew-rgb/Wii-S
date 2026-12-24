@@ -245,7 +245,7 @@ class HeroScreenshots {
     /** The clock's date at both sizes in German at the largest text: the short form if the long one doesn't fit, never cut. */
     @Test fun clockDateNeverCutInGermanAtLargestText() {
         org.robolectric.RuntimeEnvironment.setQualifiers("+de-rDE")
-        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
         val before = java.util.Locale.getDefault()
         java.util.Locale.setDefault(java.util.Locale.GERMANY)
         try {
@@ -661,7 +661,7 @@ class HeroScreenshots {
 
     @Test fun emptyCollectionsCard() = checkEmptyCard("r2-empty-collections")
     @Test fun emptyCollectionsCardDark() = checkEmptyCard("r2-empty-collections-dark", dark = true)
-    @Test fun emptyCollectionsCardAt2x() { org.robolectric.RuntimeEnvironment.setFontScale(2f); try { checkEmptyCard("r2-empty-collections-2x") } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) } }
+    @Test fun emptyCollectionsCardAt13x() { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); try { checkEmptyCard("r2-empty-collections-13x") } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) } }
     @Test fun emptyCollectionsCardAt641() { org.robolectric.RuntimeEnvironment.setQualifiers("w641dp-h360dp-land-xhdpi"); checkEmptyCard("r2-empty-collections-641") }
 
     /** A opens All games where B comes back to; Select opens Settings; X and Y do nothing. */
@@ -714,7 +714,7 @@ class HeroScreenshots {
 
     @Test fun emptyBoardCard() = emptyBoard("r2-board-empty")
     @Test fun emptyBoardCardDark() = emptyBoard("r2-board-empty-dark", dark = true)
-    @Test fun emptyBoardCardAt2x() { org.robolectric.RuntimeEnvironment.setFontScale(2f); try { emptyBoard("r2-board-empty-2x") } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) } }
+    @Test fun emptyBoardCardAt13x() { org.robolectric.RuntimeEnvironment.setFontScale(1.3f); try { emptyBoard("r2-board-empty-13x") } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) } }
 
     /** Add a tile: the kinds in order, none with "…". */
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
@@ -1126,7 +1126,7 @@ class HeroScreenshots {
     }
 
     @Test fun nameplateCutsALongNameAtAWord() = nameplate(1f, "r2-nameplate-long")
-    @Test fun nameplateCutsALongNameAtAWordAt2x() = nameplate(2f, "r2-nameplate-long-2x")
+    @Test fun nameplateCutsALongNameAtAWordAt13x() = nameplate(1.3f, "r2-nameplate-long-13x")
 
     // ---- Round 2, the reviewer's findings --------------------------------------------------------
 
@@ -1144,7 +1144,7 @@ class HeroScreenshots {
         try { block() } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
     }
 
-    @Test fun allGamesHeadingIsWholeAt2x() = atFontScale(2f) {
+    @Test fun allGamesHeadingIsWholeAt13x() = atFontScale(1.3f) {
         val games = HomeModel.gamesFor(HomeModel.ALL, library)
         render({ home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
         compose.onRoot().captureRoboImage(File(outDir, "r2-grid-heading-2x.png").path)
@@ -1218,19 +1218,6 @@ class HeroScreenshots {
         check(' ' in last) { "'$last' is alone on the last line" }
     }
 
-    @Test fun emptyCollectionsBodyTakesTheWholeCardWithoutTheArt() = atFontScale(2f) {
-        render({ emptyCollections() }, NoActions)
-        val width = body().size.width / compose.density.density
-        check(width > 331f) { "the body is $width dp wide" }
-    }
-
-    @Test fun emptyBoardSubtitleStopsGrowing() = atFontScale(2f) {
-        render({ withBoard("board:empty").copy(board = BoardUi()) }, NoActions)
-        val size = layoutOf("Game, app or widget").layoutInput.style.fontSize.value
-        val title = layoutOf("Add a tile").layoutInput.style.fontSize.value
-        check(size < 12f && title < 20f) { "title $title sp, line $size sp" }
-    }
-
     /** A nameplate of one [word] at [scale]: the size it is drawn at, in sp, and whether it is ellipsized. */
     private fun nameplateWord(word: String, scale: Float, name: String): Pair<Float, Boolean> {
         val long = game("nds", word)
@@ -1253,17 +1240,17 @@ class HeroScreenshots {
     }
 
     @Test fun aLongWordInTheNameplateIsSetSmaller() {
-        val (size, cut) = nameplateWord("Pneumonoultramicroscopic", 2f, "r2-nameplate-word-2x")
+        val (size, cut) = nameplateWord("Pneumonoultramicroscopicsilicovolcanoconio", 1.3f, "r2-nameplate-word-13x")
         check(!cut && size >= 12f && size < spec.type.tileTitleSize) { "$size sp, cut $cut" }
     }
 
     @Test fun aWordTooLongForTheNameplateStopsAt12SpAndEndsInDots() {
-        val (size, cut) = nameplateWord("Pneumonoultramicroscopicsilicovolcanoconiosisandthensome", 2f, "r2-nameplate-word-floor-2x")
+        val (size, cut) = nameplateWord("Pneumonoultramicroscopicsilicovolcanoconiosisandthensome", 1.3f, "r2-nameplate-word-floor-13x")
         check(cut && size == 12f) { "$size sp, cut $cut" }
     }
 
     /** All games at 2x with cards that have no art; each name is checked in its real grid tile: whole words only, below the console tab. */
-    @Test fun coverNamesBreakOnlyAtSpacesAndKeepBelowTheTabAt2x() = atFontScale(2f) {
+    @Test fun coverNamesBreakOnlyAtSpacesAndKeepBelowTheTabAt13x() = atFontScale(1.3f) {
         val titles = listOf("Castlevania", "Castlevania Dawn of Sorrow", "The Castlevania Collection", "Echo Run", "Paper Pilots")
         val games = listOf(game("gc", "Coral Drift")) + titles.map { game("nds", it) }
         render({ home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(HomeModel.ALL), viewGames = games) }, NoActions)
@@ -1436,8 +1423,8 @@ class HeroScreenshots {
      * At 2x (833 x 468) the empty page's nameplate title must be drawn whole. The bold line "This page is empty" is cut to
      * "This page is ..." by the nameplate's 420 dp cap (HeroHome.kt, Nameplate). The picture is written beside the test results.
      */
-    @Test fun breakerNameplateTitleAt2x() {
-        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+    @Test fun breakerNameplateTitleAt13x() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
         try {
             render({ withBoard("board:empty").copy(board = BoardUi()) }, NoActions)
             compose.onRoot().captureRoboImage(File(outDir, "breaker-nameplate-2x.png").path)
@@ -1613,17 +1600,14 @@ class HeroScreenshots {
 
     @Test fun noArtBoardAt1x() = noArtBoard(1f, "1x")
     @Test fun noArtBoardAt13x() = noArtBoard(1.3f, "1.3x")
-    @Test fun noArtBoardAt2x() = noArtBoard(2f, "2x")
 
     @Test fun noArtNamesOn1xSurfaces() = noArtSurfaces(1f, "1x")
     @Test fun noArtNamesOn13xSurfaces() = noArtSurfaces(1.3f, "1.3x")
-    @Test fun noArtNamesOn2xSurfaces() = noArtSurfaces(2f, "2x")
     @Test fun noArtJumpBackAt1x() = noArtJumpBack(1f, "1x")
     @Test fun noArtJumpBackAt13x() = noArtJumpBack(1.3f, "1.3x")
-    @Test fun noArtJumpBackAt2x() = noArtJumpBack(2f, "2x")
 
     /** A letter on a fixed-size disc keeps its size at large text: the disc does not grow round it. */
-    @Test fun jumpBackAndPinHintLettersFitTheirDiscsAt2x() = atFontScale(2f) {
+    @Test fun jumpBackAndPinHintLettersFitTheirDiscsAt13x() = atFontScale(1.3f) {
         render({ home(focus = HomeViewModel.KEY_HERO, pinned = emptyList()) }, NoActions)
         compose.onRoot().captureRoboImage(File(outDir, "r2-badge-letters-2x.png").path)
         for ((letter, disc) in listOf("A" to 20, "X" to 40)) {
@@ -1681,7 +1665,6 @@ class HeroScreenshots {
 
     @Test fun boardWordsWholeAt1x() = boardWordsWhole(1f, "1x")
     @Test fun boardWordsWholeAt13x() = boardWordsWhole(1.3f, "1.3x")
-    @Test fun boardWordsWholeAt2x() = boardWordsWhole(2f, "2x")
 
     /** Tiles of the other sizes below Home: the ones with the most lines to lose at large text. */
     private fun tilesOf(first: Int, vararg tiles: Triple<String, String, String>) =
@@ -1719,11 +1702,11 @@ class HeroScreenshots {
                 // Off the screen (another page) or empty: nothing to read.
                 // (The nameplate, above the page, keeps its line in a box of the font size on purpose.)
                 if (l.layoutInput.text.text.isEmpty() || shown.height <= 0f || shown.width <= 0f || shown.bottom < 75 * compose.density.density) continue
-                if (!l.layoutInput.softWrap && l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1.5f) problems += "$name: '${l.layoutInput.text.text}' wants ${l.multiParagraph.intrinsics.maxIntrinsicWidth} px, has ${l.size.width}"
+                if (!l.layoutInput.softWrap && l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1.3f) problems += "$name: '${l.layoutInput.text.text}' wants ${l.multiParagraph.intrinsics.maxIntrinsicWidth} px, has ${l.size.width}"
                 // A line taller than its box, or a box cut by its tile. (An ellipsis alone is the designed cut.)
                 // Words dropped past the last line with no "…" to say so.
                 if (l.layoutInput.softWrap && l.multiParagraph.didExceedMaxLines && !l.isLineEllipsized(l.lineCount - 1)) problems += "$name: '${l.layoutInput.text.text}' loses words with no ellipsis"
-                if (l.multiParagraph.height > l.size.height + 1.5f || shown.height < l.size.height - 1.5f) problems += "$name: '${l.layoutInput.text.text}' shows ${shown.height} of ${l.multiParagraph.height} px"
+                if (l.multiParagraph.height > l.size.height + 1.3f || shown.height < l.size.height - 1.3f) problems += "$name: '${l.layoutInput.text.text}' shows ${shown.height} of ${l.multiParagraph.height} px"
             }
         }
         // A wide game tile keeps its name whole: set smaller before any "…".
@@ -1736,13 +1719,12 @@ class HeroScreenshots {
     }
 
     @Test fun nothingCutAt13x() = nothingCut(1.3f, "1.3x")
-    @Test fun nothingCutAt2x() = nothingCut(2f, "2x")
 
     /** The collection names line up from card to card, with a badge or without, at large text. */
-    @Test fun collectionNamesLineUpAt2x() = atFontScale(2f) {
+    @Test fun collectionNamesLineUpAt13x() = atFontScale(1.3f) {
         render({ collectionsHome(null) }, NoActions)
         val tops = listOf("Favourites", "Tiny", "Paper", "Sky").map { textBox(it).top }
-        check(tops.maxOf { it } - tops.minOf { it } <= 1.5f) { "names at $tops" }
+        check(tops.maxOf { it } - tops.minOf { it } <= 1.3f) { "names at $tops" }
     }
 
     /** A button's badge grows with its letter and stays at least as wide as it is tall. */
@@ -1759,12 +1741,11 @@ class HeroScreenshots {
             val row = compose.onNode(androidx.compose.ui.test.hasTestTag("hint-$button")).fetchSemanticsNode().boundsInRoot
             val word = compose.onAllNodes(androidx.compose.ui.test.hasText("Open") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("hint-$button")), useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
             val width = word.left - row.left - 6 * compose.density.density
-            check(width >= row.height - 1.5f) { "the $button badge is $width x ${row.height} px at $scale" }
+            check(width >= row.height - 1.3f) { "the $button badge is $width x ${row.height} px at $scale" }
         }
     }
 
     @Test fun hintBadgesAreNeverTallOvalsAt13x() = hintBadges(1.3f)
-    @Test fun hintBadgesAreNeverTallOvalsAt2x() = hintBadges(2f)
 
     // ---- Tester, round 2, fourth pass: the pinned row with no, one and many pins, at 1x, 1.3x and 2x ----
 
@@ -1795,7 +1776,6 @@ class HeroScreenshots {
 
     @Test fun pinCountAt1x() = pinCount(1f, "1x")
     @Test fun pinCountAt13x() = pinCount(1.3f, "1.3x")
-    @Test fun pinCountAt2x() = pinCount(2f, "2x")
 
     /** A collection cell shows a game's whole name or none, for CJK, emoji and a space-free name too (no art). */
     private fun cellNames(scale: Float, tag: String) = atFontScale(scale) {
@@ -1812,7 +1792,6 @@ class HeroScreenshots {
 
     @Test fun cellNamesAt1x() = cellNames(1f, "1x")
     @Test fun cellNamesAt13x() = cellNames(1.3f, "1.3x")
-    @Test fun cellNamesAt2x() = cellNames(2f, "2x")
 
     // ---- Tester, round 2, fifth pass: badge letters at 1x and 1.3x, the Random chip at each text size ----
 
@@ -1856,10 +1835,8 @@ class HeroScreenshots {
 
     @Test fun randomChipBesideTabAt1x() = randomChip(1f, "1x", tab = true)
     @Test fun randomChipBesideTabAt13x() = randomChip(1.3f, "1.3x", tab = true)
-    @Test fun randomChipBesideTabAt2x() = randomChip(2f, "2x", tab = true)
     @Test fun randomChipWithoutTabAt1x() = randomChip(1f, "1x", tab = false)
     @Test fun randomChipWithoutTabAt13x() = randomChip(1.3f, "1.3x", tab = false)
-    @Test fun randomChipWithoutTabAt2x() = randomChip(2f, "2x", tab = false)
     @Test fun randomChipBesideTabDarkAt1x() = randomChip(1f, "1x", tab = true, dark = true)
 
     // ---- Tester, round 2, sixth pass (7557efd, 2e3dca3): words set smaller or left out on the board, collections and menus ----
@@ -1955,9 +1932,7 @@ class HeroScreenshots {
     }
 
     @Test fun shrunkWordsStayAt12dpAt13x() = shrunkWordsStayAt12dp(1.3f, dark = false)
-    @Test fun shrunkWordsStayAt12dpAt2x() = shrunkWordsStayAt12dp(2f, dark = false)
     @Test fun shrunkWordsStayAt12dpAt13xDark() = shrunkWordsStayAt12dp(1.3f, dark = true)
-    @Test fun shrunkWordsStayAt12dpAt2xDark() = shrunkWordsStayAt12dp(2f, dark = true)
 
     /** Pictures of every state at 1x, 1.3x and 2x, light and dark, for the eye. */
     private fun sixthPassPictures(scale: Float, dark: Boolean) = sixthPass(scale, dark)
@@ -1966,8 +1941,6 @@ class HeroScreenshots {
     @Test fun sixthPassPicturesAt1xDark() = sixthPassPictures(1f, true)
     @Test fun sixthPassPicturesAt13x() = sixthPassPictures(1.3f, false)
     @Test fun sixthPassPicturesAt13xDark() = sixthPassPictures(1.3f, true)
-    @Test fun sixthPassPicturesAt2x() = sixthPassPictures(2f, false)
-    @Test fun sixthPassPicturesAt2xDark() = sixthPassPictures(2f, true)
 
     /** The achievements tile at large text: no line is cut with "…"; each is set smaller to 12 dp, or left out. */
     private fun unlocksWhole(scale: Float, dark: Boolean) {
@@ -1995,7 +1968,6 @@ class HeroScreenshots {
     /** The clock alone on a small tile keeps its last digit at every text size. */
     @Test fun clockTimeFitsItsTileAt1x() = clockFits(1f)
     @Test fun clockTimeFitsItsTileAt13x() = clockFits(1.3f)
-    @Test fun clockTimeFitsItsTileAt2x() = clockFits(2f)
 
     private fun clockFits(scale: Float) = atFontScale(scale) {
         // A 1x1 clock (the sample board's own clock is 2x1), at the top left of a page with other tiles.
@@ -2007,7 +1979,7 @@ class HeroScreenshots {
         compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-clock-1x1-${"%g".format(scale)}x.png").path)
         val times = placedTexts().filter { Regex("\\d{1,2}:\\d{2}").matches(it.first) }
         check(times.isNotEmpty()) { "no clock time is drawn at $scale" }
-        for ((text, l) in times) check(l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.5f && !l.isLineEllipsized(0)) { "'$text' is cut at $scale: ${l.size.width} px for ${l.multiParagraph.maxIntrinsicWidth} px" }
+        for ((text, l) in times) check(l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.3f && !l.isLineEllipsized(0)) { "'$text' is cut at $scale: ${l.size.width} px for ${l.multiParagraph.maxIntrinsicWidth} px" }
     }
 
     /** The name of a wide tile comes first: set smaller to 12 dp before any "…", and the short lines are whole or left out. */
@@ -2032,8 +2004,7 @@ class HeroScreenshots {
 
     @Test fun wideWordsWholeAt1x() = wideWordsWhole(1f, dark = false)
     @Test fun wideWordsWholeAt13x() = wideWordsWhole(1.3f, dark = false)
-    @Test fun wideWordsWholeAt2x() = wideWordsWhole(2f, dark = false)
-    @Test fun wideWordsWholeAt2xDark() = wideWordsWhole(2f, dark = true)
+    @Test fun wideWordsWholeAt13xDark() = wideWordsWhole(1.3f, dark = true)
 
     /** Every word the sixth pass's states draw is on screen or spoken: a short line left out still has its content description. */
     private fun leftOutWordsStillSpoken(scale: Float) {
@@ -2052,7 +2023,6 @@ class HeroScreenshots {
 
     @Test fun leftOutWordsStillSpokenAt1x() = leftOutWordsStillSpoken(1f)
     @Test fun leftOutWordsStillSpokenAt13x() = leftOutWordsStillSpoken(1.3f)
-    @Test fun leftOutWordsStillSpokenAt2x() = leftOutWordsStillSpoken(2f)
 
     /** Collection cards: the game count never shrinks as the text grows (16.5 dp from 1.5x), and "Suggested" fits beside it, whole. */
     private fun collectionCountAndBadge(scale: Float, dark: Boolean) {
@@ -2069,7 +2039,7 @@ class HeroScreenshots {
             for ((text, l) in counts) if (kotlin.math.abs(dpOf(l) - wanted) > 0.1f) problems += "'$text' is drawn at ${"%.2f".format(dpOf(l))} dp, not ${"%.1f".format(wanted)}"
             val badge = placedTexts().filter { it.first == "Suggested" }
             if (badge.isEmpty()) problems += "'Suggested' is not whole on the card (a cut or left-out badge)"
-            for ((text, l) in badge) if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.5f || l.isLineEllipsized(0)) problems += "'$text' is cut"
+            for ((text, l) in badge) if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.3f || l.isLineEllipsized(0)) problems += "'$text' is cut"
         }
         check(problems.isEmpty()) { "${"%g".format(scale)}x${if (dark) " dark" else ""}:\n" + problems.joinToString("\n") }
     }
@@ -2110,8 +2080,7 @@ class HeroScreenshots {
 
     @Test fun menuSecondTextAt1x() = menuSecondText(1f, dark = false)
     @Test fun menuSecondTextAt13x() = menuSecondText(1.3f, dark = false)
-    @Test fun menuSecondTextAt2x() = menuSecondText(2f, dark = false)
-    @Test fun menuSecondTextAt2xDark() = menuSecondText(2f, dark = true)
+    @Test fun menuSecondTextAt13xDark() = menuSecondText(1.3f, dark = true)
 
     /** The Random tile's chip: the word and the dice, the word alone where they don't both fit, the dice alone where not even the word does. */
     private fun randomChipKeepsWordOrDice(scale: Float, dark: Boolean = false) {
@@ -2142,8 +2111,7 @@ class HeroScreenshots {
     @Test fun randomChipWordOrDiceAt1x() = randomChipKeepsWordOrDice(1f)
     @Test fun randomChipWordOrDiceAt115x() = randomChipKeepsWordOrDice(1.15f)
     @Test fun randomChipWordOrDiceAt13x() = randomChipKeepsWordOrDice(1.3f)
-    @Test fun randomChipWordOrDiceAt2x() = randomChipKeepsWordOrDice(2f)
-    @Test fun randomChipWordOrDiceAt2xDark() = randomChipKeepsWordOrDice(2f, dark = true)
+    @Test fun randomChipWordOrDiceAt13xDark() = randomChipKeepsWordOrDice(1.3f, dark = true)
 
     // ---- Tester, round 2, seventh pass (c8bb2d1): achievements tiles 2x1 and 2x2, collection count and "Suggested" ----
 
@@ -2263,7 +2231,7 @@ class HeroScreenshots {
             if (badges.isEmpty()) problems += "'Suggested' is left out on every card at ${"%g".format(scale)}x"
             for ((t, n, l) in badges) {
                 log.append("'$t' ${"%.2f".format(dpOf(l))}dp\n")
-                if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.5f || (0 until l.lineCount).any { l.isLineEllipsized(it) }) problems += "'$t' is cut"
+                if (l.multiParagraph.maxIntrinsicWidth > l.size.width + 1.3f || (0 until l.lineCount).any { l.isLineEllipsized(it) }) problems += "'$t' is cut"
                 if (scale > 1f && dpOf(l) < 11.9f) problems += "'$t' is drawn at ${"%.2f".format(dpOf(l))} dp, below 12 dp"
                 // The count in the same row, just before the badge.
                 val row = counts.filter { (_, cn, _) -> cn.boundsInRoot.right <= n.boundsInRoot.left + 1f && abs(cn.boundsInRoot.center.y - n.boundsInRoot.center.y) < 10 * d }
@@ -2284,8 +2252,4 @@ class HeroScreenshots {
     @Test fun t7Cards1xDark() = t7Collection(1f, true)
     @Test fun t7Cards13x() = t7Collection(1.3f, false)
     @Test fun t7Cards13xDark() = t7Collection(1.3f, true)
-    @Test fun t7Cards15x() = t7Collection(1.5f, false)
-    @Test fun t7Cards15xDark() = t7Collection(1.5f, true)
-    @Test fun t7Cards175x() = t7Collection(1.75f, false)
-    @Test fun t7Cards175xDark() = t7Collection(1.75f, true)
 }

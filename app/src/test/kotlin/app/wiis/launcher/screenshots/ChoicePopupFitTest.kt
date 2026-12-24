@@ -84,10 +84,9 @@ class ChoicePopupFitTest {
 
     @Test fun `every popup keeps its cards at 833 dp, 1x`() { open("theme.appearance", 1f); cardsAt833(1f) }
     @Test fun `every popup keeps its cards at 833 dp, 1_3x`() { open("theme.appearance", 1.3f); cardsAt833(1.3f) }
-    @Test fun `every popup keeps its cards at 833 dp, 2x`() { open("theme.appearance", 2f); cardsAt833(2f) }
 
     private fun list(dark: Boolean, screen: String) {
-        open("theme.appearance", 2f, screen, dark)
+        open("theme.appearance", 1.3f, screen, dark)
         assertTrue("four cards cannot hold their words here", isList())
         shot("choice-fit-list-$screen-${if (dark) "dark" else "light"}")
         val popup = compose.onNode(hasTestTag("popup"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -95,19 +94,19 @@ class ChoicePopupFitTest {
         assertTrue("the popup ends at ${popup.bottom}, the hint bar starts at $bar", popup.bottom <= bar)
     }
 
-    @Test fun `appearance at 641 dp and 2x is a list, light`() = list(false, "w641dp-h468dp")
-    @Test fun `appearance at 641 dp and 2x is a list, dark`() = list(true, "w641dp-h468dp")
-    @Test fun `on a short screen the list stays clear of the hint bar`() = list(false, "w641dp-h320dp")
+    @Test fun `appearance at a short 641 dp screen is a list, light`() = list(false, "w641dp-h300dp")
+    @Test fun `appearance at a short 641 dp screen is a list, dark`() = list(true, "w641dp-h300dp")
+    @Test fun `on a short screen the list stays clear of the hint bar`() = list(false, "w641dp-h280dp")
 
     @Test fun `appearance at 641 dp and 1x keeps its cards`() { open("theme.appearance", 1f, "w641dp-h468dp"); assertTrue(!isList()) }
 
-    /** Three cards still fit their words at 641 dp and 2x, but their row would open with the titles out of sight: the list instead. */
+    /** Three cards still fit their words at 641 dp and 1.3x, but on a short screen their row would open with the titles out of sight: the list instead. */
     private fun tooTall(dark: Boolean) {
-        open("launch.anim", 2f, "w641dp-h468dp", dark)
+        open("launch.anim", 1.3f, "w641dp-h300dp", dark)
         assertTrue("launch.anim is a list", isList())
         shot("choice-fit-tall-launch-${if (dark) "dark" else "light"}")
     }
 
-    @Test fun `launch at 641 dp and 2x is a list, light`() = tooTall(false)
-    @Test fun `launch at 641 dp and 2x is a list, dark`() = tooTall(true)
+    @Test fun `launch at a short 641 dp screen is a list, light`() = tooTall(false)
+    @Test fun `launch at a short 641 dp screen is a list, dark`() = tooTall(true)
 }

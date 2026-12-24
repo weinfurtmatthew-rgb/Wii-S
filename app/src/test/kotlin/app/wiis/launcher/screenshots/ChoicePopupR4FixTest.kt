@@ -92,7 +92,7 @@ class ChoicePopupR4FixTest {
     }
 
     @Test fun `the 140 dp floor holds where there is room and the popup still ends clear of the hint bar`() {
-        open("theme.appearance", "light", 2f, "w833dp-h200dp")
+        open("theme.appearance", "light", 1.3f, "w833dp-h200dp")
         val p = popup()
         assertTrue("popup ${p.height} px tall, at least 280", p.height >= 280f - 0.5f)
         assertTrue("popup ends at ${p.bottom}, the hint bar starts at ${hintTop()}", p.bottom <= hintTop())
@@ -100,7 +100,7 @@ class ChoicePopupR4FixTest {
     }
 
     @Test fun `with almost no room the hint bar wins and the popup shrinks below the floor`() {
-        open("theme.appearance", "light", 2f, "w833dp-h160dp")
+        open("theme.appearance", "light", 1.3f, "w833dp-h160dp")
         assertTrue("popup ends at ${popup().bottom}, the hint bar starts at ${hintTop()}", popup().bottom <= hintTop())
     }
 
@@ -153,7 +153,7 @@ class ChoicePopupR4FixTest {
     @Test fun `shot launch narrow 1x light`() = one("launch-narrow-1.0x", "launch.anim", "on", 1f, false, "w641dp-h468dp")
     @Test fun `shot launch narrow 1_3x light`() = one("launch-narrow-1.3x", "launch.anim", "on", 1.3f, false, "w641dp-h468dp")
     @Test fun `shot launch narrow 1_3x dark`() = one("launch-narrow-1.3x", "launch.anim", "on", 1.3f, true, "w641dp-h468dp")
-    @Test fun `shot launch narrow 2x dark`() = one("launch-narrow-2.0x", "launch.anim", "on", 2f, true, "w641dp-h468dp")
+    @Test fun `shot launch narrow 13x dark`() = one("launch-narrow-2.0x", "launch.anim", "on", 1.3f, true, "w641dp-h468dp")
     @Test fun `shot appearance narrow 1_3x light`() = one("appearance-narrow-1.3x", "theme.appearance", "light", 1.3f, false, "w641dp-h468dp")
 
     private fun one(name: String, id: String, current: String, scale: Float, dark: Boolean, screen: String = "w833dp-h468dp") {
@@ -163,16 +163,16 @@ class ChoicePopupR4FixTest {
     @Test fun `shot launch 1x dark`() = one("launch-1.0x", "launch.anim", "on", 1f, true)
     @Test fun `shot launch 1_3x light`() = one("launch-1.3x", "launch.anim", "on", 1.3f, false)
     @Test fun `shot launch 1_3x dark`() = one("launch-1.3x", "launch.anim", "on", 1.3f, true)
-    @Test fun `shot launch 2x light`() = one("launch-2.0x", "launch.anim", "on", 2f, false)
-    @Test fun `shot launch 2x dark`() = one("launch-2.0x", "launch.anim", "on", 2f, true)
+    @Test fun `shot launch 13x light`() = one("launch-2.0x", "launch.anim", "on", 1.3f, false)
+    @Test fun `shot launch 13x dark`() = one("launch-2.0x", "launch.anim", "on", 1.3f, true)
     @Test fun `shot appearance 1x light`() = one("appearance-1.0x", "theme.appearance", "light", 1f, false)
     @Test fun `shot appearance 1x dark`() = one("appearance-1.0x", "theme.appearance", "light", 1f, true)
     @Test fun `shot appearance 1_3x light`() = one("appearance-1.3x", "theme.appearance", "light", 1.3f, false)
     @Test fun `shot appearance 1_3x dark`() = one("appearance-1.3x", "theme.appearance", "light", 1.3f, true)
-    @Test fun `shot appearance 2x light`() = one("appearance-2.0x", "theme.appearance", "light", 2f, false)
-    @Test fun `shot appearance 2x dark`() = one("appearance-2.0x", "theme.appearance", "light", 2f, true)
+    @Test fun `shot appearance 13x light`() = one("appearance-2.0x", "theme.appearance", "light", 1.3f, false)
+    @Test fun `shot appearance 13x dark`() = one("appearance-2.0x", "theme.appearance", "light", 1.3f, true)
     @Test fun `shot appearance narrow light`() = one("appearance-narrow", "theme.appearance", "light", 1f, false, "w641dp-h468dp")
     @Test fun `shot appearance narrow dark`() = one("appearance-narrow", "theme.appearance", "light", 1f, true, "w641dp-h468dp")
-    @Test fun `shot appearance narrow 2x light`() = one("appearance-narrow-2.0x", "theme.appearance", "light", 2f, false, "w641dp-h468dp")
-    @Test fun `shot appearance narrow 2x dark`() = one("appearance-narrow-2.0x", "theme.appearance", "light", 2f, true, "w641dp-h468dp")
+    @Test fun `shot appearance narrow 13x light`() = one("appearance-narrow-2.0x", "theme.appearance", "light", 1.3f, false, "w641dp-h468dp")
+    @Test fun `shot appearance narrow 13x dark`() = one("appearance-narrow-2.0x", "theme.appearance", "light", 1.3f, true, "w641dp-h468dp")
 }

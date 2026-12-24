@@ -124,7 +124,7 @@ class PolishR1BreakerFactsWidthTest {
         show()
         val bad = mutableListOf<String>()
         val left = mutableListOf<String>()
-        for (b in listOf(0f, 1f, 4f, 8f)) for (s in listOf(0.85f, 1f, 1.3f, 2f)) for (w in 500..580) {
+        for (b in listOf(0f, 1f, 4f, 8f)) for (s in listOf(0.85f, 1f, 1.3f)) for (w in 500..580) {
             border = b; scale = s; width = w; facts = FACT_SETS[w % FACT_SETS.size]; earned = w % 7
             compose.waitForIdle()
             check("border ${b.toInt()} ${s}x ${w}dp", bad, left)
@@ -135,7 +135,6 @@ class PolishR1BreakerFactsWidthTest {
         assertTrue("${bad.size} faults, first 25:\n${bad.take(25).joinToString("\n")}", bad.isEmpty())
     }
 
-
     /**
      * A "Last played" that reads Yesterday (or Today) beside the 150 dp facts column: when the card is there and the label
      * is shown, the value must be too, at every font size a person might pick.
@@ -144,7 +143,7 @@ class PolishR1BreakerFactsWidthTest {
         show()
         val bad = mutableListOf<String>()
         var cases = 0
-        for (s in listOf(1f, 1.15f, 1.3f, 1.6f, 2f)) for (w in listOf(500, 512, 524, 538, 552, 580)) for (v in listOf("Today", "Yesterday")) {
+        for (s in listOf(1f, 1.15f, 1.3f)) for (w in listOf(500, 512, 524, 538, 552, 580)) for (v in listOf("Today", "Yesterday")) {
             border = 1f; scale = s; width = w; earned = 3
             facts = listOf(PlayFact(PageIcon.Clock, "Total time", "3.2 h"), PlayFact(PageIcon.Play, "Sessions", "9"), PlayFact(PageIcon.Calendar, "Last played", v))
             compose.waitForIdle()
@@ -164,7 +163,7 @@ class PolishR1BreakerFactsWidthTest {
         show()
         val outDir = java.io.File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
         for ((w, f) in listOf(504 to 0, 503 to 0)) {
-            border = 0f; scale = 2f; width = w; facts = FACT_SETS[f]; earned = w % 7
+            border = 0f; scale = 1.3f; width = w; facts = FACT_SETS[f]; earned = w % 7
             compose.waitForIdle()
             compose.onRoot().captureRoboImage(java.io.File(outDir, "breaker-facts-missing-b0-2x-${w}dp-set$f.png").path)
         }

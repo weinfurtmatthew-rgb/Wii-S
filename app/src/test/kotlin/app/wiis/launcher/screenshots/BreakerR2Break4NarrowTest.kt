@@ -142,6 +142,6 @@ class BreakerR2Break4NarrowTest {
 
     @Test fun jumpBackInsideItsPanelAt1x() { renderHome(homeState(pins), 1f); assertJumpBackInsideCard("narrow 1x, pins") }
     @Test fun jumpBackInsideItsPanelAt13x() { renderHome(homeState(pins), 1.3f); assertJumpBackInsideCard("narrow 1.3x, pins") }
-    @Test fun jumpBackInsideItsPanelAt2xWithoutPins() { renderHome(homeState(emptyList()), 2f); assertJumpBackInsideCard("narrow 2x, no pins") }
-    @Test fun jumpBackInsideItsPanelAt2xWithPins() { renderHome(homeState(pins), 2f); assertJumpBackInsideCard("narrow 2x, pins") }
+    @Test fun jumpBackInsideItsPanelAt13xWithoutPins() { renderHome(homeState(emptyList()), 1.3f); assertJumpBackInsideCard("narrow 13x, no pins") }
+    @Test fun jumpBackInsideItsPanelAt13xWithPins() { renderHome(homeState(pins), 1.3f); assertJumpBackInsideCard("narrow 13x, pins") }
 }

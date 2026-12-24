@@ -170,10 +170,9 @@ class SettingsRound2BreakerTest {
     }
 
     private val ssid32 = "The-Quick-Brown-Fox-Jumps-Over-1"
-    @Test fun bigValue32At1_6x() = bigValueWhole(ssid32, 1.6f)
-    @Test fun bigValue32At2x() = bigValueWhole(ssid32, 2f)
+    @Test fun bigValue32At13x() = bigValueWhole(ssid32, 1.3f)
     @Test fun bigValueEmojiAt1x() = bigValueWhole("🏠Familie-Müller-Gästenetz-5G-🎮", 1f)
-    @Test fun bigValueRtlAt1_6x() = bigValueWhole("شبكة_المنزل_الكبيرة_جدا", 1.6f)
+    @Test fun bigValueRtlAt13x() = bigValueWhole("شبكة_المنزل_الكبيرة_جدا", 1.3f)
     @Test fun bigValueNoSpacesAt1x() = bigValueWhole("A".repeat(32), 1f)
 
     /**
@@ -274,8 +273,7 @@ class SettingsRound2BreakerTest {
         if (node.width > 0f) check(kotlin.math.abs((node.right - cap.left) - 790f) <= 2f) { "pane edge at ${scale}x is ${node.right - cap.left} px from the caption, not 790: the fallback in manyLinePane reads the wrong edge" }
     }
     @Test fun paneEdgeIs790At1x() = paneEdge(1f)
-    @Test fun paneEdgeIs790At1_6x() = paneEdge(1.6f)
-    @Test fun paneEdgeIs790At2x() = paneEdge(2f)
+    @Test fun paneEdgeIs790At13x() = paneEdge(1.3f)
     /** Round 4: the 790 px the many-line test adds to the caption's left is the pane's real content width (the primary button's own width at 1x), and the caption's left does not move with the font. */
     private fun paneWidth(scale: Float) {
         home(MotionLevel.Off, open = SettingsRoute("thor", "wifi"), controls = longWifi(ssid32), fontScale = scale)
@@ -285,8 +283,7 @@ class SettingsRound2BreakerTest {
         if (btn.width > 0f) check(btn.right - cap.left == 790f && btn.left == cap.left) { "the button spans ${btn.left}..${btn.right}, not caption left + 790" }
     }
     @Test fun paneContentWidthIs790At1x() = paneWidth(1f)
-    @Test fun paneContentWidthIs790At2x() = paneWidth(2f)
+    @Test fun paneContentWidthIs790At13x() = paneWidth(1.3f)
     @Test fun manyLineNamePaneAt1x() = manyLinePane(1f)
-    @Test fun manyLineNamePaneAt1_6x() = manyLinePane(1.6f)
-    @Test fun manyLineNamePaneAt2x() = manyLinePane(2f)
+    @Test fun manyLineNamePaneAt13x() = manyLinePane(1.3f)
 }

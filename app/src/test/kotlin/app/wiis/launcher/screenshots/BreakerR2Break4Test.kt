@@ -150,7 +150,6 @@ class BreakerR2Break4Test {
 
     @Test fun jumpBackInsideItsPanelAt1xWithPins() { renderHome(homeState(pins), 1f); assertJumpBackInsideCard("wide 1x, pins") }
     @Test fun jumpBackInsideItsPanelAt13xWithPins() { renderHome(homeState(pins), 1.3f); assertJumpBackInsideCard("wide 1.3x, pins") }
-    @Test fun jumpBackInsideItsPanelAt2xWithPins() { renderHome(homeState(pins), 2f); assertJumpBackInsideCard("wide 2x, pins") }
 
     /** The bottom screen's Details: the name takes what the rest of the column leaves, so Pin stays on the screen. */
     private fun bottomDetails(scale: Float, tag: String) {
@@ -177,5 +176,5 @@ class BreakerR2Break4Test {
     }
 
     @Test fun bottomDetailsKeepPinOnScreenAt1x() = bottomDetails(1f, "bottom 1x")
-    @Test fun bottomDetailsKeepPinOnScreenAt2x() = bottomDetails(2f, "bottom 2x")
+    @Test fun bottomDetailsKeepPinOnScreenAt13x() = bottomDetails(1.3f, "bottom 13x")
 }

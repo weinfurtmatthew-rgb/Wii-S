@@ -301,6 +301,12 @@ class EveryTileTextTest {
             for (row in rows) {
                 val shownTitle = inPage.any { (node, l, _) -> isName(l.layoutInput.text.text) && row.boundsInRoot.contains(node.boundsInRoot.center) }
                 if (!shownTitle) problems += "$page: an unlock at ${row.boundsInRoot} has no title"
+                // The words shown stand centred on the badge, which is centred in its row: a line left out takes no room.
+                val words = inPage.map { it.first.boundsInRoot }.filter { row.boundsInRoot.contains(it.center) }
+                if (words.isNotEmpty()) {
+                    val off = ((words.minOf { it.top } + words.maxOf { it.bottom }) / 2 - row.boundsInRoot.center.y) / compose.density.density
+                    if (kotlin.math.abs(off) > 1f) problems += "$page: an unlock's words are $off dp off its badge's centre"
+                }
             }
         }
         for (i in inPage.indices) for (j in i + 1 until inPage.size) {

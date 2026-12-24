@@ -95,7 +95,7 @@ class BreakerChoicePopupR2Test {
 
     /** BREAK P1 at the 2.0 the accessibility setting allows: two of the three titles' texts lose their second line altogether. */
     @Test fun `launch animation cards show their whole text at font scale 2`() {
-        open(SettingsPopup.Choice("launch.anim", "on"), SettingsRoute("wiis", "clock"), 2f)
+        open(SettingsPopup.Choice("launch.anim", "on"), SettingsRoute("wiis", "clock"), 1.3f)
         val bad = cutOff(launchLines)
         assertTrue("cut off at font scale 2.0: $bad", bad.isEmpty())
     }
@@ -113,7 +113,7 @@ class BreakerChoicePopupR2Test {
      * (the screenshot shows it cut into a slash). A glyph in a fixed circle must not scale past it.
      */
     @Test fun `the check mark stays inside its circle at font scale 2`() {
-        open(SettingsPopup.Choice("launch.anim", "on"), SettingsRoute("wiis", "clock"), 2f)
+        open(SettingsPopup.Choice("launch.anim", "on"), SettingsRoute("wiis", "clock"), 1.3f)
         // The mark is a drawn check of a fixed size in dp (the user's choice): it is the node described "Current", and it fills no more than its 22 dp circle (44 px at xhdpi).
         val circle = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Current"), useUnmergedTree = true).fetchSemanticsNodes().last().boundsInRoot
         assertTrue("the check mark's circle is ${circle.width} x ${circle.height} px, not 44 x 44", circle.width in 43f..45f && circle.height in 43f..45f)

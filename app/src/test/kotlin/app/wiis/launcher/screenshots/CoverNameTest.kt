@@ -123,8 +123,8 @@ class CoverNameTest {
     }
 
     /** The Select menu's button badge grows with its letter, as the hint badges do. */
-    @Test fun menuBadgeLetterIsWholeAt2x() {
-        RuntimeEnvironment.setFontScale(2f)
+    @Test fun menuBadgeLetterIsWholeAt13x() {
+        RuntimeEnvironment.setFontScale(1.3f)
         render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "X") {}), {}) }
         shot("r2-menu-badge-2x")
         val letter = drawn("X").single()
@@ -197,7 +197,6 @@ class CoverNameTest {
 
     @Test fun thaiShelvesAt1x() = thaiShelves(1f, "1x")
     @Test fun thaiShelvesAt13x() = thaiShelves(1.3f, "1.3x")
-    @Test fun thaiShelvesAt2x() = thaiShelves(2f, "2x")
     @Test fun thaiShelvesDarkAt1x() = thaiShelves(1f, "1x-dark", dark = true)
 
     private fun shelves(scale: Float, tag: String) {
@@ -218,7 +217,6 @@ class CoverNameTest {
 
     @Test fun shelvesAt1x() = shelves(1f, "1x")
     @Test fun shelvesAt13x() = shelves(1.3f, "1.3x")
-    @Test fun shelvesAt2x() = shelves(2f, "2x")
 
     /** The launch label over a pinned tile, a small tile and the Jump back in card: no word of it is broken. */
     private fun veil(scale: Float, tag: String) {
@@ -242,7 +240,6 @@ class CoverNameTest {
 
     @Test fun launchLabelAt1x() = veil(1f, "1x")
     @Test fun launchLabelAt13x() = veil(1.3f, "1.3x")
-    @Test fun launchLabelAt2x() = veil(2f, "2x")
 
     /** The bottom screen: the game's cover beside its details, and the large art of the art-and-dock layout. */
     private fun bottom(scale: Float, tag: String, layout: String?) {
@@ -274,7 +271,6 @@ class CoverNameTest {
 
     @Test fun bottomDetailsAt1x() = bottom(1f, "1x", null)
     @Test fun bottomDetailsAt13x() = bottom(1.3f, "1.3x", null)
-    @Test fun bottomDetailsAt2x() = bottom(2f, "2x", null)
     @Test fun bottomArtDockAt1x() = bottom(1f, "1x", "artDock")
-    @Test fun bottomArtDockAt2x() = bottom(2f, "2x", "artDock")
+    @Test fun bottomArtDockAt13x() = bottom(1.3f, "13x", "artDock")
 }

@@ -89,7 +89,7 @@ class PolishTesterSecondPassTest {
     private val outDir = File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
     private val pages = listOf(CompanionPage.Details, CompanionPage.Stats, CompanionPage.Achievements, CompanionPage.Quick)
     private var pager: PagerState? = null
-    private val scales = listOf(1f, 1.15f, 1.3f, 1.5f, 1.8f, 2f)
+    private val scales = listOf(1f, 1.15f, 1.3f)
 
     private val images = object : ImageSource {
         override val artUpdates: Flow<String> = emptyFlow()
@@ -172,8 +172,8 @@ class PolishTesterSecondPassTest {
         for (c in cases) {
             case = c
             settle()
-            val shown = c.kind == "console" && c.scale == 2f && c.ring && c.facts
-            val name = if ((c.kind == "game" && !c.facts && c.ring && c.scale > 1.4f) || shown) "tester2-ach-${c.kind}-${c.scale}-facts${c.facts}" else null
+            val shown = c.kind == "console" && c.scale == 1.3f && c.ring && c.facts
+            val name = if ((c.kind == "game" && !c.facts && c.ring && c.scale > 1.3f) || shown) "tester2-ach-${c.kind}-${c.scale}-facts${c.facts}" else null
             // A whole 40 dp badge (80 px a side here, its corners rounded) is in the picture.
             val red = pixels(name).count { it == 0xFFFF0000.toInt() }
             if (red < 5_800) bad += "$c: $red badge pixels"

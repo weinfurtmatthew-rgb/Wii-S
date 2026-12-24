@@ -102,17 +102,17 @@ class PolishRound2SettingsTest {
         show(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice(id, current)), fontScale, screen)
 
     @Test fun launchAnimationIsAListWhereItsCardsWouldHideTheirTitles() {
-        popup("launch.anim", "short", 2f, "w641dp-h468dp-land-xhdpi")
+        popup("launch.anim", "short", 1.3f, "w641dp-h300dp-land-xhdpi")
         assertEquals("cards drawn", 0, cards())
         val focused = compose.onNode(isFocused()).fetchSemanticsNode()
         val words = focused.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
         assertTrue("focus on the current row: $words", words.startsWith("On") && "✓" in words)
-        shot("r2-popup-launch-list-641-2x")
+        shot("r2-popup-launch-list-641-13x")
     }
 
     @Test fun popupsKeepTheirCardsOnTheThor() { popup("launch.anim", "on", 1f); assertEquals(1, cards()) }
-    @Test fun popupsKeepTheirCardsOnTheThorAt2x() { popup("launch.anim", "on", 2f); assertEquals(1, cards()); shot("r2-popup-launch-cards-833-2x") }
-    @Test fun motionKeepsItsCardsAt2x() { popup("motion.level", "normal", 2f); assertEquals(1, cards()) }
+    @Test fun popupsKeepTheirCardsOnTheThorAt13x() { popup("launch.anim", "on", 1.3f); assertEquals(1, cards()); shot("r2-popup-launch-cards-833-13x") }
+    @Test fun motionKeepsItsCardsAt13x() { popup("motion.level", "normal", 1.3f); assertEquals(1, cards()) }
 
     /** The card names the row, says what it is for, and every button is at least 44 dp; nothing overlaps. */
     private fun bottomCard(name: String, route: SettingsRoute, title: String, line: String, fontScale: Float = 1f, dark: Boolean = false) {
@@ -133,7 +133,7 @@ class PolishRound2SettingsTest {
     @Test fun bottomLanding() = bottomCard("r2-bottom-landing", SettingsRoute(row = "thor"), "My Thor", SETTINGS_HELP.getValue("thor"))
     @Test fun bottomRow() = bottomCard("r2-bottom-row", SettingsRoute("thor", "screen"), "Screen", SETTINGS_HELP.getValue("screen"))
     @Test fun bottomRowDark() = bottomCard("r2-bottom-row-dark", SettingsRoute("thor", "battery"), "Battery", SETTINGS_HELP.getValue("battery"), dark = true)
-    @Test fun bottomRowAt2x() = bottomCard("r2-bottom-row-2x", SettingsRoute("wiis", "clock"), "Clock, hints & motion", SETTINGS_HELP.getValue("clock"), fontScale = 2f)
+    @Test fun bottomRowAt13x() = bottomCard("r2-bottom-row-13x", SettingsRoute("wiis", "clock"), "Clock, hints & motion", SETTINGS_HELP.getValue("clock"), fontScale = 1.3f)
     @Test fun bottomPopup() = bottomCard("r2-bottom-popup", SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "on")), "Clock, hints & motion", SETTINGS_HELP.getValue("clock"))
     @Test fun bottomPage() = bottomCard("r2-bottom-page", SettingsRoute("thor", "wifi", page = "networks"), "Networks", SETTINGS_HELP.getValue("wifi"))
 
@@ -181,7 +181,7 @@ class PolishRound2SettingsTest {
 
     /** Cards that may give way to the list are not seen: until that is decided, nothing of the popup is drawn. */
     @Test fun nothingOfAPopupIsSeenBeforeItsLayoutIsDecided() {
-        show(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "short")), 2f, "w641dp-h468dp-land-xhdpi", settleAfter = false)
+        show(SettingsRoute("wiis", "clock", popup = SettingsPopup.Choice("launch.anim", "short")), 1.3f, "w641dp-h300dp-land-xhdpi", settleAfter = false)
         var undecided = 0
         repeat(20) {
             compose.mainClock.advanceTimeByFrame()
@@ -224,7 +224,7 @@ class PolishRound2SettingsTest {
 
     /** Motion Off: a scroll that a press starts is already at its place when the press returns. */
     @Test fun testerMotionOffScrollIsFinalAtOnce() {
-        show(SettingsRoute("thor", "controllers"), fontScale = 2f)
+        show(SettingsRoute("thor", "controllers"), fontScale = 1.3f)
         var checked = false
         for (i in 0 until 12) {
             val before = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
@@ -280,7 +280,7 @@ class PolishRound2SettingsTest {
     }
 
     @Test fun testerFadesDownAndUpAt1x() = walkTheFades(1f)
-    @Test fun testerFadesDownAndUpAt2x() = walkTheFades(2f)
+    @Test fun testerFadesDownAndUpAt13x() = walkTheFades(1.3f)
 
     @Test fun testerBottomLandingAt13x() = bottomCard("r2-bottom-landing-13x", SettingsRoute(row = "thor"), "My Thor", SETTINGS_HELP.getValue("thor"), fontScale = 1.3f)
     @Test fun testerBottomRowAt13x() = bottomCard("r2-bottom-row-13x", SettingsRoute("thor", "screen"), "Screen", SETTINGS_HELP.getValue("screen"), fontScale = 1.3f)
@@ -288,7 +288,7 @@ class PolishRound2SettingsTest {
     /** The list opens on the row that is on: its mark and its focus. */
     @Test fun testerTheListFocusesTheRowThatIsOn() {
         graph.setLaunchAnimation("short")
-        popup("launch.anim", "short", 2f, "w641dp-h468dp-land-xhdpi")
+        popup("launch.anim", "short", 1.3f, "w641dp-h300dp-land-xhdpi")
         assertEquals("cards drawn", 0, cards())
         val focused = compose.onNode(isFocused()).fetchSemanticsNode()
         val words = focused.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
@@ -298,7 +298,7 @@ class PolishRound2SettingsTest {
     /** Motion Off: Down on the report is there at once. */
     @OptIn(ExperimentalTestApi::class)
     @Test fun motionOffReportScrollIsFinalAtOnce() {
-        show(SettingsRoute("help", "report", page = "report"), 2f)
+        show(SettingsRoute("help", "report", page = "report"), 1.3f)
         fun at() = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }.maxBy { it.maxValue() }.value()
         // The report is read on a real background thread: wait for it before pressing.
@@ -317,7 +317,7 @@ class PolishRound2SettingsTest {
     /** A list too long for its popup fades out at the bottom: the row crossing that edge is all but gone there. */
     @OptIn(ExperimentalTestApi::class)
     @Test fun aLongListFadesAtTheBottom() {
-        popup("screen.timeout", "30000", 2f, "w641dp-h300dp-land-xhdpi")
+        popup("screen.timeout", "30000", 1.3f, "w641dp-h300dp-land-xhdpi")
         val inList = hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(hasText("10 minutes"))
         fun list() = compose.onNode(inList, useUnmergedTree = true).fetchSemanticsNode()
         assertTrue("the list does not scroll", list().config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f)

@@ -129,9 +129,6 @@ fun SettingsBottom(route: SettingsRoute) {
 @Composable
 private fun About(art: String, name: String, line: String, colour: Color, modifier: Modifier) {
     val style = LocalWiis.current
-    val fontScale = LocalDensity.current.fontScale
-    // The title is large type already: past 1.3x it stops growing.
-    val titleScale = if (fontScale > 1.3f) 1.3f / fontScale else 1f
     BoxWithConstraints(modifier) {
         val room = constraints.maxHeight
         Layout(
@@ -139,7 +136,7 @@ private fun About(art: String, name: String, line: String, colour: Color, modifi
                 Illustration(art, Modifier.fillMaxSize(), colour, style.glassText)
                 Text(
                     name,
-                    style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = (28 * titleScale).sp, lineHeight = (34 * titleScale).sp, color = style.glassText),
+                    style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, color = style.glassText),
                     textAlign = TextAlign.Center,
                 )
                 Text(

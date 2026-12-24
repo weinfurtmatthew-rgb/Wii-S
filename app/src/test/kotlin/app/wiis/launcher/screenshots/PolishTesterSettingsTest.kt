@@ -208,7 +208,7 @@ class PolishTesterSettingsTest {
     @Test fun `19 widgets, one`() = widgetsState("one", arrayOf("clock.html")) { has("1 widget"); has("of your own"); has("clock") }
     private val manyNames = Array(9) { "A rather long widget name number ${it + 1}.html" }
     @Test fun `19 widgets, many long names`() = widgetsState("many", manyNames) { has("9 widgets"); has("of your own") }
-    @Test fun `19 widgets, many long names at 2x`() = widgetsState("many-2x", manyNames, scale = 2f) { has("9 widgets") }
+    @Test fun `19 widgets, many long names at 13x`() = widgetsState("many-13x", manyNames, scale = 1.3f) { has("9 widgets") }
 
     private fun game(i: Int, sys: String = "snes") = Game("content://x/$i", "x", "primary:ROMs/$sys/$i", "Game $i", "Game $i.sfc", sys, 1)
     private val root = "content://x/tree/primary%3AROMs"
@@ -282,8 +282,8 @@ class PolishTesterSettingsTest {
         has("September 5, 2025")
     }
 
-    @Test fun `21 the About fact names keep every word at 2x`() {
-        open("help", "about", scale = 2f)
+    @Test fun `21 the About fact names keep every word at 13x`() {
+        open("help", "about", scale = 1.3f)
         val node = compose.onAllNodesWithText("Security patch", useUnmergedTree = true).fetchSemanticsNodes().single()
         val out = mutableListOf<TextLayoutResult>()
         node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(out)
@@ -345,7 +345,6 @@ class PolishTesterSettingsTest {
 
     @Test fun `21 sixty character names at 1x`() = longNames(1f, "1x")
     @Test fun `21 sixty character names at 13x`() = longNames(1.3f, "13x")
-    @Test fun `21 sixty character names at 2x`() = longNames(2f, "2x")
 
     // ---- 25: an old theme file ---------------------------------------------------------------
 

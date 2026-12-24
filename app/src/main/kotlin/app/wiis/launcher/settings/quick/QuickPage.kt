@@ -175,8 +175,6 @@ private val TileWell = 42.dp
 private const val CARD_RADIUS = 16
 private val SliderHeight = 44.dp
 private val BatteryHeight = 48.dp
-/** The names on the page stop growing past this font scale. */
-private const val NAME_MAX_SCALE = 1.3f
 
 /**
  * One of the four big tiles: its icon in a round well, its name and state. The card stays white; only the well turns dark when the thing is
@@ -189,8 +187,6 @@ private fun QuickTile(name: String, state: String, icon: String, on: Boolean, on
     val shape = RoundedCornerShape(style.spec.glass.radius.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val fontScale = LocalDensity.current.fontScale
-    val nameScale = if (fontScale > NAME_MAX_SCALE) NAME_MAX_SCALE / fontScale else 1f
     Box(
         modifier
             .fillMaxHeight()
@@ -212,9 +208,9 @@ private fun QuickTile(name: String, state: String, icon: String, on: Boolean, on
             ) { ControlIcon(icon, 22.dp, if (on) style.tabActiveText else style.glassText) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(name, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = (15 * nameScale).sp, lineHeight = 1.3.em, color = style.glassText))
+                Text(name, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 1.3.em, color = style.glassText))
                 // Capped like the name, so it never outgrows it; two lines at most, then "…" (a long network name).
-                Text(state, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = (12 * nameScale).sp, lineHeight = 1.3.em, color = style.glassTextMuted))
+                Text(state, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 1.3.em, color = style.glassTextMuted))
             }
         }
     }

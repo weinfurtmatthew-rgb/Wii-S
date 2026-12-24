@@ -127,8 +127,7 @@ class TesterR2Pass6Test {
 
     @Test fun menuBadgeRoundAt1x() = menuBadgeRound(1f, "1x")
     @Test fun menuBadgeRoundAt13x() = menuBadgeRound(1.3f, "1.3x")
-    @Test fun menuBadgeRoundAt2x() = menuBadgeRound(2f, "2x")
-    @Test fun menuBadgeRoundAt2xDark() = menuBadgeRound(2f, "2x-dark", dark = true)
+    @Test fun menuBadgeRoundAt13xDark() = menuBadgeRound(1.3f, "13x-dark", dark = true)
 
     private fun placedWith(text: String) = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
         .filter { n -> n.layoutInfo.isPlaced && n.config[SemanticsProperties.Text].any { it.text == text } }
@@ -144,19 +143,19 @@ class TesterR2Pass6Test {
     }
 
     @Test fun menuRowShowsDetailThatFitsAt1x() = menuRowShowsDetailThatFits(1f)
-    @Test fun menuRowShowsDetailThatFitsAt2x() = menuRowShowsDetailThatFits(2f)
+    @Test fun menuRowShowsDetailThatFitsAt13x() = menuRowShowsDetailThatFits(1.3f)
 
     /**
      * Where the label and the detail don't both fit on the row, the detail is left out and the label stays whole;
      * the detail is still in the tree for a screen reader (it has no content description of its own).
      */
     @Test fun menuRowLeavesOutADetailThatDoesNotFit() {
-        RuntimeEnvironment.setFontScale(2f)
+        RuntimeEnvironment.setFontScale(1.3f)
         render { Box(Modifier.width(240.dp)) { MenuRow(label = "Shortcuts", button = null, modifier = Modifier.width(240.dp), detail = "Android settings", onClick = {}) } }
         compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-menu-row-left-out-2x.png").path)
         val label = placedWith("Shortcuts").single()
         val l = mutableListOf<TextLayoutResult>().also { label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.first()
-        assertTrue("the label is cut: '${l.layoutInput.text.text}'", !l.isLineEllipsized(0) && l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.5f)
+        assertTrue("the label is cut: '${l.layoutInput.text.text}'", !l.isLineEllipsized(0) && l.multiParagraph.maxIntrinsicWidth <= l.size.width + 1.3f)
         assertTrue("the detail is drawn beside a label that is too long for it", placedWith("Android settings").isEmpty())
         val spoken = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
             .any { n -> n.config[SemanticsProperties.Text].any { it.text == "Android settings" } }

@@ -18,7 +18,12 @@ private fun Context.textCap(): Configuration? =
  */
 fun Context.textCapped(): Context {
     val cap = textCap() ?: return this
-    return ContextThemeWrapper(this, theme).apply { applyOverrideConfiguration(cap) }
+    val base = this
+    return object : ContextThemeWrapper(base, 0) {
+        // A theme reads its sizes through the resources it was made from, so it is made from the capped ones.
+        private val cappedTheme by lazy { resources.newTheme().apply { setTo(base.theme) } }
+        override fun getTheme() = cappedTheme
+    }.apply { applyOverrideConfiguration(cap) }
 }
 
 /** Every Wii-S activity: the one place its text size is capped, for all it draws and every dialog it opens. */
