@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -233,6 +234,13 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
     }
 }
 
+/** A round badge stays round as its letter grows: never narrower than it is tall. */
+private fun Modifier.atLeastAsWideAsTall(): Modifier = layout { measurable, constraints ->
+    val tall = maxOf(constraints.minHeight, measurable.maxIntrinsicHeight(constraints.maxWidth))
+    val placeable = measurable.measure(constraints.copy(minWidth = maxOf(constraints.minWidth, tall).coerceAtMost(constraints.maxWidth)))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
 /** The badge of a button hint without its label, for the end of a menu row. */
 @Composable
 private fun HintBadgeOnly(button: String) {
@@ -241,6 +249,7 @@ private fun HintBadgeOnly(button: String) {
         Modifier
             // At least 22 dp, growing with the text as the other hint badges do.
             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+            .atLeastAsWideAsTall()
             .background(style.hintColor(button), if (button.length == 1) CircleShape else RoundedCornerShape(7.dp))
             .padding(horizontal = if (button.length == 1) 3.dp else 7.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,

@@ -14,9 +14,19 @@ const path = require('path');
     let n = 0;
     for (const label of seq) {
       await p.locator('#topScreen').getByText(label, { exact: true }).first().click(); await p.waitForTimeout(1500);
-      const m = await p.evaluate(() => { const row = document.querySelector('#topScreen .ch-row'); if (!row) return null; return { at: Math.round(row.scrollTop), max: row.scrollHeight - row.clientHeight }; });
-      const ok = !!m && m.at >= m.max - 1; if (!ok) failed++;
-      console.log(ok ? 'ok  ' : 'FAIL', `2x ${narrow ? 'narrow' : 'wide'} open ${++n} (${label}): scrollTop ${m && m.at} of ${m && m.max}`);
+      const m = await p.evaluate(() => {
+        const row = document.querySelector('#topScreen .ch-row');
+        if (row) return { at: Math.round(row.scrollTop), max: row.scrollHeight - row.clientHeight };
+        // The plain list (a row that would hide its titles): the focused choice must be in sight.
+        const list = document.querySelector('#topScreen .ch-list'), f = list && focusables[focusIdx];
+        if (!f || !list.contains(f)) return null;
+        const a = list.getBoundingClientRect(), b = f.getBoundingClientRect();
+        return { list: true, shown: b.top >= a.top - 1 && b.bottom <= a.bottom + 1 };
+      });
+      // As DESIGN.md: at 2x on the narrow screen Launch animation is the list; everywhere else here, cards opened at their end.
+      const asList = narrow && label === 'Launch animation';
+      const ok = !!m && (asList ? !!m.list && m.shown : !m.list && m.at >= m.max - 1); if (!ok) failed++;
+      console.log(ok ? 'ok  ' : 'FAIL', `2x ${narrow ? 'narrow' : 'wide'} open ${++n} (${label}): ${m && m.list ? `plain list, focused row in sight: ${m.shown}` : `scrollTop ${m && m.at} of ${m && m.max}`}`);
       await p.keyboard.press('Backspace'); await p.waitForTimeout(1500);
     }
     await p.close();

@@ -42,8 +42,10 @@ private fun characters(text: String): List<String> = cuts(text, BreakIterator.ge
 
 /** Thai is written without spaces between words: its dictionary says where one ends. */
 private fun words(token: String): List<String> =
-    if (token.none { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.THAI }) listOf(token)
+    if (!isThai(token)) listOf(token)
     else cuts(token, BreakIterator.getLineInstance(Locale("th")))
+
+private fun isThai(text: String): Boolean = text.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.THAI }
 
 private fun cuts(text: String, at: BreakIterator): List<String> {
     at.setText(text)
@@ -108,12 +110,14 @@ private class Fitted(val text: String, val style: TextStyle)
  * A Latin word is never broken over two lines: the name is set smaller until its longest word fits,
  * down to [smallest] sp. A word still too wide is cut with "…" and the name ends there. A name that needs
  * more lines or height than there is ends after a word, in "…". With [wholeOnly] it is all or nothing.
+ * A run of Thai the dictionary does not break, still too wide, is broken between its letters instead.
  */
 private fun fitName(title: String, base: TextStyle, width: Int, height: Int, maxLines: Int, wholeOnly: Boolean, smallest: Float, measurer: TextMeasurer): Fitted? {
     val all = namePieces(title)
     var chars = 0
-    val pieces = all.takeWhile { chars += it.text.length + 1; chars <= MOST_CHARS || chars == it.text.length + 1 }
+    var pieces = all.takeWhile { chars += it.text.length + 1; chars <= MOST_CHARS || chars == it.text.length + 1 }
     if (pieces.isEmpty()) return null
+    val complete = pieces.size == all.size
     val floor = minOf(smallest, base.fontSize.value)
     var style = base
 
@@ -137,12 +141,26 @@ private fun fitName(title: String, base: TextStyle, width: Int, height: Int, max
     }
 
     // A word that fits at one size fits at every smaller one, so only those still too wide are measured again.
-    var wide = pieces.map { it.text }.distinct().filter { widthOf(it) > width }
-    while (wide.isNotEmpty() && style.fontSize.value > floor) {
-        smaller()
-        wide = wide.filter { widthOf(it) > width }
+    fun tooWide(): List<String> {
+        var wide = pieces.map { it.text }.distinct().filter { widthOf(it) > width }
+        while (wide.isNotEmpty() && style.fontSize.value > floor) {
+            smaller()
+            wide = wide.filter { widthOf(it) > width }
+        }
+        return wide
     }
-    val whole = pieces.size == all.size && wide.isEmpty()
+    var wide = tooWide()
+    val runs = wide.filter(::isThai)
+    if (runs.isNotEmpty()) {
+        // Its letters are the pieces now, so the size starts over.
+        pieces = pieces.flatMap { piece ->
+            if (piece.text !in runs) listOf(piece)
+            else characters(piece.text.take(MOST_CHARS)).mapIndexed { i, c -> NamePiece(c, i == 0 && piece.spaceBefore) }
+        }
+        style = base
+        wide = tooWide()
+    }
+    val whole = complete && wide.isEmpty()
     if (whole) {
         val text = pieces.joined()
         if (fits(text)) return Fitted(text, style)

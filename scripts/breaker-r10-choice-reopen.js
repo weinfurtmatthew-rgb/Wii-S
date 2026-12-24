@@ -8,7 +8,8 @@ const path = require('path');
   const errs = []; let failed = 0;
   page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', (e) => errs.push(e.message));
   await page.goto('file://' + path.resolve(__dirname, '../design/workbench.html')); await page.waitForTimeout(1200);
-  await page.selectOption('#popFont', '2'); await page.setChecked('#popNarrow', true);
+  // The wide preview: at 2x there the cards still stand in a row a little taller than the popup (narrow shows the plain list).
+  await page.selectOption('#popFont', '2');
   await page.evaluate(() => { mock.settings = { card: 'wiis', row: 'clock', pane: 'detail' }; renderAll(); }); await page.waitForTimeout(600);
   const at = () => page.evaluate(() => { const r = [...document.querySelectorAll('#topScreen .ch-row')].pop(); return r ? { top: Math.round(r.scrollTop), end: r.scrollHeight - r.clientHeight } : null; });
   await page.locator('#topScreen').getByText('Launch animation', { exact: true }).first().click(); await page.waitForTimeout(1500);
@@ -18,7 +19,7 @@ const path = require('path');
     const wheeled = await at();
     await page.keyboard.press('Backspace'); await page.waitForTimeout(gap); await page.keyboard.press('Enter'); await page.waitForTimeout(1800);
     const now = await at();
-    const ok = !!now && now.top >= now.end - 1; if (!ok) failed++;
+    const ok = !!now && now.end > 0 && wheeled.top < now.end && now.top >= now.end - 1; if (!ok) failed++;
     console.log(ok ? 'ok  ' : 'FAIL', `wheeled to ${wheeled.top}, B, ${gap} ms later A: scrollTop ${now && now.top} of ${now && now.end}`);
   }
   console.log('ERRORS', JSON.stringify(errs)); await b.close(); process.exitCode = failed || errs.length ? 1 : 0;

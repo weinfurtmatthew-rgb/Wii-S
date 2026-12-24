@@ -1632,6 +1632,8 @@ class HeroScreenshots {
         }
     }
 
+    private fun chipBox() = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("tile-chip"), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
+
     /** The chip on a small random-game tile starts beside the console tab, not over it. */
     @Test fun randomChipLeavesTheConsoleTabClear() {
         render({ withBoard(boardKey(Board.CLOCK)) }, NoActions)
@@ -1640,8 +1642,7 @@ class HeroScreenshots {
         val tile = compose.onAllNodes(androidx.compose.ui.test.hasText("Random")).fetchSemanticsNodes().first().boundsInRoot
         val tab = with(compose.density) { androidx.compose.ui.unit.Dp((spec.tile.consoleIconSize + 10).toFloat()).toPx() }
         check(word.width > 0f) { "the chip has no word" }
-        // Before the word: the chip's own padding (7), its icon (12) and the gap (4).
-        val chip = word.left - with(compose.density) { androidx.compose.ui.unit.Dp(23f).toPx() } - tile.left
+        val chip = chipBox().left - tile.left
         check(chip >= tab) { "the chip starts $chip px into a tile whose tab is $tab px wide" }
     }
 
@@ -1660,6 +1661,26 @@ class HeroScreenshots {
     @Test fun randomWordStaysOnTheSmallTileAt1x() = randomWordAt(1f, "1x")
     @Test fun randomWordStaysOnTheSmallTileAt115x() = randomWordAt(1.15f, "1.15x")
     @Test fun randomWordStaysOnTheSmallTileAt13x() = randomWordAt(1.3f, "1.3x")
+
+    /** The week's total and a wide collection's lines: whole or not shown, never cut by the tile. */
+    private fun boardWordsWhole(scale: Float, tag: String) = atFontScale(scale) {
+        render({ withBoard(boardKey(Board.CLOCK)) }, NoActions)
+        compose.onRoot().captureRoboImage(File(outDir, "r2-board-words-$tag.png").path)
+        for (text in listOf("This week", "4 h 35 min", "Collection", "4 games")) {
+            for (node in compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes()) {
+                val out = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(out)
+                val l = out.first()
+                if (node.boundsInRoot.height == 0f) continue
+                check(!l.didOverflowHeight && !l.isLineEllipsized(l.lineCount - 1) && l.size.height >= l.multiParagraph.height.toInt()) { "'$text' is cut at $tag: ${l.size} for ${l.multiParagraph.height}" }
+            }
+        }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("4 h 35 min"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "no total at $tag" }
+    }
+
+    @Test fun boardWordsWholeAt1x() = boardWordsWhole(1f, "1x")
+    @Test fun boardWordsWholeAt13x() = boardWordsWhole(1.3f, "1.3x")
+    @Test fun boardWordsWholeAt2x() = boardWordsWhole(2f, "2x")
 
     // ---- Tester, round 2, fourth pass: the pinned row with no, one and many pins, at 1x, 1.3x and 2x ----
 
@@ -1738,10 +1759,9 @@ class HeroScreenshots {
             println("tester-r2-5 random chip $tag tab=$tab: the word does not fit, the icon stands alone")
             return@atFontScale
         }
-        // The tile is the merged node that holds the word; the word's chip starts with its padding (7), icon (12) and gap (4).
+        // The tile is the merged node that holds the word. The chip has no icon where the word alone fits.
         val tile = compose.onAllNodes(androidx.compose.ui.test.hasText("Random")).fetchSemanticsNodes().first().boundsInRoot
-        val d = compose.density.density
-        val start = (word.left - 23f * d - tile.left) / d
+        val start = (chipBox().left - tile.left) / compose.density.density
         if (tab) {
             val tabDp = (spec.tile.consoleIconSize + 10).toFloat()
             check(start >= tabDp) { "$tag: the chip starts $start dp into the tile, past a tab $tabDp dp wide" }

@@ -3,11 +3,12 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1700, height: 1000 } });
-  const errs = []; p.on('console', m => { if (['error', 'warning'].includes(m.type())) errs.push(m.text()); }); p.on('pageerror', e => errs.push('pageerror: ' + e.message));
+  const errs = []; // Headless Chromium's own GPU driver notices are not the page's.
+  p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GL Driver Message/.test(m.text())) errs.push(m.text()); }); p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   await p.goto('file://' + process.argv[2]); await p.waitForTimeout(1200);
   await p.evaluate(() => { document.getElementById('previewMotion').checked = false; });
   const fails = [];
-  const facts = () => p.evaluate(() => { const d = stDetail('games'); return { found: (d.facts.find(f => f[0] === 'Found') || [])[1], kept: PREF.kept, scan: mock.stScan, controls: d.controls.map(c => c.k || c.kind).join(',') }; });
+  const facts = () => p.evaluate(() => { const d = stDetail('games'); return { found: [d.lead.value, d.lead.caption].filter(Boolean).join(' · '), kept: PREF.kept, scan: mock.stScan, controls: d.controls.map(c => c.k || c.kind).join(',') }; });
   const open = () => p.evaluate(() => { PREF.kept = 3; PREF.found = 22; mock.stScan = null; mock.settings = { card: 'wiis', row: 'games', pane: 'detail' }; renderAll(); });
   const check = (name, ok, info) => { if (!ok) fails.push(name + ' ' + JSON.stringify(info)); console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : JSON.stringify(info)); };
 

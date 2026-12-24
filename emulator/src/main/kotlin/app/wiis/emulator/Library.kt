@@ -398,6 +398,7 @@ class RomScanner(
                 fileName.substringBeforeLast('.')
                     .replace(Regex("""\s*[\(\[][^)\]]*[\)\]]"""), "")
                     .replace('_', ' '),
-            ).ifEmpty { fileName }
+            // trim() also takes the four separator controls (U+001C to U+001F), which are not white space to oneSpaced.
+            ).trim().ifEmpty { fileName }
     }
 }

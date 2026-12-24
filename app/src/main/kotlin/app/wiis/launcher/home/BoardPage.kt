@@ -1,5 +1,8 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.Measurable
@@ -578,7 +581,7 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
     }
 }
 
-/** A wide tile's words, centred: the name always, and the line above and below it only where each fits whole. */
+/** A wide tile's words (a game's, a collection's, the week's), centred: the name always, and the line above and below it only where each fits whole. */
 @Composable
 private fun NameFirst(modifier: Modifier, above: @Composable () -> Unit, name: @Composable () -> Unit, below: @Composable () -> Unit) {
     Layout(listOf(above, name, below), modifier) { (top, middle, bottom), constraints ->
@@ -605,16 +608,33 @@ private fun NameFirst(modifier: Modifier, above: @Composable () -> Unit, name: @
     }
 }
 
-/** A small dark chip with an icon: "Random" on a small random-game tile. */
+/**
+ * A small dark chip with an icon: "Random" on a small random-game tile. Where the icon and the word
+ * don't both fit, the word stays alone; where the word doesn't fit either, the icon, rather than a cut word.
+ */
 @Composable
 private fun Chip(text: String, icon: String?, modifier: Modifier) {
     val style = LocalWiis.current
-    Row(modifier.background(style.hintBadge, CircleShape).padding(horizontal = 7.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) TileIcon(icon, 12.dp, style.hintBadgeText, strokeUnits = 2.4f)
-        // Large text on a small tile: the icon alone, rather than a cut word.
-        CoverName(text, TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText), maxLines = 1, wholeOnly = true)
+    val words = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = style.hintBadgeText)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth - with(LocalDensity.current) { 2 * CHIP_SIDE.roundToPx() }
+        val word = remember(text, words, measurer) { measurer.measure(text, words, softWrap = false, maxLines = 1).size.width }
+        val mark = with(LocalDensity.current) { (CHIP_ICON + CHIP_GAP).roundToPx() }
+        val fits = word <= room
+        val marked = icon != null && (!fits || word + mark <= room)
+        // Without its word the chip is its icon; a screen reader still gets the word.
+        val spoken = if (fits) Modifier else Modifier.semantics { contentDescription = text }
+        Row(spoken.testTag("tile-chip").background(style.hintBadge, CircleShape).padding(horizontal = CHIP_SIDE, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP), verticalAlignment = Alignment.CenterVertically) {
+            if (marked) TileIcon(icon!!, CHIP_ICON, style.hintBadgeText, strokeUnits = 2.4f)
+            if (fits) Text(text, style = words, maxLines = 1, softWrap = false)
+        }
     }
 }
+
+private val CHIP_SIDE = 7.dp
+private val CHIP_ICON = 12.dp
+private val CHIP_GAP = 4.dp
 
 /** Square from the height it is given (the cover beside a wide tile's text). */
 private fun Modifier.aspectSquare(): Modifier = layout { measurable, constraints ->
@@ -629,11 +649,12 @@ private fun CollectionFace(entry: CollectionEntry, px: Int, p: PlacedTile) {
     if (p.w > p.h) {
         Row(Modifier.fillMaxSize()) {
             CoverMosaic(entry.games, px, Modifier.fillMaxHeight().aspectSquare())
-            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                Text("Collection", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-                Text(entry.name, style = titleStyle(style, 15), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-            }
+            NameFirst(
+                Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp),
+                above = { Text("Collection", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
+                name = { Text(entry.name, style = titleStyle(style, 15), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                below = { Text(gamesCount(entry.games.size), style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
+            )
         }
     } else {
         Column(Modifier.fillMaxSize()) {
@@ -744,6 +765,8 @@ private fun WeekFace(days: List<Long>, today: Int, p: PlacedTile) {
     val total = days.sum()
     val totalText = if (total <= 0) "Nothing yet" else formatPlaytime(total)
     val big = p.h > 1
+    // As "Launching…": down to 12 dp at large text, so the total stays whole.
+    val smallest = 12f / LocalDensity.current.fontScale
     @Composable
     fun Bars(modifier: Modifier, letters: Boolean) {
         val most = max(days.maxOrNull() ?: 0L, 30 * 60_000L)
@@ -768,15 +791,18 @@ private fun WeekFace(days: List<Long>, today: Int, p: PlacedTile) {
     if (p.w == 1) {
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("This week", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-            Text(totalText, style = titleStyle(style, 14), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            CoverName(totalText, titleStyle(style, 14), maxLines = 1, wholeOnly = true, align = Alignment.CenterStart, smallest = smallest)
             Bars(Modifier.fillMaxWidth().weight(1f), letters = false)
         }
     } else if (!big) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                Text("This week", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1)
-                Text(totalText, style = titleStyle(style, 17), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            // Large text: the total is set smaller until it is whole, and "This week" shows only where it fits above it.
+            NameFirst(
+                Modifier.weight(1.25f).fillMaxHeight(),
+                above = { Text("This week", style = style.label.copy(color = style.glassTextMuted, fontSize = 11.sp), maxLines = 1) },
+                name = { CoverName(totalText, titleStyle(style, 17), maxLines = 1, wholeOnly = true, align = Alignment.CenterStart, smallest = smallest) },
+                below = {},
+            )
             Bars(Modifier.weight(1f).fillMaxHeight(), letters = false)
         }
     } else {
