@@ -737,7 +737,9 @@ The request, in the owner's words: "there should be a continue playing the puts 
 | Jump back in card: a long name beside the chip | After "The", "A" or "An" the next word must fit beside the chip too, else the chip goes on its own line (extends the large-text row "Jump back card, large text") | **Proposed** |
 | Bottom Details, "Emulator", game open | The emulator the game is open in | **Proposed** |
 | The Select menu when a game starts or Home is left | It closes, so "Press again to start over" never waits | **Proposed** |
-| Hints that don't all fit, focused game open | "X Pin" (or "X Unpin") gives way, so "Select Menu", which holds "Start over", stays | **Your answer** 2026-12-24 ("Drop 'X Pin'") |
+| Hints that don't all fit, focused game open | "X Pin" (or "X Unpin") gives way, so "Select Menu", which holds "Start over", stays (Home hero, pinned games, system and collection grids) | **Your answer** 2026-12-24 ("Drop 'X Pin'") |
+| The same, on Game and Last played tiles (no "Select Menu" hint there) | "X Pin" is what is left out at large text | **Proposed** (lead's reading of your answer) |
+| Hint gaps beside the dock, open game, when that lets another hint in | 8 dp between hints, 10 dp after the dock (from 14 and 18); keeps "Hold A Arrange" on the Random tile | **Proposed** |
 | "Continue" after the emulator is opened as an app | Kept, even though another game may have been loaded inside it | **Your answer** 2026-12-24 ("Keep 'Continue'") |
 | Switch: Eden was closed, so "Continue" lands on its menu | Accepted; "Start over" gets back into the game | **Your answer** 2026-12-24 |
 

@@ -127,7 +127,7 @@ class ContinueTesterTest {
 
     private val words = listOf("Pin", "Unpin", "Menu", "Emulator", "Another", "Back", "Arrange", "Open")
 
-    @Test fun `an open game keeps every hint it had - except Menu on the hero at large text`() {
+    @Test fun `an open game keeps every hint it had - except X Pin at large text`() {
         setUp()
         val lost = ArrayList<String>()
         for (s in listOf(1f, 1.3f)) {
@@ -145,8 +145,8 @@ class ContinueTesterTest {
                 for (w in words) if (after.getValue(w) < before.getValue(w)) lost += "$name@$s:$w"
             }
         }
-        // Recorded in DESIGN.md as an open question for the owner.
-        assertEquals(listOf("hero@1.3:Menu"), lost)
+        // The owner: X (pin) is what gives way, so "Select Menu" stays.
+        assertEquals(listOf("hero@1.3:Pin", "pinned@1.3:Unpin", "grid@1.3:Pin", "collection@1.3:Pin", "gametile@1.3:Pin", "lastplayed@1.3:Pin"), lost)
     }
 
     @Test fun `long title on the card, closed and open`() {

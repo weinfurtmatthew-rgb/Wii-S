@@ -127,7 +127,10 @@ class EmulatorLauncher(
             return result as? LaunchResult.Launched ?: fire(ready, ready.spec.toIntent(StartKind.New), options)
         }
         val intent = ready.spec.toIntent(ready.kind)
-        if (mayClose(ready, intent)) close(ready.packageName)
+        if (mayClose(ready, intent)) {
+            close(ready.packageName)
+            openGames?.forget(ready.packageName) // whatever was open there is gone, whether or not the start works
+        }
         return fire(ready, intent, options)
     }
 

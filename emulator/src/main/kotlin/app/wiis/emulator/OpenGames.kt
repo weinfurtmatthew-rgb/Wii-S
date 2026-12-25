@@ -84,6 +84,13 @@ class OpenGames(
         refresh()
     }
 
+    /** [packageName] was closed: nothing is open there any more. */
+    @Synchronized
+    fun forget(packageName: String) {
+        prefs.edit { remove(packageName) }
+        refresh()
+    }
+
     /** [packageName] was opened as an app (not through a game). */
     @Synchronized
     fun openedAsApp(packageName: String) {

@@ -656,9 +656,8 @@ fun HeroHomeScreen(
                 }
             }
             if (nameplate) {
-                // An open game's Select menu holds "Start over", so there X (pin) is the hint that gives way.
-                val giveWay = if (gameOf(focused)?.let { it.stableKey in state.openGames } == true) "X" else null
-                DockRow(info.hints, Modifier.fillMaxWidth().padding(top = 10.dp), giveWay) {
+                val openGame = gameOf(focused)?.let { it.stableKey in state.openGames } == true
+                DockRow(info.hints, Modifier.fillMaxWidth().padding(top = 10.dp), openGame) {
                     NavDock(state, actions, onFocused, presses)
                 }
             } else if (dockNav) {
@@ -848,23 +847,41 @@ private fun menuFor(
 /**
  * The dock with the button hints after it. The dock's left edge lines up with the content above
  * and never moves, whatever the hints say; the hints follow its right edge. A hint that doesn't
- * fit is left out whole, along with the ones after it; [giveWay]'s hint goes first when they don't all fit.
+ * fit is left out whole, along with the ones after it.
+ *
+ * On an [openGame] the A hint reads "Continue", which is longer than "Play": the gaps close up when that
+ * lets another hint in, and X (pin) gives way to "Select Menu", which holds "Start over".
  */
 @Composable
-private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, giveWay: String?, dock: @Composable () -> Unit) {
+private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, openGame: Boolean, dock: @Composable () -> Unit) {
     val shown = if (LocalWiis.current.spec.hints.show) hints else emptyList()
     Layout({ dock(); shown.forEach { (button, label) -> Hint(button, label) } }, modifier) { measurables, constraints ->
         val dockP = measurables[0].measure(constraints.copy(minWidth = 0))
         val width = constraints.maxWidth
-        val placed = ArrayList<Pair<Placeable, Int>>()
-        var x = dockP.width + DOCK_HINTS_GAP.roundToPx()
-        var rest = measurables.drop(1).mapIndexed { i, m -> shown[i].first to m.measure(Constraints()) }
-        if (x + rest.sumOf { it.second.width + HINTS_GAP.roundToPx() } - HINTS_GAP.roundToPx() > width) rest = rest.filterNot { it.first == giveWay }
-        for ((_, p) in rest) {
-            if (x + p.width > width) break
-            placed += p to x
-            x += p.width + HINTS_GAP.roundToPx()
+        val all = measurables.drop(1).mapIndexed { i, m -> shown[i].first to m.measure(Constraints()) }
+
+        // The hints that fit, in order, each with where it starts.
+        fun fit(list: List<Pair<String, Placeable>>, dockGap: Dp, gap: Dp): List<Pair<String, Pair<Placeable, Int>>> {
+            var x = dockP.width + dockGap.roundToPx()
+            return buildList {
+                for ((button, p) in list) {
+                    if (x + p.width > width) break
+                    add(button to (p to x))
+                    x += p.width + gap.roundToPx()
+                }
+            }
         }
+        fun arrange(list: List<Pair<String, Placeable>>): List<Pair<String, Pair<Placeable, Int>>> {
+            val usual = fit(list, DOCK_HINTS_GAP, HINTS_GAP)
+            if (!openGame || usual.size == list.size) return usual
+            return fit(list, TIGHT_DOCK_HINTS_GAP, TIGHT_HINTS_GAP).takeIf { it.size > usual.size } ?: usual
+        }
+        var fitted = arrange(all)
+        if (openGame && fitted.none { it.first == "Select" }) {
+            val without = arrange(all.filterNot { it.first == "X" })
+            if (without.any { it.first == "Select" }) fitted = without // only when that does get "Menu" in
+        }
+        val placed = fitted.map { it.second }
         val height = maxOf(dockP.height, placed.maxOfOrNull { it.first.height } ?: 0)
         layout(width, height) {
             dockP.place(0, (height - dockP.height) / 2)
@@ -876,6 +893,10 @@ private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, giveW
 /** Between the dock and its first hint, and between hints. */
 private val DOCK_HINTS_GAP = 18.dp
 private val HINTS_GAP = 14.dp
+
+/** The same, closed up to fit an open game's hints. */
+private val TIGHT_DOCK_HINTS_GAP = 10.dp
+private val TIGHT_HINTS_GAP = 8.dp
 
 // ---- Header ---------------------------------------------------------------------------------
 

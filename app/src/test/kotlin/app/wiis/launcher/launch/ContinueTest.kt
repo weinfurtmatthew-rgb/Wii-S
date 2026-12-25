@@ -246,6 +246,14 @@ class ContinueTest {
         assertTrue("$closed", closed.isEmpty())
     }
 
+    @Test fun `once the emulator is closed, a start that then fails leaves nothing saying Continue there`() {
+        start(game("gc", 1))
+        context.refuse = { true }
+        assertTrue(launcher().launch(game("gc", 2)) is LaunchResult.Failed)
+        assertEquals(listOf(packageOf("dolphin")), closed)
+        assertTrue(OpenGames(app).open.value.isEmpty())
+    }
+
     /** As [game], listed under another tree: the ROM folder was picked again. */
     private fun repicked(system: String) = game(system).let { it.copy(uri = it.uri.replace("tree/primary%3Aroms", "tree/primary%3A")) }
 

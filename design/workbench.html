@@ -3113,14 +3113,31 @@ function updateHeroChrome() {
   if (dh) {
     dh.innerHTML = p ? hintsHtml(p.hints) : "";
     // Whole hints only: drop the ones that would run past the screen, from the last one back.
+    dh.style.marginLeft = "";
     const items = Array.from(dh.querySelectorAll(".m-hint")), limit = dh.getBoundingClientRect().right + 0.5;
-    // An open game's Select menu holds "Start over", so there X (pin) is the hint that gives way.
-    if (p && p.hints[0]?.[1] === "Continue" && items.length && items[items.length - 1].getBoundingClientRect().right > limit) {
-      const x = p.hints.findIndex(([b]) => b === "X");
-      if (x >= 0) items.splice(x, 1)[0].remove();
+    // On an open game the gaps close up when that lets another hint in, and X (pin) gives way to "Select Menu".
+    const open = p && p.hints[0]?.[1] === "Continue", bar = dh.querySelector(".m-hints");
+    const inside = (h) => h.getBoundingClientRect().right <= limit;
+    const fitted = () => { const i = items.findIndex((h) => !inside(h)); return i < 0 ? items.length : i; };
+    const gaps = (tight) => { dh.style.marginLeft = tight ? "-8px" : ""; if (bar) bar.style.gap = tight ? "8px" : ""; };
+    const arrange = () => {
+      gaps(false); const usual = fitted();
+      if (!open || usual === items.length) return usual;
+      gaps(true); const tight = fitted();
+      if (tight > usual) return tight;
+      gaps(false); return usual;
+    };
+    let count = arrange();
+    const menu = p ? p.hints.findIndex(([b]) => b === "Select") : -1;
+    const pin = p ? p.hints.findIndex(([b]) => b === "X") : -1;
+    if (open && menu >= count && pin >= 0) {
+      const [x] = items.splice(pin, 1), next = x.nextSibling;
+      x.remove();
+      const without = arrange();
+      if (without >= menu) count = without; // only when that does get "Menu" in
+      else { bar.insertBefore(x, next); items.splice(pin, 0, x); count = arrange(); }
     }
-    let cut = false;
-    for (const h of items) { if (cut || h.getBoundingClientRect().right > limit) { cut = true; h.remove(); } }
+    for (const h of items.slice(count)) h.remove();
   }
   const bg = document.getElementById("topBg"); if (bg) bg.innerHTML = artBgHtml(currentSubject(), 833, 468);
 }
