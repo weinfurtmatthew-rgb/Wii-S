@@ -796,4 +796,6 @@ The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Mock
 | Bottom page tabs | Fully round; the open tab has its fill and a shadow, no lip | same | **Proposed** |
 | Dark card colours (Q4) | n/a | cards #2A2E52 to #212542, rim #454B78, lip #15172C, muted text #B3B6D6 | **Proposed** |
 
-Questions for the owner, each with a close-up: Q1 console tiles (a solid colour, b today's pale with gloss); Q2 bottom bar (a two pills, b one long bar, c no pill); Q3 logo (a "Wii-s", b "Wii-S"); Q4 dark cards (a navy, b dark grey). If Q1 is a, "Console drawings: colours, light mode" (approved 2026-12-22) and the faded art of "XMB system icons" no longer apply to the Home tiles.
+**Approved by the owner, 2026-12-26, from those sheets:** Q1 solid colour console tiles with white drawings; Q2 two pills; Q3 "Wii-s" with the blue curve; Q4 navy cards in dark mode. These four choices only; the measures in the table above stay Proposed.
+
+The questions as asked: Q1 console tiles (a solid colour, b today's pale with gloss); Q2 bottom bar (a two pills, b one long bar, c no pill); Q3 logo (a "Wii-s", b "Wii-S"); Q4 dark cards (a navy, b dark grey). If Q1 is a, "Console drawings: colours, light mode" (approved 2026-12-22) and the faded art of "XMB system icons" no longer apply to the Home tiles.

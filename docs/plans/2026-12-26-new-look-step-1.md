@@ -1,5 +1,13 @@
 # Plan: the new look, step 1
 
+## The owner's answers (2026-12-26, from the mock sheets; they win over the text below)
+1. Console tiles on Home: **solid colour, white drawings** (colours deepened until white reads; the faint art behind goes).
+2. Bottom bar: **two pills** (dock, then hints).
+3. Logo: **"Wii-s"** with the blue curve.
+4. Dark mode cards: **navy**.
+The other values in section 5, and the mock builder's changes to them, are still Proposed.
+
+
 **BLOCKED ON QUESTIONS for app code.** The mock (change 1) can be built now, showing both sides of each question, so the owner answers from pictures.
 
 Nothing was edited and Gradle was not run. Line numbers come from `/home/user/Wii-S/.claude/worktrees/round3` at 9c1ad76, which had uncommitted edits to `PageParts.kt`, `Pages.kt` and `workbench.html`. Build from main after round 3 and Continue playing are both merged. Continue playing changes `DockRow`, the hint gaps and the card's chip, so those lines will move.
