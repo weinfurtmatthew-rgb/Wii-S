@@ -771,3 +771,29 @@ Made under the owner's free range. Mocked up in the workbench; not built yet.
 | Bottom Details, nothing to play | No tiles; one line instead: "No emulator for Nintendo DS is installed." with "Install melonDS to play these games.", "No emulator is set up for Nintendo DS.", "No installed emulator opens these games.", or for an empty collection "On a game, press Select, then Add to collection." A game page says "No installed emulator opens this game." and leaves out Play | **Lead's choice** 2026-12-23 |
 | Bottom Details: small values | Tap tiles 12 dp apart, corners 14, never under 88 dp, 12% black while pressed; heading and card line 14 sp; the wash 22% to 4%; fact tiles 10 dp apart, corners 16, value 16 sp; covers load after the highlight rests 120 ms | **Lead's choice** 2026-12-23 |
 | Bottom Details: large text and short screens | Titles, names and fact values stop growing at 1.3x; a long title goes from 28 to 22 sp; the fact tiles leave before Play and Pin would be cut | **Lead's choice** 2026-12-23 |
+
+### The new look (2026-12-26)
+
+The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Mocked up only; not built.** In the workbench choose "Try a look → New look (proposed)"; the switches under the screens show each option. Sheets: `node design/concepts/new-look.js` writes today-beside-new pictures and one close-up per question to dist/new-look/. Layout, sizes, radii, fonts, motion, focus ring, wording and sounds are unchanged.
+
+| Detail | Light | Dark | Status |
+|---|---|---|---|
+| Card shade (top-level cards, tiles, floating panels; nested parts stay flat; art gets the shadow only) | `glass.fill` at the top to 7% #5B5FC7 mixed in at the bottom | 5% white mixed at the top to `glass.fill` | **Proposed** |
+| Rim (`glass.border`, width) | #FFFFFF, 1.5 dp (was #DCDAE5, 1) | #46445A, 1.5 (was #383645) | **Proposed** |
+| Bottom lip, inside the card; top highlight | 2 dp #D6D4EA; 1 dp #FFFFFF | 2 dp #121118; 1 dp white 10% | **Proposed** |
+| Shadow colour | #4C4F8F (was #4A4766) | #000000 | **Proposed** |
+| Shadow depth e, rest and focused | 8 and 16 (were 3 and 12), as two shadows: y 0.22e, blur 0.45e, 14%; and y 0.75e, blur 2e, 30% | the same at 18% and 39% | **Proposed** |
+| Coloured console tile (Q1) | Solid console colour; sheen 22% white at the top, 2% at 45%, 8% black at the bottom; 3 dp lip (colour with 22% black); 1.5 dp top highlight white 55% and 1 dp inner edge 18%; shadow tinted with the colour (35% shadow colour); no coloured outline, no faded art | 12% #15141C mixed in first; highlight 25%, edge 6% | **Proposed** |
+| Drawing on a coloured tile | White solid shape, screens and buttons cut out in the tile's colour; 60% of the shorter side (was 56%); shadow 2 dp down, 1.5 blur, black 20% | same | **Proposed** |
+| Keeping the drawing readable | The console colour is deepened (same hue) until white is at least 3:1 at the tile's centre. Other way shown under Q1: true colours, #23212D drawing where white is too faint | same | **Proposed** |
+| All games tile | #F6EFDF, #23212D books, lip 14% black | #3A3630, #ECEAF3 books | **Proposed** |
+| Wordmark size; logo text (Q3) | 30 sp (was 26); "Wii-s" | same | **Proposed** |
+| Curve under the wordmark | #7FB2F5, 3 dp, round ends, from 8% to 78% of the width, dipping 3 dp | #8CC0FF | **Proposed** |
+| Nameplate divider | 1 x 16 dp, text colour at 18%, 10 dp each side | same | **Proposed** |
+| Home hint pill (Q2) | Raised glass, dock height, padding 6 left and 10 right, 14 dp after the dock (was 18), may end 12 dp from the screen edge | same | **Proposed** |
+| Settings hint pill | 4 dp above and below, 6 left, 10 right, drawn 3 dp lower | same | **Proposed** |
+| Multi-letter hint badge | Fully round (was 7 dp) | same | **Proposed** |
+| Bottom page tabs | Fully round; the open tab has its fill and a shadow, no lip | same | **Proposed** |
+| Dark card colours (Q4) | n/a | cards #2A2E52 to #212542, rim #454B78, lip #15172C, muted text #B3B6D6 | **Proposed** |
+
+Questions for the owner, each with a close-up: Q1 console tiles (a solid colour, b today's pale with gloss); Q2 bottom bar (a two pills, b one long bar, c no pill); Q3 logo (a "Wii-s", b "Wii-S"); Q4 dark cards (a navy, b dark grey). If Q1 is a, "Console drawings: colours, light mode" (approved 2026-12-22) and the faded art of "XMB system icons" no longer apply to the Home tiles.
