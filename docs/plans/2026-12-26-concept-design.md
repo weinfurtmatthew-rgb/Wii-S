@@ -30,5 +30,5 @@ Wii-S uses original art, and only the player's own box art and game art.
 The owner's new "standard" background (`dist/concepts/dotted-background.jpg`): a pale periwinkle field, pink-lavender
 glow at the left, and four soft halftone dot clusters in the corners (blue top left and bottom right, white top right
 and bottom left), dots shrinking to nothing toward the middle. To be drawn in code. A first mock is in
-`dist/concepts/dots-mock.js`. The owner approved the dark version they were shown ("Yes, use the dark version", 2026-12-26).
-That mock is the reference for both modes: `dist/concepts/dots-mock.js`.
+`design/concepts/dotted-background.js`. The owner approved the dark version they were shown ("Yes, use the dark version", 2026-12-26).
+That mock is the reference for both modes: `design/concepts/dotted-background.js`.
