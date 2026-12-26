@@ -34,3 +34,11 @@ glow at the left, and four soft halftone dot clusters in the corners (blue top l
 and bottom left), dots shrinking to nothing toward the middle. To be drawn in code. A first mock is in
 `design/concepts/dotted-background.js`. The owner approved the dark version they were shown ("Yes, use the dark version", 2026-12-26).
 That mock is the reference for both modes: `design/concepts/dotted-background.js`.
+
+## Game details page (asked 2026-12-26: "can you add a game details page")
+- A full page on the **top screen**, driven by the controller; the bottom screen shows the actions.
+- **A plays, Y opens it.** Today's Y (emulator choice) moves onto the page and stays in the Select menu.
+- Shows: about the game (art, description, genre, players, release year), your play (time, last played,
+  achievements), actions (Continue or Play, Start over, Pin, Collections, Emulator) and pictures to flip through
+  (SteamGridDB art; screenshots only come from ScreenScraper).
+- Built with the bottom screen and online information step, which it depends on for details and screenshots.
