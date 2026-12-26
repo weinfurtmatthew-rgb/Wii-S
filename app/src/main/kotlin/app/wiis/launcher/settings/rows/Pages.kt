@@ -329,7 +329,8 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
                             standIn = if (e in custom) "Your file" else null,
                             height = rowHeight,
                             showing = e == event && inPane,
-                            leading = { RowIcon("music") },
+                            // As the title: light on the dark "showing" pill.
+                            leading = { if (e == event && inPane) RowIcon("music", LocalWiis.current.tabActiveText) else RowIcon("music") },
                         )
                     }
                 }
