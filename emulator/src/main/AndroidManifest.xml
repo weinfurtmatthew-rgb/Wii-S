@@ -1,1 +1,5 @@
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Closing an emulator in the background, for "Start over" and for switching games on some (Android shows no prompt). -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+</manifest>

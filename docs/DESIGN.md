@@ -720,6 +720,29 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Largest text | **Cap Wii-S at 1.3x**: "Wii-S stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-S draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
 | What the cap reaches, noted after the approval | Not covered, being drawn by others: a live Android widget (its own app) and Android's toasts (the system). Your own HTML widgets get the same capped text size | **Proposed** (not shown to the user) |
 
+### Continue playing (2026-12-24)
+
+The request, in the owner's words: "there should be a continue playing the puts me back into the emulator". Plan: `docs/plans/2026-12-24-continue-playing.md`.
+
+| Detail | Value | Status |
+|---|---|---|
+| Going back into an open game | Straight back, with no 3D launch animation; the usual launch sound and card veil | **Your answer** 2026-12-24 ("Straight back") |
+| Chip on the Jump back in card, game open | "Continue playing" (`hero.continuePrompt`), in the chip's existing style | **Proposed** (the words are the owner's) |
+| A hint, game open | "A Continue" | **Proposed** |
+| Bottom screen's button and hint, game open | "Continue" | **Proposed** |
+| Bottom screen's button, large text | The two buttons stay equal halves until the first one's word no longer fits; then Pin gives it the room, so "Continue" is never broken | **Proposed** |
+| Select menu, game open | "Start over" after "Emulator…" (not for GameNative, where closing it could cut off downloads) | **Proposed** |
+| Start over, first press | The line reads "Press again to start over"; moving away, B, Select or Start takes it back | **Proposed** |
+| Start over's menu icon (workbench, with round 3's icons) | A round arrow, 20 dp | **Proposed** |
+| Jump back in card: a long name beside the chip | After "The", "A" or "An" the next word must fit beside the chip too, else the chip goes on its own line (extends the large-text row "Jump back card, large text") | **Proposed** |
+| Bottom Details, "Emulator", game open | The emulator the game is open in | **Proposed** |
+| The Select menu when a game starts or Home is left | It closes, so "Press again to start over" never waits | **Proposed** |
+| Hints that don't all fit, focused game open | "X Pin" (or "X Unpin") gives way, so "Select Menu", which holds "Start over", stays (Home hero, pinned games, system and collection grids) | **Your answer** 2026-12-24 ("Drop 'X Pin'") |
+| The same, on Game and Last played tiles (no "Select Menu" hint there) | "X Pin" is what is left out at large text | **Proposed** (lead's reading of your answer) |
+| Hint gaps beside the dock, open game, when that lets another hint in | 8 dp between hints, 10 dp after the dock (from 14 and 18); keeps "Hold A Arrange" on the Random tile | **Proposed** |
+| "Continue" after the emulator is opened as an app | Kept, even though another game may have been loaded inside it | **Your answer** 2026-12-24 ("Keep 'Continue'") |
+| Switch: Eden was closed, so "Continue" lands on its menu | Accepted; "Start over" gets back into the game | **Your answer** 2026-12-24 |
+
 ### Production polish, round 3 (2026-12-22)
 
 From looking at the menus and the pages inside Settings. Mocked up in the workbench; not built yet.
