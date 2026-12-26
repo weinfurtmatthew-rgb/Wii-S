@@ -252,6 +252,63 @@ class PolishRound3PagesTest {
         assertEquals("the second B leaves the page", null, route.page)
     }
 
+    /** The row whose buttons have focus is drawn as a dark pill (screenshot), and the hint says OK. */
+    private fun paneFocused(scale: Float) {
+        ownSound("move", "blip.ogg")
+        show(events, scale = scale)
+        press(Key.DirectionRight)
+        assertEquals("Play", focused())
+        bothThemes("sounds-pane", scale)
+    }
+
+    /** The music icon stays visible on the dark pill, light and dark. */
+    @Test fun `the dark pill keeps its icon`() {
+        show(events)
+        press(Key.DirectionRight)
+        for (night in listOf(false, true)) {
+            dark = night
+            graph.setAppearance(if (night) "dark" else "light")
+            settle()
+            val file = File(context.cacheDir, "pill.png")
+            compose.onRoot().captureRoboImage(file.path, com.github.takahirom.roborazzi.RoborazziOptions(taskType = com.github.takahirom.roborazzi.RoborazziTaskType.Record))
+            val image = android.graphics.BitmapFactory.decodeFile(file.path)
+            // The icon's 20 dp box, 12 dp left of the row's name (the list's "Move", not the pane's heading).
+            val name = on("Move").minBy { it.boundsInRoot.left }.boundsInRoot
+            val dp = compose.density.density
+            val colours = buildSet {
+                for (x in (name.left - 32 * dp).toInt() until (name.left - 12 * dp).toInt())
+                    for (y in name.top.toInt() until name.bottom.toInt()) add(image.getPixel(x, y))
+            }
+            assertTrue("${if (night) "dark" else "light"}: no icon on the pill (one flat colour)", colours.size > 1)
+        }
+    }
+
+    @Test fun `the sounds pane with focus at 1x`() = paneFocused(1f)
+    @Test fun `the sounds pane with focus at 13x`() = paneFocused(1.3f)
+
+    @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi")
+    fun `too long a sound file name or art folder name says a short stand-in`() {
+        val long = "a-very-long-file-name-without-any-spaces-at-all-recorded-at-home.ogg"
+        ownSound("move", long)
+        graph.artFolder = Uri.parse("content://x/tree/primary%3A" + "longfoldername".repeat(8))
+        show(events, scale = 1.3f)
+        fun placed(text: String) = texts().count { it.text() == text && it.layoutInfo.isPlaced }
+        assertEquals("the row says the stand-in", 1, placed("Your file"))
+        assertEquals("not the name it has no room for", 0, placed(long))
+        graph.shared.openSettings(sources)
+        settle()
+        assertEquals(1, on("Folder set").size)
+    }
+
+    @Test fun `choosing a folder closes the popup first`() {
+        show(sources)
+        press(Key.ButtonA)
+        assertEquals("Choose a folder…", focused())
+        press(Key.ButtonA)
+        assertEquals(null, route.popup)
+        assertEquals("sources", route.page)
+    }
+
     @Test fun `using the theme's sound again leaves focus on Use my file`() {
         ownSound("select", "blip.ogg")
         show(events)

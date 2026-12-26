@@ -1448,6 +1448,30 @@ class HeroScreenshots {
         check(live.state.section == Section.Games) { "B stayed on ${live.state.section}" }
     }
 
+    /** Round 3, check 4: inside each kind the line under the title is "Add a tile"; B goes back a step. */
+    @Test fun everyAddATileKindSaysAddATile() {
+        val empty = withBoard("board:empty").copy(board = BoardUi())
+        render({ empty }, Live(empty))
+        press(Key.ButtonA)
+        // The popup's own words: the empty card behind it says both lines too.
+        fun inPopup(text: String) = compose.onAllNodes(
+            androidx.compose.ui.test.hasText(text) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("popup")),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().isNotEmpty()
+        val categories = mutableListOf<String>()
+        repeat(12) {
+            val name = focusedWords()
+            if (categories.any { name == it }) return@repeat
+            categories += name
+            press(Key.ButtonA)
+            check(inPopup("Add a tile") && !inPopup("Below Home") && !inPopup("B to go back")) { "inside '$name' the subtitle is not 'Add a tile'" }
+            press(Key.ButtonB)
+            check(inPopup("Below Home")) { "B did not go back to the kinds from '$name'" }
+            press(Key.DirectionDown)
+        }
+        check(categories.size >= 4) { "only saw $categories" }
+    }
+
     /** Check 16: the card opens Add a tile; with a tile there is no card; with the last one gone it is back with focus. */
     @Test fun emptyBoardGoesAndComesBack() {
         val empty = withBoard("board:empty").copy(board = BoardUi())
