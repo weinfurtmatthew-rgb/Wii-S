@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.wiis.designsystem.UiFeedback
@@ -194,5 +195,37 @@ class BreakerR3PagesTest {
         assertTrue(texts().any { it == "Couldn't use that file." })
         press(Key.DirectionDown)
         assertTrue(texts().none { it == "Couldn't use that file." })
+    }
+
+    private fun rowWords() = app.wiis.designsystem.SOUND_EVENTS.map { e ->
+        texts().count { it == "The theme's" } to texts().count { it == "Theme" }
+    }.first()
+
+    @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun `every sound row says the same word on the smallest screen at the largest text`() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        show(events)
+        compose.onRoot().captureRoboImage("build/screenshots/r3-sounds-641-13x.png")
+        val own = texts().count { it == "Your file" || it.endsWith(".ogg") }
+        val (long, short) = rowWords()
+        assertEquals("$long / $short", app.wiis.designsystem.SOUND_EVENTS.size - own, maxOf(long, short))
+        assertEquals("$long / $short", 0, minOf(long, short))
+    }
+
+    @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun `the sounds list's first frame is where it settles`() {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        graph.shared.openSettings(events)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val spec by graph.themes.spec.collectAsState()
+            WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                CompositionLocalProvider(LocalSystemControls provides controls, LocalSettingsMotion provides MotionLevel.Off) {
+                    SettingsScreen(events, onClose = {}, onPickRomFolder = {})
+                }
+            }
+        }
+        fun top() = compose.onAllNodes(hasText("Move") and SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick)).fetchSemanticsNodes().first().positionInRoot.y
+        val first = top()
+        settle()
+        assertEquals(first, top(), 0.5f)
     }
 }

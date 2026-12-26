@@ -1,5 +1,6 @@
 package app.wiis.launcher.companion
 
+import app.wiis.emulator.ACHIEVEMENTS_FAILED
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.layout.Layout
@@ -772,7 +773,7 @@ fun AchievementsPage(
             "RetroAchievements doesn't list this ROM. A No-Intro or Redump copy usually matches." + (result.hash?.let { "\nFingerprint: $it" } ?: ""),
         )
         // Said once: a failure with no reason to give is the title alone.
-        is RaResult.Failed -> EmptyPage("Couldn't load achievements", result.message.takeUnless { it.startsWith("Couldn't load achievements") }.orEmpty(), "Try again", onRetry)
+        is RaResult.Failed -> EmptyPage(ACHIEVEMENTS_FAILED.removeSuffix("."), result.message.takeUnless { it.startsWith(ACHIEVEMENTS_FAILED.removeSuffix(".")) }.orEmpty(), "Try again", onRetry)
         is RaResult.OfGame -> GameAchievements(result, color, game, facts)
         is RaResult.OfSystem -> SystemAchievements(result, color, systemId, facts)
     }

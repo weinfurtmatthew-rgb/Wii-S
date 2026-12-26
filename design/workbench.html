@@ -3813,7 +3813,7 @@ function popupHtml() {
     // On the Thor, Android first asks once whether Wii-S may show widgets, then the widget's own setup (if any) opens.
     const list = addEntries(ap.category), gt = css(t.glass.text);
     const icon = (e) => e.kind === "app" ? `<span style="width:26px;height:26px;border-radius:8px;background:${(APPS.find((a) => a[0] === e.ref) || [])[1]}"></span>` : e.icon ? tileIcon(e.icon, 22, gt) : "";
-    return pop(ADD_CATS.find((c) => c[0] === ap.category)[1], "Add a tile", `<div class="m-popup-list m-menu-list" style="display:flex;flex-direction:column;gap:4px;max-height:358px;overflow:hidden;color:${css(t.glass.textMuted)}">${list.map((e, i) => popupRowHtml(n++, `data-additem="${i}"`, e.label, null, 404, false, e.detail, icon(e))).join("")}</div>`);
+    return pop(ADD_CATS.find((c) => c[0] === ap.category)[1], "Add a tile", `<div class="m-popup-list m-menu-list" style="display:flex;flex-direction:column;gap:4px;max-height:351px;overflow:hidden;color:${css(t.glass.textMuted)}">${list.map((e, i) => popupRowHtml(n++, `data-additem="${i}"`, e.label, null, 404, false, e.detail, icon(e))).join("")}</div>`);
   }
   if (mock.menu) {
     // The title stays put; the lines scroll under it by whole rows when the screen is too short for them.

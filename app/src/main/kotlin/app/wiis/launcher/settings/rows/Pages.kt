@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings.rows
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -293,6 +296,10 @@ private fun DevicesPage(modifier: Modifier) {
     }
 }
 
+/** A sound row's padding and the gap before its word; and its icon with the gap after it. */
+private val SOUND_ROW_SIDES = 48.dp
+private val SOUND_ROW_ICON = 32.dp
+
 /** The ten sounds, and beside them the highlighted one's buttons. */
 @Composable
 private fun EventsPage(pane: PagePane, modifier: Modifier) {
@@ -314,13 +321,31 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
     DisposableEffect(event) { onDispose { host.session.forget("sounds") } }
     Column(modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f)) {
-            val listWidth = minOf(320.dp, maxWidth * 0.42f)
+            // Decided once for the whole list, in this pass: every row has room for its word, and all say the same one.
+            val density = LocalDensity.current
+            val measurer = rememberTextMeasurer()
+            val titleStyle = strong(15)
+            val wordStyle = muted(13)
+            val titles = SOUND_EVENTS.map { measurer.measure(EVENT_LABELS[it] ?: it, titleStyle, maxLines = 1).size }
+            fun needed(themeWord: String, icons: Boolean): Dp = with(density) {
+                SOUND_EVENTS.indices.maxOf { i ->
+                    titles[i].width + measurer.measure(if (SOUND_EVENTS[i] in custom) "Your file" else themeWord, wordStyle, maxLines = 1).size.width
+                }.toDp() + (if (icons) SOUND_ROW_SIDES + SOUND_ROW_ICON else SOUND_ROW_SIDES) + 1.dp
+            }
+            val usual = minOf(320.dp, maxWidth * 0.42f)
+            val widest = maxOf(usual, minOf(320.dp, maxWidth * 0.55f))
+            val (themeWord, icons) = listOf("The theme's" to true, "The theme's" to false, "Theme" to true)
+                .firstOrNull { (word, icons) -> needed(word, icons) <= widest } ?: ("Theme" to false)
+            val listWidth = maxOf(usual, minOf(widest, needed(themeWord, icons)))
             // Rows as tall as lets all ten show at once; where that is under the least, arrows mark the rest.
             val rowHeight = ((maxHeight - ROW_SPACE * (SOUND_EVENTS.size - 1)) / SOUND_EVENTS.size).value.toInt().dp.coerceIn(LEAST_ROW, 52.dp)
-            // Room for the arrow under the title, only where the list says it has one to draw.
-            var scrolls by remember { mutableStateOf(false) }
+            // Room for the arrow under the title, only where the rows (as tall as their words) don't all fit.
+            val scrolls = with(density) {
+                val words = titles.maxOf { it.height } + if (rowHeight < 52.dp) 0 else 8.dp.roundToPx()
+                maxOf(rowHeight.roundToPx(), words) * SOUND_EVENTS.size + ROW_SPACE.roundToPx() * (SOUND_EVENTS.size - 1) > constraints.maxHeight
+            }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                RowList(Modifier.width(listWidth).fillMaxHeight().padding(top = if (scrolls) 6.dp else 0.dp), arrows = LocalWiis.current.textMuted, onOverflow = { scrolls = true }) {
+                RowList(Modifier.width(listWidth).fillMaxHeight().padding(top = if (scrolls) 6.dp else 0.dp), arrows = LocalWiis.current.textMuted) {
                     SOUND_EVENTS.forEachIndexed { i, e ->
                         PageItem(
                             e, EVENT_LABELS[e] ?: e,
@@ -331,12 +356,12 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
                                 if (i == 0) up = FocusRequester.Cancel
                                 if (i == SOUND_EVENTS.lastIndex) down = FocusRequester.Cancel
                             },
-                            value = custom[e] ?: "The theme's",
-                            standIn = if (e in custom) "Your file" else "Theme",
+                            value = custom[e] ?: themeWord,
+                            standIn = if (e in custom) "Your file" else null,
                             height = rowHeight,
                             showing = e == event && inPane,
                             // As the title: light on the dark "showing" pill.
-                            leading = { if (e == event && inPane) RowIcon("music", LocalWiis.current.tabActiveText) else RowIcon("music") },
+                            leading = if (!icons) null else ({ if (e == event && inPane) RowIcon("music", LocalWiis.current.tabActiveText) else RowIcon("music") }),
                         )
                     }
                 }

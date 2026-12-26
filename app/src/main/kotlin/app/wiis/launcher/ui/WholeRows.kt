@@ -1,5 +1,6 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -138,7 +139,7 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
     LaunchedEffect(cards) { snapshotFlow { scroll.isScrollInProgress }.collect { if (!it) cards.rest = scroll.value } }
     val overflowed by rememberUpdatedState(onOverflow)
     LaunchedEffect(cards) { snapshotFlow { cards.overflows }.collect { if (it) overflowed() } }
-    BoxWithConstraints(if (arrows == null) modifier else modifier.moreArrows(cards, arrows)) {
+    BoxWithConstraints(if (arrows == null) modifier else modifier.moreArrows(arrows, cards::marks)) {
         cards.viewport = constraints.maxHeight
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
@@ -172,8 +173,8 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
     }
 }
 
-/** The small up and down arrows of a list with cards hidden, in the gap just past the cards that show. */
-private fun Modifier.moreArrows(cards: WholeCards, color: Color): Modifier = drawWithCache {
+/** The small up and down arrows of a list with rows hidden, in the gap just past the rows that show: [marks] says where. */
+private fun Modifier.moreArrows(color: Color, marks: () -> Pair<Int?, Int?>): Modifier = drawWithCache {
     val half = ARROW_WIDTH.toPx() / 2
     val tall = ARROW_HEIGHT.toPx()
     val away = ARROW_AWAY.toPx()
@@ -188,9 +189,40 @@ private fun Modifier.moreArrows(cards: WholeCards, color: Color): Modifier = dra
     val line = Stroke(width = ARROW_LINE.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
     onDrawWithContent {
         drawContent()
-        val (above, below) = cards.marks()
+        val (above, below) = marks()
         above?.let { translate(top = it - away) { drawPath(up, color, style = line) } }
         below?.let { translate(top = it + away) { drawPath(down, color, style = line) } }
+    }
+}
+
+/**
+ * A lazy column (for lists too long to build at once) that draws whole rows only, with arrows where
+ * there is more: each row takes [wholeRow]; the column's own modifier takes [wholeRowArrows]. A scroll
+ * that leaves the top row cut carries on to the next, so the top row is whole wherever the list can.
+ */
+fun Modifier.wholeRow(state: LazyListState, index: Int): Modifier =
+    graphicsLayer { alpha = if (state.isScrollInProgress || state.rowWhole(index)) 1f else 0f }
+
+fun Modifier.wholeRowArrows(state: LazyListState, color: Color): Modifier = moreArrows(color) {
+    val shown = state.layoutInfo.visibleItemsInfo.filter { state.rowWhole(it.index) }
+    (shown.firstOrNull()?.offset?.takeIf { state.canScrollBackward }) to (shown.lastOrNull()?.let { it.offset + it.size }?.takeIf { state.canScrollForward })
+}
+
+private fun LazyListState.rowWhole(index: Int): Boolean {
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+    return item.offset >= info.viewportStartOffset - 1 && item.offset + item.size <= info.viewportEndOffset + 1
+}
+
+@Composable
+fun SettleOnWholeRow(state: LazyListState) {
+    LaunchedEffect(state) {
+        snapshotFlow { state.isScrollInProgress to state.firstVisibleItemScrollOffset }.collect { (moving, offset) ->
+            if (moving || offset == 0 || !state.canScrollForward) return@collect
+            val info = state.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull() ?: return@collect
+            state.scrollBy((first.offset + first.size + info.mainAxisItemSpacing).toFloat())
+        }
     }
 }
 
