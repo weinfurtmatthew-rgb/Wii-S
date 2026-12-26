@@ -46,8 +46,8 @@ class EmulatorLauncher(
         val vars: Map<String, String> = emptyMap(),
         /** The URI in [spec]: the game's, or for a Continue the one it was started with. */
         val uri: String = "",
-        /** [uri] is from before the ROM folder was picked again. */
-        val stale: Boolean = false,
+        /** Set when [uri] is from before the ROM folder was picked again: the new start with the game's URI. */
+        val anew: Ready? = null,
     )
 
     /** The outcome of [prepare]: ready to [start], or the refusal [launch] would have returned. */
@@ -99,7 +99,11 @@ class EmulatorLauncher(
                 )
             is BuildResult.BadTemplate -> return Prepared.Refused(LaunchResult.Failed(def, r.message))
         }
-        return Prepared.Go(Ready(def, target.`package`, built, kindOf(built), game.stableKey, pick.vars, kept?.let { earlier } ?: game.uri, stale = kept != null))
+        fun ready(spec: IntentSpec, kind: StartKind, uri: String, anew: Ready? = null) =
+            Ready(def, target.`package`, spec, kind, game.stableKey, pick.vars, uri, anew)
+        if (kept == null) return Prepared.Go(ready(built, kindOf(built), game.uri))
+        val anew = (spec(game.uri) as? BuildResult.Ok)?.let { ready(it.spec, StartKind.New, game.uri) }
+        return Prepared.Go(ready(kept, StartKind.Continue, checkNotNull(earlier), anew))
     }
 
     /** The open record for [game] that [choice] (null: the latest) would go back into. */
@@ -109,7 +113,8 @@ class EmulatorLauncher(
         }
 
     /** True when starting [game] goes back into it rather than starting it: no launch animation then. */
-    fun continues(game: Game, choice: EmulatorChoice? = null): Boolean = openRecord(game, choice) != null
+    fun continues(game: Game, choice: EmulatorChoice? = null): Boolean =
+        openRecord(game, choice) != null && (prepare(game, choice) as? Prepared.Go)?.ready?.kind == StartKind.Continue
 
     /**
      * Starts a prepared launch on [displayId]. With [animated] the emulator's window opens with no
@@ -122,9 +127,10 @@ class EmulatorLauncher(
         if (ready.kind == StartKind.Continue) {
             var result = continueIntent(ready)?.let { fire(ready, it, options) }
             // The permission for an earlier folder's URI may be gone: the running game needs none.
-            if (result !is LaunchResult.Launched && ready.stale) result = continueIntent(ready)?.let { fire(ready, it.withoutGrants(), options) }
+            if (result !is LaunchResult.Launched && ready.anew != null) result = continueIntent(ready)?.let { fire(ready, it.withoutGrants(), options) }
             // Tried once more as a new start, but never closing the emulator that holds this game.
-            return result as? LaunchResult.Launched ?: fire(ready, ready.spec.toIntent(StartKind.New), options)
+            val anew = ready.anew ?: ready
+            return result as? LaunchResult.Launched ?: fire(anew, anew.spec.toIntent(StartKind.New), options)
         }
         val intent = ready.spec.toIntent(ready.kind)
         if (mayClose(ready, intent)) {
@@ -135,14 +141,17 @@ class EmulatorLauncher(
     }
 
     /**
-     * Whether [ready] closes its emulator first: a Start over, or a switch of games where the emulator
-     * needs it. Only where Wii-S has a game open there, and only when Android will accept the start: a launch it
-     * refuses must leave that game alone.
+     * Whether [ready] closes its emulator first: a Start over of an open game, or, where the emulator needs it to
+     * switch, a new start of anything but the game Wii-S has open there (it may hold one Wii-S never saw). Only
+     * when Android will accept the start: a launch it refuses must leave the emulator alone.
      */
     private fun mayClose(ready: Ready, intent: Intent): Boolean {
-        if (ready.kind != StartKind.StartOver && !ready.emulator.closeToSwitch) return false
-        val there = openGames?.record(ready.packageName) ?: return false
-        if (ready.kind == StartKind.New && there.gameKey == ready.gameKey) return false
+        val there = openGames?.record(ready.packageName)
+        if (ready.kind == StartKind.StartOver) {
+            if (there == null) return false
+        } else if (!ready.emulator.closeToSwitch || there?.gameKey == ready.gameKey) {
+            return false
+        }
         val activity = intent.component?.let { runCatching { pm.getActivityInfo(it, 0) }.getOrNull() } ?: return false
         return activity.exported && activity.permission.let { it == null || context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
     }
@@ -159,7 +168,9 @@ class EmulatorLauncher(
         } else {
             ready.spec.toIntent(StartKind.Continue)
         }
-        if (openGames?.record(ready.packageName)?.openedAsApp == true) intent?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        // Not for "front" (the launcher intent already brings it up), nor where the launch screen finishes itself.
+        val reorder = ready.emulator.resume != "front" && !ready.emulator.launcherFinishes
+        if (reorder && openGames?.record(ready.packageName)?.openedAsApp == true) intent?.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         return intent
     }
 
@@ -188,6 +199,7 @@ class EmulatorLauncher(
                         updateTime = open.updateTime(ready.packageName) ?: 0L,
                         startedAtMillis = System.currentTimeMillis(),
                         uri = ready.uri,
+                        launch = def.launch.toString(),
                     ),
                 )
             }

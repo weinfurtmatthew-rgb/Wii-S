@@ -25,6 +25,8 @@ data class OpenRecord(
     val uri: String = "",
     /** The emulator was opened as an app since: the next Continue puts the game's screen back on top. */
     val openedAsApp: Boolean = false,
+    /** The registry entry's launch template it was started from. */
+    val launch: String = "",
 ) {
     /** False after a reboot, or once the emulator is updated or removed. */
     fun stillOpen(bootCount: Int, updateTime: Long?): Boolean = this.bootCount == bootCount && this.updateTime == updateTime
@@ -52,7 +54,8 @@ class OpenGames(
     private val _open = MutableStateFlow<Map<String, OpenRecord>>(emptyMap())
 
     /** Every open record, oldest first. */
-    @Volatile private var records: List<OpenRecord> = emptyList()
+    @Volatile var records: List<OpenRecord> = emptyList()
+        private set
 
     /** The open games by [Game.stableKey]; a game open in two emulators shows the latest start. */
     val open: StateFlow<Map<String, OpenRecord>> = _open.asStateFlow()
@@ -76,6 +79,15 @@ class OpenGames(
 
     /** Where [gameKey] is open, the latest start first. */
     fun openFor(gameKey: String): List<OpenRecord> = records.asReversed().filter { it.gameKey == gameKey }
+
+    /**
+     * Drops games started from a registry entry that has changed since (a Wii-S update): A would send
+     * something else, which is a new start, so nothing may say Continue.
+     */
+    @Synchronized
+    fun dropOutdated(launch: (emulator: String) -> String?) {
+        records.filter { it.launch.isNotEmpty() && it.launch != launch(it.emulator) }.forEach { forget(it.packageName) }
+    }
 
     /** A game was started: it replaces whatever was open in that package. */
     @Synchronized

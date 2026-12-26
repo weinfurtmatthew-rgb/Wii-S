@@ -36,6 +36,7 @@
       "id": "dolphin",
       "verified": true,
       "closeToSwitch": true,
+      "launcherFinishes": true,
       "name": "Dolphin",
       "targets": [
         {

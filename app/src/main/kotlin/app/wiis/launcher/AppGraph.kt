@@ -114,7 +114,7 @@ class AppGraph(val context: Application) {
         EmulatorRegistry.parse(context.assets.open("emulators.json").bufferedReader().use { it.readText() })
     }
     val detector by lazy { SystemDetector(registry) }
-    val openGames by lazy { OpenGames(context) }
+    val openGames by lazy { OpenGames(context).also { it.dropOutdated { id -> registry.emulator(id)?.launch?.toString() } } }
     val launcher by lazy { EmulatorLauncher(context, registry, openGames) }
     val diagnostics by lazy { EmulatorDiagnostics(context, registry, openGames) }
     val libraryStore by lazy { LibraryStore(File(context.filesDir, "library.json")) }

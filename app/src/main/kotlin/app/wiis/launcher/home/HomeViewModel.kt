@@ -651,9 +651,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
 
     /** Android keeps only a limited number of folder grants per app: let go of the ones nothing uses any more. */
     private fun releaseUnusedGrants(resolver: android.content.ContentResolver, keep: Set<Uri>) {
+        // An open game goes on being sent the URI it was started with.
+        val open = graph.openGames.records.map { it.uri }
         runCatching {
             resolver.persistedUriPermissions
-                .filter { android.provider.DocumentsContract.isTreeUri(it.uri) && it.uri !in keep }
+                .filter { p -> android.provider.DocumentsContract.isTreeUri(p.uri) && p.uri !in keep && open.none { it.startsWith("${p.uri}/") } }
                 .forEach { resolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         }
     }

@@ -1,6 +1,9 @@
 package app.wiis.launcher.home
 
 import app.wiis.launcher.settings.instantWhenOff
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Layout
 import androidx.activity.compose.BackHandler
@@ -124,7 +127,10 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
                 MenuRow(
                     if (asking) entry.confirm!! else entry.label,
                     entry.button,
-                    (if (i == 0) Modifier.focusRequester(first) else Modifier).onFocusChanged { if (!it.hasFocus && armed == entry.label) armed = null },
+                    (if (i == 0) Modifier.focusRequester(first) else Modifier)
+                        .onFocusChanged { if (!it.hasFocus && armed == entry.label) armed = null }
+                        // The question replaces the label under the focus, so a screen reader is told.
+                        .semantics { if (asking) liveRegion = LiveRegionMode.Polite },
                 ) { if (entry.confirm == null || asking) entry.run() else armed = entry.label }
             }
         }

@@ -238,6 +238,7 @@ class ContinueTest {
 
     @Test fun `a switch or a Start over that Android would refuse closes nothing`() {
         start(game("gc", 1))
+        closed.clear()
         val target = registry.emulator("dolphin")!!.targets.first()
         shadowOf(app.packageManager).addOrUpdateActivity(exported(target.`package`, target.activity, false))
         context.refuse = { true }
@@ -248,6 +249,7 @@ class ContinueTest {
 
     @Test fun `once the emulator is closed, a start that then fails leaves nothing saying Continue there`() {
         start(game("gc", 1))
+        closed.clear()
         context.refuse = { true }
         assertTrue(launcher().launch(game("gc", 2)) is LaunchResult.Failed)
         assertEquals(listOf(packageOf("dolphin")), closed)
@@ -293,12 +295,51 @@ class ContinueTest {
         assertEquals("only the next one", 0, start(g).flags and Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
     }
 
+    @Test fun `with nothing remembered, a switching emulator is closed before a new start`() {
+        for (system in listOf("gc", "wiiu")) {
+            closed.clear()
+            start(game(system))
+            assertEquals(system, 1, closed.size)
+        }
+    }
+
+    @Test fun `neither Eden nor Dolphin is reordered after being opened as an app`() {
+        launcherActivity(packageOf("eden"))
+        for ((system, emulator) in listOf("switch" to "eden", "gc" to "dolphin")) {
+            val g = game(system)
+            start(g)
+            open.openedAsApp(packageOf(emulator))
+            assertEquals(emulator, 0, start(g).flags and Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
+    }
+
+    @Test fun `with the earlier folder's permission gone for good, the new start uses the folder as it is now`() {
+        start(game("psp"))
+        context.starts.clear()
+        context.refuse = { it.data.toString().contains("tree/primary%3Aroms") }
+        assertTrue(launcher().launch(repicked("psp")) is LaunchResult.Launched)
+        assertTrue(context.starts.single().data.toString().contains("tree/primary%3A/"))
+        assertEquals(repicked("psp").uri, open.records.single().uri)
+    }
+
+    @Test fun `a game started from a launch template that has changed is not offered as Continue`() {
+        val g = game("gba")
+        start(g)
+        open.dropOutdated { id -> registry.emulator(id)?.launch?.toString() }
+        assertTrue(launcher().continues(g))
+        val renamed = g.copy(documentId = g.documentId, uri = g.uri, authority = "other")
+        assertFalse(launcher().continues(renamed))
+        open.dropOutdated { "changed" }
+        assertTrue(open.open.value.isEmpty())
+    }
+
     @Test fun `only a switching New start and Start over close the emulator, and a refusal is swallowed`() {
         val wii = game("gc"); val gba = game("gba")
         start(gba); start(gba); start(game("gba", 2)); start(gba)
         assertTrue("RetroArch is never closed for a start", closed.isEmpty())
         start(game("gc", 2))
-        assertTrue("Wii-S has no game open in Dolphin yet", closed.isEmpty())
+        assertEquals("Dolphin may hold a game Wii-S never saw", listOf(packageOf("dolphin")), closed)
+        closed.clear()
         start(wii)
         assertEquals(listOf(packageOf("dolphin")), closed)
         start(wii)

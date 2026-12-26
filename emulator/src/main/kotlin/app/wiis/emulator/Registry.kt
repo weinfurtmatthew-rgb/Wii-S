@@ -34,6 +34,8 @@ data class EmulatorDef(
     val usesBothScreens: Boolean = false,
     /** How an open game is gone back to: "intent" sends the same launch again, "front" only brings the app forward. */
     val resume: String = "intent",
+    /** Its launch screen closes itself once the game is up: bringing it to the front would land nowhere. */
+    val launcherFinishes: Boolean = false,
     /** Another game only boots once the emulator's background process is closed. */
     val closeToSwitch: Boolean = false,
     /** False where closing the emulator would cost more than the game (GameNative's downloads). */
