@@ -1,5 +1,7 @@
 package app.wiis.emulator.ra
 
+import app.wiis.emulator.isNoConnection
+import app.wiis.emulator.NO_INTERNET
 import android.content.ContentResolver
 import android.net.Uri
 import app.wiis.emulator.EmulatorRegistry
@@ -208,8 +210,8 @@ class RaRepository(
         e is RaHttpException && (e.code == 401 || e.code == 403) -> "RetroAchievements didn't accept the username or Web API key. Check them in System → RetroAchievements."
         e is RaHttpException && e.code == 429 -> "RetroAchievements is busy. Try again in a minute."
         e is RaHttpException -> "RetroAchievements answered with an error (${e.code}). Try again later."
-        // Unknown host, no route, refused, reset or timed out. The exception's own words are never shown: they can carry the address, and so the key.
-        e is java.net.UnknownHostException || e is java.net.SocketException || e is java.io.InterruptedIOException -> "No internet connection."
+        // The exception's own words are never shown: they can carry the address, and so the key.
+        isNoConnection(e) -> NO_INTERNET
         else -> "Couldn't load achievements."
     }
 

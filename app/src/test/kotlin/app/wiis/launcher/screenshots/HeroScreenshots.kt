@@ -1322,14 +1322,14 @@ class HeroScreenshots {
     private fun menuShot(name: String) = compose.onRoot().captureRoboImage(File(outDir, "r3-menu-$name.png").path)
 
     /** A Random game tile has the longest menu: taller than the screen, it scrolls by whole lines under its title. */
-    private fun randomTileMenu(scale: Float, dark: Boolean) {
+    private fun randomTileMenu(scale: Float, dark: Boolean, name: String = "") {
         try {
             openMenu(withBoard(boardKey(Board.RANDOM)), scale, dark)
             check(has("Below Home")) { "no subtitle" }
-            menuShot("random-${scale}x-${if (dark) "dark" else "light"}")
+            menuShot("${name}random-${scale}x-${if (dark) "dark" else "light"}")
             val lines = menuLines()
             check(lines.size == 9 && lines.last().startsWith("Wii-S settings")) { "$lines" }
-            menuShot("random-end-${scale}x-${if (dark) "dark" else "light"}")
+            menuShot("${name}random-end-${scale}x-${if (dark) "dark" else "light"}")
         } finally {
             org.robolectric.RuntimeEnvironment.setFontScale(1f)
         }
@@ -1338,6 +1338,9 @@ class HeroScreenshots {
     @Test fun randomTileMenuAt1x() = randomTileMenu(1f, false)
     @Test fun randomTileMenuAt13x() = randomTileMenu(1.3f, false)
     @Test fun randomTileMenuDarkAt13x() = randomTileMenu(1.3f, true)
+
+    /** Too tall even drawn tight: it scrolls, with an arrow at each end that hides lines. */
+    @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun randomTileMenuOnASmallScreenAt13x() = randomTileMenu(1.3f, false, "small-")
 
     @Test fun aShortMenuIsOnlyAsTallAsItsLines() {
         openMenu(home(focus = HomeViewModel.sysKey("nds")), 1f)

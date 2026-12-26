@@ -1,5 +1,14 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
 import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animate
@@ -116,17 +125,20 @@ fun LazyGridState.rowShown(index: Int): Boolean {
  * A scrolling column of cards that shows whole cards only. A card that doesn't fit completely
  * isn't drawn; moving focus into it scrolls until it fits, with a card's top edge [padding] below the
  * top. A card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
- * Where all the cards fit, the column is only as tall as they are.
+ * Where all the cards fit, the column is only as tall as they are. Where they don't, [onOverflow] is
+ * told, and with [arrows] a small arrow of that colour marks each end that has cards hidden.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding: Dp = 8.dp, content: @Composable () -> Unit) {
+fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding: Dp = 8.dp, arrows: Color? = null, onOverflow: () -> Unit = {}, content: @Composable () -> Unit) {
     val scroll = rememberScrollState()
     val cards = remember(scroll) { WholeCards(scroll) }
     // Nested scrollers (a text field's) keep the usual behaviour.
     val inner = LocalBringIntoViewSpec.current
     LaunchedEffect(cards) { snapshotFlow { scroll.isScrollInProgress }.collect { if (!it) cards.rest = scroll.value } }
-    BoxWithConstraints(modifier) {
+    val overflowed by rememberUpdatedState(onOverflow)
+    LaunchedEffect(cards) { snapshotFlow { cards.overflows }.collect { if (it) overflowed() } }
+    BoxWithConstraints(if (arrows == null) modifier else modifier.drawWithContent { drawContent(); moreArrows(cards, arrows) }) {
         cards.viewport = constraints.maxHeight
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
@@ -149,6 +161,7 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
                 }
                 cards.update(tops, bottoms, pad)
                 val natural = (if (placeables.isEmpty()) pad else y - gap) + pad
+                cards.overflows = natural > cards.viewport
                 // Room to scroll the last card's snap to the top, so every snap can be reached.
                 val height = if (natural <= cards.viewport) natural else max(natural, cards.lastSnap() + cards.viewport)
                 layout(width, height) {
@@ -158,6 +171,29 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
         }
     }
 }
+
+/** The small up and down arrows of a list with cards hidden, in the gap just past the cards that show. */
+private fun DrawScope.moreArrows(cards: WholeCards, color: Color) {
+    val (above, below) = cards.marks()
+    val half = ARROW_WIDTH.toPx() / 2
+    val tall = ARROW_HEIGHT.toPx()
+    val away = ARROW_AWAY.toPx()
+    fun arrow(from: Float, way: Float) {
+        val path = Path().apply {
+            moveTo(size.width / 2 - half, from)
+            lineTo(size.width / 2, from + way * tall)
+            lineTo(size.width / 2 + half, from)
+        }
+        drawPath(path, color, style = Stroke(width = ARROW_LINE.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+    above?.let { arrow(it - away, -1f) }
+    below?.let { arrow(it + away, 1f) }
+}
+
+private val ARROW_WIDTH = 14.dp
+private val ARROW_HEIGHT = 5.dp
+private val ARROW_AWAY = 4.dp
+private val ARROW_LINE = 2.dp
 
 /**
  * For a card in a [WholeCardsColumn] (a settings section): from outside the column, focus only
@@ -181,6 +217,8 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     var inside = false
     /** The scroll before the one running now; cards whole there stay drawn while they slide away. */
     var rest = 0
+    /** The cards are taller than the column, all together. */
+    var overflows by mutableStateOf(false)
     private var target = 0
     private var tops = IntArray(0)
     private var bottoms = IntArray(0)
@@ -191,6 +229,15 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
         this.tops = tops
         this.bottoms = bottoms
         this.room = room
+    }
+
+    /** Where to mark hidden cards: just above the first that shows, when some are above it, and likewise below. */
+    fun marks(): Pair<Int?, Int?> {
+        if (!overflows) return null to null
+        val at = scroll.value
+        val shown = tops.indices.filter(::shows)
+        if (shown.isEmpty()) return null to null
+        return (if (shown.first() > 0) tops[shown.first()] - at else null) to (if (shown.last() < tops.lastIndex) bottoms[shown.last()] - at else null)
     }
 
     private fun tall(i: Int) = bottoms[i] - tops[i] + 2 * room > viewport

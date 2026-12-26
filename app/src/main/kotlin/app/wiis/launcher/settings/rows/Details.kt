@@ -784,7 +784,7 @@ private fun AchievementsDetail() {
 private fun ReportDetail() {
     val host = LocalSettingsHost.current
     Note("Displays and how the bottom screen is placed, smoothness, the theme, box art, emulators and your library (folder and counts, no file names). Nothing is sent until you share it.")
-    SettingButton("Create the report", onClick = { host.session.report.value = null; host.openPage("report") }, primary = true)
+    SettingButton("Create the report", onClick = { host.session.report.value = null; host.say("report", null); host.openPage("report") }, primary = true)
 }
 
 @Composable

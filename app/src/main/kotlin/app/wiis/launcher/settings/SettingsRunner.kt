@@ -1,5 +1,7 @@
 package app.wiis.launcher.settings
 
+import app.wiis.emulator.isNoConnection
+import app.wiis.emulator.NO_INTERNET
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -164,7 +166,7 @@ class SettingsRunner internal constructor(
                                 graph.art.prefetch(graph.currentGames(), force = true)
                                 "SteamGridDB is on. Fetching art for games that have none…"
                             },
-                            onFailure = { "Couldn't connect: ${it.message}. Check the key and the Wi-Fi." },
+                            onFailure = { if (isNoConnection(it)) NO_INTERNET else "Couldn't connect. Check the key and the Wi-Fi." },
                         ))
                     } finally {
                         session.setBusy("art.key", false)
@@ -187,7 +189,7 @@ class SettingsRunner internal constructor(
                     try {
                         say("ra", graph.ra.test(creds).fold(
                             onSuccess = { profile -> graph.raCredentials = creds; "Signed in as ${profile.user.ifEmpty { creds.user }} · ${profile.totalPoints} points." },
-                            onFailure = { "Couldn't sign in: ${it.message}. Check the username, the key and the Wi-Fi." },
+                            onFailure = { if (isNoConnection(it)) NO_INTERNET else "Couldn't sign in. Check the username, the key and the Wi-Fi." },
                         ))
                     } finally {
                         session.setBusy("ra", false)

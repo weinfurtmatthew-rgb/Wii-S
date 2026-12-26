@@ -51,6 +51,7 @@ import app.wiis.system.controls.BtDevice
 import app.wiis.system.controls.BtKind
 import app.wiis.system.controls.BluetoothState
 import app.wiis.system.controls.PreviewSystemControls
+import app.wiis.system.controls.SystemControls
 import app.wiis.system.controls.ScanBlock
 import app.wiis.system.controls.WifiConnection
 import app.wiis.system.controls.WifiNetwork
@@ -85,6 +86,8 @@ class PolishRound3PagesTest {
     private val graph: AppGraph get() = context.graph
     private var controls = PreviewSystemControls()
     private var dark by mutableStateOf(false)
+    /** Drawn with instead of [controls], where a test needs one of its calls to behave otherwise. */
+    private var instead: SystemControls? = null
     private var bottom = false
 
     private val events = SettingsRoute("wiis", "sounds", page = "events")
@@ -108,7 +111,7 @@ class PolishRound3PagesTest {
             if (ready) {
                 val spec by graph.themes.spec.collectAsState()
                 WiisTheme(spec = spec.resolve(dark), fonts = settingsFonts(), feedback = UiFeedback.None) {
-                    CompositionLocalProvider(LocalSystemControls provides controls, LocalSettingsMotion provides MotionLevel.Off) {
+                    CompositionLocalProvider(LocalSystemControls provides (instead ?: controls), LocalSettingsMotion provides MotionLevel.Off) {
                         val r by graph.shared.settings.collectAsState()
                         r?.let { if (bottom) SettingsBottom(it) else SettingsScreen(it, onClose = { graph.shared.closeSettings() }, onPickRomFolder = {}) }
                     }
@@ -149,7 +152,8 @@ class PolishRound3PagesTest {
     /** No shown text is ellipsised, drawn past its box or missing words, and no two are drawn over each other. */
     private fun assertClean(name: String, popup: Boolean = false) {
         // The report is a long scrolling text of its own, as tall as it is.
-        val shown = texts(popup).filter { !it.boundsInRoot.isEmpty && it.text().isNotEmpty() && !it.text().startsWith("Wii-S report") }
+        // Not a stand-in that wasn't used, nor the sliver of a row hidden just past the list's edge.
+        val shown = texts(popup).filter { it.layoutInfo.isPlaced && it.boundsInRoot.height >= it.size.height / 2 && it.text().isNotEmpty() && !it.text().startsWith("Wii-S report") }
         for (n in shown) {
             val l = n.layoutResult()
             val cut = (0 until l.lineCount).any { l.isLineEllipsized(it) || l.getLineRight(it) - l.getLineLeft(it) > l.size.width + 3f } ||
@@ -157,8 +161,9 @@ class PolishRound3PagesTest {
             assertTrue("$name: '${n.text()}' is cut", !cut)
         }
         for (i in shown.indices) for (j in i + 1 until shown.size) {
+            // Line boxes may meet by a dp where a tight row starts right under the title; its letters don't.
             val o = shown[i].boundsInRoot.intersect(shown[j].boundsInRoot)
-            assertTrue("$name: '${shown[i].text()}' and '${shown[j].text()}' overlap", o.width <= 1f || o.height <= 1f)
+            assertTrue("$name: '${shown[i].text()}' and '${shown[j].text()}' overlap", o.width <= 1f || o.height <= 2f)
         }
     }
 
@@ -212,8 +217,16 @@ class PolishRound3PagesTest {
         assertTrue("Down past the last sound left it: '${focused()}'", focused().startsWith("Power-on"))
     }
 
-    @Test fun `all ten sounds are reached in whole rows`() { show(events); allTen() }
-    @Test fun `all ten sounds are reached in whole rows at 13x`() { show(events, scale = 1.3f); allTen() }
+    /** On the Thor's screen all ten show at once, each with its whole row and "The theme's" beside it. */
+    private fun tenAtOnce(scale: Float) {
+        show(events, scale = scale)
+        assertEquals(SOUND_EVENTS.size, texts().count { it.text() == "The theme's" && it.layoutInfo.isPlaced })
+        for (event in SOUND_EVENTS) assertTrue("$event is hidden", on(EVENT_LABELS.getValue(event)).isNotEmpty())
+        allTen()
+    }
+
+    @Test fun `all ten sounds are reached in whole rows`() = tenAtOnce(1f)
+    @Test fun `all ten sounds are reached in whole rows at 13x`() = tenAtOnce(1.3f)
 
     @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi")
     fun `all ten sounds are reached in whole rows on a small screen`() { show(events, scale = 1.3f); allTen(); bothThemes("sounds-small", 1.3f) }
@@ -250,6 +263,56 @@ class PolishRound3PagesTest {
         assertEquals("Use my file…", focused())
         assertEquals(0, on("Use the theme's sound").size)
         assertTrue("select" !in graph.sounds.custom.value)
+    }
+
+    @Test fun `A is Play in the list and OK on the buttons beside it`() {
+        show(events)
+        assertEquals("the button and the hint", 2, on("Play").size)
+        assertEquals(0, on("OK").size)
+        press(Key.DirectionRight)
+        assertEquals(1, on("OK").size)
+        assertEquals(1, on("Play").size)
+        press(Key.DirectionLeft)
+        assertEquals(0, on("OK").size)
+    }
+
+    @Test fun `using the theme's sound takes away what was said about yours`() {
+        ownSound("move", "blip.ogg")
+        show(events)
+        graph.settingsSession.say("sounds", "Couldn't use that file.")
+        settle()
+        assertEquals(1, on("Couldn't use that file.").size)
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, 2)
+        press(Key.ButtonA)
+        assertEquals(0, on("Couldn't use that file.").size)
+    }
+
+    @Test fun `making a new report takes away where the last one was saved`() {
+        graph.settingsSession.report.value = "Wii-S report"
+        graph.settingsSession.say("report", "Saved to Downloads.")
+        show(SettingsRoute("help", "report"))
+        press(Key.DirectionRight)
+        press(Key.ButtonA)
+        assertEquals("report", route.page)
+        assertEquals(0, on("Saved to Downloads.").size)
+    }
+
+    @Test fun `with nothing found the controller reaches the line under a full list, and the first found takes its place`() {
+        val bt = PreviewSystemControls().bluetooth.value
+        val system = PreviewSystemControls(
+            bluetooth = bt.copy(paired = (1..12).map { bt.paired.first().copy(address = "00:00:00:00:00:%02d".format(it), name = "Pad $it") }, found = emptyList(), discovering = false),
+        )
+        // Its searches find nothing until the test says so.
+        instead = object : SystemControls by system { override fun startDiscovery() = true }
+        show(devices, system)
+        press(Key.DirectionDown, 16)
+        assertTrue("'${focused()}'", focused().startsWith("Nothing found") || focused().startsWith("Put the device"))
+        val line = compose.onNode(isFocused()).fetchSemanticsNode()
+        assertTrue("the line is cut", line.boundsInRoot.height >= line.size.height - 1)
+        system.startDiscovery()
+        settle()
+        assertTrue("the first found: '${focused()}'", focused().startsWith(system.bluetooth.value.found.first().name))
     }
 
     // ---- Box art sources ------------------------------------------------------------------------
@@ -432,7 +495,7 @@ class PolishRound3PagesTest {
     @Test fun `Wi-Fi without permission at 13x`() = explainer("no-permission", wifi(nearby = false), 1.3f, "To list networks", "Allow")
     @Test fun `Wi-Fi refused twice offers the app's settings`() {
         graph.settingsSession.nearbyRefusals.value = 2
-        explainer("refused", wifi(nearby = false), 1.3f, "To list networks", "Open app settings")
+        explainer("refused", wifi(nearby = false), 1.3f, "Open Permissions, then allow Nearby devices and Location (Precise).", "Open app settings")
         graph.settingsSession.nearbyRefusals.value = 0
     }
     @Test fun `Wi-Fi off at 1x`() = explainer("off", wifi(enabled = false), 1f, "Wi-Fi is off.", "Wi-Fi on/off…")

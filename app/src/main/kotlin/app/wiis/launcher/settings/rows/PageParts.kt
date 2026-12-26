@@ -1,5 +1,9 @@
 package app.wiis.launcher.settings.rows
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +65,6 @@ val LocalItemFocus = staticCompositionLocalOf<@Composable (String) -> Modifier> 
 
 /** The part of a page beside its list: whether focus is in it, and how to take focus back to the list. */
 class PagePane {
-    var inside by mutableStateOf(false)
     var leave: () -> Unit = {}
 }
 
@@ -71,8 +74,12 @@ private val ITEM_HEIGHT = 52.dp
 
 /** A page's list: whole rows only, 4 dp apart, with room for the focus ring that takes no layout room. */
 @Composable
-internal fun RowList(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    WholeCardsColumn(modifier.bleed(RING_ROOM), spacing = 4.dp, padding = RING_ROOM, content = content)
+internal fun RowList(modifier: Modifier = Modifier, arrows: Color? = null, content: @Composable () -> Unit) =
+    WholeCardsColumn(modifier.bleed(RING_ROOM), spacing = ROW_SPACE, padding = RING_ROOM, arrows = arrows, content = content)
+
+/** Between a page's rows, and the least a row is where a list is tightened to fit the screen. */
+internal val ROW_SPACE = 4.dp
+internal val LEAST_ROW = 30.dp
 
 /**
  * One row of a level-3 page: glass, [leading] (an icon or signal bars), the title with a grey (or
@@ -89,6 +96,10 @@ fun PageItem(
     subtitle: String? = null,
     subtitleColor: Color? = null,
     value: String? = null,
+    /** Said where [value] is too long for the row. */
+    standIn: String? = null,
+    /** The row's least height; a tightened list gives less than the usual. */
+    height: Dp = ITEM_HEIGHT,
     showing: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
@@ -97,16 +108,23 @@ fun PageItem(
     val fill = if (showing) style.tabActiveFill else style.glassFill
     val fg = if (showing) style.tabActiveText else style.glassText
     val quiet = if (showing) style.tabActiveText.copy(alpha = 0.72f) else style.glassTextMuted
+    val host = LocalSettingsHost.current
+    val own = remember { FocusRequester() }
     WiisTile(
-        onClick = onClick,
+        // A tap highlights the row as the controller would, so what goes with the highlight follows it.
+        onClick = {
+            if (host.graph.shared.settings.value?.item != id) host.move { it.copy(item = id) }
+            runCatching { own.requestFocus() }
+            onClick()
+        },
         shape = RoundedCornerShape(16.dp),
         fill = fill,
         fillFocused = fill,
         grow = false,
         elevated = false,
-        modifier = LocalItemFocus.current(id).then(modifier).fillMaxWidth().heightIn(min = ITEM_HEIGHT),
+        modifier = LocalItemFocus.current(id).focusRequester(own).then(modifier).fillMaxWidth().heightIn(min = height),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = ITEM_HEIGHT).padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 18.dp, vertical = if (height < ITEM_HEIGHT) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null) { leading(); Spacer(Modifier.width(12.dp)) }
             Column(if (value == null) Modifier.weight(1f) else Modifier) {
                 Text(title, style = strong(15).copy(color = fg))
@@ -114,22 +132,40 @@ fun PageItem(
             }
             if (value != null) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    // Whole or not at all, decided in layout so a too-long value never draws a frame.
-                    Text(
-                        value,
-                        style = muted(13).copy(color = quiet),
-                        maxLines = 1, softWrap = false,
-                        modifier = Modifier
-                            .layout { measurable, constraints ->
-                                val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-                                if (p.width > constraints.maxWidth) layout(0, 0) {} else layout(p.width, p.height) { p.place(0, 0) }
-                            }
-                            .padding(start = 12.dp),
-                    )
+                    // The value whole, else its stand-in, else nothing: decided in layout, so a too-long one never draws a frame.
+                    Layout(
+                        content = {
+                            listOfNotNull(value, standIn).forEach { Text(it, style = muted(13).copy(color = quiet), maxLines = 1, softWrap = false) }
+                        },
+                        modifier = Modifier.padding(start = 12.dp),
+                    ) { measurables, constraints ->
+                        val free = constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
+                        val p = measurables.firstNotNullOfOrNull { m -> m.measure(free).takeIf { it.width <= constraints.maxWidth } }
+                        if (p == null) layout(0, 0) {} else layout(p.width, p.height) { p.place(0, 0) }
+                    }
                 }
             }
             if (trailing != null) trailing()
         }
+    }
+}
+
+/**
+ * The line where a list has nothing. The controller can rest on it (with the focus ring), so the page
+ * has focus and a long list scrolls to it; A looks again.
+ */
+@Composable
+internal fun EmptyLine(id: String, text: String, onClick: () -> Unit) {
+    WiisTile(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        fill = Color.Transparent,
+        fillFocused = Color.Transparent,
+        grow = false,
+        elevated = false,
+        modifier = LocalItemFocus.current(id).fillMaxWidth(),
+    ) {
+        Text(text, style = muted(13), modifier = Modifier.padding(4.dp))
     }
 }
 

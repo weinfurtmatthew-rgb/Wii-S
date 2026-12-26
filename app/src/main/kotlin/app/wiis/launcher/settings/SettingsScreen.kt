@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import app.wiis.launcher.settings.rows.NO_NETWORKS
 import app.wiis.launcher.settings.controls.LocalControlFocus
 import app.wiis.launcher.settings.controls.ControlFocus
 import androidx.compose.ui.focus.FocusDirection
@@ -232,7 +233,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
             // Clearing the field closes its popup: a step back on top of that would leave the page too.
             r.popup is SettingsPopup.Text -> graph.shared.setText(null)
             // Back from the buttons beside a page's list goes to the list, not off the page.
-            r.popup == null && r.page != null && focusFor(PageKey(r.card, r.page)).pane.inside -> focusFor(PageKey(r.card, r.page)).pane.leave()
+            r.popup == null && r.page != null && graph.settingsSession.inPane.value -> focusFor(PageKey(r.card, r.page)).pane.leave()
             r.popup != null || r.page != null -> host.move { it.back() ?: it }
             r.card != null && focusFor(PageKey(r.card, null)).inDetail -> focusFor(PageKey(r.card, null)).focusRow(r.row)
             else -> {
@@ -383,7 +384,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                     }
                 }
                 HintBar(
-                    hintsFor(route, networksState, devicesState),
+                    hintsFor(route, networksState, devicesState, graph.settingsSession.inPane.collectAsStateWithLifecycle().value),
                     Modifier.heightIn(min = 32.dp).padding(top = 6.dp)
                         // Where the bar starts: a choice popup stops above it.
                         .onGloballyPositioned { hintTop.intValue = it.positionInRoot().y.toInt() },
@@ -428,11 +429,11 @@ fun breadcrumb(route: SettingsRoute): Pair<String, String> {
 /** What A does on a page that has no list to pick from yet (no permission, Wi-Fi off…). */
 internal enum class PageState { Listing, AllowNearby, Other }
 
-internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.Listing, devices: PageState = PageState.Listing): List<Pair<String, String>> = when {
+internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.Listing, devices: PageState = PageState.Listing, inPane: Boolean = false): List<Pair<String, String>> = when {
     route.popup != null -> listOf("A" to "OK", "B" to if (route.popup is SettingsPopup.Choice || route.popup is SettingsPopup.Info) "Back" else "Cancel")
     route.page == "test" -> listOf("B" to "Hold to leave")
     route.page == "networks" -> when (networks) {
-        PageState.Listing -> listOf("A" to "Join", "Y" to "Scan", "B" to "Back")
+        PageState.Listing -> listOf("A" to if (route.item == NO_NETWORKS) "Scan" else "Join", "Y" to "Scan", "B" to "Back")
         PageState.AllowNearby -> listOf("A" to "Allow", "B" to "Back")
         PageState.Other -> listOf("A" to "OK", "B" to "Back")
     }
@@ -441,7 +442,7 @@ internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.List
         PageState.AllowNearby -> listOf("A" to "Allow", "B" to "Back")
         PageState.Other -> listOf("A" to "OK", "B" to "Back")
     }
-    route.page == "events" -> listOf("A" to "Play", "B" to "Back")
+    route.page == "events" -> listOf("A" to if (inPane) "OK" else "Play", "B" to "Back")
     route.page == "report" -> listOf("↕" to "Scroll", "A" to "OK", "B" to "Back")
     route.page != null -> listOf("A" to "OK", "B" to "Back")
     route.card != null -> listOf("A" to "OK", "B" to "Back", "L1/R1" to "Card")

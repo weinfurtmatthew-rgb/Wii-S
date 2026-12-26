@@ -215,11 +215,11 @@ class Info(val title: String, val facts: List<Pair<String, String>>, val buttons
 fun rememberInfo(id: String): Info? {
     val host = LocalSettingsHost.current
     val graph = host.graph
-    val messages by host.session.messages.collectAsStateWithLifecycle()
+    val said by host.session.said.collectAsStateWithLifecycle()
     fun close() = host.move { it.copy(popup = null) }
     return when (id) {
         "art.folder" -> {
-            val folder = remember(messages) { graph.artFolder }
+            val folder = remember(said) { graph.artFolder }
             Info(
                 "Your art folder",
                 listOf("Folder" to (folderName(folder) ?: "None")),
@@ -230,7 +230,7 @@ fun rememberInfo(id: String): Info? {
             )
         }
         "art.sgdb" -> {
-            val key = remember(messages) { graph.steamGridKey }
+            val key = remember(said) { graph.steamGridKey }
             val type = { host.askText("art.key", "SteamGridDB API key", masked = true, action = "Save and test") }
             val get = InfoButton("Get a key", handsOff = true) { close(); host.command(SettingsCommand.OpenUrl("https://www.steamgriddb.com/profile/preferences/api")) }
             Info(

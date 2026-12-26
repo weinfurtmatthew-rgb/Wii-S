@@ -94,7 +94,7 @@ fun SettingsBottom(route: SettingsRoute) {
                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                hintsFor(route).forEach { (button, label) -> Hint(button, label) }
+                hintsFor(route, inPane = graph.settingsSession.inPane.collectAsStateWithLifecycle().value).forEach { (button, label) -> Hint(button, label) }
             }
         }
         Row(Modifier.fillMaxWidth().height(BUTTON_HEIGHT), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

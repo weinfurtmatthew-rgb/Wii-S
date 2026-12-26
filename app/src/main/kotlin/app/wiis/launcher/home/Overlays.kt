@@ -71,7 +71,7 @@ import app.wiis.launcher.ui.ActionTile
  * inside it until it closes (B, or [onDismiss] from the caller); the first item takes focus.
  */
 @Composable
-fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, content: @Composable () -> Unit) {
+fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, padding: Dp = 18.dp, content: @Composable () -> Unit) {
     val style = LocalWiis.current
     BackHandler(onBack = onDismiss)
     val level = if (balloon != null) app.wiis.launcher.settings.rememberMotionLevel() else app.wiis.launcher.theme.MotionLevel.Off
@@ -96,7 +96,7 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, 
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup()
                 .glassBox(style, RoundedCornerShape(style.spec.shape.dialogRadius.coerceAtMost(28).dp))
-                .padding(18.dp),
+                .padding(padding),
         ) { content() }
     }
 }
@@ -129,18 +129,22 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
     val style = LocalWiis.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    PopupLayer(onDismiss, 380.dp, Modifier.padding(vertical = MENU_MARGIN)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            PopupTitle(title, subtitle)
-            // A menu too tall for the screen keeps its title and scrolls its lines, whole ones only.
-            WholeCardsColumn(Modifier.weight(1f, fill = false), spacing = 4.dp, padding = 0.dp) {
+    // A menu too tall for the screen at its usual measures is drawn tighter, so it fits where it can.
+    var tight by remember { mutableStateOf(false) }
+    val gap = if (tight) 2.dp else 4.dp
+    PopupLayer(onDismiss, 380.dp, Modifier.padding(vertical = if (tight) 6.dp else MENU_MARGIN), padding = if (tight) 12.dp else 18.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            PopupTitle(title, subtitle, below = if (tight) 6.dp else 10.dp)
+            // Where even that is too tall, it keeps its title and scrolls its lines, whole ones only, with arrows.
+            WholeCardsColumn(Modifier.weight(1f, fill = false), spacing = gap, padding = 0.dp, arrows = style.glassTextMuted, onOverflow = { tight = true }) {
                 entries.forEachIndexed { i, entry ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (entry.lineAbove) Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(style.glassText.copy(alpha = 0.12f)))
+                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                        if (entry.lineAbove) Box(Modifier.padding(vertical = if (tight) 3.dp else 6.dp).fillMaxWidth().height(1.dp).background(style.glassText.copy(alpha = 0.12f)))
                         MenuRow(
                             entry.label, entry.button, if (i == 0) Modifier.focusRequester(first) else Modifier,
                             detail = entry.detail,
                             short = entry.short,
+                            height = if (tight) 36.dp else 44.dp,
                             leading = {
                                 if (entry.icon == "apps") SectionIcon("apps", MENU_ICON, style.glassText)
                                 else TileIcon(entry.icon, MENU_ICON, style.glassText)
@@ -154,10 +158,10 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
 }
 
 @Composable
-fun PopupTitle(title: String, subtitle: String) {
+fun PopupTitle(title: String, subtitle: String, below: Dp = 10.dp) {
     val style = LocalWiis.current
     val ty = style.spec.type
-    Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp)) {
+    Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = below)) {
         Text(
             title,
             style = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight(ty.tabWeight.coerceIn(100, 900)), fontSize = (ty.tileTitleSize + 2).sp, color = style.glassText),
@@ -185,6 +189,7 @@ fun MenuRow(
     /** After the label (a badge), before the detail and the button hint. */
     trailing: (@Composable () -> Unit)? = null,
     short: String? = null,
+    height: Dp = 44.dp,
     onClick: () -> Unit,
 ) {
     val style = LocalWiis.current
@@ -197,9 +202,9 @@ fun MenuRow(
         ring = false,
         elevated = false,
         grow = false,
-        modifier = modifier.fillMaxWidth().heightIn(min = 44.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = height),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 14.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null) { leading(); Box(Modifier.width(10.dp)) }
             val nameStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, fontSize = 15.sp, color = style.glassText)
             val name: @Composable (Modifier) -> Unit = { m ->

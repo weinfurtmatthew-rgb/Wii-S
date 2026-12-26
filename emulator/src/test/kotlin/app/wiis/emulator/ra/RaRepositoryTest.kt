@@ -69,6 +69,8 @@ class RaRepositoryTest {
         assertEquals("Couldn't load achievements.", failure(java.io.IOException("unexpected end of stream on $url")))
         assertEquals("Couldn't load achievements.", failure(IllegalStateException(url)))
         assertEquals("RetroAchievements is busy. Try again in a minute.", failure(RaHttpException(429)))
+        val untrusted = javax.net.ssl.SSLHandshakeException(url).apply { initCause(java.security.cert.CertificateException("expired")) }
+        assertEquals("Couldn't load achievements.", failure(untrusted))
     }
 
     @Test fun `only https retroachievements dot org takes the key`() {

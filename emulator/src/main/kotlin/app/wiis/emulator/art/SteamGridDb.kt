@@ -138,6 +138,8 @@ internal fun isSteamGridApiUrl(url: String): Boolean = runCatching {
  */
 internal fun steamGridGet(url: String, key: String?): ByteArray? {
     if (key != null) require(isSteamGridApiUrl(url)) { "The SteamGridDB key only goes to steamgriddb.com" }
+    // Android's own refusal of such a header would repeat the key.
+    if (key != null) require(key.all { it.code in 0x20..0x7e }) { "That key has characters a key can't have" }
     val conn = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 8_000
         readTimeout = 20_000
