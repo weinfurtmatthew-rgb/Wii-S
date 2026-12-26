@@ -14,6 +14,8 @@ Wii-S uses original art, and only the player's own box art and game art.
 - **Online information:** game details (genre, players, description) and weather.
   Details come from both a free list matched on the Thor (libretro database, no account) and, optionally,
   ScreenScraper with the owner's own free account. Weather uses a typed city, not location.
+- **Round 4 is dropped** (2026-12-26). From it, the new bottom screen takes: tap to play from console and collection
+  pages, the emulator Play will really use, and saying when none is installed.
 - **Order:** after Continue playing and round 3 ship: the look, then backgrounds, then layouts,
   then the bottom screen and online information. The experience fixes come after the new design.
 
