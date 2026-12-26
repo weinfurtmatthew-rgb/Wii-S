@@ -80,3 +80,6 @@ data class SystemDef(
 
 @Serializable
 data class EmulatorChoice(val emulator: String, val vars: Map<String, String> = emptyMap())
+
+/** What a remembered game was started from. Flags don't change what is sent; unset fields are left out, so a new one changes nothing. */
+fun LaunchSpec.template(): String = Json.encodeToString(LaunchSpec.serializer(), copy(flags = emptyList()))

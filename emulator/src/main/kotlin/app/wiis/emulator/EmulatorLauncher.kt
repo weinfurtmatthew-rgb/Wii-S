@@ -113,8 +113,12 @@ class EmulatorLauncher(
         }
 
     /** True when starting [game] goes back into it rather than starting it: no launch animation then. */
-    fun continues(game: Game, choice: EmulatorChoice? = null): Boolean =
-        openRecord(game, choice) != null && (prepare(game, choice) as? Prepared.Go)?.ready?.kind == StartKind.Continue
+    fun continues(game: Game, choice: EmulatorChoice? = null): Boolean {
+        val record = openRecord(game, choice) ?: return false
+        // Asked on the main thread: a template that reads the ROM file is taken at the record's word.
+        if (registry.emulator(record.emulator)?.launch?.template()?.contains("{rom.contents}") == true) return true
+        return (prepare(game, choice) as? Prepared.Go)?.ready?.kind == StartKind.Continue
+    }
 
     /**
      * Starts a prepared launch on [displayId]. With [animated] the emulator's window opens with no
@@ -199,7 +203,7 @@ class EmulatorLauncher(
                         updateTime = open.updateTime(ready.packageName) ?: 0L,
                         startedAtMillis = System.currentTimeMillis(),
                         uri = ready.uri,
-                        launch = def.launch.toString(),
+                        launch = def.launch.template(),
                     ),
                 )
             }

@@ -69,7 +69,7 @@ If a Thor test shows an `intent` emulator still restarting, change it to `front`
 1. **Same game again:** Continue. A uses the emulator the game is open in, even if it is not the default.
 2. **Different game, same emulator:** New. The record is replaced, so going back to the first game starts it afresh. One game is open per emulator.
 3. **Different emulator:** New there. The first record stays, so both can be continued while Android keeps them.
-4. **Reboot** (`Settings.Global.BOOT_COUNT` changed), or emulator updated or removed (`lastUpdateTime`): the record is dropped, labels return to Play and "Jump back in", and A is New.
+4. **Reboot** (`Settings.Global.BOOT_COUNT` changed), or emulator updated or removed (`lastUpdateTime`), or its launch template changed by a Wii-S update (flags alone don't count): the record is dropped, labels return to Play and "Jump back in", and A is New.
 5. **Android closed the emulator in the background:** Wii-S cannot tell, so it still says Continue. With `intent` the game boots. With `front` (Eden) Eden's menu appears, and "Start over" gets into the game.
 6. **Game quit inside the emulator, app still on its menu:** Continue shows that menu. "Start over" is the way out. This applies to RetroArch, PPSSPP and similar.
 7. **Emulator opened as an app from Wii-S** (dock, Apps, shortcut tile, bottom screen): keep the record but mark it `openedAsApp`. Opening it this way can change the task's root, so the next Continue adds `REORDER_TO_FRONT`. That avoids a second copy of the game. Never for `front` (Eden: the launcher intent already brings it up) or where the registry says `launcherFinishes` (Dolphin).
@@ -164,7 +164,6 @@ All new rows go in DESIGN.md as Proposed.
 1. Open the emulator from its own icon, start a game, press Home, tap the icon again. If it restarts here too, the Thor or the emulator is closing it, and Wii-S alone cannot fix it.
 2. Start the game from Wii-S, press Home, then run:
    - `adb shell pidof <package>`: is it still running?
-   - XenDroid: `adb shell dumpsys package <package>` for the launch mode of its game screen; with singleTop or standard, check that Continue resumes rather than restarts.
    - `adb shell dumpsys activity exit-info <package>`: if closed, why.
    - `adb shell settings get global always_finish_activities`: 1 means "Don't keep activities" is on, which would cause exactly this.
 3. Press A again, then run `adb shell dumpsys activity activities`. It shows whether there is one copy of the game or two.
@@ -180,6 +179,7 @@ All new rows go in DESIGN.md as Proposed.
 7. DS/3DS: both screens should come back.
 8. Send Settings › Report a problem.
 9. On an emulator that loads a save state by itself (RetroArch), check that Select › Start over really starts from the beginning, not from the saved state.
+10. XenDroid: read its launch mode in Settings › Report a problem. Start game A, Home, start game B, Home, A on B: it must resume B, not restart it. If it restarts, set `resume`: `front` (ask the owner: a closed app then lands on its menu).
 
 ## 8. Questions for the user
 1. **May Wii-S close an emulator that is in the background?** It is used for "Start over", and for switching GameCube, Wii and Wii U games. Android shows no prompt and Wii-S learns nothing from it. It stops working on Android 14 or newer.

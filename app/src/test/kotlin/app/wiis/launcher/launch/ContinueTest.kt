@@ -16,6 +16,7 @@ import app.wiis.emulator.Game
 import app.wiis.emulator.LaunchResult
 import app.wiis.emulator.OpenGames
 import app.wiis.emulator.StartKind
+import app.wiis.emulator.template
 import app.wiis.emulator.toIntent
 import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.graph
@@ -322,14 +323,28 @@ class ContinueTest {
         assertEquals(repicked("psp").uri, open.records.single().uri)
     }
 
-    @Test fun `a game started from a launch template that has changed is not offered as Continue`() {
+    @Test fun `a game that would be started anew does not count as Continue`() {
         val g = game("gba")
         start(g)
-        open.dropOutdated { id -> registry.emulator(id)?.launch?.toString() }
         assertTrue(launcher().continues(g))
-        val renamed = g.copy(documentId = g.documentId, uri = g.uri, authority = "other")
-        assertFalse(launcher().continues(renamed))
-        open.dropOutdated { "changed" }
+        open.save(open.records.single().copy(signature = "other"))
+        assertFalse(launcher().continues(g))
+    }
+
+    @Test fun `a template that reads the ROM file is not read to answer Continue`() {
+        val (system, choice) = perEmulator.first { it.second.emulator == "gamenative" }
+        val g = gameIn(system, choice)
+        start(g)
+        java.io.File(app.cacheDir, "Game.steam").writeText("570\n") // reading it would say this is a new start
+        assertTrue(launcher().continues(g))
+    }
+
+    @Test fun `only a changed launch template drops a remembered game, not its flags`() {
+        start(game("gba"))
+        val launch = registry.emulator("retroarch")!!.launch
+        open.dropOutdated { launch.copy(flags = listOf("CLEAR_TOP")).template() }
+        assertEquals(1, open.records.size)
+        open.dropOutdated { launch.copy(action = "changed").template() }
         assertTrue(open.open.value.isEmpty())
     }
 

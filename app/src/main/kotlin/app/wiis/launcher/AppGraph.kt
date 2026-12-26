@@ -20,17 +20,21 @@ import app.wiis.emulator.art.LocalArtFolder
 import app.wiis.emulator.art.SteamGridDb
 import app.wiis.emulator.ra.RaCredentials
 import app.wiis.emulator.ra.RaRepository
+import app.wiis.emulator.template
 import app.wiis.launcher.controller.HOME_MODE_HOLD
 import app.wiis.launcher.home.AppRef
+import app.wiis.launcher.home.BoardFile
+import app.wiis.launcher.home.CollectionsFile
+import app.wiis.launcher.home.DockApps
+import app.wiis.launcher.home.Pins
+import app.wiis.launcher.home.WidgetBinder
 import app.wiis.launcher.launch.LaunchPictures
 import app.wiis.launcher.launch.LaunchRendererStatus
 import app.wiis.launcher.launch.LaunchSequence
 import app.wiis.launcher.launch.LaunchSetting
-import app.wiis.launcher.home.BoardFile
-import app.wiis.launcher.home.WidgetBinder
-import app.wiis.launcher.home.CollectionsFile
-import app.wiis.launcher.home.DockApps
-import app.wiis.launcher.home.Pins
+import app.wiis.launcher.settings.SettingsCommand
+import app.wiis.launcher.settings.SettingsRoute
+import app.wiis.launcher.settings.TextEntry
 import app.wiis.launcher.sound.SoundEngine
 import app.wiis.launcher.stats.SessionLog
 import app.wiis.launcher.theme.FontRepository
@@ -41,17 +45,14 @@ import app.wiis.system.AppLaunch
 import app.wiis.system.AppRepository
 import app.wiis.system.DisplayProbe
 import app.wiis.system.SystemStatus
+import app.wiis.system.controls.AndroidSystemControls
+import app.wiis.system.controls.SystemControls
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
-import app.wiis.launcher.settings.SettingsCommand
-import app.wiis.launcher.settings.SettingsRoute
-import app.wiis.launcher.settings.TextEntry
-import app.wiis.system.controls.AndroidSystemControls
-import app.wiis.system.controls.SystemControls
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -61,8 +62,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 
 class WiisApplication : Application() {
     lateinit var graph: AppGraph
@@ -114,7 +115,7 @@ class AppGraph(val context: Application) {
         EmulatorRegistry.parse(context.assets.open("emulators.json").bufferedReader().use { it.readText() })
     }
     val detector by lazy { SystemDetector(registry) }
-    val openGames by lazy { OpenGames(context).also { it.dropOutdated { id -> registry.emulator(id)?.launch?.toString() } } }
+    val openGames by lazy { OpenGames(context).also { it.dropOutdated { id -> registry.emulator(id)?.launch?.template() } } }
     val launcher by lazy { EmulatorLauncher(context, registry, openGames) }
     val diagnostics by lazy { EmulatorDiagnostics(context, registry, openGames) }
     val libraryStore by lazy { LibraryStore(File(context.filesDir, "library.json")) }
