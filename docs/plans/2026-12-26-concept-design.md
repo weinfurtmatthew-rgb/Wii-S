@@ -25,3 +25,9 @@ Wii-S uses original art, and only the player's own box art and game art.
 ## Privacy rules for the online parts
 - Each is off until the owner turns it on, and says what is sent and to whom.
 - Account details and keys go only to their own sites, live in `wiis_secrets`, and are never backed up or logged.
+
+## The dotted background (sent 2026-12-26)
+The owner's new "standard" background (`dist/concepts/dotted-background.jpg`): a pale periwinkle field, pink-lavender
+glow at the left, and four soft halftone dot clusters in the corners (blue top left and bottom right, white top right
+and bottom left), dots shrinking to nothing toward the middle. To be drawn in code. A first mock is in
+`dist/concepts/dots-mock.js`. The dark version is Proposed and needs the owner's OK.
