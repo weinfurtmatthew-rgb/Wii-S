@@ -200,8 +200,12 @@ private fun Modifier.moreArrows(color: Color, marks: () -> Pair<Int?, Int?>): Mo
  * there is more: each row takes [wholeRow]; the column's own modifier takes [wholeRowArrows]. A scroll
  * that leaves the top row cut carries on to the next, so the top row is whole wherever the list can.
  */
-fun Modifier.wholeRow(state: LazyListState, index: Int): Modifier =
-    graphicsLayer { alpha = if (state.isScrollInProgress || state.rowWhole(index)) 1f else 0f }
+@Composable
+fun Modifier.wholeRow(state: LazyListState, index: Int): Modifier {
+    fun shown() = state.isScrollInProgress || state.rowWhole(index)
+    // What isn't drawn takes no touch either.
+    return noTouchWhere { !shown() }.graphicsLayer { alpha = if (shown()) 1f else 0f }
+}
 
 fun Modifier.wholeRowArrows(state: LazyListState, color: Color): Modifier = moreArrows(color) {
     val shown = state.layoutInfo.visibleItemsInfo.filter { state.rowWhole(it.index) }

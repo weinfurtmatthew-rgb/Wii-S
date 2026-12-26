@@ -6,7 +6,6 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -463,8 +462,7 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
             host.session.report.value = withContext(Dispatchers.Default) { runCatching { buildReport(context, host.graph) }.getOrElse { "Couldn't make the report: ${it.message}" } }
         }
     }
-    val scope = rememberCoroutineScope()
-    var saving by remember { mutableStateOf(false) }
+    val busy by host.session.busy.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth().glassBox(style, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))) {
             Text(
@@ -482,12 +480,13 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
             SmallButton("save", "Save to Downloads", modifier = Modifier.weight(1f), fullWidth = true) {
                 val text = report ?: return@SmallButton
                 // Presses while it is being written are ignored.
-                if (saving) return@SmallButton
-                saving = true
-                scope.launch {
-                    val said = withContext(Dispatchers.IO) { runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(context, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" } }
-                    host.say("report", said)
-                    saving = false
+                if ("report.save" in busy) return@SmallButton
+                host.session.setBusy("report.save", true)
+                // On the app's scope: what came of it is said even if the page is left meanwhile.
+                val app = context.applicationContext
+                host.graph.scope.launch(Dispatchers.IO) {
+                    host.say("report", runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(app, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" })
+                    host.session.setBusy("report.save", false)
                 }
             }
         }
