@@ -3,12 +3,12 @@ package app.wiis.launcher.ui
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.translate
 import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animate
@@ -138,7 +138,7 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
     LaunchedEffect(cards) { snapshotFlow { scroll.isScrollInProgress }.collect { if (!it) cards.rest = scroll.value } }
     val overflowed by rememberUpdatedState(onOverflow)
     LaunchedEffect(cards) { snapshotFlow { cards.overflows }.collect { if (it) overflowed() } }
-    BoxWithConstraints(if (arrows == null) modifier else modifier.drawWithContent { drawContent(); moreArrows(cards, arrows) }) {
+    BoxWithConstraints(if (arrows == null) modifier else modifier.moreArrows(cards, arrows)) {
         cards.viewport = constraints.maxHeight
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
@@ -173,21 +173,25 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
 }
 
 /** The small up and down arrows of a list with cards hidden, in the gap just past the cards that show. */
-private fun DrawScope.moreArrows(cards: WholeCards, color: Color) {
-    val (above, below) = cards.marks()
+private fun Modifier.moreArrows(cards: WholeCards, color: Color): Modifier = drawWithCache {
     val half = ARROW_WIDTH.toPx() / 2
     val tall = ARROW_HEIGHT.toPx()
     val away = ARROW_AWAY.toPx()
-    fun arrow(from: Float, way: Float) {
-        val path = Path().apply {
-            moveTo(size.width / 2 - half, from)
-            lineTo(size.width / 2, from + way * tall)
-            lineTo(size.width / 2 + half, from)
-        }
-        drawPath(path, color, style = Stroke(width = ARROW_LINE.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    // Built once per size, not on every draw: each points from a base line at y = 0.
+    fun arrow(way: Float) = Path().apply {
+        moveTo(size.width / 2 - half, 0f)
+        lineTo(size.width / 2, way * tall)
+        lineTo(size.width / 2 + half, 0f)
     }
-    above?.let { arrow(it - away, -1f) }
-    below?.let { arrow(it + away, 1f) }
+    val up = arrow(-1f)
+    val down = arrow(1f)
+    val line = Stroke(width = ARROW_LINE.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    onDrawWithContent {
+        drawContent()
+        val (above, below) = cards.marks()
+        above?.let { translate(top = it - away) { drawPath(up, color, style = line) } }
+        below?.let { translate(top = it + away) { drawPath(down, color, style = line) } }
+    }
 }
 
 private val ARROW_WIDTH = 14.dp

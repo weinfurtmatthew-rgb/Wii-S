@@ -3813,7 +3813,7 @@ function popupHtml() {
     // On the Thor, Android first asks once whether Wii-S may show widgets, then the widget's own setup (if any) opens.
     const list = addEntries(ap.category), gt = css(t.glass.text);
     const icon = (e) => e.kind === "app" ? `<span style="width:26px;height:26px;border-radius:8px;background:${(APPS.find((a) => a[0] === e.ref) || [])[1]}"></span>` : e.icon ? tileIcon(e.icon, 22, gt) : "";
-    return pop(ADD_CATS.find((c) => c[0] === ap.category)[1], "Add a tile", `<div class="m-popup-list" style="display:flex;flex-direction:column;gap:4px;max-height:272px;overflow:hidden">${list.map((e, i) => popupRowHtml(n++, `data-additem="${i}"`, e.label, null, 404, false, e.detail, icon(e))).join("")}</div>`);
+    return pop(ADD_CATS.find((c) => c[0] === ap.category)[1], "Add a tile", `<div class="m-popup-list m-menu-list" style="display:flex;flex-direction:column;gap:4px;max-height:358px;overflow:hidden;color:${css(t.glass.textMuted)}">${list.map((e, i) => popupRowHtml(n++, `data-additem="${i}"`, e.label, null, 404, false, e.detail, icon(e))).join("")}</div>`);
   }
   if (mock.menu) {
     // The title stays put; the lines scroll under it by whole rows when the screen is too short for them.
@@ -3840,7 +3840,7 @@ function openMenu() {
     const t = tile, g = tileGame(t), info = tileInfo(t);
     if (g) {
       items.push({ label: isPinned(g.key) ? "Unpin from Home" : "Pin to Home", button: "X", run: () => { closePopups(); togglePin(); } });
-      items.push({ label: "Add to collection", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection…"); } });
+      items.push({ label: "Add to collection", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection"); } });
       items.push({ label: "Emulator", button: t.kind === "random" ? null : "Y", run: () => { closePopups(); toast("Play with: melonDS · RetroArch (on the Thor this opens the emulator picker)"); } });
       if (isOpen(g.key)) items.push(startOverItem());
       if (t.kind === "random") items.push({ label: "Another game", button: "Y", run: () => { shuffleRandom(); mock.menu.title = tileInfo(t).title; renderAll(); } });
@@ -3865,7 +3865,7 @@ function openMenu() {
   }
   if (game) {
     items.push({ label: isPinned(game.key) ? "Unpin from Home" : "Pin to Home", button: "X", run: () => { closePopups(); togglePin(); } });
-    items.push({ label: "Add to collection", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection…"); } });
+    items.push({ label: "Add to collection", run: () => { closePopups(); toast("On the Thor this lists your collections and New collection"); } });
     if (inside) items.push({ label: `Remove from ${inside.name}`, short: "Remove from collection", run: () => { inside.games = inside.games.filter((g) => g.key !== game.key); mock.savedFocus = null; closePopups(); } });
     items.push({ label: "Emulator", button: "Y", run: () => { closePopups(); press("Y"); } });
     if (isOpen(game.key)) items.push(startOverItem());
@@ -4913,7 +4913,7 @@ function stPage(page) {
     const found = stNetworks();
     return { title: "Wi-Fi networks", status: mock.stScanning ? "Scanning…" : "Updated just now", note: "Saved and hidden networks are in Android's Wi-Fi panel.",
       items: found.length ? found.map((n) => ({ k: `net:${n.ssid}`, kind: "net", net: n, run: () => stJoin(n) })) : [{ k: "no-networks", kind: "empty", text: mock.stScanning ? "Looking for networks…" : "No networks found.", run: () => pagePress("Y") }],
-      hints: [["A", found.length ? "Join" : "Scan"], ["Y", "Scan"], ["B", "Back"]] };
+      hints: found.length ? [["A", "Join"], ["Y", "Scan"], ["B", "Back"]] : [["A", "Scan"], ["B", "Back"]] };
   }
   if (page === "devices") {
     if (!d.access.nearby) return { title: "Devices", explain: { art: "bluetooth", text: "To find devices, Android needs Wii-S to have “Nearby devices”." }, items: [Btn("allow", "Allow", () => stAndroid("nearby"), { ext: true })], hints: [["A", "Allow"], ["B", "Back"]] };
@@ -4921,12 +4921,12 @@ function stPage(page) {
     const items = [{ kind: "label", text: "Paired" }, ...d.bt.paired.map((p) => ({ k: `dev:${p.id}`, kind: "dev", dev: p, run: () => stInfo(`devices.${p.id}`, p.name, [["Kind", { controller: "Controller", headphones: "Headphones", speaker: "Speaker" }[p.kind]], ["Status", p.connected ? "Connected" : "Not connected"], ...(p.battery ? [["Battery", `${p.battery}%`]] : [])], [Btn("android", "Connect, disconnect or forget in Android", () => stAndroid("btScreen"), { ext: true })]) }))];
     items.push({ kind: "label", text: "Found nearby", detail: d.bt.searching ? "Searching…" : "" }, ...d.bt.found.map((p) => ({ k: `dev:${p.id}`, kind: "dev", dev: p, found: true, run: () => stAndroid(`pair:${p.id}`) })));
     if (!d.bt.found.length) items.push({ k: "nothing-found", kind: "empty", text: d.bt.searching ? "Put the device in pairing mode." : "Nothing found. Y searches again.", run: () => pagePress("Y") });
-    return { title: "Devices", items, hints: [["A", "OK"], ["Y", "Search"], ["B", "Back"]] };
+    return { title: "Devices", items, hints: mock.settings && mock.settings.item === "nothing-found" ? [["A", "Search"], ["B", "Back"]] : [["A", "OK"], ["Y", "Search"], ["B", "Back"]] };
   }
   if (page === "test") return { title: "Test buttons and sticks", test: true, items: [], hints: [["B", "Hold to leave"]] };
   if (page === "events") {
     const ev = Object.keys(SOUND_NAMES);
-    return { title: "Menu sounds", items: ev.map((e) => Item(`ev:${e}`, SOUND_NAMES[e], PREF.sounds[e] || "The theme's", () => playSound(e, true), { icon: "music", standIn: PREF.sounds[e] ? "Your file" : null })),
+    return { title: "Menu sounds", items: ev.map((e) => Item(`ev:${e}`, SOUND_NAMES[e], PREF.sounds[e] || "The theme's", () => playSound(e, true), { icon: "music", standIn: PREF.sounds[e] ? "Your file" : "Theme" })),
       side: (item) => { const e = (item || `ev:${ev[0]}`).split(":")[1]; return { title: SOUND_NAMES[e], text: PREF.sounds[e] ? `Your file: ${PREF.sounds[e]}` : "The theme's sound. Choose your own file (OGG, MP3 or WAV) to use instead.", controls: [Btn(`play:${e}`, "Play", () => playSound(e, true)), Btn(`file:${e}`, "Use my file…", () => stAndroid(`soundFile:${e}`)), ...(PREF.sounds[e] ? [Btn(`theme:${e}`, "Use the theme's sound", () => { delete PREF.sounds[e]; mock.settings.ctl = `file:${e}`; stGo(); })] : [])] }; },
       hints: [["A", mock.settings.pane === "detail" ? "OK" : "Play"], ["B", "Back"]] };
   }
@@ -5417,7 +5417,7 @@ function pageItemTopHtml(it, w, c, idx, r) {
   }
   if (it.kind === "dev") {
     const p = it.dev, sub = [{ controller: "Controller", headphones: "Headphones", speaker: "Speaker" }[p.kind], p.connected ? "Connected" : null, p.battery ? `${p.battery}%` : null].filter(Boolean).join(" · ");
-    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${p.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
+    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 20, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${p.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
     return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
   }
   // A row on a page: glass, 52 dp; the side detail's row keeps the darker pill while focus is in it.
@@ -5426,11 +5426,11 @@ function pageItemTopHtml(it, w, c, idx, r) {
   // A value too long for its row gives way to its stand-in.
   const pen = document.createElement("canvas").getContext("2d");
   const wide = (text, size, weight) => { pen.font = `${weight} ${size}px ${fontStack(theme.type.bodyFont)}`; return pen.measureText(text).width; };
-  const room = w - 36 - (it.icon ? 32 : 0) - wide(it.label || "", 15, 600) - 12 - (it.kind === "item" && !r.page.startsWith("events") ? 28 : 0);
+  const room = w - 36 - (it.icon ? 32 : 0) - wide(it.label || "", 15, 600) - 12 - (it.kind === "item" && !r.page.startsWith("events") ? 16 : 0);
   const value = [it.value, it.standIn].find((v) => v && wide(v, 13, 500) <= room) || "";
   let right = `<span style="margin-left:auto;${txt(13, 500, mu, "white-space:nowrap")}">${esc(value)}</span>`;
   if (it.kind === "switch") right = `<span style="margin-left:auto;display:flex;align-items:center;gap:10px"><span style="${txt(13, 500, mu)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>`;
-  if (it.kind === "item" && !r.page.startsWith("events")) right += tileIcon("chevron", 16, mu, 2);
+  if (it.kind === "item" && !r.page.startsWith("events")) right = `<span style="margin-left:auto;display:flex;align-items:center">${right}${tileIcon("chevron", 16, mu, 2)}</span>`;
   if (it.kind === "button") return ctlTopHtml(it, `item:${it.k}`, w, c, false, idx());
   const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${it.icon ? tileIcon(it.icon, 20, fg) : ""}<span style="${txt(15, 600, fg, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>${active ? "" : edgeOverlay(16)}`;
   return stFocusHtml({ key: `item:${it.k}`, w, h: it.h || 52, rad: 16, idx: idx(), inner, fill: active ? c.pill : glassHex(), fillFocused: active ? c.pill : glassHex() });

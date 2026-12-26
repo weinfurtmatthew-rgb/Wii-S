@@ -1,6 +1,7 @@
 package app.wiis.launcher.home
 
-import app.wiis.launcher.settings.instantWhenOff
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
@@ -21,12 +22,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -135,39 +134,67 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
     val style = LocalWiis.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    // A menu too tall for the screen at its usual measures is drawn tighter, so it fits where it can.
-    var tight by remember { mutableStateOf(false) }
-    val gap = if (tight) 2.dp else 4.dp
     // The row asking to be pressed again, by its own label (the menu can change while it is open).
     var armed by remember { mutableStateOf<String?>(null) }
-    PopupLayer(onDismiss, 380.dp, Modifier.padding(vertical = if (tight) 6.dp else MENU_MARGIN), padding = if (tight) 12.dp else 18.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            PopupTitle(title, subtitle, below = if (tight) 6.dp else 10.dp)
-            // Where even that is too tall, it keeps its title and scrolls its lines, whole ones only, with arrows.
-            WholeCardsColumn(Modifier.weight(1f, fill = false), spacing = gap, padding = 0.dp, arrows = style.glassTextMuted, onOverflow = { tight = true }) {
-                entries.forEachIndexed { i, entry ->
-                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                        if (entry.lineAbove) Box(Modifier.padding(vertical = if (tight) 3.dp else 6.dp).fillMaxWidth().height(1.dp).background(style.glassText.copy(alpha = 0.12f)))
-                        val asking = entry.confirm != null && armed == entry.label
-                        MenuRow(
-                            if (asking) entry.confirm!! else entry.label,
-                            entry.button,
-                            (if (i == 0) Modifier.focusRequester(first) else Modifier)
-                                .onFocusChanged { if (!it.hasFocus && armed == entry.label) armed = null }
-                                // The question replaces the label under the focus, so a screen reader is told.
-                                .semantics { if (asking) liveRegion = LiveRegionMode.Polite },
-                            detail = entry.detail,
-                            short = entry.short,
-                            height = if (tight) 36.dp else 44.dp,
-                            leading = {
-                                if (entry.icon == "apps") SectionIcon("apps", MENU_ICON, style.glassText)
-                                else TileIcon(entry.icon, MENU_ICON, style.glassText)
-                            },
-                        ) { if (entry.confirm == null || asking) entry.run() else armed = entry.label }
+    // A menu too tall for the screen at its usual measures is drawn tighter, so it fits where it can. The usual
+    // menu is measured first, in the same pass, so no frame shows the wrong one.
+    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+        val free = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+        // Only measured: it must not be read out, found or focused.
+        val usual = subcompose("usual") {
+            Column(Modifier.clearAndSetSemantics {}.width(MENU_WIDTH).padding(MENU_PADDING), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                PopupTitle(title, subtitle)
+                entries.forEach { MenuLine(it, tight = false, asking = false, Modifier) {} }
+            }
+        }.maxOf { it.measure(free).height }
+        val tight = usual > constraints.maxHeight - (MENU_MARGIN * 2).roundToPx()
+        val gap = if (tight) 2.dp else 4.dp
+        val menu = subcompose("menu") {
+            PopupLayer(onDismiss, MENU_WIDTH, Modifier.padding(vertical = if (tight) 6.dp else MENU_MARGIN), padding = if (tight) 12.dp else MENU_PADDING) {
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    PopupTitle(title, subtitle, below = if (tight) 6.dp else 10.dp)
+                    // Where even that is too tall, it keeps its title and scrolls its lines, whole ones only, with arrows.
+                    WholeCardsColumn(Modifier.weight(1f, fill = false), spacing = gap, padding = 0.dp, arrows = LocalWiis.current.glassTextMuted) {
+                        entries.forEachIndexed { i, entry ->
+                            val asking = entry.confirm != null && armed == entry.label
+                            MenuLine(
+                                entry, tight, asking,
+                                (if (i == 0) Modifier.focusRequester(first) else Modifier)
+                                    .onFocusChanged { if (!it.hasFocus && armed == entry.label) armed = null }
+                                    // The question replaces the label under the focus, so a screen reader is told.
+                                    .semantics { if (asking) liveRegion = LiveRegionMode.Polite },
+                            ) { if (entry.confirm == null || asking) entry.run() else armed = entry.label }
+                        }
                     }
                 }
             }
-        }
+        }.map { it.measure(constraints) }
+        layout(constraints.maxWidth, constraints.maxHeight) { menu.forEach { it.place(0, 0) } }
+    }
+}
+
+private val MENU_WIDTH = 380.dp
+private val MENU_PADDING = 18.dp
+
+/** A menu's line, under its divider where it has one. */
+@Composable
+private fun MenuLine(entry: MenuEntry, tight: Boolean, asking: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val style = LocalWiis.current
+    Column(verticalArrangement = Arrangement.spacedBy(if (tight) 2.dp else 4.dp)) {
+        if (entry.lineAbove) Box(Modifier.padding(vertical = if (tight) 3.dp else 6.dp).fillMaxWidth().height(1.dp).background(style.glassText.copy(alpha = 0.12f)))
+        MenuRow(
+            if (asking) entry.confirm!! else entry.label,
+            entry.button,
+            modifier,
+            detail = entry.detail,
+            short = entry.short,
+            height = if (tight) 36.dp else 44.dp,
+            leading = {
+                if (entry.icon == "apps") SectionIcon("apps", MENU_ICON, style.glassText)
+                else TileIcon(entry.icon, MENU_ICON, style.glassText)
+            },
+            onClick = onClick,
+        )
     }
 }
 
@@ -248,11 +275,11 @@ fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPi
     val style = LocalWiis.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    PopupLayer(onDismiss, 400.dp) {
+    PopupLayer(onDismiss, 400.dp, Modifier.padding(vertical = MENU_MARGIN)) {
         Column {
             PopupTitle("Add to collection", gameTitle)
-            val scroll = rememberScrollState()
-            Column(Modifier.heightIn(max = 250.dp).verticalScroll(scroll).instantWhenOff(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Whole rows only, as tall as the screen allows; arrows mark what is hidden.
+            WholeCardsColumn(Modifier.weight(1f, fill = false), spacing = 4.dp, padding = 0.dp, arrows = style.glassTextMuted) {
                 MenuRow("New collection", null, Modifier.focusRequester(first), leading = { TileIcon("plus", 16.dp, style.glassText) }, onClick = onNew)
                 collections.forEach { c ->
                     // A check for the collections that already hold the game; suggested ones wear the Collections page's badge.

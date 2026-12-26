@@ -104,7 +104,8 @@ class CoverNameTest {
     private fun game(title: String) = Game("t:$title", "t", title, title, "x.nds", "nds", 1)
 
     private fun drawn(title: String): List<TextLayoutResult> = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-        .fetchSemanticsNodes().filter { n ->
+        // Only what is placed: the Select menu also measures an unplaced copy of itself.
+        .fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }.filter { n ->
             n.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() == title ||
                 n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == title
         }.map { n -> mutableListOf<TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.first() }

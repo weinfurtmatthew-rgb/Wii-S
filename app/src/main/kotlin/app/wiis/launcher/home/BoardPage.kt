@@ -1,5 +1,7 @@
 package app.wiis.launcher.home
 
+import app.wiis.emulator.ACHIEVEMENTS_FAILED
+import app.wiis.launcher.ui.WholeCardsColumn
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.sizeIn
@@ -12,10 +14,6 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Layout
 import app.wiis.launcher.ui.CoverName
 import app.wiis.launcher.ui.coverNameSize
-import androidx.compose.foundation.lazy.rememberLazyListState
-import app.wiis.launcher.settings.instantItem
-import app.wiis.launcher.settings.instantViewport
-import app.wiis.launcher.settings.rememberInstantViewport
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
@@ -42,8 +40,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -929,7 +925,7 @@ private fun AchievementsFace(state: RecentUnlocks, p: PlacedTile) {
                         WholeText("Press A to set it up in Wii-S settings.", muted, maxLines = 2)
                     }
                 }
-                is RecentUnlocks.Failed -> FirstWhole(state.message, "Couldn't load achievements.", muted, maxLines = if (big) 4 else 2)
+                is RecentUnlocks.Failed -> FirstWhole(state.message, ACHIEVEMENTS_FAILED, muted, maxLines = if (big) 4 else 2)
                 is RecentUnlocks.Ready -> {
                     if (items.isEmpty()) {
                         WholeText("Nothing unlocked in the last 30 days", muted, maxLines = 3)
@@ -1086,7 +1082,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
             else -> TileIcon(CATEGORY_ICONS.getValue(id), CATEGORY_ICON, style.glassText)
         }
     }
-    PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp) {
+    PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp, modifier = Modifier.padding(vertical = 12.dp)) {
         Column {
             val open = category
             if (open == null) {
@@ -1109,11 +1105,12 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
                     }
                     MenuRow(empty, null, Modifier.focusRequester(first)) { last = category; category = null }
                 } else {
-                    val listState = rememberLazyListState()
-                    val viewport = rememberInstantViewport()
-                    LazyColumn(Modifier.heightIn(max = 272.dp).instantViewport(viewport), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        itemsIndexed(list, key = { _, e -> e.kind + ":" + e.ref }) { i, e ->
-                            MenuRow(e.label, null, Modifier.instantItem(viewport, listState).then(if (i == 0) Modifier.focusRequester(first) else Modifier), detail = e.detail, leading = e.icon) { onPick(e.kind, e.ref) }
+                    // Whole rows only, as tall as the screen allows; arrows mark what is hidden.
+                    WholeCardsColumn(Modifier.weight(1f, fill = false), spacing = 4.dp, padding = 0.dp, arrows = style.glassTextMuted) {
+                        list.forEachIndexed { i, e ->
+                            key(e.kind + ":" + e.ref) {
+                                MenuRow(e.label, null, if (i == 0) Modifier.focusRequester(first) else Modifier, detail = e.detail, leading = e.icon) { onPick(e.kind, e.ref) }
+                            }
                         }
                     }
                 }

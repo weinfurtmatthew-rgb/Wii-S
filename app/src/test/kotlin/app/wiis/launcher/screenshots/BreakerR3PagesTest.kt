@@ -173,4 +173,26 @@ class BreakerR3PagesTest {
         val said = texts().firstOrNull { it.startsWith("Couldn't connect") || it.startsWith("No internet") }
         assertTrue("the page says: $said", said != null && "steamgriddb.com" !in said)
     }
+
+    @Test fun `focus stays in the list when the network goes while its password is asked`() {
+        val all = (10..12).map { WifiNetwork("Net $it", 3, WifiSecurity.Personal, null) }
+        show(networks, list(*all.toTypedArray()))
+        press(Key.DirectionDown)
+        graph.shared.moveSettings { it.copy(popup = SettingsPopup.Text("networks.Net 11")) }
+        settle()
+        controls.wifiScan.value = WifiScan(all.filter { it.ssid != "Net 11" }, false, null, 2)
+        settle()
+        graph.shared.moveSettings { it.copy(popup = null) }
+        settle()
+        assertTrue("focused: ${focused()}", focused().startsWith("Net 1"))
+    }
+
+    @Test fun `what was said about a sound goes when another is highlighted`() {
+        show(events)
+        graph.settingsSession.say("sounds", "Couldn't use that file.")
+        settle()
+        assertTrue(texts().any { it == "Couldn't use that file." })
+        press(Key.DirectionDown)
+        assertTrue(texts().none { it == "Couldn't use that file." })
+    }
 }

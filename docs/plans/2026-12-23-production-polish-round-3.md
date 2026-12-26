@@ -150,6 +150,8 @@ Title "Wi-Fi networks". Rows: signal bars, name, second line, lock if secured, t
 3. A Random game tile's menu and a game in a long-named collection: every line reachable and whole at 468 and at 2x.
 4. Inside each Add a tile kind the subtitle is "Add a tile".
 5. All ten sounds are reachable in whole rows at 833x468, 641x360 and 2x.
+
+Note (2026-12-26): Wii-S caps text at 1.3x (`MAX_FONT_SCALE`), so the "2x" checks above are moot: 1.3x is the largest text size the app draws.
 6. "Use the theme's sound" is absent without an own file and present with one; pressing it leaves focus on "Use my file…".
 7. In the pane, Left and B return to the same row; a second B leaves the page; A in the list plays.
 8. Art folder choose, change, remove and libretro on/off all work.

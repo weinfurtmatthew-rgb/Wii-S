@@ -1,5 +1,9 @@
 package app.wiis.launcher.settings.rows
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -200,7 +204,7 @@ private fun NetworksPage(modifier: Modifier) {
 
 /** The highlight's name for the line of an empty list. */
 internal const val NO_NETWORKS = "no-networks"
-private const val NOTHING_FOUND = "nothing-found"
+internal const val NOTHING_FOUND = "nothing-found"
 private const val REFUSED = "Open Permissions, then allow Nearby devices and Location (Precise)."
 
 /** The tick at the end of a connected network or device, in the card's colour. */
@@ -305,16 +309,18 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
     val name = EVENT_LABELS[event] ?: event
     SideEffect { pane.leave = { rows.getValue(event).requestFocus() } }
     val inPane by host.session.inPane.collectAsStateWithLifecycle()
-    DisposableEffect(pane) { onDispose { host.session.inPane.value = false } }
+    DisposableEffect(pane) { onDispose { host.session.setInPane(false) } }
+    // What was said about one sound is over once another is highlighted, or the page is left.
+    DisposableEffect(event) { onDispose { host.session.forget("sounds") } }
     Column(modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f)) {
             val listWidth = minOf(320.dp, maxWidth * 0.42f)
             // Rows as tall as lets all ten show at once; where that is under the least, arrows mark the rest.
             val rowHeight = ((maxHeight - ROW_SPACE * (SOUND_EVENTS.size - 1)) / SOUND_EVENTS.size).value.toInt().dp.coerceIn(LEAST_ROW, 52.dp)
-            // Room for the arrow under the title, only where there is one to draw.
-            val scrolls = rowHeight * SOUND_EVENTS.size + ROW_SPACE * (SOUND_EVENTS.size - 1) > maxHeight
+            // Room for the arrow under the title, only where the list says it has one to draw.
+            var scrolls by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                RowList(Modifier.width(listWidth).fillMaxHeight().padding(top = if (scrolls) 6.dp else 0.dp), arrows = if (scrolls) LocalWiis.current.textMuted else null) {
+                RowList(Modifier.width(listWidth).fillMaxHeight().padding(top = if (scrolls) 6.dp else 0.dp), arrows = LocalWiis.current.textMuted, onOverflow = { scrolls = true }) {
                     SOUND_EVENTS.forEachIndexed { i, e ->
                         PageItem(
                             e, EVENT_LABELS[e] ?: e,
@@ -326,7 +332,7 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
                                 if (i == SOUND_EVENTS.lastIndex) down = FocusRequester.Cancel
                             },
                             value = custom[e] ?: "The theme's",
-                            standIn = if (e in custom) "Your file" else null,
+                            standIn = if (e in custom) "Your file" else "Theme",
                             height = rowHeight,
                             showing = e == event && inPane,
                             // As the title: light on the dark "showing" pill.
@@ -339,7 +345,7 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .onFocusChanged { host.session.inPane.value = it.hasFocus }
+                        .onFocusChanged { host.session.setInPane(it.hasFocus) }
                         .onPreviewKeyEvent { e ->
                             val side = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
                             if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) pane.leave()
@@ -432,6 +438,8 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
             host.session.report.value = withContext(Dispatchers.Default) { runCatching { buildReport(context, host.graph) }.getOrElse { "Couldn't make the report: ${it.message}" } }
         }
     }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth().glassBox(style, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))) {
             Text(
@@ -448,7 +456,14 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
             SmallButton("share", "Share", primary = true, handsOff = true, modifier = Modifier.weight(1f), fullWidth = true) { report?.let { host.command(SettingsCommand.Share(it)) } }
             SmallButton("save", "Save to Downloads", modifier = Modifier.weight(1f), fullWidth = true) {
                 val text = report ?: return@SmallButton
-                host.say("report", runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(context, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" })
+                // Presses while it is being written are ignored.
+                if (saving) return@SmallButton
+                saving = true
+                scope.launch {
+                    val said = withContext(Dispatchers.IO) { runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(context, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" } }
+                    host.say("report", said)
+                    saving = false
+                }
             }
         }
     }

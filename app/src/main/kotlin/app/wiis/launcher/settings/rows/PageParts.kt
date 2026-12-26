@@ -74,8 +74,8 @@ private val ITEM_HEIGHT = 52.dp
 
 /** A page's list: whole rows only, 4 dp apart, with room for the focus ring that takes no layout room. */
 @Composable
-internal fun RowList(modifier: Modifier = Modifier, arrows: Color? = null, content: @Composable () -> Unit) =
-    WholeCardsColumn(modifier.bleed(RING_ROOM), spacing = ROW_SPACE, padding = RING_ROOM, arrows = arrows, content = content)
+internal fun RowList(modifier: Modifier = Modifier, arrows: Color? = null, onOverflow: () -> Unit = {}, content: @Composable () -> Unit) =
+    WholeCardsColumn(modifier.bleed(RING_ROOM), spacing = ROW_SPACE, padding = RING_ROOM, arrows = arrows, onOverflow = onOverflow, content = content)
 
 /** Between a page's rows, and the least a row is where a list is tightened to fit the screen. */
 internal val ROW_SPACE = 4.dp
@@ -191,7 +191,6 @@ fun SmallButton(
     SettingButton(
         label,
         onClick = {
-            if (host.touch) host.move { it.copy(item = id) }
             onClick()
         },
         modifier = LocalItemFocus.current(id).then(modifier),

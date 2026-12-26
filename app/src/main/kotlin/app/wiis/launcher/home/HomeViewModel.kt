@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import app.wiis.emulator.ACHIEVEMENTS_FAILED
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
@@ -620,11 +621,11 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
     private fun refreshRecent() {
         viewModelScope.launch {
             if (graph.board.value.tiles.none { it.kind == Board.ACHIEVEMENTS } && graph.board.value.seeded) return@launch
-            val result = runCatching { graph.ra.recentUnlocks() }.getOrElse { Result.failure(IllegalStateException("Couldn't load achievements.")) }
+            val result = runCatching { graph.ra.recentUnlocks() }.getOrElse { Result.failure(IllegalStateException(ACHIEVEMENTS_FAILED)) }
             val state = when {
                 result == null -> RecentUnlocks.NotSetUp
                 result.isSuccess -> RecentUnlocks.Ready(result.getOrThrow().take(3))
-                else -> RecentUnlocks.Failed(result.exceptionOrNull()?.message ?: "Couldn't load achievements.")
+                else -> RecentUnlocks.Failed(result.exceptionOrNull()?.message ?: ACHIEVEMENTS_FAILED)
             }
             local.update { it.copy(board = it.board.copy(achievements = state)) }
         }

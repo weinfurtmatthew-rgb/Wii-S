@@ -178,7 +178,7 @@ Your answers: a page below Home reached with Down, a grid of sized tiles, holdin
 | Inside a collection | Its games A to Z in the two-row grid; B goes back to its card | Proposed |
 | Select | A menu for whatever is highlighted, "Wii-S settings" last; Select no longer switches Games and Apps | **Your answer** (like iiSU) |
 | Menu look | Glass panel 380 dp wide over the screen dimmed 40% (55% in dark), the item's name and console or count on top, each row showing the button that does it directly (X, Y, A, Start), a line above Wii-S settings. B or Select closes; focus goes back where it was | Proposed |
-| On a game | Pin / Unpin (X), Add to collection, Remove from the collection (inside one), Emulator (Y) | **Your answer**; Add to collection lists New collection…, yours, then suggestions |
+| On a game | Pin / Unpin (X), Add to collection, Remove from the collection (inside one), Emulator (Y) | **Your answer**; Add to collection lists New collection, yours, then suggestions |
 | On a collection | Open (A), Keep (suggestions), Rename, Hide (series) or Delete (yours) | Proposed |
 | Naming | A popup with the Android keyboard; Save or the keyboard's Done | Proposed |
 | Settings popup | Start, or the menu's last row. 785 × 412 dp: categories on the left (the page follows focus), the page on the right, B closes, focus stays inside | **Your answers** (centred popup, Start); the details are proposed |
@@ -362,7 +362,7 @@ From the whole-app audit; you said to go ahead with all of it. Every value below
 | All games icon | A shelf of books (two spines and one leaning) in the Icons file and the workbench, so it no longer matches the Collections tab | Proposed |
 | Pin hint card on a short page | Keeps at least 44 dp: the second line goes first, then the card waits out of sight (whole rows) | Proposed |
 | "Suggested" badge | Beside the game count under a collection's name, not over the covers; the same badge in the Add to collection menu | Proposed |
-| Add to collection | A check mark before collections that already hold the game; a plus before "New collection…" | Proposed |
+| Add to collection | A check mark before collections that already hold the game; a plus before "New collection" | Proposed |
 | Nameplate | Left out where the card already names the item (Jump back in, collections, whose card now carries the Suggested badge); in a grid it adds the place ("Nintendo DS · 8 of 22"); on Apps it reads "3 of 24" | Proposed |
 | Button hints | A game: "A Play", "X Pin", "Select Menu" (Y Emulator lives in that menu); a system, collection, app: "Select Menu" last; in a system's games "B Back" after it; the dock: "A Open, L1/R1 Switch, Start Settings, Hold Start Quick"; an empty page: "B Home, Hold Start Quick" | Proposed |
 | Held buttons | L1, R1 and Select act once per press; a held key does not repeat them. D-pad hold-to-scroll is unchanged | Fix |
@@ -731,7 +731,7 @@ The request, in the owner's words: "there should be a continue playing the puts 
 | A hint, game open | "A Continue" | **Proposed** |
 | Bottom screen's button and hint, game open | "Continue" | **Proposed** |
 | Bottom screen's button, large text | The two buttons stay equal halves until the first one's word no longer fits; then Pin gives it the room, so "Continue" is never broken | **Proposed** |
-| Select menu, game open | "Start over" after "Emulator…" (not for GameNative, where closing it could cut off downloads) | **Proposed** |
+| Select menu, game open | "Start over" after "Emulator" (not for GameNative, where closing it could cut off downloads) | **Proposed** |
 | Start over, first press | The line reads "Press again to start over"; moving away, B, Select or Start takes it back | **Proposed** |
 | Start over's menu icon | A round arrow, 20 dp | **Proposed** |
 | Jump back in card: a long name beside the chip | After "The", "A" or "An" the next word must fit beside the chip too, else the chip goes on its own line (extends the large-text row "Jump back card, large text") | **Proposed** |
@@ -745,7 +745,7 @@ The request, in the owner's words: "there should be a continue playing the puts 
 
 ### Production polish, round 3 (2026-12-22)
 
-From looking at the menus and the pages inside Settings. Built in 0.8.7; the workbench shows the same.
+From looking at the menus and the pages inside Settings. Built in 0.8.8; the workbench shows the same.
 
 | Detail | Value | Status |
 |---|---|---|
@@ -772,6 +772,10 @@ From looking at the menus and the pages inside Settings. Built in 0.8.7; the wor
 | Long menus and the Menu sounds list | The user was asked: "Round 3 (menus and four Settings pages) is built; testing found faults that are being fixed. Four choices are yours. First: in a long menu or sound list, nothing shows that more lines are below. Add a mark?" The answer: "Rework it to try to fit it all on one screen. If not possible then arrows are fine". Everything is on one screen at 1x and 1.3x on the Thor | **Approved** by the user 2026-12-24 |
 | How the sounds list fits | The ten rows share the height under the title (52 dp at most, 30 dp at least), 4 dp apart; a sounds message sits in the pane under its words; the list takes 42% of the page, at most 320 dp | **Proposed** |
 | How a long menu fits | Only a menu taller than the screen is drawn tighter: lines at least 36 dp, 2 dp apart, 3 dp each side of a divider, 6 dp under the title, 12 dp inside and 6 dp above and below the menu | **Proposed** |
+| A sound row too narrow for "The theme's" | It reads "Theme" | **Proposed** |
+| Empty Wi-Fi or Devices list, on its line | One hint: "A Scan" (Wi-Fi) or "A Search" (Devices), no Y beside it | **Proposed** |
+| Add to collection and Add a tile, long lists | Whole rows only, as tall as the screen less 12 dp above and below, with the arrows | **Proposed** |
+| Settings header at large text | Stays 44 dp (the pill stays where Home has it); the gap under it grows by 44 dp × the extra text scale (13 dp at 1.3x) | **Proposed** |
 | Random-game tile menu while its game is open (10 lines) | Too tall even when tight, at 1x and 1.3x: it scrolls, with the arrow | **Proposed** |
 | The arrows | Only where even that is too tall (a smaller screen): a 14 x 5 dp muted chevron, 2 dp line, 4 dp past the last line that shows at each end that hides lines; the sounds list then keeps 6 dp under the title for it | **Proposed** |
 | A long sound file or art folder name | The user was asked: "When a sound file or art folder name is too long for its row, the row is blank and looks unset. Show something instead?" The answer: "Short stand-in": the row says "Your file" or "Folder set"; the pane or popup keeps the whole name | **Approved** by the user 2026-12-24 |

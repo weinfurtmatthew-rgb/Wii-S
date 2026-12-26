@@ -120,7 +120,8 @@ class TesterR2Pass6Test {
         RuntimeEnvironment.setFontScale(scale)
         render(dark = dark) { QuickMenu("Echo Run", "Nintendo DS", listOf(MenuEntry("Pin", "pin", "X") {}), {}) }
         compose.onRoot().captureRoboImage(File(outDir, "tester-r2-6-menu-badge-$tag${if (dark) "-dark" else ""}.png").path)
-        val letter = compose.onAllNodes(hasText("X"), useUnmergedTree = true).fetchSemanticsNodes().single()
+        // Only what is placed: the Select menu also measures an unplaced copy of itself.
+        val letter = compose.onAllNodes(hasText("X"), useUnmergedTree = true).fetchSemanticsNodes().single { it.layoutInfo.isPlaced }
         val badge = letter.layoutInfo.parentInfo!!
         assertTrue("$tag: the badge is ${badge.width} x ${badge.height} px; it must be at least as wide as tall", badge.width >= badge.height)
     }
