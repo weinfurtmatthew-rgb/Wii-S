@@ -720,6 +720,29 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Largest text | **Cap Wii-S at 1.3x**: "Wii-S stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-S draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
 | What the cap reaches, noted after the approval | Not covered, being drawn by others: a live Android widget (its own app) and Android's toasts (the system). Your own HTML widgets get the same capped text size | **Proposed** (not shown to the user) |
 
+### Continue playing (2026-12-24)
+
+The request, in the owner's words: "there should be a continue playing the puts me back into the emulator". Plan: `docs/plans/2026-12-24-continue-playing.md`.
+
+| Detail | Value | Status |
+|---|---|---|
+| Going back into an open game | Straight back, with no 3D launch animation; the usual launch sound and card veil | **Your answer** 2026-12-24 ("Straight back") |
+| Chip on the Jump back in card, game open | "Continue playing" (`hero.continuePrompt`), in the chip's existing style | **Proposed** (the words are the owner's) |
+| A hint, game open | "A Continue" | **Proposed** |
+| Bottom screen's button and hint, game open | "Continue" | **Proposed** |
+| Bottom screen's button, large text | The two buttons stay equal halves until the first one's word no longer fits; then Pin gives it the room, so "Continue" is never broken | **Proposed** |
+| Select menu, game open | "Start over" after "Emulator…" (not for GameNative, where closing it could cut off downloads) | **Proposed** |
+| Start over, first press | The line reads "Press again to start over"; moving away, B, Select or Start takes it back | **Proposed** |
+| Start over's menu icon | A round arrow, 20 dp | **Proposed** |
+| Jump back in card: a long name beside the chip | After "The", "A" or "An" the next word must fit beside the chip too, else the chip goes on its own line (extends the large-text row "Jump back card, large text") | **Proposed** |
+| Bottom Details, "Emulator", game open | The emulator the game is open in | **Proposed** |
+| The Select menu when a game starts or Home is left | It closes, so "Press again to start over" never waits | **Proposed** |
+| Hints that don't all fit, focused game open | "X Pin" (or "X Unpin") gives way, so "Select Menu", which holds "Start over", stays (Home hero, pinned games, system and collection grids) | **Your answer** 2026-12-24 ("Drop 'X Pin'") |
+| The same, on Game and Last played tiles (no "Select Menu" hint there) | "X Pin" is what is left out at large text | **Proposed** (lead's reading of your answer) |
+| Hint gaps beside the dock, open game, when that lets another hint in | 8 dp between hints, 10 dp after the dock (from 14 and 18); keeps "Hold A Arrange" on the Random tile | **Proposed** |
+| "Continue" after the emulator is opened as an app | Kept, even though another game may have been loaded inside it | **Your answer** 2026-12-24 ("Keep 'Continue'") |
+| Switch: Eden was closed, so "Continue" lands on its menu | Accepted; "Start over" gets back into the game | **Your answer** 2026-12-24 |
+
 ### Production polish, round 3 (2026-12-22)
 
 From looking at the menus and the pages inside Settings. Built in 0.8.7; the workbench shows the same.
@@ -749,6 +772,7 @@ From looking at the menus and the pages inside Settings. Built in 0.8.7; the wor
 | Long menus and the Menu sounds list | The user was asked: "Round 3 (menus and four Settings pages) is built; testing found faults that are being fixed. Four choices are yours. First: in a long menu or sound list, nothing shows that more lines are below. Add a mark?" The answer: "Rework it to try to fit it all on one screen. If not possible then arrows are fine". Everything is on one screen at 1x and 1.3x on the Thor | **Approved** by the user 2026-12-24 |
 | How the sounds list fits | The ten rows share the height under the title (52 dp at most, 30 dp at least), 4 dp apart; a sounds message sits in the pane under its words; the list takes 42% of the page, at most 320 dp | **Proposed** |
 | How a long menu fits | Only a menu taller than the screen is drawn tighter: lines at least 36 dp, 2 dp apart, 3 dp each side of a divider, 6 dp under the title, 12 dp inside and 6 dp above and below the menu | **Proposed** |
+| Random-game tile menu while its game is open (10 lines) | Too tall even when tight, at 1x and 1.3x: it scrolls, with the arrow | **Proposed** |
 | The arrows | Only where even that is too tall (a smaller screen): a 14 x 5 dp muted chevron, 2 dp line, 4 dp past the last line that shows at each end that hides lines; the sounds list then keeps 6 dp under the title for it | **Proposed** |
 | A long sound file or art folder name | The user was asked: "When a sound file or art folder name is too long for its row, the row is blank and looks unset. Show something instead?" The answer: "Short stand-in": the row says "Your file" or "Folder set"; the pane or popup keeps the whole name | **Approved** by the user 2026-12-24 |
 | Hint on the pane's buttons (Menu sounds) | The user was asked: "On the Menu sounds page you approved, the hint says 'A Play', but on the two buttons at the side A does something else. Change it there?" The answer: "Say 'A OK'". The list still says "A Play" | **Approved** by the user 2026-12-24 |

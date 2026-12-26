@@ -249,6 +249,8 @@ interface HeroActions {
     fun focusSystem(entry: SystemEntry)
     fun focusApp(app: AppEntry)
     fun launchGame(game: Game)
+    /** Select → Start over: an open game from the beginning. */
+    fun startOver(game: Game) = Unit
     /** B during the 3D launch sequence: turns it back when the click has not happened. True when it did. */
     fun cancelLaunch(): Boolean = false
     /** The top window's 3D view was lost (true) or came back. */
@@ -318,6 +320,7 @@ fun HeroHomeRoute(vm: HomeViewModel, onPickFolder: () -> Unit) {
             override fun focusSystem(entry: SystemEntry) = vm.focusSystem(entry)
             override fun focusApp(app: AppEntry) = vm.focusApp(app)
             override fun launchGame(game: Game) = vm.launchGame(game)
+            override fun startOver(game: Game) = vm.startOver(game)
             override fun cancelLaunch() = vm.cancelLaunch()
             override fun onLaunchViewLost(lost: Boolean) = vm.onLaunchViewLost(LaunchSide.Top, lost)
             override fun openPicker(game: Game) = vm.openPicker(game)
@@ -486,6 +489,11 @@ fun HeroHomeScreen(
         nav.onFocus = { spot -> if (spot.page != 1 && editing != null) actions.boardEndEdit() }
     }
 
+    // The menu doesn't wait through a game: a launch (the bottom screen's too) or leaving Home closes it,
+    // so an armed "Start over" is never one press from closing what was just played.
+    LaunchedEffect(state.launching) { if (state.launching != null) menu = null }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { menu = null }
+
     // A Start still being held when the sequence begins does not open quick settings under it.
     LaunchedEffect(state.launchLocked) {
         if (state.launchLocked) { startHold?.cancel(); startHold = null; startHeld = false }
@@ -650,7 +658,8 @@ fun HeroHomeScreen(
                 }
             }
             if (nameplate) {
-                DockRow(info.hints, Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                val openGame = gameOf(focused)?.let { it.stableKey in state.openGames } == true
+                DockRow(info.hints, Modifier.fillMaxWidth().padding(top = 10.dp), openGame) {
                     NavDock(state, actions, onFocused, presses)
                 }
             } else if (dockNav) {
@@ -794,6 +803,7 @@ internal fun menuFor(
             add(MenuEntry("Add to collection", "collectionAdd") { pick(game) })
             if (inCollection != null && f is Focused.InGrid) add(MenuEntry("Remove from ${inCollection.name}", "collectionRemove", short = "Remove from collection") { close(); actions.removeFromCollection(inCollection.id, game) })
             add(MenuEntry("Emulator", "gamepad", if (random) null else "Y") { close(); actions.openPicker(game) })
+            if (state.openGames[game.stableKey] == true) add(MenuEntry("Start over", "restart", confirm = "Press again to start over") { close(); actions.startOver(game) })
             if (random) add(MenuEntry("Another game", "dice", "Y") { actions.shuffleRandom() })
         }
         when (f) {
@@ -841,21 +851,40 @@ internal fun menuFor(
  * The dock with the button hints after it. The dock's left edge lines up with the content above
  * and never moves, whatever the hints say; the hints follow its right edge. A hint that doesn't
  * fit is left out whole, along with the ones after it.
+ *
+ * On an [openGame] the A hint reads "Continue", which is longer than "Play": the gaps close up when that
+ * lets another hint in, and X (pin) gives way to "Select Menu", which holds "Start over".
  */
 @Composable
-private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, dock: @Composable () -> Unit) {
+private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, openGame: Boolean, dock: @Composable () -> Unit) {
     val shown = if (LocalWiis.current.spec.hints.show) hints else emptyList()
     Layout({ dock(); shown.forEach { (button, label) -> Hint(button, label) } }, modifier) { measurables, constraints ->
         val dockP = measurables[0].measure(constraints.copy(minWidth = 0))
         val width = constraints.maxWidth
-        val placed = ArrayList<Pair<Placeable, Int>>()
-        var x = dockP.width + DOCK_HINTS_GAP.roundToPx()
-        for (m in measurables.drop(1)) {
-            val p = m.measure(Constraints())
-            if (x + p.width > width) break
-            placed += p to x
-            x += p.width + HINTS_GAP.roundToPx()
+        val all = measurables.drop(1).mapIndexed { i, m -> shown[i].first to m.measure(Constraints()) }
+
+        // The hints that fit, in order, each with where it starts.
+        fun fit(list: List<Pair<String, Placeable>>, dockGap: Dp, gap: Dp): List<Pair<String, Pair<Placeable, Int>>> {
+            var x = dockP.width + dockGap.roundToPx()
+            return buildList {
+                for ((button, p) in list) {
+                    if (x + p.width > width) break
+                    add(button to (p to x))
+                    x += p.width + gap.roundToPx()
+                }
+            }
         }
+        fun arrange(list: List<Pair<String, Placeable>>): List<Pair<String, Pair<Placeable, Int>>> {
+            val usual = fit(list, DOCK_HINTS_GAP, HINTS_GAP)
+            if (!openGame || usual.size == list.size) return usual
+            return fit(list, TIGHT_DOCK_HINTS_GAP, TIGHT_HINTS_GAP).takeIf { it.size > usual.size } ?: usual
+        }
+        var fitted = arrange(all)
+        if (openGame && fitted.none { it.first == "Select" }) {
+            val without = arrange(all.filterNot { it.first == "X" })
+            if (without.any { it.first == "Select" }) fitted = without // only when that does get "Menu" in
+        }
+        val placed = fitted.map { it.second }
         val height = maxOf(dockP.height, placed.maxOfOrNull { it.first.height } ?: 0)
         layout(width, height) {
             dockP.place(0, (height - dockP.height) / 2)
@@ -867,6 +896,10 @@ private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, dock:
 /** Between the dock and its first hint, and between hints. */
 private val DOCK_HINTS_GAP = 18.dp
 private val HINTS_GAP = 14.dp
+
+/** The same, closed up to fit an open game's hints. */
+private val TIGHT_DOCK_HINTS_GAP = 10.dp
+private val TIGHT_HINTS_GAP = 8.dp
 
 // ---- Header ---------------------------------------------------------------------------------
 
@@ -1106,7 +1139,7 @@ private fun captionFor(f: Focused, state: HomeUiState, style: WiisStyle): Captio
     fun systemName(id: String) = state.systems.firstOrNull { it.id == id }?.name ?: id
     // A and X on any game, then Select for its menu (Y's emulator choice is in that menu), always last
     // of these; the dock leaves out whole hints from the end when they don't fit.
-    fun play(game: Game) = listOf("A" to "Play", "X" to if (state.isPinned(game)) "Unpin" else "Pin", "Select" to "Menu")
+    fun play(game: Game) = listOf("A" to state.playWord(game), "X" to if (state.isPinned(game)) "Unpin" else "Pin", "Select" to "Menu")
     // The title is left out where the card already shows it: the caption keeps only what the card doesn't say.
     return when (f) {
         is Focused.Hero -> CaptionInfo("Last played", "", systemName(f.game.systemId), style.systemColor(f.game.systemId), play(f.game))
@@ -1143,6 +1176,9 @@ private fun captionFor(f: Focused, state: HomeUiState, style: WiisStyle): Captio
     }
 }
 
+/** The A hint's word on [game]: "Continue" while it is still open in its emulator. */
+private fun HomeUiState.playWord(game: Game) = if (game.stableKey in openGames) "Continue" else "Play"
+
 /** A tile below Home: what it is and what the buttons do (while arranging, how to arrange). */
 private fun tileCaption(f: Focused.Tile, state: HomeUiState, style: WiisStyle): CaptionInfo {
     val t = f.tile
@@ -1164,8 +1200,8 @@ private fun tileCaption(f: Focused.Tile, state: HomeUiState, style: WiisStyle): 
         edit?.sticky == true -> listOf("A" to "Pick up", "Y" to "Size", "B" to "Done")
         else -> buildList {
             when (t.kind) {
-                Board.GAME, Board.LAST_PLAYED -> if (f.game != null) { add("A" to "Play"); add("Y" to "Emulator"); add("X" to if (state.isPinned(f.game)) "Unpin" else "Pin") }
-                Board.RANDOM -> if (f.game != null) { add("A" to "Play"); add("Y" to "Another") }
+                Board.GAME, Board.LAST_PLAYED -> if (f.game != null) { add("A" to state.playWord(f.game)); add("Y" to "Emulator"); add("X" to if (state.isPinned(f.game)) "Unpin" else "Pin") }
+                Board.RANDOM -> if (f.game != null) { add("A" to state.playWord(f.game)); add("Y" to "Another") }
                 Board.APP, Board.COLLECTION, Board.SHORTCUT -> if (f.app != null || f.collection != null || t.kind == Board.SHORTCUT) add("A" to "Open")
                 Board.ACHIEVEMENTS -> if (state.board.achievements is RecentUnlocks.NotSetUp) add("A" to "Set up")
                 Board.HTML -> add("A" to "Open")
@@ -1394,7 +1430,7 @@ private fun HomePage(hero: Game, state: HomeUiState, actions: HeroActions, onFoc
 
         Column(verticalArrangement = Arrangement.spacedBy(gap.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap.dp), verticalAlignment = Alignment.Top) {
-                HeroCard(hero, state.heroPlayedMillis, state.systems, heroW.dp, blockH.dp, state.heroFocus, actions, onFocused)
+                HeroCard(hero, hero.stableKey in state.openGames, state.heroPlayedMillis, state.systems, heroW.dp, blockH.dp, state.heroFocus, actions, onFocused)
                 SystemsGrid(state, cols, rows, gridW.dp, blockH.dp, cellW.dp, sysH.dp, roomS.dp, actions, onFocused)
             }
             if (l.showRecent) PinnedRow(state.pinned, innerW, state.heroFocus, actions, onFocused)
@@ -1407,6 +1443,8 @@ private fun HomePage(hero: Game, state: HomeUiState, actions: HeroActions, onFoc
 @Composable
 private fun HeroCard(
     game: Game,
+    /** The game is still open in its emulator: the chip says so. */
+    open: Boolean,
     playedMillis: Long,
     systems: List<SystemEntry>,
     width: Dp,
@@ -1443,6 +1481,7 @@ private fun HeroCard(
             JumpBackStrip(
                 game.title,
                 meta,
+                if (open) spec.hero.continuePrompt else spec.hero.prompt,
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(10.dp)
@@ -1460,10 +1499,10 @@ private fun HeroCard(
 
 /**
  * The card's name and "Played" line with the chip beside them. When the line, or the name's first
- * word, would not fit beside the chip (large text), the chip goes on its own line below.
+ * word (two after a leading article), would not fit beside the chip, the chip goes on its own line below.
  */
 @Composable
-private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
+private fun JumpBackStrip(title: String, meta: String, prompt: String, modifier: Modifier) {
     val style = LocalWiis.current
     val spec = style.spec
     val titleSize = (spec.type.tileTitleSize * 1.2f).roundToInt()
@@ -1478,13 +1517,15 @@ private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
     SubcomposeLayout(modifier) { constraints ->
         fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val chip = subcompose("chip") { PromptChip(spec.hero.prompt) }.single().measure(loose)
+        val chip = subcompose("chip") { PromptChip(prompt) }.single().measure(loose)
         val gap = 12.dp.roundToPx()
         val room = constraints.maxWidth
         val left = room - chip.width - gap
         val name = oneSpaced(title)
         val pieces = namePieces(name)
-        val least = if (pieces.size > 1) pieces.first().text + "…" else name
+        // "The…" alone says nothing: after an article the next word has to fit too.
+        val lead = if (pieces.first().text.lowercase() in ARTICLES) 2 else 1
+        val least = if (pieces.size > lead) pieces.cutAfter(lead) else name
         val beside = width(meta, metaStyle) <= left && width(least, titleStyle) <= left
         val textWidth = (if (beside) left else room).coerceAtLeast(0)
         val shown = wholeWords(name) { width(it, titleStyle) <= textWidth }
@@ -1516,6 +1557,8 @@ private fun JumpBackStrip(title: String, meta: String, modifier: Modifier) {
         }
     }
 }
+
+private val ARTICLES = setOf("the", "a", "an")
 
 /** "(A) Jump back in": the dark chip on the card's glass panel. */
 @Composable

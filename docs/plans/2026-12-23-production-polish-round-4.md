@@ -1,5 +1,8 @@
 # Build plan: Production polish, round 4 (on top of round 3)
 
+**Dropped 2026-12-26** (the owner: "Yes, drop round 4 and go to the new look"). Its useful parts move into the new
+bottom screen: tap to play from console and collection pages, the emulator Play will really use, and saying when none is installed.
+
 ## Decisions (they win over the text below)
 
 Confirmed by the lead, 2026-12-23, under the owner's free range:

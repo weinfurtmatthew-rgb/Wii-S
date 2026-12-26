@@ -1,6 +1,9 @@
 package app.wiis.launcher.home
 
 import app.wiis.launcher.settings.instantWhenOff
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.Layout
 import androidx.activity.compose.BackHandler
@@ -40,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -104,7 +108,8 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, 
 /**
  * One line of the Select menu: what it does, its icon (a TileIcon id, or "apps" for the tab's four
  * squares), the button that does it directly, whether a line goes above it, a value at the right
- * ([detail]), and what to say where [label] can't be shown whole ([short]).
+ * ([detail]), and what to say where [label] can't be shown whole ([short]). With [confirm] the first
+ * press only shows that text and the second runs; moving away takes it back.
  */
 data class MenuEntry(
     val label: String,
@@ -113,6 +118,7 @@ data class MenuEntry(
     val lineAbove: Boolean = false,
     val detail: String? = null,
     val short: String? = null,
+    val confirm: String? = null,
     val run: () -> Unit,
 )
 
@@ -132,6 +138,8 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
     // A menu too tall for the screen at its usual measures is drawn tighter, so it fits where it can.
     var tight by remember { mutableStateOf(false) }
     val gap = if (tight) 2.dp else 4.dp
+    // The row asking to be pressed again, by its own label (the menu can change while it is open).
+    var armed by remember { mutableStateOf<String?>(null) }
     PopupLayer(onDismiss, 380.dp, Modifier.padding(vertical = if (tight) 6.dp else MENU_MARGIN), padding = if (tight) 12.dp else 18.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             PopupTitle(title, subtitle, below = if (tight) 6.dp else 10.dp)
@@ -140,8 +148,14 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
                 entries.forEachIndexed { i, entry ->
                     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                         if (entry.lineAbove) Box(Modifier.padding(vertical = if (tight) 3.dp else 6.dp).fillMaxWidth().height(1.dp).background(style.glassText.copy(alpha = 0.12f)))
+                        val asking = entry.confirm != null && armed == entry.label
                         MenuRow(
-                            entry.label, entry.button, if (i == 0) Modifier.focusRequester(first) else Modifier,
+                            if (asking) entry.confirm!! else entry.label,
+                            entry.button,
+                            (if (i == 0) Modifier.focusRequester(first) else Modifier)
+                                .onFocusChanged { if (!it.hasFocus && armed == entry.label) armed = null }
+                                // The question replaces the label under the focus, so a screen reader is told.
+                                .semantics { if (asking) liveRegion = LiveRegionMode.Polite },
                             detail = entry.detail,
                             short = entry.short,
                             height = if (tight) 36.dp else 44.dp,
@@ -149,7 +163,7 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
                                 if (entry.icon == "apps") SectionIcon("apps", MENU_ICON, style.glassText)
                                 else TileIcon(entry.icon, MENU_ICON, style.glassText)
                             },
-                        ) { entry.run() }
+                        ) { if (entry.confirm == null || asking) entry.run() else armed = entry.label }
                     }
                 }
             }

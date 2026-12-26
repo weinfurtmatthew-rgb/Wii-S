@@ -19,6 +19,22 @@ data class IntentSpec(
     val grantUris: List<String>,
 )
 
+/** Everything that makes one launch different from another; the task flags are left out. */
+fun IntentSpec.signature(): String = buildList {
+    add(packageName); add(activity); add(action); add(category); add(data)
+    for (map in listOf<Map<String, Any>>(extras, boolExtras, intExtras)) map.keys.sorted().forEach { add("$it=${map[it]}") }
+}.joinToString("\n")
+
+/** The three kinds of start: back into the open game, a fresh one, or the open game from the beginning. */
+enum class StartKind { Continue, New, StartOver }
+
+/** What A does for the launch [signature], given what was last started in that emulator. */
+fun plan(signature: String, record: OpenRecord?, bootCount: Int, updateTime: Long?, startOver: Boolean): StartKind = when {
+    startOver -> StartKind.StartOver
+    record != null && record.stillOpen(bootCount, updateTime) && record.signature == signature -> StartKind.Continue
+    else -> StartKind.New
+}
+
 /** Values a ROM can contribute to a template. Null means "not available for this ROM". */
 data class RomVars(
     val uri: String,
