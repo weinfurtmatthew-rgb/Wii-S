@@ -4,6 +4,9 @@ import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.settings.LocalSettingsMotion
 import androidx.compose.runtime.CompositionLocalProvider
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.performTouchInput
+import kotlin.math.abs
 import app.wiis.launcher.home.HomeUiState
 import app.wiis.launcher.home.HeroActions
 import app.wiis.launcher.home.CollectionPicker
@@ -181,5 +184,110 @@ class Round3ReviewFixTest {
         addGames(games.take(30), MotionLevel.Off)
         val seen = frames()
         assertEquals("$seen", seen.last(), seen[1], 0.5f)
+    }
+
+    // ---- The more-arrows stand where the list rests -----------------------------------------------
+
+    /**
+     * The tops of what is drawn only in the middle of the list: the arrows. A row's background and focus
+     * ring run straight across, so the middle strip is compared with the blank just to its right.
+     */
+    private fun arrowTops(): List<Int> {
+        val file = File.createTempFile("arrows", ".png")
+        compose.onRoot().captureRoboImage(file.path)
+        val image = BitmapFactory.decodeFile(file.path)
+        file.delete()
+        val list = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+        val scale = image.width / compose.onRoot().fetchSemanticsNode().size.width.toFloat()
+        val dp = with(compose.density) { 1.dp.toPx() } * scale
+        val middle = (list.center.x * scale).toInt()
+        fun far(a: Int, b: Int) = abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) + abs(Color.blue(a) - Color.blue(b)) > 45
+        val from = (list.top * scale - 12 * dp).toInt().coerceAtLeast(0)
+        val to = (list.bottom * scale + 12 * dp).toInt().coerceAtMost(image.height - 1)
+        val marked = (from..to).filter { y ->
+            val blank = image.getPixel(middle + (30 * dp).toInt(), y)
+            (middle - (8 * dp).toInt()..middle + (8 * dp).toInt()).any { far(image.getPixel(it, y), blank) }
+        }
+        return marked.filterIndexed { i, y -> i == 0 || y - marked[i - 1] > 2 }
+    }
+
+    private fun assertOnlyAt(rest: List<Int>, seen: List<List<Int>>) {
+        assertEquals("an arrow above and one below at rest: $rest", 2, rest.size)
+        val strays = seen.flatten().filter { y -> rest.none { abs(it - y) <= 2 } }.distinct()
+        assertEquals("arrows away from $rest in ${seen.distinct()}", emptyList<Int>(), strays)
+    }
+
+    private fun down() = compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+    private fun frame() { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
+
+    /** Down, frame by frame, past the fold several times; both arrows showing once it has scrolled. */
+    private fun arrowsThroughDowns(before: Int) {
+        repeat(before) { down(); settle() }
+        val rest = arrowTops()
+        compose.mainClock.autoAdvance = false
+        val seen = mutableListOf<List<Int>>()
+        repeat(3) {
+            down()
+            repeat(30) { frame(); seen += arrowTops() }
+        }
+        assertOnlyAt(rest, seen)
+    }
+
+    @Test fun `the arrows of Add to collection never follow a row`() {
+        compose.setContent {
+            val input = LocalInputModeManager.current
+            LaunchedEffect(Unit) { input.requestInputMode(InputMode.Keyboard) }
+            WiisTheme(fonts = settingsFonts(), feedback = UiFeedback.None) { CollectionPicker("Echo Run", collections, {}, {}, {}) }
+        }
+        settle()
+        arrowsThroughDowns(before = 8)
+    }
+
+    @Test fun `the arrows of Add a tile never follow a row`() {
+        addGames(games.take(30))
+        arrowsThroughDowns(before = 10)
+    }
+
+    private fun y(name: String) = compose.onAllNodes(hasClickAction() and hasText(name)).fetchSemanticsNodes().first().positionInRoot.y
+
+    /** A slow drag of one and a half rows, let go; where "Game 6" is in each frame after. */
+    private fun dragAndLetGo(motion: MotionLevel?, during: () -> Unit = {}): List<Float> {
+        addGames(games.take(30), motion)
+        repeat(10) { down(); settle() }
+        compose.mainClock.autoAdvance = false
+        val list = compose.onNode(hasScrollAction())
+        list.performTouchInput { down(center) }
+        repeat(12) {
+            list.performTouchInput { moveBy(Offset(0f, -6.dp.toPx())) }
+            frame()
+            during()
+        }
+        list.performTouchInput { advanceEventTime(400); up() }
+        return List(90) { frame(); during(); y("Game 6") }
+    }
+
+    @Test fun `after a drag the list glides to a row top`() {
+        val seen = dragAndLetGo(null)
+        val between = seen.distinct().size
+        assertTrue("moved in $between steps: $seen", between > 4)
+        val list = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("rests between rows", rows("Game ").any { abs(it.positionInRoot.y - list.top) <= 1f })
+    }
+
+    @Test fun `with motion off the list is at the row top in one frame after a drag`() {
+        val seen = dragAndLetGo(MotionLevel.Off).distinct()
+        assertTrue("$seen", seen.size <= 2)
+    }
+
+    @Test fun `the arrows stay put under a finger`() {
+        var rest = emptyList<Int>()
+        val seen = mutableListOf<List<Int>>()
+        dragAndLetGo(null) {
+            seen += arrowTops()
+        }
+        compose.mainClock.autoAdvance = true
+        settle()
+        rest = arrowTops()
+        assertOnlyAt(rest, seen)
     }
 }
