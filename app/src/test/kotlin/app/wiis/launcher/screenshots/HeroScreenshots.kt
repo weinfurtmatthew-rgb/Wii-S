@@ -990,6 +990,60 @@ class HeroScreenshots {
         check(fading <= 12) { "the solid book varies by $fading levels inside while the page fades (flat at rest: $rest)" }
     }
 
+    private fun gridScroll(): Float = compose.onNode(
+        androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange),
+    ).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
+
+    private fun manyConsoles(): HomeUiState {
+        val base = home(focus = null)
+        return base.copy(systems = base.systems + (1..8).map { SystemEntry("extra$it", "Extra $it", 1) })
+    }
+
+    /** Breaker 3: one finger drag goes on scrolling after the row it started on has left the window. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerTouchDragKeepsScrollingPastItsFirstRow() {
+        render({ manyConsoles() }, NoActions)
+        val grid = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+        val box = grid.fetchSemanticsNode().boundsInRoot
+        // Down on a console of the first row, then up by far more than the grid is tall.
+        val start = androidx.compose.ui.geometry.Offset(box.left + box.width / 6f, box.top + box.height * 0.2f)
+        compose.onRoot().performTouchInput { down(start) }
+        for (k in 1..60) {
+            compose.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(start.x, start.y - k * 10f), delayMillis = 16) }
+            compose.mainClock.advanceTimeBy(16)
+            compose.waitForIdle()
+            if (k % 5 == 0) println("DRAG finger=${k * 10}px grid=${gridScroll()}")
+        }
+        compose.onRoot().performTouchInput { up() }
+        settle()
+        val moved = gridScroll()
+        println("DRAG end grid=$moved box=$box")
+        check(moved >= 450f) { "the finger moved 600 px but the consoles stopped at $moved px" }
+    }
+
+    /** Breaker 3: with the six consoles of the sample library, one drag reaches the last row and leaves it in place. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerTouchDragReachesTheLastRowOfTheSampleLibrary() {
+        render({ home(focus = null) }, NoActions)
+        val box = compose.onNode(
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange),
+        ).fetchSemanticsNode().boundsInRoot
+        val end = compose.onNode(
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange),
+        ).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].maxValue()
+        val start = androidx.compose.ui.geometry.Offset(box.left + box.width / 6f, box.top + box.height * 0.2f)
+        compose.onRoot().performTouchInput { down(start) }
+        for (k in 1..60) {
+            compose.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(start.x, start.y - k * 10f), delayMillis = 16) }
+            compose.mainClock.advanceTimeBy(16)
+            compose.waitForIdle()
+        }
+        compose.onRoot().performTouchInput { up() }
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "breaker3-drag-stuck.png").path)
+        check(gridScroll() == end) { "the finger moved 600 px but the consoles stopped at ${gridScroll()} of $end px, between two rows" }
+    }
+
     private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec) {
         val theme = look.resolve(dark)
         compose.mainClock.autoAdvance = false
