@@ -93,7 +93,8 @@ import kotlin.math.roundToInt
 
 /*
  * "Whole rows only" (0.5.4): a list shows only the rows, tiles or cards that fit completely.
- * Moving focus past the last one scrolls a whole one in; nothing of the ones outside is drawn.
+ * Moving focus past the last one scrolls a whole one in; at rest nothing of the ones outside is drawn
+ * (while a list moves, the rows sliding in and out are).
  */
 
 /**
@@ -135,9 +136,10 @@ fun LazyGridState.rowShown(index: Int): Boolean {
 }
 
 /**
- * A scrolling column of cards that shows whole cards only. A card that doesn't fit completely
- * isn't drawn; moving focus into it scrolls until it fits, with a card's top edge [padding] below the
- * top. A card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
+ * A scrolling column of cards that rests showing whole cards only. A card that doesn't fit completely
+ * isn't drawn then; moving focus into it scrolls until it fits, with a card's top edge [padding] below
+ * the top. A finger's drag or fling draws the cards it passes and ends on the nearest card's top (see
+ * [settleOnRows]). A card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
  * Where all the cards fit, the column is only as tall as they are. Where they don't, with [arrows] a
  * small arrow of that colour marks each end that has cards hidden.
  */
@@ -345,7 +347,7 @@ private suspend fun settleOnRows(
     toRow: () -> Float,
 ) = coroutineScope {
     var glide: Job? = null
-    val screen = this
+    val scope = this
     launch {
         interactions.interactions.collect {
             val drag = it is DragInteraction.Start
@@ -364,7 +366,7 @@ private suspend fun settleOnRows(
         onRest()
         if (!settling.value) return@collectLatest
         // In a job of its own: the glide is itself a scroll in progress, which would cancel this block.
-        glide = screen.launch {
+        glide = scope.launch {
             // Looked at again after each move, for rows that changed size meanwhile; not for ever.
             for (move in 1..SETTLE_MOVES) {
                 val by = toRow()
@@ -441,8 +443,13 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     private var bottoms = IntArray(0)
     /** The room kept above the top card and below the bottom one, for their focus ring. */
     private var room = 0
+    /** Counts the layouts that moved a card, so that [marks] looks again when one changes size at rest. */
+    private var moves = 0
+    private var moved by mutableIntStateOf(0)
 
     fun update(tops: IntArray, bottoms: IntArray, room: Int) {
+        // Counted in a plain field: measuring must not read the state it writes.
+        if (!tops.contentEquals(this.tops) || !bottoms.contentEquals(this.bottoms)) moved = ++moves
         this.tops = tops
         this.bottoms = bottoms
         this.room = room
@@ -471,12 +478,14 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
 
     /** Where to mark hidden cards: see [LazyWholeRows.marks]. */
     fun marks(): Pair<Int?, Int?> {
+        // Read in every case, so the arrows follow a card that changed size.
+        moved
         if (!overflows) return null to null
         val at = scroll.value
         // Read in every case, so the rest is saved as soon as it has lasted.
         val keep = settled
         // Between cards, about to settle, counts as moving.
-        if (!scroll.isScrollInProgress && toRow() == 0f) {
+        if (!scroll.isScrollInProgress && (!settling.value || toRow() == 0f)) {
             return marksAt(at).also { (above, below) ->
                 if (keep && above != null) restAbove = above
                 if (keep && below != null) restBelow = below
