@@ -857,6 +857,74 @@ class HeroScreenshots {
         compose.onAllNodes(androidx.compose.ui.test.hasText("Open"), useUnmergedTree = true).assertCountEquals(0)
     }
 
+    // ---- Breaker, the new look -----------------------------------------------------------------------
+
+    /** A theme for a dark background (light text on it) with white glass, as the drafts before Draft 4 were. */
+    private val lightTextTheme = ThemeSpec.parse(
+        """{"schema":3,"name":"Mine",
+        "colors":{"backgroundStyle":"solid","background":"#15141E","text":"#FFFFFF","textMuted":"#D9D4E6","hintBadge":"#1E1B27","hintBadgeText":"#FFFFFF"},
+        "glass":{"fill":"#FFFFFF","opacity":0.82,"text":"#1E1B27","textMuted":"#5E5870"}}""",
+    )
+
+    /** The hint words now sit on the glass pill; they must still be readable there (they were, on the background). */
+    @Test fun breakerImportedThemeHintsAreReadableInTheirPill() {
+        render({ home(focus = HomeViewModel.sysKey("nds")) }, NoActions, look = lightTextTheme)
+        compose.onRoot().captureRoboImage(File(outDir, "breaker-lighttext-home.png").path)
+        val node = compose.onAllNodes(androidx.compose.ui.test.hasText("Open"), useUnmergedTree = true)[0]
+        val file = File(outDir, "breaker-lighttext-hint.png")
+        node.captureRoboImage(file.path)
+        val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+        var lo = 1.0
+        var hi = 0.0
+        for (x in 0 until bmp.width) for (y in 0 until bmp.height) {
+            val l = android.graphics.Color.luminance(bmp.getPixel(x, y)).toDouble()
+            lo = min(lo, l); hi = max(hi, l)
+        }
+        val ratio = (hi + 0.05) / (lo + 0.05)
+        check(ratio >= 4.5) { "the hint 'Open' is ${"%.2f".format(ratio)}:1 against its own pill" }
+    }
+
+    /** Plan check 6: a focused console tile's shadow on flat white must fade out, not stop at a line. */
+    @Test fun breakerSystemTileShadowIsNotCutByTheGrid() {
+        val flat = spec.copy(colors = spec.colors.copy(backgroundStyle = "solid", background = "#FFFFFF"))
+        render({ home(focus = HomeViewModel.sysKey("nds")) }, NoActions, look = flat)
+        val file = File(outDir, "breaker-clip-home.png")
+        compose.onRoot().captureRoboImage(file.path)
+        val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+        // Under the middle of the focused tile (bottom row, third column), from past its ring to just above the pinned row.
+        val x = 1458
+        val column = (586..608).map { y -> y to android.graphics.Color.red(bmp.getPixel(x, y)) }
+        println("SHADOW column at x=$x: $column")
+        val step = column.zipWithNext().maxBy { (a, b) -> abs(b.second - a.second) }
+        check(abs(step.second.second - step.first.second) <= 4) { "the shadow stops at y=${step.second.first}: ${step.first.second} -> ${step.second.second}" }
+    }
+
+    /** Plan check 8: mid-way through a section change the cards keep their shadows. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerShadowsThroughASectionChange() {
+        val live = Live(collectionsHome(null).copy(section = Section.Games, heroFocus = HeroFocus(HomeViewModel.KEY_HERO, 1L)))
+        render({ live.state }, live)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonR1) }
+        var t = 0L
+        for (at in listOf(16L, 48L, 96L, 144L, 200L, 260L, 320L, 400L)) {
+            compose.mainClock.advanceTimeBy(at - t); t = at
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage(File(outDir, "breaker-section-$at.png").path)
+        }
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "breaker-section-end.png").path)
+        // How much darker the screen is just left of the second row's first card than 12 dp further out.
+        fun shadowAt(name: String, cardLeft: Int): Int {
+            val bmp = android.graphics.BitmapFactory.decodeFile(File(outDir, name).path)
+            return android.graphics.Color.red(bmp.getPixel(cardLeft - 24, 580)) - android.graphics.Color.red(bmp.getPixel(cardLeft - 2, 580))
+        }
+        val rest = shadowAt("breaker-section-end.png", 56)
+        // 96 ms in, the page is still 38 dp to the right of where it lands, so the card's edge is at x = 132.
+        val moving = shadowAt("breaker-section-96.png", 132)
+        check(rest >= 10) { "no shadow at rest to compare with: $rest" }
+        check(moving >= rest / 3) { "the card's side shadow is $rest levels at rest and $moving while the page fades in" }
+    }
+
     private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec) {
         val theme = look.resolve(dark)
         compose.mainClock.autoAdvance = false
