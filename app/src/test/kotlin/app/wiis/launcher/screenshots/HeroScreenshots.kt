@@ -925,6 +925,71 @@ class HeroScreenshots {
         check(moving >= rest / 3) { "the card's side shadow is $rest levels at rest and $moving while the page fades in" }
     }
 
+    /** Breaker 2: the grid's longer clip must not let a scrolling row of consoles run into the pinned row. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerScrollingConsolesStayOutOfThePinnedRow() {
+        val live = Live(home(focus = HomeViewModel.sysKey("nds")))
+        render({ live.state }, live)
+        fun frame(name: String): android.graphics.Bitmap {
+            val file = File(outDir, "$name.png")
+            compose.onRoot().captureRoboImage(file.path)
+            return android.graphics.BitmapFactory.decodeFile(file.path)
+        }
+        val rest = frame("breaker2-scroll-rest")
+        // Points in the gaps between pinned tiles, under each console column, 14 dp into the pinned row.
+        val points = listOf(950 to 640, 1178 to 640, 1406 to 640)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+        var worst = 0
+        var at = ""
+        var t = 0
+        for (ms in listOf(16, 32, 48, 64, 80, 96, 128, 160, 200)) {
+            compose.mainClock.advanceTimeBy((ms - t).toLong()); t = ms
+            compose.waitForIdle()
+            val now = frame("breaker2-scroll-$ms")
+            for ((x, y) in points) {
+                val a = rest.getPixel(x, y)
+                val b = now.getPixel(x, y)
+                val d = maxOf(
+                    abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)),
+                    abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)),
+                    abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b)),
+                )
+                if (d > worst) { worst = d; at = "$ms ms at $x,$y: #%06X was #%06X".format(b and 0xFFFFFF, a and 0xFFFFFF) }
+            }
+        }
+        check(worst <= 40) { "a console tile is drawn in the pinned row while the grid scrolls ($at)" }
+    }
+
+    /** Breaker 2: while a page fades in, a solid console drawing stays solid: its fill and line must not add up into a frame. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerSolidDrawingsStaySolidWhileFading() {
+        val live = Live(home(focus = null).copy(section = Section.Apps))
+        render({ live.state }, live)
+        live.selectSection(Section.Games)
+        // How much the colour varies inside the first book of All games, on a row through its middle.
+        fun unevenness(name: String): Int {
+            val file = File(outDir, "$name.png")
+            compose.onRoot().captureRoboImage(file.path)
+            val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+            fun red(x: Int) = android.graphics.Color.red(bmp.getPixel(x, 250))
+            val from = if (name.endsWith("rest")) 830 else 640
+            val tile = red(from)
+            val start = (from until from + 120).first { tile - red(it) > 25 }
+            val end = (start until from + 140).first { tile - red(it) <= 25 }
+            // The first book only, clear of its soft edge.
+            val inside = (start + 1 until start + 20).map(::red)
+            println("BOOK $name x=$start..$end: $inside")
+            return inside.max() - inside.min()
+        }
+        compose.mainClock.advanceTimeBy(64)
+        compose.waitForIdle()
+        val fading = unevenness("breaker2-book-fading")
+        settle()
+        val rest = unevenness("breaker2-book-rest")
+        check(rest <= 6) { "the book is not flat at rest: $rest" }
+        check(fading <= 12) { "the solid book varies by $fading levels inside while the page fades (flat at rest: $rest)" }
+    }
+
     private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec) {
         val theme = look.resolve(dark)
         compose.mainClock.autoAdvance = false
