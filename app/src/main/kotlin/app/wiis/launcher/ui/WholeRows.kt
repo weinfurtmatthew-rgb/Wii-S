@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
@@ -220,6 +221,8 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
     /** The scroll under way was asked for by focus, not a finger. */
     private var byFocus = false
     private var dragging = false
+    /** A finger has moved the list and it isn't on a row yet: see [settleOnRows]. */
+    private val settling = mutableStateOf(false)
     /** Where the arrows stand: where the move by focus under way will rest, and under the last row at the last rest. */
     private var ahead: Pair<Int?, Int?> = null to null
     private var restBelow: Int? = null
@@ -259,9 +262,11 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
     fun shows(index: Int): Boolean {
         // Read in every case, so a row is looked at again on each frame of a move.
         state.firstVisibleItemScrollOffset
+        val moving = state.isScrollInProgress
         return when {
-            !state.isScrollInProgress -> whole(index)
-            byFocus -> index in rest || index in target
+            // Every row stays drawn until the settle is done, so none blinks out between the lift and the glide.
+            !moving && !settling.value -> whole(index)
+            moving && byFocus -> index in rest || index in target
             else -> true
         }
     }
@@ -302,17 +307,18 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
                 if (overflows) room = max(room, (info.visibleItemsInfo.maxOfOrNull { it.size } ?: 0) + info.mainAxisItemSpacing)
             }
         }
-        settleOnRows(state, state.interactionSource, { glides }, onDrag = { drag ->
+        settleOnRows(state, state.interactionSource, settling, { glides }, onDrag = { drag ->
             dragging = drag
             if (drag) byFocus = false
         }, toRow = ::toRow)
     }
 
-    /** How far from here to rest with a row at the top: 0 with one there. */
-    private fun toRow(): Float {
+    /** How far from here to rest with a row at the top, going [back] or on: 0 with one there. */
+    private fun toRow(back: Boolean): Float {
         val info = state.layoutInfo
         val first = info.visibleItemsInfo.firstOrNull() ?: return 0f
         if (first.offset >= 0) return 0f
+        if (back) return first.offset.toFloat()
         val next = first.offset + first.size + info.mainAxisItemSpacing
         // Near the end the next row's top may be out of reach: then back to the cut row's, which the room under the list allows.
         val last = info.visibleItemsInfo.last()
@@ -322,21 +328,25 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
 }
 
 /**
- * Runs as long as the list it serves. A finger's drag or fling that leaves the top row cut carries on
- * until a row is at the top: [toRow] says how far, 0 once there. A new drag takes over. A glide cut
- * short by anything else (a press, a move by focus) is taken up again at the next rest. With Motion Off
- * ([glides] false) the list is there at once.
+ * Runs as long as the list it serves. A finger's drag or fling that leaves the top row cut carries on,
+ * the way the list was going, until a row is at the top: [toRow] says how far, 0 once there. [settling]
+ * is true from the drag until then. A new drag takes over. A glide cut short by anything else (a press,
+ * a move by focus) is taken up again at the next rest. With Motion Off ([glides] false) the list is
+ * there at once.
  */
 private suspend fun settleOnRows(
     scroll: ScrollableState,
     interactions: InteractionSource,
+    settling: MutableState<Boolean>,
     glides: () -> Boolean,
     onDrag: (Boolean) -> Unit,
     onScroll: (moving: Boolean) -> Unit = {},
     onRest: () -> Unit = {},
-    toRow: () -> Float,
+    toRow: (back: Boolean) -> Float,
 ) = coroutineScope {
-    var touched = false
+    var back = false
+    /** A finger has been on the list since its direction was last read. */
+    var fresh = false
     var glide: Job? = null
     val screen = this
     launch {
@@ -344,7 +354,8 @@ private suspend fun settleOnRows(
             val drag = it is DragInteraction.Start
             onDrag(drag)
             if (drag) {
-                touched = true
+                settling.value = true
+                fresh = true
                 glide?.cancel()
             }
         }
@@ -355,22 +366,25 @@ private suspend fun settleOnRows(
         // A drag that turns into a fling is at rest for a moment: only what stays at rest counts.
         repeat(2) { withFrameNanos {} }
         onRest()
-        if (!touched) return@collectLatest
-        val by = toRow()
-        when {
-            by == 0f -> touched = false
-            // In a job of its own: the glide is itself a scroll in progress, which would cancel this block.
-            glides() -> glide = screen.launch {
-                scroll.animateScrollBy(by)
-                touched = false
+        if (!settling.value) return@collectLatest
+        // A press that moved nothing leaves neither flag set: the last direction holds.
+        if (fresh && (scroll.lastScrolledBackward || scroll.lastScrolledForward)) back = scroll.lastScrolledBackward
+        fresh = false
+        // In a job of its own: the glide is itself a scroll in progress, which would cancel this block.
+        glide = screen.launch {
+            // Looked at again after each move, for rows that changed size meanwhile; not for ever.
+            for (move in 1..SETTLE_MOVES) {
+                val by = toRow(back)
+                if (by == 0f) break
+                val moved = if (glides()) scroll.animateScrollBy(by) else scroll.scrollBy(by)
+                if (abs(moved) < 0.5f) break
             }
-            else -> {
-                scroll.scrollBy(by)
-                touched = false
-            }
+            settling.value = false
         }
     }
 }
+
+private const val SETTLE_MOVES = 3
 
 @Composable
 fun rememberLazyWholeRows(): LazyWholeRows {
@@ -421,6 +435,8 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     /** The scroll under way was asked for by focus, not a finger. */
     var byFocus = false
     var dragging = false
+    /** As [LazyWholeRows]'s: a finger has moved the column and it isn't on a card's top yet. */
+    private val settling = mutableStateOf(false)
     /** The column has stayed at rest for two frames: where the arrows stand is then worth keeping. */
     private var settled by mutableStateOf(false)
     /** The settle after a drag glides; not with Motion Off. */
@@ -440,7 +456,7 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     }
 
     /** Runs as long as the column does. */
-    suspend fun run() = settleOnRows(scroll, scroll.interactionSource, { glides }, onDrag = { drag ->
+    suspend fun run() = settleOnRows(scroll, scroll.interactionSource, settling, { glides }, onDrag = { drag ->
         dragging = drag
         if (drag) byFocus = false
     }, onScroll = { moving ->
@@ -448,15 +464,15 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
         if (!moving) rest = scroll.value
     }, onRest = { settled = true }, toRow = ::toRow)
 
-    /** How far from here to rest with a card's top at the top: 0 with one there, or in a card too tall to fit. */
-    private fun toRow(): Float {
+    /** How far from here to rest with a card's top at the top, going [back] or on: 0 with one there, or in a card too tall to fit. */
+    private fun toRow(back: Boolean): Float {
         if (!overflows) return 0f
         val at = scroll.value
         val cut = tops.indexOfLast { it - room < at - 1 }
         if (cut < 0 || tall(cut)) return 0f
         val next = tops.getOrNull(cut + 1)?.minus(room)
         if (next != null && next <= at + 1) return 0f
-        return ((if (next != null && next <= scroll.maxValue) next else tops[cut] - room) - at).toFloat()
+        return ((if (!back && next != null && next <= scroll.maxValue) next else tops[cut] - room) - at).toFloat()
     }
 
     /** Where to mark hidden cards: see [LazyWholeRows.marks]. */
@@ -466,7 +482,7 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
         // Read in every case, so the rest is saved as soon as it has lasted.
         val keep = settled
         // Between cards, about to settle, counts as moving.
-        if (!scroll.isScrollInProgress && toRow() == 0f) {
+        if (!scroll.isScrollInProgress && toRow(back = false) == 0f) {
             return marksAt(at).also { (above, below) ->
                 if (keep && above != null) restAbove = above
                 if (keep && below != null) restBelow = below
@@ -504,10 +520,11 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     fun shows(i: Int): Boolean {
         if (i !in tops.indices || tall(i)) return true
         val s = scroll.value
-        if (!scroll.isScrollInProgress) return whole(i, s)
+        val moving = scroll.isScrollInProgress
+        if (!moving && !settling.value) return whole(i, s)
         val overlaps = tops[i] < s + viewport && bottoms[i] > s
         // As in [LazyWholeRows.shows]: under a finger, a fling or the settle after them, every card is drawn.
-        return overlaps && (!byFocus || whole(i, rest) || whole(i, target))
+        return overlaps && (!(moving && byFocus) || whole(i, rest) || whole(i, target))
     }
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
