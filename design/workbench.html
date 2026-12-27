@@ -4926,7 +4926,7 @@ function stPage(page) {
   if (page === "test") return { title: "Test buttons and sticks", test: true, items: [], hints: [["B", "Hold to leave"]] };
   if (page === "events") {
     const ev = Object.keys(SOUND_NAMES);
-    return { title: "Menu sounds", items: ev.map((e) => Item(`ev:${e}`, SOUND_NAMES[e], PREF.sounds[e] || "The theme's", () => playSound(e, true), { icon: "music", standIn: PREF.sounds[e] ? "Your file" : "Theme" })),
+    return { title: "Menu sounds", items: ev.map((e) => Item(`ev:${e}`, SOUND_NAMES[e], PREF.sounds[e] || "The theme's", () => playSound(e, true), { icon: "music", standIn: PREF.sounds[e] ? "Your file" : null })),
       side: (item) => { const e = (item || `ev:${ev[0]}`).split(":")[1]; return { title: SOUND_NAMES[e], text: PREF.sounds[e] ? `Your file: ${PREF.sounds[e]}` : "The theme's sound. Choose your own file (OGG, MP3 or WAV) to use instead.", controls: [Btn(`play:${e}`, "Play", () => playSound(e, true)), Btn(`file:${e}`, "Use my file…", () => stAndroid(`soundFile:${e}`)), ...(PREF.sounds[e] ? [Btn(`theme:${e}`, "Use the theme's sound", () => { delete PREF.sounds[e]; mock.settings.ctl = `file:${e}`; stGo(); })] : [])] }; },
       hints: [["A", mock.settings.pane === "detail" ? "OK" : "Play"], ["B", "Back"]] };
   }

@@ -1,11 +1,14 @@
 package app.wiis.launcher.home
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import app.wiis.launcher.ui.rememberLazyWholeRows
 import app.wiis.launcher.ui.wholeRowArrows
 import app.wiis.launcher.ui.wholeRow
-import app.wiis.launcher.ui.SettleOnWholeRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import app.wiis.launcher.settings.instantItem
 import app.wiis.launcher.settings.rememberInstantViewport
 import app.wiis.launcher.settings.instantViewport
@@ -1047,6 +1050,7 @@ private val CATEGORY_ICONS = mapOf("games" to "gamepad", "widgets" to "widget", 
 internal const val SETTINGS_ENTRY = "settings"
 
 /** "Add a tile here": a kind of tile, then which one. B goes back a step. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (kind: String, ref: String) -> Unit, onDismiss: () -> Unit) {
     val style = LocalWiis.current
@@ -1114,20 +1118,25 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
                     MenuRow(empty, null, Modifier.focusRequester(first)) { last = category; category = null }
                 } else {
                     // Lazy: a library can hold thousands of games. Whole rows only, as tall as the screen allows; arrows mark what is hidden.
-                    val listState = rememberLazyListState()
+                    val rows = rememberLazyWholeRows()
                     val viewport = rememberInstantViewport()
-                    SettleOnWholeRow(listState)
-                    LazyColumn(
-                        Modifier.weight(1f, fill = false).wholeRowArrows(listState, style.glassTextMuted).instantViewport(viewport),
-                        state = listState,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        itemsIndexed(list, key = { _, e -> e.kind + ":" + e.ref }) { i, e ->
-                            MenuRow(
-                                e.label, null,
-                                Modifier.instantItem(viewport, listState).wholeRow(listState, i).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                                detail = e.detail, leading = e.icon,
-                            ) { onPick(e.kind, e.ref) }
+                    val usual = LocalBringIntoViewSpec.current
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides rows) {
+                        LazyColumn(
+                            Modifier.weight(1f, fill = false).wholeRowArrows(rows, style.glassTextMuted).instantViewport(viewport),
+                            state = rows.state,
+                            contentPadding = PaddingValues(bottom = with(LocalDensity.current) { rows.room.toDp() }),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            itemsIndexed(list, key = { _, e -> e.kind + ":" + e.ref }) { i, e ->
+                                CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {
+                                    MenuRow(
+                                        e.label, null,
+                                        Modifier.instantItem(viewport, rows.state, rows).wholeRow(rows, i).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                                        detail = e.detail, leading = e.icon,
+                                    ) { onPick(e.kind, e.ref) }
+                                }
+                            }
                         }
                     }
                 }

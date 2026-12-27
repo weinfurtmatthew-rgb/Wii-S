@@ -1,5 +1,8 @@
 package app.wiis.launcher.screenshots
 
+import app.wiis.launcher.theme.MotionLevel
+import app.wiis.launcher.settings.LocalSettingsMotion
+import androidx.compose.runtime.CompositionLocalProvider
 import org.junit.Assert.assertTrue
 import app.wiis.launcher.home.HomeUiState
 import app.wiis.launcher.home.HeroActions
@@ -119,11 +122,13 @@ class Round3ReviewFixTest {
         walk("ollection ", "Collection 13", collections.size, "r3-add-to-collection-long")
     }
 
-    private fun addGames(list: List<Game>) {
+    private fun addGames(list: List<Game>, motion: MotionLevel? = null) {
         compose.setContent {
             val input = LocalInputModeManager.current
             LaunchedEffect(Unit) { input.requestInputMode(InputMode.Keyboard) }
-            WiisTheme(fonts = settingsFonts(), feedback = UiFeedback.None) { AddTilePicker(HomeUiState(games = list), none, { _, _ -> }, {}) }
+            CompositionLocalProvider(LocalSettingsMotion provides motion) {
+                WiisTheme(fonts = settingsFonts(), feedback = UiFeedback.None) { AddTilePicker(HomeUiState(games = list), none, { _, _ -> }, {}) }
+            }
         }
         settle()
         compose.onNode(hasClickAction() and hasText("Games")).performSemanticsAction(SemanticsActions.OnClick)
@@ -138,5 +143,43 @@ class Round3ReviewFixTest {
     @Test fun `a long Add a tile list shows whole rows and Down reaches the last`() {
         addGames(games.take(30))
         walk("Game ", "Game 29", 29, "r3-add-a-tile-long")
+    }
+
+    /** Where the list's first rows are, frame by frame, after the Down that goes past the fold. */
+    private fun frames(): List<Float> {
+        val list = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+        fun at(name: String) = compose.onAllNodes(hasClickAction() and hasText(name)).fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y
+        // Down to the last whole row: nothing has moved yet.
+        while (true) {
+            val rows = rows("Game ")
+            val focused = compose.onNode(isFocused()).fetchSemanticsNode()
+            if (rows.none { it.positionInRoot.y > focused.positionInRoot.y && it.positionInRoot.y + it.size.height <= list.bottom + 1 }) break
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+            settle()
+        }
+        val start = at("Game 3")!!
+        compose.mainClock.autoAdvance = false
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+        val seen = listOf(start) + List(90) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle(); at("Game 3")!! }
+        // It rests with a row's top at the list's top.
+        assertTrue("rests between rows: ${rows("Game ").map { it.positionInRoot.y - list.top }}", rows("Game ").any { kotlin.math.abs(it.positionInRoot.y - list.top) <= 1f })
+        return seen
+    }
+
+    @Test fun `Down past the fold glides one way onto a row and stops there`() {
+        addGames(games.take(30))
+        val seen = frames()
+        assertTrue("it did not move: $seen", seen.last() < seen.first())
+        assertTrue("it turned back: $seen", seen.zipWithNext().all { (a, b) -> b <= a + 0.5f })
+        val landed = seen.indexOfFirst { kotlin.math.abs(it - seen.last()) <= 0.5f }
+        assertTrue("it rested and moved again: $seen", seen.drop(landed).all { kotlin.math.abs(it - seen.last()) <= 0.5f })
+        // One row's move: a row and the gap after it.
+        assertEquals("$seen", with(compose.density) { 48.dp.toPx() }, seen.first() - seen.last(), 2f)
+    }
+
+    @Test fun `with motion off the first frame is where it stays`() {
+        addGames(games.take(30), MotionLevel.Off)
+        val seen = frames()
+        assertEquals("$seen", seen.last(), seen[1], 0.5f)
     }
 }
