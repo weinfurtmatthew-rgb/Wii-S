@@ -2789,4 +2789,64 @@ class HeroScreenshots {
     @Test fun testerDockPickerGivesFocusBackAfterB() = dockPickerOnHome(0, Key.ButtonB)
     @Test fun testerDockPickerGivesFocusBackAfterPicking() = dockPickerOnHome(0, Key.ButtonA)
     @Test fun testerDockPickerHasFocusWhenTheAppIsFarDown() = dockPickerOnHome(27, Key.ButtonB)
+
+    // ---- Tester: every popup gives focus back to the very item, from each kind of item ----------------
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun testerEveryPopupGivesFocusBackFromEveryKindOfItem() = focusBackMatrix(false)
+
+    /** The same with motion off, where the quick panel goes at once. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun testerEveryPopupGivesFocusBackWithMotionOff() = focusBackMatrix(true)
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun focusBackMatrix(motionOff: Boolean) {
+        val pinned = lib.first().second.take(5).map { game(lib.first().first, it.first) }
+        val games = lib.flatMap { (system, all) -> all.map { game(system, it.first) } }.take(12)
+        val dock = listOf("Music", "Camera", "Files").map { app(it) }
+        val starts = linkedMapOf(
+            "hero" to home(focus = HomeViewModel.KEY_HERO),
+            "system" to home(focus = HomeViewModel.sysKey("nds")),
+            "pinned" to home(focus = HomeViewModel.pinKey(pinned[3]), pinned = pinned),
+            "dock app 2" to home(focus = HomeViewModel.dockKey(2)).copy(dock = dock),
+            "nav" to home(focus = HomeViewModel.navKey(Section.Apps)),
+            "collection" to collectionsHome(HomeViewModel.colKey(sampleCollections[1].id)),
+            "game in a system" to home(focus = HomeViewModel.gridKey(games[7])).copy(view = app.wiis.launcher.home.HomeView.InSystem("gba"), viewGames = games),
+            "board clock" to withBoard(boardKey(Board.CLOCK)),
+            "board random" to withBoard(boardKey(Board.RANDOM)),
+            "board app" to withBoard(boardKey(Board.APP, app("Music").key)),
+        )
+        val live = Live(starts.getValue("hero"))
+        render({ live.state }, live, motionOff = motionOff)
+        fun at() = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id to it.boundsInRoot }
+        fun popups() = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("popup")).fetchSemanticsNodes().size
+        val wrong = mutableListOf<String>()
+        var token = 900L
+        for ((name, start) in starts) {
+            live.state = start.copy(heroFocus = start.heroFocus?.let { HeroFocus(it.key, token++) })
+            settle()
+            val before = at()
+            if (before.size != 1) { wrong += "$name: ${before.size} focused at the start"; continue }
+            press(Key.ButtonSelect)
+            // Select on a tab opens Settings, not a menu.
+            if (name == "nav") press(Key.ButtonB) else if (popups() == 0) wrong += "$name: Select opened no menu" else {
+                press(Key.ButtonB); settle()
+                if (popups() != 0) wrong += "$name: B left the menu open"
+                if (at() != before) wrong += "$name after the Select menu: $before now ${at()}"
+            }
+            live.state = start.copy(heroFocus = start.heroFocus?.let { HeroFocus(it.key, token++) })
+            settle()
+            val again = at()
+            compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonStart) }
+            repeat(15) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+            compose.onNode(isFocused()).performKeyInput { keyUp(Key.ButtonStart) }
+            settle()
+            val opened = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id } != again.map { it.first }
+            if (!opened) wrong += "$name: holding Start opened nothing" else {
+                press(Key.ButtonB); settle()
+                if (at() != again) wrong += "$name after the quick panel: $again now ${at()}"
+            }
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
 }
