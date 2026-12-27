@@ -145,7 +145,16 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
     val cards = remember(scroll) { WholeCards(scroll) }
     // Nested scrollers (a text field's) keep the usual behaviour.
     val inner = LocalBringIntoViewSpec.current
-    LaunchedEffect(cards) { snapshotFlow { scroll.isScrollInProgress }.collect { if (!it) cards.rest = scroll.value } }
+    LaunchedEffect(cards) {
+        snapshotFlow { scroll.isScrollInProgress }.collectLatest { moving ->
+            cards.settled = false
+            if (moving) return@collectLatest
+            cards.rest = scroll.value
+            // As in [LazyWholeRows.run]: a drag that turns into a fling is at rest for a moment.
+            repeat(2) { withFrameNanos {} }
+            cards.settled = true
+        }
+    }
     LaunchedEffect(cards) {
         scroll.interactionSource.interactions.collect {
             cards.dragging = it is DragInteraction.Start
@@ -244,8 +253,9 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
         // A press while a finger drags the list, or while it flings, leaves every row drawn.
         if (distance != 0f && !dragging && (byFocus || !state.isScrollInProgress)) {
             byFocus = true
-            target = wholeAfter(distance)
-            ahead = marksAt(distance)
+            val whole = wholeAfter(distance)
+            target = whole
+            ahead = marksAt(distance, whole)
         }
         return distance
     }
@@ -281,16 +291,15 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
         val moving = state.isScrollInProgress
         if (moving && byFocus) return ahead
         // At rest, with a row at the top. (A drag that turns into a fling stops between rows for a moment.)
-        if (!moving && abs(first.offset) <= 1) return marksAt(0f).also { if (it.second != null) restBelow = it.second }
+        if (!moving && abs(first.offset) <= 1) return marksAt(0f, wholeAfter(0f)).also { if (it.second != null) restBelow = it.second }
         val last = info.visibleItemsInfo.last()
         val under = last.index < info.totalItemsCount - 1 || last.offset + last.size > info.viewportEndOffset + 1
         return (0.takeIf { state.canScrollBackward }) to (restBelow.takeIf { under })
     }
 
-    /** The [marks] once the list has scrolled [by] and rests. */
-    private fun marksAt(by: Float): Pair<Int?, Int?> {
+    /** The [marks] once the list has scrolled [by] and rests, with the rows [whole] there. */
+    private fun marksAt(by: Float, whole: Set<Int>): Pair<Int?, Int?> {
         val info = state.layoutInfo
-        val whole = wholeAfter(by)
         val shown = info.visibleItemsInfo.filter { it.index in whole }
         val first = shown.firstOrNull() ?: return null to null
         val last = shown.last()
@@ -302,7 +311,7 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
     suspend fun run() = coroutineScope {
         var touched = false
         var glide: Job? = null
-        val list = this
+        val scope = this
         launch {
             state.interactionSource.interactions.collect {
                 dragging = it is DragInteraction.Start
@@ -326,10 +335,14 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
             touched = false
             val info = state.layoutInfo
             val first = info.visibleItemsInfo.firstOrNull() ?: return@collectLatest
-            if (first.offset >= 0 || !state.canScrollForward) return@collectLatest
-            val by = (first.offset + first.size + info.mainAxisItemSpacing).toFloat()
+            if (first.offset >= 0) return@collectLatest
+            val next = first.offset + first.size + info.mainAxisItemSpacing
+            // Near the end the next row's top may be out of reach: then back to the cut row's, which the room under the list allows.
+            val last = info.visibleItemsInfo.last()
+            val left = last.offset + last.size + info.afterContentPadding - info.viewportEndOffset
+            val by = (if (last.index == info.totalItemsCount - 1 && left < next - 1) first.offset else next).toFloat()
             // In a job of its own: the glide is itself a scroll in progress, which would cancel this block.
-            if (glides) glide = list.launch { state.animateScrollBy(by) } else state.scrollBy(by)
+            if (glides) glide = scope.launch { state.animateScrollBy(by) } else state.scrollBy(by)
         }
     }
 }
@@ -383,6 +396,8 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     /** The scroll under way was asked for by focus, not a finger. */
     var byFocus = false
     var dragging = false
+    /** The column has stayed at rest for two frames: where the arrows stand is then worth keeping. */
+    var settled by mutableStateOf(false)
     /** Where the arrows stood at the last rest; before any, above where a card rests at the top. */
     private var restAbove: Int? = null
     private var restBelow: Int? = null
@@ -401,10 +416,12 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     fun marks(): Pair<Int?, Int?> {
         if (!overflows) return null to null
         val at = scroll.value
+        // Read in every case, so the rest is saved as soon as it has lasted.
+        val keep = settled
         if (!scroll.isScrollInProgress) {
             return marksAt(at).also { (above, below) ->
-                if (above != null) restAbove = above
-                if (below != null) restBelow = below
+                if (keep && above != null) restAbove = above
+                if (keep && below != null) restBelow = below
             }
         }
         if (byFocus) return marksAt(target.coerceIn(0, scroll.maxValue.coerceAtLeast(0)))

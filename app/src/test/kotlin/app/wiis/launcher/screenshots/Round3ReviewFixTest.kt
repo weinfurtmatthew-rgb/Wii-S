@@ -277,17 +277,101 @@ class Round3ReviewFixTest {
     @Test fun `with motion off the list is at the row top in one frame after a drag`() {
         val seen = dragAndLetGo(MotionLevel.Off).distinct()
         assertTrue("$seen", seen.size <= 2)
+        assertARowAtTheTop()
+    }
+
+    private fun list() = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+
+    private fun assertARowAtTheTop() {
+        val top = list().top
+        assertTrue("rests between rows: ${rows("Game ").map { it.positionInRoot.y - top }}", rows("Game ").any { abs(it.positionInRoot.y - top) <= 1f })
+    }
+
+    /** A row at the list's top, the up arrow just above it, and the last game whole. */
+    private fun assertRestsOnARow() {
+        assertARowAtTheTop()
+        val list = list()
+        val arrow = arrowTops().first()
+        // The arrow's base stands 4 dp above the row; with its 5 dp point and the line's cap, its top is 10 dp above.
+        assertEquals("the up arrow just above the first row", list.top - with(compose.density) { 10.dp.toPx() }, arrow.toFloat(), 3f)
+        val last = rows("Game 29").single()
+        assertTrue("the last row is cut", last.positionInRoot.y + last.size.height <= list.bottom + 1)
+    }
+
+    /** One finger gesture on the list: [moves], then a pause, so it is let go with no fling. */
+    private fun drag(moves: (move: (Float) -> Unit) -> Unit) {
+        val list = compose.onNode(hasScrollAction())
+        list.performTouchInput { down(center) }
+        moves { by ->
+            list.performTouchInput { moveBy(Offset(0f, by.dp.toPx())) }
+            frame()
+        }
+        list.performTouchInput { advanceEventTime(400); up() }
+        repeat(90) { frame() }
+    }
+
+    private fun dragToTheEnd() {
+        addGames(games.take(30))
+        compose.mainClock.autoAdvance = false
+        repeat(12) { drag { move -> repeat(10) { move(-20f) } } }
+    }
+
+    @Test fun `dragged to the end the list rests with a row at its top`() {
+        dragToTheEnd()
+        assertRestsOnARow()
+    }
+
+    @Test fun `let go just short of the end the list rests with a row at its top`() {
+        dragToTheEnd()
+        fun lastY() = rows("Game 29").single().positionInRoot.y
+        drag { move ->
+            // To the very end, then a little back.
+            repeat(12) { move(-6f) }
+            val end = lastY()
+            repeat(3) { move(6f) }
+            val back = lastY() - end
+            assertTrue("not just short of the end: $back", back > 2f && back < with(compose.density) { 19.dp.toPx() })
+        }
+        assertRestsOnARow()
+    }
+
+    @Test fun `the arrows of Add to collection stay put under a finger and a fling`() {
+        compose.setContent {
+            val input = LocalInputModeManager.current
+            LaunchedEffect(Unit) { input.requestInputMode(InputMode.Keyboard) }
+            WiisTheme(fonts = settingsFonts(), feedback = UiFeedback.None) { CollectionPicker("Echo Run", collections, {}, {}, {}) }
+        }
+        settle()
+        repeat(8) { down(); settle() }
+        val before = arrowTops()
+        val start = y("Collection 8")
+        compose.mainClock.autoAdvance = false
+        val list = compose.onNode(hasScrollAction())
+        val seen = mutableListOf<List<Int>>()
+        list.performTouchInput { down(center) }
+        repeat(8) {
+            list.performTouchInput { moveBy(Offset(0f, 7.dp.toPx())) }
+            frame()
+            seen += arrowTops()
+        }
+        val letGo = y("Collection 8")
+        list.performTouchInput { up() }
+        repeat(150) { frame(); seen += arrowTops() }
+        assertTrue("the drag moved nothing", letGo > start + 10f)
+        assertTrue("no fling: $letGo then ${y("Collection 8")}", y("Collection 8") > letGo + 10f)
+        val after = arrowTops()
+        val strays = seen.flatten().filter { at -> (before + after).none { abs(it - at) <= 2 } }.distinct()
+        assertEquals("arrows away from $before and $after in ${seen.distinct()}", emptyList<Int>(), strays)
     }
 
     @Test fun `the arrows stay put under a finger`() {
-        var rest = emptyList<Int>()
         val seen = mutableListOf<List<Int>>()
         dragAndLetGo(null) {
             seen += arrowTops()
         }
         compose.mainClock.autoAdvance = true
         settle()
-        rest = arrowTops()
+        val rest = arrowTops()
         assertOnlyAt(rest, seen)
     }
 }
