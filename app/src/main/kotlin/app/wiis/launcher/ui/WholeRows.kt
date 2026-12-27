@@ -212,6 +212,7 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
     private var target = emptySet<Int>()
     /** The scroll under way was asked for by focus, not a finger. */
     private var byFocus = false
+    private var dragging = false
     /** Room under the last row, in px, so the end too can rest with a row at its top; only where the list overflows. */
     var room by mutableIntStateOf(0)
         private set
@@ -225,7 +226,8 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
             val need = (offset + size - containerSize).coerceAtLeast(0f)
             state.layoutInfo.visibleItemsInfo.firstOrNull { it.offset >= need - 0.5f }?.offset?.toFloat() ?: need
         }
-        if (distance != 0f) {
+        // A press while a finger drags the list, or while it flings, leaves every row drawn.
+        if (distance != 0f && !dragging && (byFocus || !state.isScrollInProgress)) {
             byFocus = true
             target = wholeAfter(distance)
         }
@@ -264,7 +266,8 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
         var touched = false
         launch {
             state.interactionSource.interactions.collect {
-                if (it is DragInteraction.Start) {
+                dragging = it is DragInteraction.Start
+                if (dragging) {
                     touched = true
                     byFocus = false
                 }

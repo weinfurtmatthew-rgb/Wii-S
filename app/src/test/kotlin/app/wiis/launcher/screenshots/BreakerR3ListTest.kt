@@ -120,6 +120,16 @@ class BreakerR3ListTest {
 
     @Test fun `a Down during a finger's drag does not blank the rows under the finger`() = drag(press = true)
 
+    @Test fun `a Down during a fling does not blank the rows`() {
+        open()
+        compose.mainClock.autoAdvance = false
+        compose.onNode(hasScrollAction()).performTouchInput { swipe(Offset(width * 0.8f, height * 0.9f), Offset(width * 0.8f, height * 0.3f), 40) }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        press(Key.DirectionDown)
+        val hidden = List(8) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle(); blank("breaker-r3-fling-down-$it").size }
+        assertEquals("rows wholly in the list but not drawn, per frame: $hidden", 0, hidden.max())
+    }
+
     /** Focus far down the list, then a finger back to the top: the next Down goes a long way. */
     private fun deepThenDragToTop() {
         repeat(15) { press(Key.DirectionDown); settle() }
