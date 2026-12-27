@@ -306,4 +306,33 @@ class NewLookTouchAndThemeTest {
     @Test @Config(qualifiers = "w731dp-h411dp-land-420dpi") fun `no touch outside the window after drags at 420 dpi`() = noTouchOutsideTheWindowAfterDrags()
 
     @Test @Config(qualifiers = "w833dp-h468dp-land-369dpi") fun `no touch outside the window after drags at 369 dpi`() = noTouchOutsideTheWindowAfterDrags()
+
+    /** The same rule for a second finger: the first rests in the grid, the second presses below its window. */
+    @Test fun `a second finger below the window opens no hidden console`() {
+        val opened = mutableListOf<String>()
+        val systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "gc").map { SystemEntry(it, it, 1) }
+        val game = Game("sample:gba/a", "sample", "a", "A", "a.rom", "gba", 1)
+        val state = HomeUiState(library = LibraryStatus.Ready, hero = game, pinned = emptyList(), systems = systems, games = listOf(game))
+        val actions = object : app.wiis.launcher.home.HeroActions by NoActions {
+            override fun openSystem(id: String) { opened += id }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            WiisTheme(spec = ThemeSpec(), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
+            }
+        }
+        fun settle() = repeat(20) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        settle()
+        val d = compose.density.density
+        // Between the two shown rows (they end at 174 and start at 192 dp), then below the window.
+        compose.onRoot().performTouchInput { down(0, Offset(464 * d, 183 * d)) }
+        compose.mainClock.advanceTimeBy(50)
+        compose.onRoot().performTouchInput { down(1, Offset(597 * d, 320 * d)) }
+        compose.mainClock.advanceTimeBy(50)
+        compose.onRoot().performTouchInput { up(1) }
+        compose.onRoot().performTouchInput { up(0) }
+        settle()
+        assertEquals("a second finger under the grid", emptyList<String>(), opened)
+    }
 }
