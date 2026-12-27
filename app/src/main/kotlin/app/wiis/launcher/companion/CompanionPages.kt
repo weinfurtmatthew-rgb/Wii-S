@@ -301,7 +301,7 @@ fun CollectionDetailsPage(name: String, games: List<Game>, played: Int) {
     val shape = RoundedCornerShape(style.spec.shape.cardRadius.dp)
     val px = with(LocalDensity.current) { 200.dp.roundToPx() }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        CoverMosaic(games, px, Modifier.fillMaxHeight().width(200.dp).glassBox(style, shape).clip(shape))
+        CoverMosaic(games, px, Modifier.fillMaxHeight().width(200.dp).raisedShadow(style, shape).clip(shape).background(style.glassFill))
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
             Text(name, style = style.heading, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Fact("Games", "${games.size}", style)

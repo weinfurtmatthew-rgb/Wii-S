@@ -820,16 +820,22 @@ The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Buil
 | Curve under the wordmark | #7FB2F5, 3 dp, round ends, from 9.5% to 76.5% of the width, ends 5 dp under the baseline, dipping 3 dp | #8CC0FF | **Proposed** |
 | Nameplate divider | 1 x 16 dp, text colour at 18%, 10 dp each side | same | **Proposed** |
 | Home hint pill (Q2) | Raised glass, dock height, padding 6 left and 10 right, 14 dp after the dock (was 18; 6 when an open game's hints close up, was 10), may end 12 dp from the screen edge | same | **Proposed** |
-| Settings and older-layout hint pill | 4 dp above and below, 6 left, 10 right, drawn 1 dp lower (3 in the mock, where it ran off the screen); takes no room up or down | same | **Proposed** |
+| Settings and older-layout hint pill | 4 dp above and below the hints, 6 left, 10 right; in Settings 10 dp off the screen's foot, as Home's pills (the page is 4 dp shorter for it; no longer drawn 1 dp lower) | same | **Proposed** |
 | Multi-letter hint badge | Fully round (was 7 dp) | same | **Proposed** |
 | Bottom page tabs | Fully round; the open tab has its fill and a shadow, no lip | same | **Proposed** |
 | Dark card colours (Q4) | n/a | cards #2A2E52 to #212542, rim #454B78, muted text on glass #B3B6D6 | **Proposed** |
-| Plain controls on a card (rows, switches, choices, chips, sliders, the Quick panel's rows, plain buttons, keyboard key pressed) | unchanged (tile colour; focused or pressed, the focused tile colour) | the glass text colour at 9% instead of the tile colour, which vanished on navy (about #343854), as in the mock; 16% focused or pressed | **Proposed** |
+| Plain controls on a card (rows, switches, choices, chips, sliders, the Quick panel's rows, plain buttons, keyboard key pressed) | unchanged (tile colour; focused or pressed, the focused tile colour) | the glass text colour at 9% instead of the tile colour, which vanished on navy (about #343854), as in the mock; 12% focused or pressed (16% put muted words under 4.5:1) | **Proposed** |
 | Knob of a switch that is off | unchanged (card colour) | muted glass text, so it stands 3:1 off its track | **Proposed** |
 | Wordmark colour when the accent is under 3:1 on the background | glass text, else text, else white or black | same | **Proposed** |
 | Bottom Stats "Last 12 weeks" chip outline | 1 dp, glass text 10%, as on the achievement chip | unchanged (the card rim) | **Proposed** |
 | Words of a hint inside a pill | the glass text colour, so they read on the pill whatever the theme's background text is | same | **Proposed** |
 | A theme's see-through shadow colour | its alpha weakens the raised shadows by as much; clear means none | same | **Proposed** |
+| Art tiles (game and collection tiles on the board, game cards, collection cards) | the deeper shadow only: no rim, lip or highlight over the art; the 2 dp console-colour outline on top | same | **Proposed** |
+| State marks (arranging dashes, the Settings cards' 2 dp colour outline) | drawn over the lip and rim; the Settings outline at the card's outer edge | same | **Proposed** |
+| Emulator and dock app pickers | the raised glass popup of the other popups (420 and 520 dp wide), in place of Android's flat grey dialog | navy glass | **Proposed** |
+| Card colour written as words ("Connected" on a network or device) | the card colour darkened (same hue) to 4.5:1 on the row | lightened the same way | **Proposed** |
+| Card colour on a card's edge, drawing and switches | 3:1 measured also at both ends of the card shade, so a shade darker in light mode | unchanged | **Proposed** |
+| Choice popup as a list | whole rows only, with small arrows where rows are hidden (was a bottom fade over a cut row) | same | **Proposed** |
 
 **Approved by the owner, 2026-12-26, from the mock sheets:** Q1 solid colour console tiles with white drawings; Q2 two pills; Q3 "Wii-s" with the blue curve; Q4 navy cards in dark mode. These four choices only; the measures in the table above stay Proposed.
 

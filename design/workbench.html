@@ -210,7 +210,7 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .screen .dock-hints { overflow: visible; margin-right: -16px; }
 .screen .dock-hints .m-hints, .screen .st-foot .m-hints, .screen .content > .m-hints { display: inline-flex; box-sizing: border-box; padding: 0 10px 0 6px; background: linear-gradient(var(--g-top), var(--g-bot)); border: var(--g-edge) solid var(--g-rim); border-radius: 99px; box-shadow: var(--g-box); }
 .screen .dock-hints .m-hints { height: 52px; }
-.screen .st-foot .m-hints { padding-block: 4px; transform: translateY(1px); }
+.screen .st-foot .m-hints { min-height: 34px; align-items: center; }
 .screen .m-hints:empty { display: none; }
 /* Words in a pill are on glass, not on the background: the glass's text colour, as the app. */
 .screen .dock-hints .m-hint, .screen .st-foot .m-hint, .screen .content > .m-hints .m-hint { color: var(--g-text) !important; }
@@ -2137,14 +2137,15 @@ function badgeStyle(sys) {
 function badgeHtml(sys) { return `<span style="${badgeStyle(sys)}">${esc(short(sys))}</span>`; }
 
 /** A focusable element drawn like WiisTile: hard shadow, glow, surface, ring, content. */
-function focusableHtml({ w, h, rad, idx, data, inner, elevated = true, fill, fillFocused, ring = true, surface = "", grow = true }) {
+function focusableHtml({ w, h, rad, idx, data, inner, elevated = true, fill, fillFocused, ring = true, surface = "", grow = true, art = false }) {
   const t = theme, sh = t.shape;
   const ringOut = sh.focusRingGap + sh.focusRingWidth;
   const hard = elevated && sh.shadow === "hard" ? `<div class="tile-hard" style="transform:translate(${sh.shadowOffset}px,${sh.shadowOffset}px);background:${css(sh.shadowColor)};border-radius:${rad}px"></div>` : "";
   const glow = elevated && t.colors.focusGlowStrength > 0 ? `<div class="tile-glow" style="background:${css(t.colors.focusGlow)};border-radius:${rad}px"></div>` : "";
   const ringEl = ring && sh.focusRingWidth > 0 ? `<div class="tile-ring" style="inset:${-ringOut}px;border:${sh.focusRingWidth}px solid ${css(t.colors.focusRing)};border-radius:${rad + ringOut}px"></div>` : "";
   const border = sh.tileBorderWidth > 0 ? `border:${sh.tileBorderWidth}px solid ${css(sh.tileBorderColor)};` : "";
-  const gloss = elevated && fill === glassHex() ? `<div style="position:absolute;inset:0;border-radius:${rad}px;pointer-events:none;z-index:1;border:${t.glass.borderWidth}px solid ${css(t.glass.border)};box-shadow:${glossBevel()}"></div>` : "";
+  // Art gets the deeper shadow only, no rim or lip over it.
+  const gloss = elevated && !art && fill === glassHex() ? `<div style="position:absolute;inset:0;border-radius:${rad}px;pointer-events:none;z-index:1;border:${t.glass.borderWidth}px solid ${css(t.glass.border)};box-shadow:${glossBevel()}"></div>` : "";
   return `<div class="focusable" data-idx="${idx}" ${data}${grow ? "" : ' data-nogrow="1"'} style="width:${w ? w + "px" : "auto"};${h ? `height:${h}px;` : ""}" data-elevated="${elevated}" data-fill="${esc(fill || t.colors.tile)}" data-fill-focused="${esc(fillFocused || t.colors.tileFocused)}">
     ${hard}${glow}<div class="tile-surface" style="border-radius:${rad}px;background:${css(fill || t.colors.tile)};${border}${surface}"></div>
     <div class="tile-inner" style="border-radius:${rad}px;${w ? "" : "position:relative"}">${inner}${gloss}</div>${ringEl}</div>`;
@@ -2735,10 +2736,11 @@ function glassHex() {
   return `#${a}${String(g.fill || "#FFFFFF").replace("#", "").slice(-6)}`.toUpperCase();
 }
 function glassBlur() { const b = theme.glass.blur; return `backdrop-filter:blur(${b}px) saturate(1.15);-webkit-backdrop-filter:blur(${b}px) saturate(1.15);`; }
-function glassCss(extra = "") {
+/** [raised] false: a part nested in a card stays flat (no shade, lip or shadow), as the app's glassBox(raised = false). */
+function glassCss(extra = "", raised = true) {
   const g = theme.glass, e = glowOf("edgeGlow");
   const glow = e > 0 ? `box-shadow:0 0 ${Math.round(6 + 12 * e)}px rgba(${rgb(g.border)},${(0.5 * e).toFixed(2)});` : "";
-  return `background:rgba(${rgb(g.fill)},${g.opacity});${glassBlur()}border:${g.borderWidth}px solid rgba(${rgb(g.border)},${g.borderOpacity});border-radius:${g.radius}px;color:${css(g.text)};${glow}${glossCss()}${extra}`;
+  return `background:rgba(${rgb(g.fill)},${g.opacity});${glassBlur()}border:${g.borderWidth}px solid rgba(${rgb(g.border)},${g.borderOpacity});border-radius:${g.radius}px;color:${css(g.text)};${glow}${raised ? glossCss() : ""}${extra}`;
 }
 // ---- Raised, soft surfaces (theme.gloss): the shade, lip, highlight and shadow of Surface.kt ----
 function glossShade() { const g = theme.glass, s = theme.gloss; return [mixHex(g.fill, s.shadeTopColor, s.shadeTop), mixHex(g.fill, s.shadeBottomColor, s.shadeBottom)]; }
@@ -2918,7 +2920,7 @@ function consoleMark(sys) {
     return `<span class="c-tab" style="width:${box}px;height:${box}px;background:${css(sysColor(sys))};border-radius:0 0 ${Math.round(box * 0.42)}px 0">${consoleGlyph(sys, Math.round(box * 0.64), tabInk(sysColor(sys)), 2.4)}</span>`;
   }
   const s = t.tile.consoleIconSize;
-  return `<span class="c-icon" style="width:${s + 8}px;height:${s + 8}px;${glassCss("border-radius:99px;")}">${consoleIcon(sys, s, mix(sysColor(sys), "#000000", 0.15))}</span>`;
+  return `<span class="c-icon" style="width:${s + 8}px;height:${s + 8}px;${glassCss("border-radius:99px;", false)}">${consoleIcon(sys, s, mix(sysColor(sys), "#000000", 0.15))}</span>`;
 }
 // As the app's cover with no art: under the console tab the name starts below it.
 const coverPad = (p) => theme.tile.consoleIcon === "tab" ? `box-sizing:border-box;padding:${theme.tile.consoleIconSize + 10}px 6px 4px;` : `box-sizing:border-box;padding:${p}px;`;
@@ -2979,7 +2981,7 @@ function heroHtml(idx, w, h) {
   const beside = width(meta, t.type.labelWeight, t.type.labelSize, t.type.bodyFont) <= left && titleWidth(words.length > lead ? cutAfter(lead) : name) <= left;
   let shown = name;
   for (let n = words.length - 1; n > 0 && titleWidth(shown) > (beside ? left : room); n--) shown = cutAfter(n);
-  const panel = `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;display:flex;${beside ? "align-items:center;gap:12px" : "flex-direction:column;align-items:flex-start;gap:8px"};z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`)}">
+  const panel = `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;display:flex;${beside ? "align-items:center;gap:12px" : "flex-direction:column;align-items:flex-start;gap:8px"};z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`, false)}">
       <div style="${beside ? "flex:1;" : "align-self:stretch;"}min-width:0"><div data-hero-name title="${esc(g.title)}" style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:${titlePx}px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15">${esc(shown)}</div>
       ${meta ? `<div style="font-family:${fontStack(t.type.bodyFont)};font-weight:${t.type.labelWeight};font-size:${t.type.labelSize}px;color:${css(t.glass.textMuted)};margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(meta)}</div>` : ""}</div>
       <span style="display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;border-radius:99px;background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)};font-family:${fontStack(t.type.bodyFont)};font-weight:800;font-size:${t.type.labelSize + 1}px;white-space:nowrap"><i style="font-style:normal;width:20px;height:20px;border-radius:99px;background:${css(t.colors.hintBadgeText)};color:${css(t.colors.hintBadge)};display:inline-flex;align-items:center;justify-content:center;font-size:11px">A</i>${esc(prompt)}</span></div>`;
@@ -3224,8 +3226,8 @@ function collectionCardHtml(c, idx, w, h, small) {
   const badge = c.suggested ? `<span style="padding:3px 8px;border-radius:99px;font:800 10px/1.2 ${fontStack(t.type.bodyFont)};background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">Suggested</span>` : "";
   const named = namePx(c.name, w - 24, 14, 1);
   const countRow = `<div style="display:flex;align-items:center;gap:8px;height:18px"><span style="${labelStyle()};font-size:${small}px;color:${css(t.glass.textMuted)}">${c.games.length} games</span>${badge}</div>`;
-  const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:7px 12px;height:${nameH}px;box-sizing:border-box"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${named}px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>${countRow}</div></div>${edgeOverlay(t.glass.radius)}`;
-  return focusableHtml({ w, h, rad: t.glass.radius, idx, data: `data-col="${esc(c.id)}"`, inner, elevated: true, ring: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
+  const inner = `<div style="position:absolute;inset:0;display:flex;flex-direction:column">${mosaicHtml(c.games, w, h - nameH)}<div style="padding:7px 12px;height:${nameH}px;box-sizing:border-box"><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.tabWeight};font-size:${named}px;color:${css(t.glass.text)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>${countRow}</div></div>`;
+  return focusableHtml({ art: true, w, h, rad: t.glass.radius, idx, data: `data-col="${esc(c.id)}"`, inner, elevated: true, ring: true, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() });
 }
 function collectionsHtml(next, room, innerW) {
   const t = theme, gap = t.spacing.tileGap, list = collections();
@@ -3247,7 +3249,7 @@ function systemViewHtml(next, room) {
   const innerW = 833 - 2 * t.spacing.screenPadding, size = (innerW - 5 * gap) / 6, rS = room(size), color = sysColor(id);
   const back = `<span class="lb" style="background:${css(t.colors.hintBadge)};color:${css(t.colors.hintBadgeText)}">B</span>`;
   const title = `<div style="display:flex;align-items:center;gap:10px;height:36px;flex:none">${back}
-      ${col ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;")}">${tabIcon("collections", 20, css(t.glass.text))}</span>` : id !== "all" ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;")}">${consoleIcon(id, 20, lum(theme.glass.fill) < 0.3 ? mix(color, "#000000", 0.15) : clearOn(mixHex(color, "#000000", 0.15), theme.glass.fill))}</span>` : ""}
+      ${col ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;", false)}">${tabIcon("collections", 20, css(t.glass.text))}</span>` : id !== "all" ? `<span style="display:inline-flex;width:32px;height:32px;align-items:center;justify-content:center;${glassCss("border-radius:99px;", false)}">${consoleIcon(id, 20, lum(theme.glass.fill) < 0.3 ? mix(color, "#000000", 0.15) : clearOn(mixHex(color, "#000000", 0.15), theme.glass.fill))}</span>` : ""}
       <span style="font-family:${fontStack(t.type.displayFont)};font-size:${Math.round(t.type.wordmarkSize * 0.8)}px;font-weight:${t.type.wordmarkWeight};color:${css(t.colors.text)}">${esc(col ? col.name : id === "all" ? "All games" : SYSTEMS[id])}</span>
       <span style="${labelStyle()}">${games.length} games</span></div>`;
   return `<div id="sysView" style="display:flex;flex-direction:column;height:100%">${title}<div style="position:relative;flex:1;min-height:0;overflow:hidden;margin:0 -${rS}px"><div class="m-scroll" id="vscroll" data-whole="1" data-room="${rS}" style="padding:${rS}px"><div class="m-grid" style="gap:${gap}px">${games.map((g) => artTileHtml(g, size, next())).join("")}</div></div></div></div>`;
@@ -3523,7 +3525,7 @@ function tileFaceHtml(t, p, w, h) {
     const chipLeft = theme.tile.consoleIcon === "tab" ? theme.tile.consoleIconSize + 15 : 7, chipRoom = w - chipLeft - 21;
     nameCanvas.font = `800 10px ${fontStack(ty.bodyFont)}`;
     const chipWord = label ? nameCanvas.measureText(label).width : 0, fits = chipWord <= chipRoom, marked = !!icon && (!fits || chipWord + 16 <= chipRoom);
-    const panel = big ? `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:8px 12px;z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`)}"><div style="${title(namePx(g.title, w - 44))}${TWO_LINES}">${esc(g.title)}</div>${meta ? `<div style="${small()}">${esc(meta)}</div>` : ""}</div>`
+    const panel = big ? `<div style="position:absolute;left:10px;right:10px;bottom:10px;padding:8px 12px;z-index:4;${glassCss(`border-radius:${Math.max(8, rad - 8)}px;`, false)}"><div style="${title(namePx(g.title, w - 44))}${TWO_LINES}">${esc(g.title)}</div>${meta ? `<div style="${small()}">${esc(meta)}</div>` : ""}</div>`
       : label ? `<span style="position:absolute;left:${chipLeft}px;top:7px;white-space:nowrap;z-index:4;display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:99px;background:${css(T.colors.hintBadge)};color:${css(T.colors.hintBadgeText)};font:800 10px/1.2 ${fontStack(ty.bodyFont)}">${marked ? tileIcon(icon, 12, css(T.colors.hintBadgeText), 2.4) : ""}${fits ? esc(label) : ""}</span>` : "";
     return `<div style="position:absolute;inset:0;display:flex">${art(w, h)}</div>${ringOverlay(color, rad)}${consoleMark(g.sys)}${panel}`;
   };
@@ -3597,8 +3599,9 @@ function boardHtml(next, W, H) {
   // The carried tile last, so it is drawn over the others.
   for (const p of placed.slice().sort((a, b) => (a.tile.id === e?.carrying) - (b.tile.id === e?.carrying))) {
     const t = p.tile, w = Math.round(Wd(p.w)), h = Math.round(Ht(p.h)), carried = e && e.carrying === t.id;
-    const inner = `<div style="position:absolute;inset:0;overflow:hidden;border-radius:${rad}px">${tileFaceHtml(t, p, w, h)}</div>${e && e.sticky && !carried ? dashed(0.45) : ""}${edgeOverlay(rad)}`;
-    out += `<div class="b-cell" data-key="board:${t.id}" style="position:absolute;left:${X(p.col)}px;top:${Y(p.row)}px;${carried ? "z-index:6" : ""}"><div class="b-lift${carried ? " carried" : ""}">${focusableHtml({ w, h, rad, idx: next(), data: `data-tile="${t.id}" data-c="${p.col}" data-r="${p.row}" data-w="${p.w}" data-h="${p.h}"`, inner, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() })}</div></div>`;
+    const art = !!tileGame(t) || (t.kind === "collection" && collections().some((c) => c.id === t.ref));
+    const inner = `<div style="position:absolute;inset:0;overflow:hidden;border-radius:${rad}px">${tileFaceHtml(t, p, w, h)}</div>${e && e.sticky && !carried ? dashed(0.45) : ""}${art ? "" : edgeOverlay(rad)}`;
+    out += `<div class="b-cell" data-key="board:${t.id}" style="position:absolute;left:${X(p.col)}px;top:${Y(p.row)}px;${carried ? "z-index:6" : ""}"><div class="b-lift${carried ? " carried" : ""}">${focusableHtml({ w, h, rad, idx: next(), data: `data-tile="${t.id}" data-c="${p.col}" data-r="${p.row}" data-w="${p.w}" data-h="${p.h}"`, inner, art, fill: glassHex(), fillFocused: glassHex(), surface: glassBlur() })}</div></div>`;
   }
   return `<div style="position:relative;width:${W}px;height:${H}px">${out}</div>`;
 }
@@ -4566,9 +4569,10 @@ const stTint = (cardId) => { const id = (stCard(cardId) || ST_CARDS[0]).colour; 
 function stReadable(hex) {
   const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   const L = (h) => { const [r, g, b] = rgb(h); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b); };
-  const op = Math.max(0, Math.min(1, theme.glass.opacity)), gf = rgb(theme.glass.fill), bg = rgb(theme.colors.background);
-  const gl = "#" + [0, 1, 2].map((i) => Math.round(gf[i] * op + bg[i] * (1 - op)).toString(16).padStart(2, "0")).join("");
-  const ratio = (h) => { const a = L(h), b = L(gl); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+  const op = Math.max(0, Math.min(1, theme.glass.opacity)), bg = rgb(theme.colors.background);
+  const over = (f) => "#" + [0, 1, 2].map((i) => Math.round(rgb(f)[i] * op + bg[i] * (1 - op)).toString(16).padStart(2, "0")).join("");
+  const grounds = [theme.glass.fill, ...glossShade()].map(over);
+  const ratio = (h) => Math.min(...grounds.map((g) => { const a = L(h), b = L(g); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }));
   if (ratio(hex) >= 3) return hex;
   const end = ratio("#000000") >= ratio("#ffffff") ? [0, 0, 0] : [255, 255, 255], from = rgb(hex);
   for (let i = 1; i <= 20; i++) {
@@ -4577,6 +4581,8 @@ function stReadable(hex) {
   }
   return "#" + end.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
+/** As WiisStyle.textOnRow: a card colour as small text on a flat row, 4.5:1 on it. */
+const stRowText = (hex) => css(clearOn(hex, mixHex(theme.colors.background, theme.glass.fill, theme.glass.opacity), 4.5));
 /** The card Settings is in (or the focused one on the landing page), as a colour; null outside Settings. */
 function stCurTint() { const r = mock.settings; if (!r || typeof r !== "object") return null; const card = stCard(r.card || r.row); return card ? stTint(card.id) : null; }
 mock.stMem = {}; mock.stScroll = {};
@@ -5457,11 +5463,11 @@ function renderSettingsTop() {
     }
   }
   const header = `<div style="display:flex;align-items:center;height:44px;flex:none;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(12, 500, css(t.colors.textMuted), "white-space:nowrap")}">${crumb}</span><span style="font-family:${c.display};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap">${esc(title)}</span></div><span style="margin-left:auto">${statusPillHtml()}</span></div>`;
-  const footer = `<div class="st-foot" style="height:32px;flex:none;display:flex;align-items:center;justify-content:flex-end">${hintsHtml(hints)}</div>`;
+  const footer = `<div class="st-foot" style="height:34px;flex:none;display:flex;align-items:flex-end;justify-content:flex-end">${hintsHtml(hints)}</div>`;
   const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
   const bgSub = { kind: "system", id: stCard(r.card || r.row || "thor").colour };
   const bgLayer = ["art", "artLight", "dots"].includes(t.colors.backgroundStyle) ? `<div class="bg-layer">${artBgHtml(bgSub, 833, 468)}</div>` : `<div class="bg-layer" style="${backgroundCss(false)}"></div>`;
-  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 8px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${slideTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
+  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 10px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${slideTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
   detailFade(r.card && !r.page ? r.row : null);
   chRowSettle();
 }
@@ -5472,12 +5478,12 @@ function pageItemTopHtml(it, w, c, idx, r) {
   if (it.kind === "empty") return `<div style="padding-top:6px">` + stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;${txt(13, 500, c.muted)};z-index:3">${esc(it.text)}</div>` }) + `</div>`;
   if (it.kind === "net") {
     const n = it.net, sub = [n.connected ? (DEV.wifi.internet ? "Connected" : "Connected · no internet") : { open: "Open", personal: "Secured", wpa3: "Secured (WPA3)", enterprise: "Work login" }[n.sec], n.band].join(" · ");
-    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${barsSvg(n.bars, 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(n.ssid)}</span><span style="${txt(12, 500, n.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:10px">${n.sec !== "open" ? tileIcon("lock", 18, c.muted) : ""}${n.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
+    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${barsSvg(n.bars, 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(n.ssid)}</span><span style="${txt(12, 500, n.connected ? stRowText(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:10px">${n.sec !== "open" ? tileIcon("lock", 18, c.muted) : ""}${n.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
     return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
   }
   if (it.kind === "dev") {
     const p = it.dev, sub = [{ controller: "Controller", headphones: "Headphones", speaker: "Speaker" }[p.kind], p.connected ? "Connected" : null, p.battery ? `${p.battery}%` : null].filter(Boolean).join(" · ");
-    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 20, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? css(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${p.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
+    const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 20, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? stRowText(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${p.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
     return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
   }
   // A row on a page: glass, 52 dp; the side detail's row keeps the darker pill while focus is in it.

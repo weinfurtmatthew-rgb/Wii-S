@@ -1,5 +1,7 @@
 package app.wiis.launcher.settings
 
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
@@ -448,20 +450,28 @@ fun <K> FadeHost(key: K, modifier: Modifier = Modifier, level: MotionLevel = rem
     AnimatedContent(
         targetState = key,
         modifier = modifier,
-        transitionSpec = {
-            if (ms <= 0) ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
-            else ContentTransform(
-                androidx.compose.animation.fadeIn(tween(ms, easing = SettingsMotion.ease)),
-                androidx.compose.animation.fadeOut(tween(ms, easing = SettingsMotion.ease)),
-                sizeTransform = null,
-            )
-        },
+        transitionSpec = { ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null) },
         contentAlignment = Alignment.TopStart,
         label = "settingsFade",
     ) { k ->
         val leaving = transition.targetState == EnterExitState.PostExit
-        Box(Modifier.fillMaxSize().then(if (leaving) Modifier.focusProperties { canFocus = false } else Modifier)) { content(k) }
+        FadingPage(ms, SettingsMotion.ease, if (leaving) Modifier.focusProperties { canFocus = false } else Modifier) { content(k) }
     }
+}
+
+/**
+ * A page of an AnimatedContent that fades over [ms] by its own drawing, filling the area. AnimatedContent's fadeIn and
+ * fadeOut draw into a layer of the page's size, which cuts the raised shadows at its edge. [out] false: the old page
+ * goes at once.
+ */
+@Composable
+fun AnimatedVisibilityScope.FadingPage(ms: Int, easing: Easing, modifier: Modifier = Modifier, out: Boolean = true, content: @Composable () -> Unit) {
+    val shown = transition.animateFloat(
+        transitionSpec = { if (ms > 0 && (out || targetState == EnterExitState.Visible)) tween(ms, easing = easing) else snap() },
+        label = "pageFade",
+    ) { if (it == EnterExitState.Visible) 1f else 0f }
+    val faded = Modifier.fillMaxSize().graphicsLayer { alpha = shown.value; compositingStrategy = CompositingStrategy.ModulateAlpha }
+    Box(faded.then(modifier), propagateMinConstraints = true) { content() }
 }
 
 /** Clips to the bounds plus a margin, so a focus ring or a card that grows at the edge is not cut while a page moves. */

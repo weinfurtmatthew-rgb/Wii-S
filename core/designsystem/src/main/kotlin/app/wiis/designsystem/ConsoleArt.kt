@@ -116,7 +116,13 @@ internal fun consoleDrawing(systemId: String, sizeDp: Float, callerWidth: Float)
  * The same drawing split for a solid tile: the body (everything before the detail group) and the cuts inside it. The
  * Switch gains its two dividers as cuts, and the plain pad is its body with its buttons cut.
  */
-internal fun consoleSolidDrawing(systemId: String): Pair<List<ArtStroke>, List<ArtStroke>> {
+internal fun consoleSolidDrawing(systemId: String): Pair<List<ArtStroke>, List<ArtStroke>> =
+    synchronized(solid) { solid.getOrPut(systemId) { solidDrawingOf(systemId) } }
+
+/** The split per system id: it is asked for on every composition of a tile. */
+private val solid = HashMap<String, Pair<List<ArtStroke>, List<ArtStroke>>>()
+
+private fun solidDrawingOf(systemId: String): Pair<List<ArtStroke>, List<ArtStroke>> {
     val svg = CONSOLE_DETAIL[systemId] ?: CONSOLE_ART[systemId] ?: CONSOLE_ART.getValue("pad")
     val at = svg.indexOf("<g ")
     val body = if (at < 0) svg else svg.substring(0, at)

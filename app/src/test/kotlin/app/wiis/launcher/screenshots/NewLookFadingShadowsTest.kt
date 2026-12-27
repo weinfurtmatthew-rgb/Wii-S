@@ -2,6 +2,11 @@
 
 package app.wiis.launcher.screenshots
 
+import app.wiis.launcher.settings.SettingsMotion
+import app.wiis.launcher.settings.FadeHost
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,5 +75,28 @@ class NewLookFadingShadowsTest {
     @Test fun `mid Calm slide the card keeps its shadow`() {
         val dark = shadowBelow(MotionLevel.Calm, 0.1f)
         assertTrue("shadow under a fading card is only $dark of 255", dark >= 10)
+    }
+
+    /** A Settings detail pane changing rows cross-fades: its card keeps its shadow while both pages are part faded. */
+    @Test fun `mid cross-fade the detail pane keeps its shadow`() {
+        var row by mutableStateOf("a")
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            WiisTheme(spec = ThemeSpec(), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                val style = LocalWiis.current
+                Box(Modifier.fillMaxSize().background(Color.White).padding(start = 30.dp, top = 30.dp)) {
+                    FadeHost(row, Modifier.size(200.dp, 100.dp), MotionLevel.Normal) { Box(Modifier.fillMaxSize().glassBox(style)) }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(500)
+        row = "b"
+        compose.mainClock.advanceTimeBy((SettingsMotion.fadeMs(MotionLevel.Normal) / 2).toLong())
+        compose.waitForIdle()
+        val file = File.createTempFile("fade", ".png")
+        compose.onRoot().captureRoboImage(file.path)
+        val shot = android.graphics.BitmapFactory.decodeFile(file.path)
+        val dark = 255 - android.graphics.Color.red(shot.getPixel(2 * 130, 2 * (30 + 100 + 6)))
+        assertTrue("shadow under a cross-fading pane is only $dark of 255", dark >= 10)
     }
 }

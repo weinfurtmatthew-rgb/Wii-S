@@ -84,15 +84,19 @@ data class ThemeSpec(
 
     /**
      * [c] darkened or lightened (the same hue, nearer black or white) until it has 3:1 against this
-     * theme's glass over its background; unchanged when it already does.
+     * theme's glass over its background, both as given and at both ends of a raised card's shade;
+     * unchanged when it already does.
      */
     fun readableOnGlass(c0: Color): Color {
         val c = c0.copy(alpha = 1f)
         val bg = colors.background.toColorOr(Color.Black)
-        val glassColour = glass.fill.toColorOr(Color.White).copy(alpha = glass.opacity.coerceIn(0f, 1f)).compositeOver(bg)
-        fun ratio(x: Color): Float {
-            val a = x.luminance(); val b = glassColour.luminance()
-            return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+        val fill = glass.fill.toColorOr(Color.White).copy(alpha = glass.opacity.coerceIn(0f, 1f))
+        fun shaded(with: String, by: Float) = mix(fill, with.toColorOr(fill).copy(alpha = fill.alpha), by.coerceIn(0f, 1f))
+        val grounds = listOf(fill, shaded(gloss.shadeTopColor, gloss.shadeTop), shaded(gloss.shadeBottomColor, gloss.shadeBottom))
+            .map { it.compositeOver(bg) }
+        fun ratio(x: Color): Float = grounds.minOf { ground ->
+            val a = x.luminance(); val b = ground.luminance()
+            (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
         }
         if (ratio(c) >= 3f) return c
         // Towards whichever end gives more room: black on light glass, white on dark.
@@ -476,12 +480,13 @@ data class HeroTokens(
 @Immutable @Serializable
 data class SystemTileTokens(
     /**
-     * "xmb" (the system's own art faded behind one bold console drawing, no text), "line" (console
-     * line drawing + name) or "name" (name only).
+     * "xmb" (a solid tile in the console's colour, deepened until white reads on it, with its bold white drawing and no
+     * text; All games is a cream tile, see [GlossTokens]), "line" (console line drawing and name) or "name" (name only).
      */
     val style: String = "xmb",
+    /** The game count on "line" and "name" tiles. */
     val showCount: Boolean = false,
-    /** How strongly the console colour (and, for "xmb", the faded art) shows, 0..1. */
+    /** How strongly the console colour washes a "line" or "name" tile, 0..1; "xmb" tiles are solid whatever it says. */
     val tint: Float = 0.6f,
 )
 

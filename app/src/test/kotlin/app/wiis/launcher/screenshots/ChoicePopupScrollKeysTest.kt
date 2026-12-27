@@ -105,7 +105,7 @@ class ChoicePopupScrollKeysTest {
      * Shown on a lower screen: since the theme's name left the first card, these cards fit whole at 468 dp.
      */
     @Test fun `at 13x the row opens at the card's end and Up brings its top back`() {
-        open(1.3f, "theme.appearance", "dark", screen = "w833dp-h276dp")
+        open(1.3f, "theme.appearance", "dark", screen = "w833dp-h290dp")
         val before = range().last()
         assertTrue("the row scrolls at 1.3x", before.maxValue() > 0f)
         assertEquals("it opens at the card's end (its bottom and ring in view), so the top fade is on", before.maxValue(), before.value(), 0.5f)
@@ -128,7 +128,7 @@ class ChoicePopupScrollKeysTest {
     }
 
     @Test fun `after Up, Right leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h360dp", "launch.anim", "on", Key.DirectionRight)
-    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h276dp", "theme.appearance", "light", Key.DirectionLeft)
+    @Test fun `after Up, Left leaves the row where it is`() = sidewaysKeepsTheScroll("w833dp-h290dp", "theme.appearance", "light", Key.DirectionLeft)
 
     private fun reopened(afterMs: Int) {
         open(1.3f)

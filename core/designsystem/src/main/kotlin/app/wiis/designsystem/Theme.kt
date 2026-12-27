@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -70,7 +71,6 @@ class WiisStyle(val spec: ThemeSpec, val fonts: WiisFonts) {
         mix(glassFill, with.toColorOr(glassFill).copy(alpha = alpha), by.coerceIn(0f, 1f))
     /** A raised surface's glass, top to bottom. */
     val glassShade = Brush.verticalGradient(listOf(shaded(gloss.shadeTopColor, gloss.shadeTop), shaded(gloss.shadeBottomColor, gloss.shadeBottom)))
-    val glassShadeEnds = shaded(gloss.shadeTopColor, gloss.shadeTop) to shaded(gloss.shadeBottomColor, gloss.shadeBottom)
     /** The lip along the bottom of a raised surface and the line of light inside its top. */
     val glassLip = shaded(gloss.lipColor, gloss.lipMix)
     val glassLight = gloss.highlightColor.toColorOr(Color.White).copy(alpha = gloss.highlight.coerceIn(0f, 1f))
@@ -89,7 +89,10 @@ class WiisStyle(val spec: ThemeSpec, val fonts: WiisFonts) {
      * a see-through wash of the card's text colour, as the tile colour is lost on a navy card. Light: the tile colours.
      */
     val plainFill = if (glassIsDark) glassText.copy(alpha = 0.09f) else tile
-    val plainFillFocused = if (glassIsDark) glassText.copy(alpha = 0.16f) else tileFocused
+    val plainFillFocused = if (glassIsDark) glassText.copy(alpha = 0.12f) else tileFocused
+
+    /** [color] as small text on a flat row (the glass fill): darkened or lightened (the same hue) to 4.5:1 on it. */
+    fun textOnRow(color: Color): Color = clearOn(color.copy(alpha = 1f), glassFill.compositeOver(background), 4.5)
 
     fun systemColor(systemId: String): Color = spec.systemColor(systemId)
 

@@ -86,6 +86,10 @@ fun WiisTile(
     hidden: Boolean = false,
     /** The shadow's colour when not the theme's (a coloured tile tints its own). */
     shadowColor: Color? = null,
+    /** True for a tile whose face is art: it gets the raised shadow only, no lip or highlight over the art. */
+    art: Boolean = false,
+    /** State marks (the arranging dashes, a card's colour outline): drawn over the content and its lip. */
+    marks: (@Composable BoxScope.(focused: Boolean) -> Unit)? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val style = LocalWiis.current
@@ -257,6 +261,7 @@ fun WiisTile(
                     if (spec.shape.tileBorderWidth > 0) Modifier.border(spec.shape.tileBorderWidth.dp, style.tileBorder, tileShape) else Modifier,
                 ),
         )
-        Box(Modifier.clip(tileShape).then(if (glassCard) Modifier.glassBevel(style, tileShape) else Modifier)) { content(focused) }
+        Box(Modifier.clip(tileShape).then(if (glassCard && !art) Modifier.glassBevel(style, tileShape) else Modifier)) { content(focused) }
+        if (marks != null) Box(Modifier.matchParentSize().clip(tileShape)) { marks(focused) }
     }
 }

@@ -189,7 +189,7 @@ private fun NetworksPage(modifier: Modifier) {
                             onClick = { pickNetwork(host, n) },
                             modifier = if (n.ssid == route?.item) Modifier.bringIntoViewRequester(highlighted) else Modifier,
                             subtitle = networkFacts(n, wifi.connection?.internet != false),
-                            subtitleColor = if (n.connected) cardAccent() else null,
+                            subtitleColor = if (n.connected) style.textOnRow(cardAccent()) else null,
                             leading = { SignalBars(n.bars, style.glassText, size = 22.dp) },
                             trailing = {
                                 if (n.security != WifiSecurity.Open) { Spacer(Modifier.width(10.dp)); TileIcon("lock", 18.dp, style.glassTextMuted) }
@@ -270,7 +270,7 @@ private fun DevicesPage(modifier: Modifier) {
                         "paired:${d.address}", d.name,
                         onClick = { host.popup(SettingsPopup.Confirm("bluetooth.device:${d.address}")) },
                         subtitle = state,
-                        subtitleColor = if (d.connected) cardAccent() else null,
+                        subtitleColor = if (d.connected) LocalWiis.current.textOnRow(cardAccent()) else null,
                         leading = { RowIcon(kindIcon(d.kind)) },
                         trailing = if (d.connected) ({ ConnectedTick() }) else null,
                     )

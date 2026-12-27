@@ -99,6 +99,8 @@ class TextCapTest {
                     a.setContent {
                         WiisRoot {
                             DockPickerDialog(DockPicker(0, emptyList()), current = null, onPick = {}, onDismiss = {})
+                            // A window of its own, as a dialog is (Wii-S's pickers are drawn on the screen).
+                            androidx.compose.material3.AlertDialog(onDismissRequest = {}, confirmButton = { Text("In a dialog") })
                             Popup { Text("In a popup") }
                         }
                     }

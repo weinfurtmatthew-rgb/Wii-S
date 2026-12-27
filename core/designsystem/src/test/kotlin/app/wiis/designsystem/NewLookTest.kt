@@ -1,5 +1,7 @@
 package app.wiis.designsystem
 
+import org.junit.Assert.assertSame
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
@@ -11,6 +13,13 @@ class NewLookTest {
     private val modes = listOf("light" to ThemeSpec(), "dark" to ThemeSpec().resolve(true))
 
     private fun colour(hex: String) = hex.toColorOr(Color.Magenta)
+
+    /** A raised card's colour at the top and foot of its shade (WiisStyle draws the gradient between them). */
+    private fun shadeEnds(style: WiisStyle): Pair<Color, Color> {
+        val g = style.spec.gloss
+        fun end(with: String, by: Float) = mix(style.glassFill, with.toColorOr(style.glassFill).copy(alpha = style.glassFill.alpha), by)
+        return end(g.shadeTopColor, g.shadeTop) to end(g.shadeBottomColor, g.shadeBottom)
+    }
 
     @Test fun `every console's white drawing has 3 to 1 at the tile's centre in both modes`() {
         for ((mode, spec) in modes) {
@@ -29,7 +38,7 @@ class NewLookTest {
     @Test fun `text has 4 and a half to 1 at both ends of the card shade`() {
         for ((mode, spec) in modes) {
             val style = WiisStyle(spec, WiisFonts())
-            val (top, bottom) = style.glassShadeEnds
+            val (top, bottom) = shadeEnds(style)
             val texts = mapOf("text" to style.glassText, "muted" to style.glassTextMuted, "hint label" to style.textMuted, "page text" to style.text)
             for ((end, surface) in listOf("top" to top, "bottom" to bottom)) {
                 for ((name, text) in texts) {
@@ -44,7 +53,7 @@ class NewLookTest {
     @Test fun `plain controls on a dark card read, and what marks a state stands out`() {
         val style = WiisStyle(ThemeSpec().resolve(true), WiisFonts())
         fun over(top: Color, under: Color) = mix(under, top.copy(alpha = 1f), top.alpha)
-        val (top, bottom) = style.glassShadeEnds
+        val (top, bottom) = shadeEnds(style)
         for (card in listOf(top, bottom)) {
             val row = over(style.plainFill, card)
             assertTrue("text on a row", contrastOf(style.glassText, row) >= 4.5)
@@ -70,10 +79,10 @@ class NewLookTest {
 
     @Test fun `the card shade ends on the approved colours`() {
         val light = WiisStyle(ThemeSpec(), WiisFonts())
-        assertEquals(Color(0xFFFFFFFF), light.glassShadeEnds.first)
+        assertEquals(Color(0xFFFFFFFF), shadeEnds(light).first)
         val dark = WiisStyle(ThemeSpec().resolve(true), WiisFonts())
-        assertEquals(0xFF2A2E52.toInt(), dark.glassShadeEnds.first.toArgb())
-        assertEquals(0xFF212542.toInt(), dark.glassShadeEnds.second.toArgb())
+        assertEquals(0xFF2A2E52.toInt(), shadeEnds(dark).first.toArgb())
+        assertEquals(0xFF212542.toInt(), shadeEnds(dark).second.toArgb())
         assertEquals(0xFF15172C.toInt(), dark.glassLip.toArgb())
         assertEquals(0xFFD6D4EA.toInt(), light.glassLip.toArgb())
     }
@@ -99,5 +108,45 @@ class NewLookTest {
         assertEquals(0f, spec.gloss.tileHighlight)
         assertEquals(40f, spec.dark.gloss.shadowFocus)
         assertEquals(1f, spec.dark.gloss.shadowFar)
+    }
+
+    @Test fun `text on a focused or pressed row has 4 and a half to 1 in dark mode`() {
+        val style = WiisStyle(ThemeSpec().resolve(true), WiisFonts())
+        val (top, bottom) = shadeEnds(style)
+        for (card in listOf(top, bottom)) {
+            val row = style.plainFillFocused.compositeOver(card)
+            assertTrue("text", contrastOf(style.glassText, row) >= 4.5)
+            assertTrue("muted ${contrastOf(style.glassTextMuted, row)}", contrastOf(style.glassTextMuted, row) >= 4.5)
+        }
+    }
+
+    @Test fun `a card colour written as words on a row has 4 and a half to 1`() {
+        for ((mode, spec) in modes) {
+            val style = WiisStyle(spec, WiisFonts())
+            val row = style.glassFill.compositeOver(style.background)
+            for (card in DEFAULT_SYSTEM_COLORS.keys) {
+                val words = style.textOnRow(spec.systemColor("card:$card"))
+                assertTrue("$mode $card ${contrastOf(words, row)}", contrastOf(words, row) >= 4.5)
+            }
+        }
+    }
+
+    @Test fun `a card colour has 3 to 1 at both ends of the card shade`() {
+        for ((mode, spec) in modes) {
+            val style = WiisStyle(spec, WiisFonts())
+            val (top, bottom) = shadeEnds(style)
+            // Every console colour and a pale grey that just passes on the plain glass.
+            for (c in DEFAULT_SYSTEM_COLORS.values.map(::colour) + Color(0xFF949494)) {
+                val read = spec.readableOnGlass(c)
+                for (end in listOf(top, bottom)) {
+                    val ratio = contrastOf(read, end.compositeOver(style.background))
+                    assertTrue("$mode $c $ratio", ratio >= 2.98)
+                }
+            }
+        }
+    }
+
+    @Test fun `a solid drawing is split once per system`() {
+        for (id in listOf("nes", "switch", "pad", "something else")) assertSame(consoleSolidDrawing(id), consoleSolidDrawing(id))
     }
 }

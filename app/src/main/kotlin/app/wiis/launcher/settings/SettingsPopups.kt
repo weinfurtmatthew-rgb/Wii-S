@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
-import app.wiis.launcher.settings.rows.bottomFade
+import app.wiis.launcher.ui.WholeCardsColumn
 import app.wiis.launcher.settings.rows.scrollFade
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -270,13 +270,13 @@ private fun ChoiceList(
     PopupLayer(onDismiss, LIST_WIDTH, modifier = modifier, balloon = balloon) {
         Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - 36.dp).coerceAtLeast(0.dp))) {
             PopupTitle(choice.title, "")
-            val scroll = rememberScrollState()
-            BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).bottomFade(scroll)) {
+            BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 300.dp)) {
                 // The row less its 14 dp of padding on each side and the 10 dp before the caption; measured in the styles the row draws.
                 val room = with(LocalDensity.current) { (maxWidth - 38.dp).toPx() }
                 fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false, maxLines = 1).size.width +
                     measurer.measure(o.line, style.label.copy(color = style.glassTextMuted), softWrap = false, maxLines = 1).size.width <= room
-                Column(Modifier.verticalScroll(scroll).instantWhenOff(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Whole rows only, never one cut by the popup's foot; arrows mark what is hidden.
+                WholeCardsColumn(spacing = 4.dp, padding = 0.dp, arrows = style.glassTextMuted) {
                     choice.options.forEachIndexed { i, o ->
                         MenuRow(
                             o.title, null, Modifier.focusRequester(requesters[i]),

@@ -1,6 +1,12 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
+import androidx.compose.runtime.Composable
+import org.junit.Assert.assertTrue
+import app.wiis.emulator.EmulatorChoice
+import app.wiis.launcher.home.EmulatorOption
+import app.wiis.launcher.home.EmulatorPicker
+import app.wiis.launcher.home.EmulatorPickerDialog
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.performTouchInput
@@ -1044,7 +1050,7 @@ class HeroScreenshots {
         check(gridScroll() == end) { "the finger moved 600 px but the consoles stopped at ${gridScroll()} of $end px, between two rows" }
     }
 
-    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec) {
+    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec, over: @Composable () -> Unit = {}) {
         val theme = look.resolve(dark)
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -1062,6 +1068,8 @@ class HeroScreenshots {
                         app.wiis.launcher.settings.LocalSettingsMotion provides if (motionOff) app.wiis.launcher.theme.MotionLevel.Off else null,
                     ) {
                         HeroHomeScreen(state(), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
+                        // What HeroHomeRoute draws over the screen.
+                        over()
                     }
                 }
             }
@@ -2634,4 +2642,90 @@ class HeroScreenshots {
     @Test fun t7Cards1xDark() = t7Collection(1f, true)
     @Test fun t7Cards13x() = t7Collection(1.3f, false)
     @Test fun t7Cards13xDark() = t7Collection(1.3f, true)
+
+    // ---- The new look, the reviewer's first pass: art, state marks and the picker popups ---------------
+
+    private fun pixels(name: String): Bitmap {
+        val file = File(outDir, "$name.png")
+        compose.onRoot().captureRoboImage(file.path)
+        return android.graphics.BitmapFactory.decodeFile(file.path)
+    }
+
+    /** A clock (focused), a clock at rest and a game, one place each. */
+    private fun threeTiles(edit: BoardEdit?): HomeUiState {
+        val tiles = listOf(BoardTile(1, Board.CLOCK, "", "1x1"), BoardTile(2, Board.CLOCK, "", "1x1"), BoardTile(3, Board.GAME, game("gc", "Coral Drift").uri, "1x1"))
+        return withBoard(HomeViewModel.boardKey(1)).copy(board = sampleBoard.copy(tiles = Board.normalize(tiles, 6, 3), edit = edit))
+    }
+
+    /** The bounds of the board tile [places] to the right of the focused one. */
+    private fun tileBeside(places: Int): androidx.compose.ui.geometry.Rect {
+        val first = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        val all = compose.onAllNodes(androidx.compose.ui.test.isFocusable()).fetchSemanticsNodes().map { it.boundsInRoot }
+        return all.filter { kotlin.math.abs(it.center.y - first.center.y) < 20f && it.left > first.right - 20f }.sortedBy { it.left }[places - 1]
+    }
+
+    /** The pixels [depth] px inside each side of [r], along its middle third: top, bottom, left, right. */
+    private fun sides(shot: Bitmap, r: androidx.compose.ui.geometry.Rect, depth: Int): List<List<Int>> {
+        val xs = (r.left + r.width / 3).toInt()..(r.right - r.width / 3).toInt()
+        val ys = (r.top + r.height / 3).toInt()..(r.bottom - r.height / 3).toInt()
+        val left = kotlin.math.round(r.left).toInt(); val top = kotlin.math.round(r.top).toInt()
+        val right = kotlin.math.round(r.right).toInt(); val bottom = kotlin.math.round(r.bottom).toInt()
+        return listOf(
+            xs.map { shot.getPixel(it, top + depth) }, xs.map { shot.getPixel(it, bottom - 1 - depth) },
+            ys.map { shot.getPixel(left + depth, it) }, ys.map { shot.getPixel(right - 1 - depth, it) },
+        )
+    }
+
+    private fun near(pixel: Int, colour: Int) = kotlin.math.abs(android.graphics.Color.red(pixel) - android.graphics.Color.red(colour)) <= 6 &&
+        kotlin.math.abs(android.graphics.Color.green(pixel) - android.graphics.Color.green(colour)) <= 6 &&
+        kotlin.math.abs(android.graphics.Color.blue(pixel) - android.graphics.Color.blue(colour)) <= 6
+
+    private fun gameOutlineIsWhole(dark: Boolean) {
+        render({ threeTiles(null) }, NoActions, dark)
+        val shot = pixels("newlook-board-art-outline${if (dark) "-dark" else ""}")
+        val theme = spec.resolve(dark)
+        val colour = android.graphics.Color.parseColor(theme.systemColors.getValue("gc"))
+        val r = tileBeside(2)
+        // 2 dp at 2x: all four of its pixel rows, on all four sides, the lip and the rim nowhere over it.
+        for (depth in 0..3) sides(shot, r, depth).forEachIndexed { side, line ->
+            val wrong = line.count { !near(it, colour) }
+            assertTrue("side $side, $depth px in: $wrong of ${line.size} are not the console's colour (${Integer.toHexString(line.first())})", wrong == 0)
+        }
+    }
+
+    @Test fun newLookGameTileOutlineIsOverNothing() = gameOutlineIsWhole(false)
+    @Test fun newLookGameTileOutlineIsOverNothingDark() = gameOutlineIsWhole(true)
+
+    private fun dashesAreOverTheLip(dark: Boolean) {
+        render({ threeTiles(BoardEdit(sticky = true)) }, NoActions, dark)
+        val shot = pixels("newlook-board-arranging-lip${if (dark) "-dark" else ""}")
+        // 3 px in is inside the 2 dp lip at the foot: the dashed line shows there on every side, as dashes and gaps.
+        sides(shot, tileBeside(1), 3).forEachIndexed { side, line ->
+            val reds = line.map { android.graphics.Color.red(it) }
+            assertTrue("side $side shows no dashes: ${reds.min()}..${reds.max()}", reds.max() - reds.min() >= 40)
+        }
+    }
+
+    @Test fun newLookArrangingDashesShowOnEverySide() = dashesAreOverTheLip(false)
+    @Test fun newLookArrangingDashesShowOnEverySideDark() = dashesAreOverTheLip(true)
+
+    /** Y on a game: the emulator picker takes focus, B closes it, and focus is back on the game. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun newLookEmulatorPickerGivesFocusBack() {
+        var state by mutableStateOf(home(focus = HomeViewModel.KEY_HERO))
+        var dismissed = 0
+        val options = listOf(EmulatorOption(EmulatorChoice("one"), "First emulator", true), EmulatorOption(EmulatorChoice("two"), "Second emulator", true))
+        render({ state }, NoActions) {
+            state.picker?.let { p -> EmulatorPickerDialog(p, {}, { dismissed++; state = state.copy(picker = null) }) }
+        }
+        val before = compose.onNode(isFocused()).fetchSemanticsNode().id
+        state = state.copy(heroFocus = null, picker = EmulatorPicker(game("gc", "Coral Drift"), options))
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "newlook-picker-over-home.png").path)
+        assertTrue("the first emulator has focus", focusedWords() == "First emulator")
+        press(Key.ButtonB)
+        assertTrue("B closed it", dismissed == 1 && state.picker == null)
+        assertTrue("focus is back on the game", compose.onNode(isFocused()).fetchSemanticsNode().id == before)
+    }
 }
+

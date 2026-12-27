@@ -191,11 +191,10 @@ private const val CURVE_TO = 0.765f
 val HINT_PILL_START = 6.dp
 val HINT_PILL_END = 10.dp
 private val HINT_PILL_OVER = 4.dp
-private val HINT_PILL_DROP = 1.dp
 
 /**
- * A raised pill behind a row of hints that takes no room up or down: [HINT_PILL_OVER] taller than the row each way
- * and drawn [HINT_PILL_DROP] low, with the start and end room the row keeps.
+ * A raised pill behind a row of hints that takes no room up or down: [HINT_PILL_OVER] taller than the row each way,
+ * with the start and end room the row keeps.
  */
 @Composable
 private fun PilledRow(modifier: Modifier, onPillTop: (Float) -> Unit, content: @Composable () -> Unit) {
@@ -207,7 +206,7 @@ private fun PilledRow(modifier: Modifier, onPillTop: (Float) -> Unit, content: @
                 .layout { measurable, constraints ->
                     val over = HINT_PILL_OVER.roundToPx()
                     val pill = measurable.measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight + 2 * over))
-                    layout(constraints.maxWidth, constraints.maxHeight) { pill.place(0, HINT_PILL_DROP.roundToPx() - over) }
+                    layout(constraints.maxWidth, constraints.maxHeight) { pill.place(0, -over) }
                 }
                 .onGloballyPositioned { onPillTop(it.positionInRoot().y) }
                 .glassBox(style, CircleShape),

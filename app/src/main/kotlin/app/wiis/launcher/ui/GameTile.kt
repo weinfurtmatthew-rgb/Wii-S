@@ -79,6 +79,7 @@ fun GameTile(
         onClick = onLaunch,
         onSecondary = onPicker,
         clickSound = null, // the launch reports Launch or Error once the outcome is known
+        art = true,
         modifier = Modifier
             .width(shape.tileWidth.dp)
             .height(shape.tileHeight.dp)

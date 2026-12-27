@@ -1,5 +1,8 @@
 package app.wiis.launcher.home
 
+import app.wiis.launcher.settings.FadingPage
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.SizeTransform
 import app.wiis.launcher.settings.instantItem
 import app.wiis.launcher.settings.instantViewport
 import app.wiis.launcher.settings.rememberInstantViewport
@@ -11,8 +14,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -171,22 +172,25 @@ private fun SectionContent(state: HomeUiState, vm: HomeViewModel, onPickFolder: 
         transitionSpec = {
             val ms = motion.tabTransitionMs.coerceIn(0, 2_000)
             val forward = targetState.ordinal > initialState.ordinal
-            when {
-                motion.reduceMotion || motion.tabTransition == "none" || ms == 0 ->
-                    ContentTransform(EnterTransition.None, ExitTransition.None)
-                motion.tabTransition == "fade" -> fadeIn(tween(ms)) togetherWith fadeOut(tween(ms))
-                else -> (slideInHorizontally(tween(ms)) { w -> if (forward) w / 6 else -w / 6 } + fadeIn(tween(ms))) togetherWith
-                    (slideOutHorizontally(tween(ms)) { w -> if (forward) -w / 6 else w / 6 } + fadeOut(tween(ms)))
+            // The fade is shadowKeepingFade's, below.
+            if (motion.reduceMotion || motion.tabTransition == "none" || motion.tabTransition == "fade" || ms == 0) {
+                ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+            } else {
+                (slideInHorizontally(tween(ms)) { w -> if (forward) w / 6 else -w / 6 } togetherWith
+                    slideOutHorizontally(tween(ms)) { w -> if (forward) -w / 6 else w / 6 }) using SizeTransform(clip = false)
             }
         },
         label = "section",
     ) { section ->
+        val ms = if (motion.reduceMotion || motion.tabTransition == "none") 0 else motion.tabTransitionMs.coerceIn(0, 2_000)
+        FadingPage(ms, FastOutSlowInEasing) {
         when (section) {
             Section.Games -> GamesPane(state, vm, onPickFolder)
             Section.Apps -> AppsPane(state.apps, vm)
             Section.Collections -> state.settings?.let { route ->
                 SettingsScreen(route, onClose = { vm.selectSection(Section.Games) }, onPickRomFolder = onPickFolder, embedded = true)
             }
+        }
         }
     }
 }

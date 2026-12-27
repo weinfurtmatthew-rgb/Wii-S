@@ -82,8 +82,9 @@ fun SettingsBottom(route: SettingsRoute) {
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .glassBox(style, shape)
+                // The colour edge first, so it is drawn over the card's rim.
                 .border(style.spec.shape.cardEdgeWidth.dp, colour, shape)
+                .glassBox(style, shape)
                 .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

@@ -3,7 +3,6 @@ package app.wiis.launcher.home
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.animation.core.animateFloat
 import app.wiis.designsystem.toColorOr
 import app.wiis.designsystem.solidTileColor
 import app.wiis.designsystem.colouredFace
@@ -30,7 +29,6 @@ import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.CubicBezierEasing
@@ -40,7 +38,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -65,10 +62,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import app.wiis.designsystem.titleInk
-import app.wiis.designsystem.ConsoleGlyph
 import app.wiis.launcher.ui.DotsBackground
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.focusGroup
@@ -133,13 +128,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -180,11 +173,11 @@ import app.wiis.launcher.ui.HintBar
 import app.wiis.launcher.ui.HINT_PILL_END
 import app.wiis.launcher.ui.HINT_PILL_START
 import app.wiis.launcher.ui.Wordmark
-import app.wiis.launcher.ui.rememberArt
 import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.CoverMosaic
 import app.wiis.launcher.ui.SystemRing
+import app.wiis.launcher.settings.FadingPage
 import app.wiis.launcher.launch.LaunchSide
 import app.wiis.launcher.launch.LaunchStage
 import app.wiis.launcher.launch.LocalLaunchHidden
@@ -425,17 +418,25 @@ fun HeroHomeScreen(
     val lastRoute = remember { arrayOfNulls<SettingsRoute>(1) }
     state.settings?.let { lastRoute[0] = it }
     LaunchedEffect(state.settings != null) { if (state.settings != null) runCatching { settingsFocus.requestFocus() } }
-    val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || state.settings != null
+    // The emulator and dock pickers are popups too, the view model's.
+    val picker = state.picker != null || state.dockPicker != null
+    val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || picker || state.settings != null
     val content = remember { FocusRequester() }
     // Focus goes back where it was when the last popup closes (Compose puts it on the first item
     // when the popup's own focus goes away), unless what closed the popup moves focus itself: a tile
     // just added, the neighbour of one just removed, the next collection after one hidden.
     var focusMoves by remember { mutableStateOf(false) }
     var hadPopup by remember { mutableStateOf(false) }
+    // A picker opens without openPopup: note where focus is before it takes it. The dock picker puts focus back itself.
+    LaunchedEffect(picker) {
+        if (picker && !hadPopup) content.saveFocusedChild()
+        if (state.dockPicker != null) focusMoves = true
+    }
     LaunchedEffect(popup) {
         if (popup) { hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         withFrameNanos { }
+        hadPopup = false
         if (focusMoves) { focusMoves = false; return@LaunchedEffect }
         if (!content.restoreFocusedChild()) runCatching { content.requestFocus() }
     }
@@ -1311,11 +1312,7 @@ private fun HeroBody(
     ) { key ->
         // The new page's fade is done here: fadeIn draws into a layer of its own size, which cuts the cards' shadows.
         val ms = if (motion.reduceMotion || motion.tabTransition == "none") 0 else motion.tabTransitionMs.coerceIn(0, 2_000)
-        val shown = transition.animateFloat(
-            transitionSpec = { if (targetState == EnterExitState.Visible && ms > 0) tween(ms, easing = CssEaseOut) else snap() },
-            label = "heroBodyFade",
-        ) { if (it == EnterExitState.PreEnter) 0f else 1f }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value; compositingStrategy = CompositingStrategy.ModulateAlpha }, propagateMinConstraints = true) {
+        FadingPage(ms, CssEaseOut, out = false) {
         when (key.section) {
             Section.Games -> when (val view = key.view) {
                 is HomeView.InSystem -> SystemGames(view.systemId, state, actions, onFocused)
@@ -1510,6 +1507,7 @@ private fun HeroCard(
         clickSound = null, // the launch reports Launch or Error once the outcome is known
         shape = shape,
         ringRadius = radius.dp,
+        art = true,
         hidden = LocalLaunchHidden.current == game.stableKey,
         modifier = Modifier
             .size(width, height)
@@ -1991,6 +1989,7 @@ private fun ArtTile(game: Game, size: Int, key: String, target: HeroFocus?, acti
         clickSound = null,
         shape = shape,
         ringRadius = radius.dp,
+        art = true,
         hidden = LocalLaunchHidden.current == game.stableKey,
         modifier = modifier
             .size(size.dp)
@@ -2230,6 +2229,7 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, count: Float, b
         fill = style.glassFill,
         fillFocused = style.glassFill,
         ringRadius = radius.dp,
+        art = true,
         modifier = modifier
             .size(w, h)
             .focusTarget(key, target, actions)
@@ -2256,9 +2256,6 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, count: Float, b
                     }
                 }
             }
-        }
-        Box(Modifier.fillMaxSize()) {
-            if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
         }
     }
 }

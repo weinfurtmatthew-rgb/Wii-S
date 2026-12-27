@@ -342,6 +342,8 @@ private fun BoardTileView(
         }
     }
     val hold: (() -> Unit)? = if (edit == null) ({ feedback.emit(UiEvent.Select); actions.boardPickUp(t.id, sticky = true) }) else null
+    // A game or collection tile is art: no rim or lip over it.
+    val art = r.missing == null && t.kind in ART_KINDS
     WiisTile(
         onClick = { open() },
         onSecondary = when {
@@ -357,6 +359,9 @@ private fun BoardTileView(
         fillFocused = style.glassFill,
         ringRadius = radius.dp,
         hidden = plays && r.game != null && LocalLaunchHidden.current == r.game.stableKey,
+        art = art,
+        // Arranging: every tile shows it can move, over its face and lip.
+        marks = if (edit?.sticky == true && !carried) ({ Box(Modifier.fillMaxSize().dashed(style.glassText.copy(alpha = 0.45f), radius.toFloat())) }) else null,
         modifier = Modifier
             .boardPlace(g.x(p.col), g.y(p.row), w, h, moveMs)
             .navSpot(key, "board", page = 1, within = within)
@@ -398,14 +403,13 @@ private fun BoardTileView(
                 }
             }
             if (t.kind in PLAY_KINDS) r.game?.let { LaunchVeil(it, withTitle = p.w > 1) }
-            // Arranging: every tile shows it can move.
-            if (edit?.sticky == true && !carried) Box(Modifier.matchParentSize().dashed(style.glassText.copy(alpha = 0.45f), radius.toFloat()))
-            if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
+            if (!art && spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
         }
     }
 }
 
 private val PLAY_KINDS = setOf(Board.GAME, Board.RANDOM, Board.LAST_PLAYED)
+private val ART_KINDS = PLAY_KINDS + Board.COLLECTION
 
 /** A widget while its page isn't showing: its icon and name. */
 @Composable

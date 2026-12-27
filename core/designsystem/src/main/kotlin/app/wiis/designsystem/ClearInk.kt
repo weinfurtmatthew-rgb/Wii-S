@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 
 /*
  * Keeping a console's drawing clear on light mode's pale surfaces, as design/workbench.html does it
- * (contrastOf, atLightness, clearOn, tileInk, tabInk): the same hue and saturation at a lower
+ * (contrastOf, atLightness, clearOn, tabInk): the same hue and saturation at a lower
  * lightness, so a darker console colour stays vivid instead of turning grey. Worked on 8-bit
  * channels so both give the same colours. Dark mode is unchanged.
  */
@@ -73,16 +73,6 @@ fun clearOn(color: Color, surface: Color, min: Double = 3.0): Color {
         c = atLightness(color, l)
     }
     return if (step < 0) Color.Black else Color.White
-}
-
-/**
- * The drawing's two gradient colours on a light Home tile: clear on the glass with middling-grey
- * art and the colour wash (the theme's [tint]) over it, the second 18% darker.
- */
-fun tileInk(color: Color, glassFill: Color, tint: Float): List<Color> {
-    val art = mix8(glassFill.copy(alpha = 1f), Color(0xFF808080), 0.16 + 0.2 * tint)
-    val first = clearOn(color, mix8(art, color, 0.2 * tint))
-    return listOf(first, mix8(first, Color.Black, 0.18))
 }
 
 private val DARK_INK = Color(0xFF23212D)

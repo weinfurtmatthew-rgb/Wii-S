@@ -334,7 +334,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
             Column(
                 Modifier
                     .fillMaxSize()
-                    .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = 6.dp)),
+                    .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = SETTINGS_FOOT)),
             ) {
                 val justScanned = rememberJustScanned(scanState.updatedAt)
                 val note = when {
@@ -377,7 +377,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
                 HintBar(
                     hintsFor(route, networksState, devicesState, graph.settingsSession.inPane.collectAsStateWithLifecycle().value),
-                    Modifier.heightIn(min = 32.dp).padding(top = 6.dp)
+                    Modifier.heightIn(min = 30.dp).padding(top = 4.dp)
                         // Where the bar starts, or its pill when that stands higher: a choice popup stops above it.
                         .onGloballyPositioned { rowTop.intValue = it.positionInRoot().y.toInt() },
                     pill = true,
@@ -595,6 +595,8 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
         ringRadius = radius,
         clickSound = null,
         modifier = modifier,
+        // The card's colour edge, at the focus ring's width, over the rim and lip; the focused card shows only the one ring.
+        marks = { focused -> Box(Modifier.fillMaxSize().border(style.spec.shape.cardEdgeWidth.dp, if (focused) Color.Transparent else colour, shape)) },
     ) { focused ->
         // The focused card grows and lifts; its text is moved back by what that does to it, so the
         // titles stay on one line across the three cards.
@@ -603,8 +605,7 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
         val textCentre = height.value / 2f - 20f - LANDING_TEXT_HEIGHT / 2f
         val hold = (motion.focusLift - textCentre * grow) * p
         Column(
-            // The card's colour edge, at the focus ring's width; the focused card shows only the one ring.
-            Modifier.fillMaxSize().border(style.spec.shape.cardEdgeWidth.dp, if (focused) Color.Transparent else colour, shape).padding(20.dp),
+            Modifier.fillMaxSize().padding(20.dp),
             horizontalAlignment = Alignment.Start,
         ) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -641,6 +642,9 @@ private fun RowIcons(card: SettingsCard, colour: Color, modifier: Modifier = Mod
 }
 
 // ---- A card's page ----------------------------------------------------------------------------
+
+/** Under the hint bar: its pill (4 dp past the bar) stands 10 dp off the screen's foot, as Home's does. */
+private val SETTINGS_FOOT = 12.dp
 
 private val ROW_HEIGHT = 44.dp
 // A settings row's padding, icon and the space after it: drawn and measured with these.
