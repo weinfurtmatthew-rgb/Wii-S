@@ -26,7 +26,7 @@ States: today's empty and scanning screens; no pins shows the hint card; not sig
 Choosing: Settings, Wii-S, Theme gains Home (four cards) and Background (three). Stored on the device. Game art sends game names to SteamGridDB (key only to steamgriddb.com); a game without wide art uses blurred box art, then dots.
 
 ## Proposed values
-Banner width 489; big clock 72 sp, date 18 sp; shelf covers 170 x 210 and 103 x 150; shelf line 6 dp; shapes columns 247 with 18 gaps; soft circles #7FD6B0 r170, #B9A3F5 r190, #9CC4F8 r130 at 35% light, 18% dark (dotted only); dot spacing 13.3 dp, radius up to 4.1 dp; veil over sharp art and own picture 25% fading to 0 (dark 40% / 15%).
+Banner width 489; big clock 72 sp, date 18 sp; shelf covers 170 x 210 and 103 x 150; shelf line 6 dp; shapes columns 247 with 18 gaps; soft circles #7FD6B0 r170, #B9A3F5 r190, #9CC4F8 r130 at 35% light, 18% dark (dotted only); dot spacing 13.3 dp, radius up to 4.1 dp; veil over sharp art and own picture 25% fading to 0 (dark 55% / 15%).
 
 ## Order
 1. Mock-up (design/workbench.html switches theme.homeLayout, theme.homeConsoles, theme.homeBackground; design/concepts/home-layouts.js writes sheets to dist/home-layouts/), then the owner's answers.
@@ -38,7 +38,9 @@ Banner width 489; big clock 72 sp, date 18 sp; shelf covers 170 x 210 and 103 x 
 Switches off gives pixel-identical pictures; all layouts and backgrounds render light and dark with no errors; nothing clipped at 1x and 1.3x; whole tiles only; arrow keys reach everything with one ring; no third-party art; text at least 4.5:1; new values listed Proposed in DESIGN.md; no app file changed.
 
 ## Questions for the owner
-1. Big banner and Big clock: keep consoles on Home (recommended) or clock and week cards? (from the pictures)
+1. Answered 2026-12-27: consoles stay on Home (variant a). Variant b is not built.
 2. Answered 2026-12-27: pins only.
 3. Answered 2026-12-27: yes; layout and background chosen separately, Big banner replaces today's Home as the default.
-4. Game art behind Home: sharp with a soft veil (recommended) or blurred? (from the pictures)
+4. Answered 2026-12-27: sharp with a soft veil.
+
+**Lead's choice 2026-12-27:** in dark mode the veil is 55% at the top (was 40%), so the wordmark reaches 4.5:1 over a picture or art. To be measured when built.
