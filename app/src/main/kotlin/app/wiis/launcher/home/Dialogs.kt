@@ -136,7 +136,8 @@ private fun PickerRows(rows: LazyWholeRows, count: Int, modifier: Modifier = Mod
         ) {
             items(count) { i ->
                 CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {
-                    Box(Modifier.instantItem(viewport, rows.state, wholeRows).wholeRow(rows, i).padding(RING_ROOM)) { row(i) }
+                    // Rows overlap in their room, so what takes (or swallows) a touch is inside it: room takes none.
+                    Box(Modifier.instantItem(viewport, rows.state, wholeRows).padding(RING_ROOM).wholeRow(rows, i)) { row(i) }
                 }
             }
         }

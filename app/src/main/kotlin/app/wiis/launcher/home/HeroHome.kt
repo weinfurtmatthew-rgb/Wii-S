@@ -431,30 +431,30 @@ fun HeroHomeScreen(
     var focusMoves by remember { mutableStateOf(false) }
     var hadPopup by remember { mutableStateOf(false) }
     val memory = remember { FocusMemory() }
-    // The item that had focus when the popup opened.
-    var saved by remember { mutableStateOf<FocusRequester?>(null) }
-    fun saveFocus() {
-        content.saveFocusedChild()
-        saved = memory.last
-    }
-    // A picker opens without openPopup: note where focus is before it takes it.
+    // The item that had focus when the popup opened. Noted as the popup is first composed, however it
+    // was opened (the view model opens pickers and Settings too): nothing has taken focus off Home yet.
+    val saved = remember { arrayOfNulls<FocusRequester>(1) }
+    val popupWas = remember { BooleanArray(1) }
+    if (popup && !popupWas[0] && !hadPopup) saved[0] = memory.last
+    popupWas[0] = popup
+    // A picker opens without openPopup: Compose's saved child, for an item the memory does not know.
     LaunchedEffect(picker) {
-        if (picker && !hadPopup) saveFocus()
+        if (picker && !hadPopup) content.saveFocusedChild()
     }
     LaunchedEffect(popup) {
         if (popup) { hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         withFrameNanos { }
         hadPopup = false
-        val back = saved
-        saved = null
+        val back = saved[0]
+        saved[0] = null
         if (focusMoves) { focusMoves = false; return@LaunchedEffect }
         // Gone from the screen meanwhile: Compose's own saved child, and failing that the first item.
         if (back != null && runCatching { back.requestFocus() }.getOrDefault(false) != false) return@LaunchedEffect
         if (!content.restoreFocusedChild()) runCatching { content.requestFocus() }
     }
     fun openPopup(open: () -> Unit) {
-        if (!popup) saveFocus()
+        if (!popup) content.saveFocusedChild()
         open()
     }
     // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.

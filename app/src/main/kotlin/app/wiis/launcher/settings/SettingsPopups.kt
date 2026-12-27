@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -89,6 +90,7 @@ import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.TileIcon
 import app.wiis.designsystem.WiisTile
 import app.wiis.launcher.home.MenuRow
+import app.wiis.launcher.home.LocalPopupClosing
 import app.wiis.launcher.home.PopupLayer
 import app.wiis.launcher.home.PopupTitle
 import app.wiis.launcher.home.PopupFieldShape
@@ -121,17 +123,19 @@ fun SettingsPopupView(
     hintTop: () -> Int = { Int.MAX_VALUE },
 ) {
     Box(Modifier.fillMaxSize().then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier)) {
-        when (popup) {
-            is SettingsPopup.Choice -> {
-                // Opened again while still deflating, the popup starts fresh: at the row's end, with the current card focused.
-                val opening = remember { IntArray(1) }
-                val closed = remember { BooleanArray(1) }
-                if (closing) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
-                key(opening[0]) { ChoicePopup(popup.id, onDismiss, balloon, hintTop) }
+        CompositionLocalProvider(LocalPopupClosing provides closing) {
+            when (popup) {
+                is SettingsPopup.Choice -> {
+                    // Opened again while still deflating, the popup starts fresh: at the row's end, with the current card focused.
+                    val opening = remember { IntArray(1) }
+                    val closed = remember { BooleanArray(1) }
+                    if (closing) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
+                    key(opening[0]) { ChoicePopup(popup.id, onDismiss, balloon, hintTop) }
+                }
+                is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
+                is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
+                is SettingsPopup.Info -> InfoPopup(popup.id, onDismiss, balloon)
             }
-            is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
-            is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
-            is SettingsPopup.Info -> InfoPopup(popup.id, onDismiss, balloon)
         }
     }
 }

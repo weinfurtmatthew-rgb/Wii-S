@@ -91,4 +91,32 @@ class BreakerR7ChoiceListTest {
     @Test fun choiceListThor() = walk("thor", 1f)
 
     @Config(qualifiers = "w641dp-h360dp-land-xhdpi") @Test fun choiceListSmallAndLarge() = walk("small", 1.3f)
+
+    /** A Settings popup deflating (motion on) no longer holds focus: it is back on its row at once, and stays. */
+    @Test fun focusIsBackOnTheRowWhileThePopupDeflates() {
+        graph.setAppearance("light")
+        graph.shared.openSettings(SettingsRoute("wiis", "clock"))
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val inputMode = LocalInputModeManager.current
+            LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
+            val spec by graph.themes.spec.collectAsState()
+            WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                val r by graph.shared.settings.collectAsState()
+                r?.let { SettingsScreen(it, onClose = { graph.shared.closeSettings() }, onPickRomFolder = {}) }
+            }
+        }
+        advance(2_000)
+        fun at() = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id to it.boundsInRoot }
+        press(Key.DirectionRight); press(Key.DirectionDown)
+        val before = at()
+        press(Key.ButtonA)
+        check(graph.shared.settings.value?.popup != null) { "A opened no popup on $before" }
+        compose.onRoot().performKeyInput { pressKey(Key.ButtonB) }
+        advance(100)
+        compose.onNodeWithTag("popup").assertExists()
+        check(at() == before) { "while it deflates: $before, now ${at()}" }
+        advance(1_000)
+        check(at() == before) { "after it: $before, now ${at()}" }
+    }
 }

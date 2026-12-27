@@ -157,8 +157,8 @@ fun QuickPanel(
                 .onPreviewKeyEvent { e ->
                     if (!closing && e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onClose(); true } else false
                 }
-                // Focus never leaves the panel.
-                .focusProperties { onExit = { cancelFocusChange() } }
+                // Focus never leaves the panel while it is open; closing, it lets go to whoever had it before.
+                .focusProperties { onExit = { if (!closing) cancelFocusChange() } }
                 .focusGroup()
                 .glassBox(style, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }

@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.liveRegion
@@ -70,6 +71,9 @@ import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.ui.ActionTile
 
+/** True for a popup that is on its way out (Settings' balloons): it no longer holds on to focus. */
+internal val LocalPopupClosing = compositionLocalOf { false }
+
 /**
  * A popup over the dimmed top screen: the Select menu, the settings, small pickers. Focus stays
  * inside it until it closes (B, or [onDismiss] from the caller); the first item takes focus.
@@ -77,6 +81,7 @@ import app.wiis.launcher.ui.ActionTile
 @Composable
 fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, padding: Dp = 18.dp, content: @Composable () -> Unit) {
     val style = LocalWiis.current
+    val closing = LocalPopupClosing.current
     BackHandler(onBack = onDismiss)
     val level = if (balloon != null) app.wiis.launcher.settings.rememberMotionLevel() else app.wiis.launcher.theme.MotionLevel.Off
     val dim = if (style.glassIsDark) 0.55f else 0.4f
@@ -96,8 +101,9 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, 
                 .onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onDismiss(); true } else false
                 }
-                // Focus doesn't leave the popup: moving past its edge stays on the last item.
-                .focusProperties { onExit = { cancelFocusChange() } }
+                // Focus doesn't leave the popup: moving past its edge stays on the last item. One that is
+                // deflating lets go, so focus can return at once to where it was.
+                .focusProperties { onExit = { if (!closing) cancelFocusChange() } }
                 .focusGroup()
                 .glassBox(style, RoundedCornerShape(style.spec.shape.dialogRadius.coerceAtMost(28).dp))
                 .padding(padding),

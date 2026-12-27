@@ -2849,4 +2849,24 @@ class HeroScreenshots {
         }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
+
+    // ---- Every animated close gives focus back: Settings shrinking into the pill, with motion on ------
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun settingsGiveFocusBack(motionOff: Boolean) {
+        val pinned = lib.first().second.take(5).map { game(lib.first().first, it.first) }
+        val live = Live(home(focus = HomeViewModel.pinKey(pinned[3]), pinned = pinned))
+        render({ live.state }, live, motionOff = motionOff)
+        fun at() = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id to it.boundsInRoot }
+        val before = at()
+        // Opened as the bottom screen does it: the view model's route appears, no key on the top screen.
+        live.state = live.state.copy(settings = app.wiis.launcher.settings.SettingsRoute())
+        settle()
+        live.state = live.state.copy(settings = null)
+        settle()
+        assertTrue("$before, now ${at()}", at() == before)
+    }
+
+    @Test fun newLookSettingsFromTheBottomScreenGiveFocusBack() = settingsGiveFocusBack(false)
+    @Test fun newLookSettingsFromTheBottomScreenGiveFocusBackWithMotionOff() = settingsGiveFocusBack(true)
 }
