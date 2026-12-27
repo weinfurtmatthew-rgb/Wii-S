@@ -178,7 +178,7 @@ Your answers: a page below Home reached with Down, a grid of sized tiles, holdin
 | Inside a collection | Its games A to Z in the two-row grid; B goes back to its card | Proposed |
 | Select | A menu for whatever is highlighted, "Wii-S settings" last; Select no longer switches Games and Apps | **Your answer** (like iiSU) |
 | Menu look | Glass panel 380 dp wide over the screen dimmed 40% (55% in dark), the item's name and console or count on top, each row showing the button that does it directly (X, Y, A, Start), a line above Wii-S settings. B or Select closes; focus goes back where it was | Proposed |
-| On a game | Pin / Unpin (X), Add to collection, Remove from the collection (inside one), Emulator (Y) | **Your answer**; Add to collection lists New collection…, yours, then suggestions |
+| On a game | Pin / Unpin (X), Add to collection, Remove from the collection (inside one), Emulator (Y) | **Your answer**; Add to collection lists New collection, yours, then suggestions |
 | On a collection | Open (A), Keep (suggestions), Rename, Hide (series) or Delete (yours) | Proposed |
 | Naming | A popup with the Android keyboard; Save or the keyboard's Done | Proposed |
 | Settings popup | Start, or the menu's last row. 785 × 412 dp: categories on the left (the page follows focus), the page on the right, B closes, focus stays inside | **Your answers** (centred popup, Start); the details are proposed |
@@ -362,7 +362,7 @@ From the whole-app audit; you said to go ahead with all of it. Every value below
 | All games icon | A shelf of books (two spines and one leaning) in the Icons file and the workbench, so it no longer matches the Collections tab | Proposed |
 | Pin hint card on a short page | Keeps at least 44 dp: the second line goes first, then the card waits out of sight (whole rows) | Proposed |
 | "Suggested" badge | Beside the game count under a collection's name, not over the covers; the same badge in the Add to collection menu | Proposed |
-| Add to collection | A check mark before collections that already hold the game; a plus before "New collection…" | Proposed |
+| Add to collection | A check mark before collections that already hold the game; a plus before "New collection" | Proposed |
 | Nameplate | Left out where the card already names the item (Jump back in, collections, whose card now carries the Suggested badge); in a grid it adds the place ("Nintendo DS · 8 of 22"); on Apps it reads "3 of 24" | Proposed |
 | Button hints | A game: "A Play", "X Pin", "Select Menu" (Y Emulator lives in that menu); a system, collection, app: "Select Menu" last; in a system's games "B Back" after it; the dock: "A Open, L1/R1 Switch, Start Settings, Hold Start Quick"; an empty page: "B Home, Hold Start Quick" | Proposed |
 | Held buttons | L1, R1 and Select act once per press; a held key does not repeat them. D-pad hold-to-scroll is unchanged | Fix |
@@ -720,9 +720,32 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Largest text | **Cap Wii-S at 1.3x**: "Wii-S stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-S draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
 | What the cap reaches, noted after the approval | Not covered, being drawn by others: a live Android widget (its own app) and Android's toasts (the system). Your own HTML widgets get the same capped text size | **Proposed** (not shown to the user) |
 
+### Continue playing (2026-12-24)
+
+The request, in the owner's words: "there should be a continue playing the puts me back into the emulator". Plan: `docs/plans/2026-12-24-continue-playing.md`.
+
+| Detail | Value | Status |
+|---|---|---|
+| Going back into an open game | Straight back, with no 3D launch animation; the usual launch sound and card veil | **Your answer** 2026-12-24 ("Straight back") |
+| Chip on the Jump back in card, game open | "Continue playing" (`hero.continuePrompt`), in the chip's existing style | **Proposed** (the words are the owner's) |
+| A hint, game open | "A Continue" | **Proposed** |
+| Bottom screen's button and hint, game open | "Continue" | **Proposed** |
+| Bottom screen's button, large text | The two buttons stay equal halves until the first one's word no longer fits; then Pin gives it the room, so "Continue" is never broken | **Proposed** |
+| Select menu, game open | "Start over" after "Emulator" (not for GameNative, where closing it could cut off downloads) | **Proposed** |
+| Start over, first press | The line reads "Press again to start over"; moving away, B, Select or Start takes it back | **Proposed** |
+| Start over's menu icon | A round arrow, 20 dp | **Proposed** |
+| Jump back in card: a long name beside the chip | After "The", "A" or "An" the next word must fit beside the chip too, else the chip goes on its own line (extends the large-text row "Jump back card, large text") | **Proposed** |
+| Bottom Details, "Emulator", game open | The emulator the game is open in | **Proposed** |
+| The Select menu when a game starts or Home is left | It closes, so "Press again to start over" never waits | **Proposed** |
+| Hints that don't all fit, focused game open | "X Pin" (or "X Unpin") gives way, so "Select Menu", which holds "Start over", stays (Home hero, pinned games, system and collection grids) | **Your answer** 2026-12-24 ("Drop 'X Pin'") |
+| The same, on Game and Last played tiles (no "Select Menu" hint there) | "X Pin" is what is left out at large text | **Proposed** (lead's reading of your answer) |
+| Hint gaps beside the dock, open game, when that lets another hint in | 8 dp between hints, 10 dp after the dock (from 14 and 18); keeps "Hold A Arrange" on the Random tile | **Proposed** |
+| "Continue" after the emulator is opened as an app | Kept, even though another game may have been loaded inside it | **Your answer** 2026-12-24 ("Keep 'Continue'") |
+| Switch: Eden was closed, so "Continue" lands on its menu | Accepted; "Start over" gets back into the game | **Your answer** 2026-12-24 |
+
 ### Production polish, round 3 (2026-12-22)
 
-From looking at the menus and the pages inside Settings. Built in 0.8.7; the workbench shows the same.
+From looking at the menus and the pages inside Settings. Built in 0.8.8; the workbench shows the same.
 
 | Detail | Value | Status |
 |---|---|---|
@@ -749,11 +772,16 @@ From looking at the menus and the pages inside Settings. Built in 0.8.7; the wor
 | Long menus and the Menu sounds list | The user was asked: "Round 3 (menus and four Settings pages) is built; testing found faults that are being fixed. Four choices are yours. First: in a long menu or sound list, nothing shows that more lines are below. Add a mark?" The answer: "Rework it to try to fit it all on one screen. If not possible then arrows are fine". Everything is on one screen at 1x and 1.3x on the Thor | **Approved** by the user 2026-12-24 |
 | How the sounds list fits | The ten rows share the height under the title (52 dp at most, 30 dp at least), 4 dp apart; a sounds message sits in the pane under its words; the list takes 42% of the page, at most 320 dp | **Proposed** |
 | How a long menu fits | Only a menu taller than the screen is drawn tighter: lines at least 36 dp, 2 dp apart, 3 dp each side of a divider, 6 dp under the title, 12 dp inside and 6 dp above and below the menu | **Proposed** |
+| Menu sounds list too narrow for "The theme's" | It widens (to 55% of the page, at most 320 dp). If "The theme's" still does not fit, every row's icon is dropped. If it still does not, every theme row reads "Theme", with the icons if they then fit. | **Proposed** |
+| Empty Wi-Fi or Devices list, on its line | One hint: "A Scan" (Wi-Fi) or "A Search" (Devices), no Y beside it | **Proposed** |
+| Add to collection and Add a tile, long lists | Whole rows only, as tall as the screen less 12 dp above and below, with the arrows | **Proposed** |
+| Settings header at large text | Stays 44 dp (the pill stays where Home has it); the gap under it grows by 44 dp × the extra text scale (13 dp at 1.3x) | **Proposed** |
+| Random-game tile menu while its game is open (10 lines) | Too tall even when tight, at 1x and 1.3x: it scrolls, with the arrow | **Proposed** |
 | The arrows | Only where even that is too tall (a smaller screen): a 14 x 5 dp muted chevron, 2 dp line, 4 dp past the last line that shows at each end that hides lines; the sounds list then keeps 6 dp under the title for it | **Proposed** |
 | A long sound file or art folder name | The user was asked: "When a sound file or art folder name is too long for its row, the row is blank and looks unset. Show something instead?" The answer: "Short stand-in": the row says "Your file" or "Folder set"; the pane or popup keeps the whole name | **Approved** by the user 2026-12-24 |
 | Hint on the pane's buttons (Menu sounds) | The user was asked: "On the Menu sounds page you approved, the hint says 'A Play', but on the two buttons at the side A does something else. Change it there?" The answer: "Say 'A OK'". The list still says "A Play" | **Approved** by the user 2026-12-24 |
 | Wi-Fi permission refused twice | The user was asked: "If Android has refused Wi-Fi permission twice, the page sends you to app settings without saying what to switch on. New wording?" The answer: "Yes". It says "Open Permissions, then allow Nearby devices and Location (Precise)." | **Approved** by the user 2026-12-24 |
-| An empty Wi-Fi or Devices list | Its line takes the mint ring, so the controller can reach it; A looks again (the hint says "A Scan" on Wi-Fi) | **Proposed** |
+| An empty Wi-Fi or Devices list | Its line is a clear row (52 dp at least, 18 dp at the sides, 6 dp above) that takes the mint ring, so the controller can reach it; A looks again (the hint says "A Scan" on Wi-Fi) | **Proposed** |
 | Offline and failed key tests | SteamGridDB and RetroAchievements sign-in say "No internet connection." when the site can't be reached, else "Couldn't connect. Check the key and the Wi-Fi." or "Couldn't sign in. Check the username, the key and the Wi-Fi.", never the exception's own words | **Proposed** |
 
 ### Production polish, round 4 (2026-12-23)

@@ -32,6 +32,14 @@ data class EmulatorDef(
     val control: ControlSpec? = null,
     /** Emulator renders to both displays itself (DS/3DS); the companion should step aside. */
     val usesBothScreens: Boolean = false,
+    /** How an open game is gone back to: "intent" sends the same launch again, "front" only brings the app forward. */
+    val resume: String = "intent",
+    /** Its launch screen closes itself once the game is up: bringing it to the front would land nowhere. */
+    val launcherFinishes: Boolean = false,
+    /** Another game only boots once the emulator's background process is closed. */
+    val closeToSwitch: Boolean = false,
+    /** False where closing the emulator would cost more than the game (GameNative's downloads). */
+    val canStartOver: Boolean = true,
     val verified: Boolean = false,
 )
 
@@ -72,3 +80,6 @@ data class SystemDef(
 
 @Serializable
 data class EmulatorChoice(val emulator: String, val vars: Map<String, String> = emptyMap())
+
+/** What a remembered game was started from. Flags don't change what is sent; unset fields are left out, so a new one changes nothing. */
+fun LaunchSpec.template(): String = Json.encodeToString(LaunchSpec.serializer(), copy(flags = emptyList()))

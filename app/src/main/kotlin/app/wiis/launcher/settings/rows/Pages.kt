@@ -1,5 +1,11 @@
 package app.wiis.launcher.settings.rows
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -200,7 +206,7 @@ private fun NetworksPage(modifier: Modifier) {
 
 /** The highlight's name for the line of an empty list. */
 internal const val NO_NETWORKS = "no-networks"
-private const val NOTHING_FOUND = "nothing-found"
+internal const val NOTHING_FOUND = "nothing-found"
 private const val REFUSED = "Open Permissions, then allow Nearby devices and Location (Precise)."
 
 /** The tick at the end of a connected network or device, in the card's colour. */
@@ -289,6 +295,10 @@ private fun DevicesPage(modifier: Modifier) {
     }
 }
 
+/** A sound row's padding and the gap before its word; and its icon with the gap after it. */
+private val SOUND_ROW_SIDES = 48.dp
+private val SOUND_ROW_ICON = 32.dp
+
 /** The ten sounds, and beside them the highlighted one's buttons. */
 @Composable
 private fun EventsPage(pane: PagePane, modifier: Modifier) {
@@ -305,16 +315,36 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
     val name = EVENT_LABELS[event] ?: event
     SideEffect { pane.leave = { rows.getValue(event).requestFocus() } }
     val inPane by host.session.inPane.collectAsStateWithLifecycle()
-    DisposableEffect(pane) { onDispose { host.session.inPane.value = false } }
+    DisposableEffect(pane) { onDispose { host.session.setInPane(false) } }
+    // What was said about one sound is over once another is highlighted, or the page is left.
+    DisposableEffect(event) { onDispose { host.session.forget("sounds") } }
     Column(modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f)) {
-            val listWidth = minOf(320.dp, maxWidth * 0.42f)
+            // Decided once for the whole list, in this pass: every row has room for its word, and all say the same one.
+            val density = LocalDensity.current
+            val measurer = rememberTextMeasurer()
+            val titleStyle = strong(15)
+            val wordStyle = muted(13)
+            val titles = SOUND_EVENTS.map { measurer.measure(EVENT_LABELS[it] ?: it, titleStyle, maxLines = 1).size }
+            fun needed(themeWord: String, icons: Boolean): Dp = with(density) {
+                SOUND_EVENTS.indices.maxOf { i ->
+                    titles[i].width + measurer.measure(if (SOUND_EVENTS[i] in custom) "Your file" else themeWord, wordStyle, maxLines = 1).size.width
+                }.toDp() + (if (icons) SOUND_ROW_SIDES + SOUND_ROW_ICON else SOUND_ROW_SIDES) + 1.dp
+            }
+            val usual = minOf(320.dp, maxWidth * 0.42f)
+            val widest = maxOf(usual, minOf(320.dp, maxWidth * 0.55f))
+            val (themeWord, icons) = listOf("The theme's" to true, "The theme's" to false, "Theme" to true)
+                .firstOrNull { (word, icons) -> needed(word, icons) <= widest } ?: ("Theme" to false)
+            val listWidth = maxOf(usual, minOf(widest, needed(themeWord, icons)))
             // Rows as tall as lets all ten show at once; where that is under the least, arrows mark the rest.
             val rowHeight = ((maxHeight - ROW_SPACE * (SOUND_EVENTS.size - 1)) / SOUND_EVENTS.size).value.toInt().dp.coerceIn(LEAST_ROW, 52.dp)
-            // Room for the arrow under the title, only where there is one to draw.
-            val scrolls = rowHeight * SOUND_EVENTS.size + ROW_SPACE * (SOUND_EVENTS.size - 1) > maxHeight
+            // Room for the arrow under the title, only where the rows (as tall as their words) don't all fit.
+            val scrolls = with(density) {
+                val words = titles.maxOf { it.height } + if (rowHeight < 52.dp) 0 else 8.dp.roundToPx()
+                maxOf(rowHeight.roundToPx(), words) * SOUND_EVENTS.size + ROW_SPACE.roundToPx() * (SOUND_EVENTS.size - 1) > constraints.maxHeight
+            }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                RowList(Modifier.width(listWidth).fillMaxHeight().padding(top = if (scrolls) 6.dp else 0.dp), arrows = if (scrolls) LocalWiis.current.textMuted else null) {
+                RowList(Modifier.width(listWidth).fillMaxHeight().padding(top = if (scrolls) 6.dp else 0.dp), arrows = LocalWiis.current.textMuted) {
                     SOUND_EVENTS.forEachIndexed { i, e ->
                         PageItem(
                             e, EVENT_LABELS[e] ?: e,
@@ -325,11 +355,12 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
                                 if (i == 0) up = FocusRequester.Cancel
                                 if (i == SOUND_EVENTS.lastIndex) down = FocusRequester.Cancel
                             },
-                            value = custom[e] ?: "The theme's",
+                            value = custom[e] ?: themeWord,
                             standIn = if (e in custom) "Your file" else null,
                             height = rowHeight,
                             showing = e == event && inPane,
-                            leading = { RowIcon("music") },
+                            // As the title: light on the dark "showing" pill.
+                            leading = if (!icons) null else ({ if (e == event && inPane) RowIcon("music", LocalWiis.current.tabActiveText) else RowIcon("music") }),
                         )
                     }
                 }
@@ -338,7 +369,7 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .onFocusChanged { host.session.inPane.value = it.hasFocus }
+                        .onFocusChanged { host.session.setInPane(it.hasFocus) }
                         .onPreviewKeyEvent { e ->
                             val side = e.key == Key.DirectionLeft || e.key == Key.DirectionRight
                             if (e.key == Key.DirectionLeft && e.type == KeyEventType.KeyDown) pane.leave()
@@ -431,6 +462,7 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
             host.session.report.value = withContext(Dispatchers.Default) { runCatching { buildReport(context, host.graph) }.getOrElse { "Couldn't make the report: ${it.message}" } }
         }
     }
+    val busy by host.session.busy.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth().glassBox(style, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))) {
             Text(
@@ -447,7 +479,15 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
             SmallButton("share", "Share", primary = true, handsOff = true, modifier = Modifier.weight(1f), fullWidth = true) { report?.let { host.command(SettingsCommand.Share(it)) } }
             SmallButton("save", "Save to Downloads", modifier = Modifier.weight(1f), fullWidth = true) {
                 val text = report ?: return@SmallButton
-                host.say("report", runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(context, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" })
+                // Presses while it is being written are ignored.
+                if ("report.save" in busy) return@SmallButton
+                host.session.setBusy("report.save", true)
+                // On the app's scope: what came of it is said even if the page is left meanwhile.
+                val app = context.applicationContext
+                host.graph.scope.launch(Dispatchers.IO) {
+                    host.say("report", runCatching { "Saved to Downloads as \"${CrashLog.saveToDownloads(app, text)}\"." }.getOrElse { "Couldn't save: ${it.message}" })
+                    host.session.setBusy("report.save", false)
+                }
             }
         }
     }

@@ -163,9 +163,13 @@ internal fun EmptyLine(id: String, text: String, onClick: () -> Unit) {
         fillFocused = Color.Transparent,
         grow = false,
         elevated = false,
-        modifier = LocalItemFocus.current(id).fillMaxWidth(),
+        // Room above, so the ring keeps clear of a title or heading over it.
+        modifier = Modifier.padding(top = 6.dp).then(LocalItemFocus.current(id)).fillMaxWidth(),
     ) {
-        Text(text, style = muted(13), modifier = Modifier.padding(4.dp))
+        // A row's height and padding, so the words stand clear of the ring.
+        Box(Modifier.fillMaxWidth().heightIn(min = ITEM_HEIGHT).padding(horizontal = 18.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+            Text(text, style = muted(13))
+        }
     }
 }
 
@@ -183,13 +187,9 @@ fun SmallButton(
     fullWidth: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val host = LocalSettingsHost.current
     SettingButton(
         label,
-        onClick = {
-            if (host.touch) host.move { it.copy(item = id) }
-            onClick()
-        },
+        onClick = onClick,
         modifier = LocalItemFocus.current(id).then(modifier),
         primary = primary,
         handsOff = handsOff,
@@ -266,7 +266,7 @@ fun SignalBars(bars: Int, color: Color, modifier: Modifier = Modifier, size: Dp 
 
 /** A line icon in the glass text colour, at page-row size. */
 @Composable
-fun RowIcon(id: String) = TileIcon(id, 20.dp, LocalWiis.current.glassText)
+fun RowIcon(id: String, tint: Color = LocalWiis.current.glassText) = TileIcon(id, 20.dp, tint)
 
 /**
  * Fades the last [fade] of a scrolling area out while there is more below it, so a cut-off list or

@@ -372,6 +372,15 @@ class PolishRound3PagesTest {
         assertTrue("the first found: '${focused()}'", focused().startsWith(system.bluetooth.value.found.first().name))
     }
 
+    private fun emptyNetworks(scale: Float) {
+        show(networks, PreviewSystemControls(networks = emptyList()), scale)
+        assertEquals("No networks found.", focused())
+        bothThemes("wifi-empty", scale)
+    }
+
+    @Test fun `an empty Wi-Fi list at 1x`() = emptyNetworks(1f)
+    @Test fun `an empty Wi-Fi list at 13x`() = emptyNetworks(1.3f)
+
     // ---- Box art sources ------------------------------------------------------------------------
 
     private fun sourcesAt(scale: Float) {

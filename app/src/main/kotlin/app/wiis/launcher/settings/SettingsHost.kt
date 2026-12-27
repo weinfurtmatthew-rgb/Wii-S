@@ -27,12 +27,17 @@ class SettingsSession {
         _said.update { it + 1 }
     }
 
+    /** What was said under [rowId] is over: unlike [say], nothing was done. */
+    fun forget(rowId: String) = _messages.update { it - rowId }
+
     /** How often [say] has been called: something was done, even when it is said in the same words as before. */
     private val _said = MutableStateFlow(0)
     val said: StateFlow<Int> = _said.asStateFlow()
 
     /** Focus is on the buttons beside a page's list: B leaves them for the list, and A is "OK" there. */
-    val inPane = MutableStateFlow(false)
+    private val _inPane = MutableStateFlow(false)
+    val inPane: StateFlow<Boolean> = _inPane.asStateFlow()
+    fun setInPane(on: Boolean) { _inPane.value = on }
 
     /** Something in a row is working ("Checking…"). */
     private val _busy = MutableStateFlow<Set<String>>(emptySet())

@@ -130,7 +130,7 @@ fun ConsoleGlyph(systemId: String, size: Dp, color: Color, modifier: Modifier = 
 /**
  * Line icons for the tiles below Home (original drawings on the 24-unit grid, the same path data
  * as tileIcon() in design/workbench.html): "wifi", "bluetooth", "display", "sound", "settings",
- * "clock", "week", "trophy", "dice", "play", "plus", "code" (HTML widgets), "widget" (Android widgets); and for
+ * "clock", "week", "trophy", "dice", "play", "plus", "restart", "code" (HTML widgets), "widget" (Android widgets); and for
  * Settings: "phone", "gamepad", "battery", "storage", "palette", "music", "image", "folder", "screens", "home", "report", "info", "lock", "chevron", "external", "check", "moon", and the Bluetooth kinds "headphones" and "keyboard".
  */
 val TILE_ICON_PATHS: Map<String, String> = mapOf(
@@ -177,6 +177,7 @@ val TILE_ICON_PATHS: Map<String, String> = mapOf(
     "trash" to "M5 7h14M10 7V4.5h4V7M6.5 7l1 13h9l1-13M10.5 10.5v6M13.5 10.5v6",
     "rename" to "M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5",
     "hide" to "M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM5 19L19 5",
+    "restart" to "M5.5 9a7 7 0 1 1-.5 4M5 4.5V9h4.5",
     "keyboard" to "M4.5 6.5h15A2 2 0 0 1 21.5 8.5v7a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM6.5 10h.01M9.5 10h.01M12.5 10h.01M15.5 10h.01M18 10h.01M8 14h8",
 )
 

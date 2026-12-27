@@ -9,6 +9,7 @@ import javax.net.ssl.SSLPeerUnverifiedException
 
 /** What is said when a site can't be reached. */
 const val NO_INTERNET = "No internet connection."
+const val ACHIEVEMENTS_FAILED = "Couldn't load achievements."
 
 /**
  * True when [e] is the network failing: unknown host, no route, refused, reset or timed out, also

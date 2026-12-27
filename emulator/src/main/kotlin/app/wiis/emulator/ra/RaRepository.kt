@@ -1,5 +1,6 @@
 package app.wiis.emulator.ra
 
+import app.wiis.emulator.ACHIEVEMENTS_FAILED
 import app.wiis.emulator.isNoConnection
 import app.wiis.emulator.NO_INTERNET
 import android.content.ContentResolver
@@ -212,7 +213,7 @@ class RaRepository(
         e is RaHttpException -> "RetroAchievements answered with an error (${e.code}). Try again later."
         // The exception's own words are never shown: they can carry the address, and so the key.
         isNoConnection(e) -> NO_INTERNET
-        else -> "Couldn't load achievements."
+        else -> ACHIEVEMENTS_FAILED
     }
 
     companion object {

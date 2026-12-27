@@ -1,14 +1,20 @@
 package app.wiis.launcher.ui
 
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.translate
 import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animate
@@ -125,20 +131,18 @@ fun LazyGridState.rowShown(index: Int): Boolean {
  * A scrolling column of cards that shows whole cards only. A card that doesn't fit completely
  * isn't drawn; moving focus into it scrolls until it fits, with a card's top edge [padding] below the
  * top. A card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
- * Where all the cards fit, the column is only as tall as they are. Where they don't, [onOverflow] is
- * told, and with [arrows] a small arrow of that colour marks each end that has cards hidden.
+ * Where all the cards fit, the column is only as tall as they are. Where they don't, with [arrows] a
+ * small arrow of that colour marks each end that has cards hidden.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding: Dp = 8.dp, arrows: Color? = null, onOverflow: () -> Unit = {}, content: @Composable () -> Unit) {
+fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding: Dp = 8.dp, arrows: Color? = null, content: @Composable () -> Unit) {
     val scroll = rememberScrollState()
     val cards = remember(scroll) { WholeCards(scroll) }
     // Nested scrollers (a text field's) keep the usual behaviour.
     val inner = LocalBringIntoViewSpec.current
     LaunchedEffect(cards) { snapshotFlow { scroll.isScrollInProgress }.collect { if (!it) cards.rest = scroll.value } }
-    val overflowed by rememberUpdatedState(onOverflow)
-    LaunchedEffect(cards) { snapshotFlow { cards.overflows }.collect { if (it) overflowed() } }
-    BoxWithConstraints(if (arrows == null) modifier else modifier.drawWithContent { drawContent(); moreArrows(cards, arrows) }) {
+    BoxWithConstraints(if (arrows == null) modifier else modifier.moreArrows(arrows, cards::marks)) {
         cards.viewport = constraints.maxHeight
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
@@ -172,23 +176,135 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
     }
 }
 
-/** The small up and down arrows of a list with cards hidden, in the gap just past the cards that show. */
-private fun DrawScope.moreArrows(cards: WholeCards, color: Color) {
-    val (above, below) = cards.marks()
+/** The small up and down arrows of a list with rows hidden, in the gap just past the rows that show: [marks] says where. */
+private fun Modifier.moreArrows(color: Color, marks: () -> Pair<Int?, Int?>): Modifier = drawWithCache {
     val half = ARROW_WIDTH.toPx() / 2
     val tall = ARROW_HEIGHT.toPx()
     val away = ARROW_AWAY.toPx()
-    fun arrow(from: Float, way: Float) {
-        val path = Path().apply {
-            moveTo(size.width / 2 - half, from)
-            lineTo(size.width / 2, from + way * tall)
-            lineTo(size.width / 2 + half, from)
-        }
-        drawPath(path, color, style = Stroke(width = ARROW_LINE.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    // Built once per size, not on every draw: each points from a base line at y = 0.
+    fun arrow(way: Float) = Path().apply {
+        moveTo(size.width / 2 - half, 0f)
+        lineTo(size.width / 2, way * tall)
+        lineTo(size.width / 2 + half, 0f)
     }
-    above?.let { arrow(it - away, -1f) }
-    below?.let { arrow(it + away, 1f) }
+    val up = arrow(-1f)
+    val down = arrow(1f)
+    val line = Stroke(width = ARROW_LINE.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    onDrawWithContent {
+        drawContent()
+        val (above, below) = marks()
+        above?.let { translate(top = it - away) { drawPath(up, color, style = line) } }
+        below?.let { translate(top = it + away) { drawPath(down, color, style = line) } }
+    }
 }
+
+/**
+ * A lazy column (for lists too long to build at once) that draws whole rows only, with arrows where
+ * there is more: the column takes [state], [room] under its last row and, as its BringIntoViewSpec,
+ * this; each row takes [wholeRow] and the column's own modifier [wholeRowArrows]. Focus moving past the
+ * last row scrolls straight to a row's top, in one move; so does the end of a finger's drag or fling.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Stable
+class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
+    /** The rows whole where the last move by focus started, and where it is going. */
+    private var rest = emptySet<Int>()
+    private var target = emptySet<Int>()
+    /** The scroll under way was asked for by focus, not a finger. */
+    private var byFocus = false
+    private var dragging = false
+    /** Room under the last row, in px, so the end too can rest with a row at its top; only where the list overflows. */
+    var room by mutableIntStateOf(0)
+        private set
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (!state.isScrollInProgress) rest = wholeAfter(0f)
+        val distance = if (offset < -0.5f) {
+            offset
+        } else {
+            // On to the first row's top that lets the focused row in; asked afresh each frame, so it lands there.
+            val need = (offset + size - containerSize).coerceAtLeast(0f)
+            state.layoutInfo.visibleItemsInfo.firstOrNull { it.offset >= need - 0.5f }?.offset?.toFloat() ?: need
+        }
+        // A press while a finger drags the list, or while it flings, leaves every row drawn.
+        if (distance != 0f && !dragging && (byFocus || !state.isScrollInProgress)) {
+            byFocus = true
+            target = wholeAfter(distance)
+        }
+        return distance
+    }
+
+    /** The rows that are whole once the list has scrolled [by]. */
+    private fun wholeAfter(by: Float): Set<Int> {
+        val info = state.layoutInfo
+        return info.visibleItemsInfo.filter { it.offset - by >= info.viewportStartOffset - 1 && it.offset - by + it.size <= info.viewportEndOffset + 1 }.mapTo(HashSet()) { it.index }
+    }
+
+    private fun whole(index: Int): Boolean = index in wholeAfter(0f)
+
+    fun shows(index: Int): Boolean {
+        // Read in every case, so a row is looked at again on each frame of a move.
+        state.firstVisibleItemScrollOffset
+        return when {
+            !state.isScrollInProgress -> whole(index)
+            byFocus -> index in rest || index in target
+            else -> true
+        }
+    }
+
+    /** Where to mark hidden rows: just above the first that shows, when some are above it, and likewise below. */
+    fun marks(): Pair<Int?, Int?> {
+        val info = state.layoutInfo
+        val shown = info.visibleItemsInfo.filter { whole(it.index) }
+        val first = shown.firstOrNull() ?: return null to null
+        val last = shown.last()
+        return (first.offset.takeIf { first.index > 0 }) to ((last.offset + last.size).takeIf { last.index < info.totalItemsCount - 1 })
+    }
+
+    /** Runs as long as the list does. */
+    suspend fun run() = coroutineScope {
+        var touched = false
+        launch {
+            state.interactionSource.interactions.collect {
+                dragging = it is DragInteraction.Start
+                if (dragging) {
+                    touched = true
+                    byFocus = false
+                }
+            }
+        }
+        launch {
+            snapshotFlow { (state.canScrollForward || state.canScrollBackward) to state.layoutInfo }.collect { (overflows, info) ->
+                if (overflows) room = max(room, (info.visibleItemsInfo.maxOfOrNull { it.size } ?: 0) + info.mainAxisItemSpacing)
+            }
+        }
+        // A drag or fling that leaves the top row cut carries on to the next.
+        snapshotFlow { state.isScrollInProgress }.collectLatest { moving ->
+            if (moving || !touched) return@collectLatest
+            // A drag that turns into a fling is at rest for a moment: only what stays at rest is settled.
+            repeat(2) { withFrameNanos {} }
+            touched = false
+            val info = state.layoutInfo
+            val first = info.visibleItemsInfo.firstOrNull() ?: return@collectLatest
+            if (first.offset < 0 && state.canScrollForward) state.scrollBy((first.offset + first.size + info.mainAxisItemSpacing).toFloat())
+        }
+    }
+}
+
+@Composable
+fun rememberLazyWholeRows(): LazyWholeRows {
+    val state = rememberLazyListState()
+    val rows = remember(state) { LazyWholeRows(state) }
+    LaunchedEffect(rows) { rows.run() }
+    return rows
+}
+
+@Composable
+fun Modifier.wholeRow(rows: LazyWholeRows, index: Int): Modifier =
+    // What isn't drawn takes no touch either.
+    noTouchWhere { !rows.shows(index) }.graphicsLayer { alpha = if (rows.shows(index)) 1f else 0f }
+
+fun Modifier.wholeRowArrows(rows: LazyWholeRows, color: Color): Modifier = moreArrows(color, rows::marks)
 
 private val ARROW_WIDTH = 14.dp
 private val ARROW_HEIGHT = 5.dp
