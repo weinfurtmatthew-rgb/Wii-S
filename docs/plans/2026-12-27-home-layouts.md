@@ -16,7 +16,7 @@ Body 777 dp wide: lead band 210, gap 18, bottom row 96.
 
 Variant b for Big banner and Big clock, as in the owner's pictures: clock and week cards replace the consoles, and a Consoles tile opens a console grid.
 
-Shelf order: Continue game, then pins newest first, then recent games not already shown.
+Shelf order: Continue game, then pins newest first. Pins only (owner, 2026-12-27).
 
 ## Behaviour
 Buttons are unchanged in every layout (A play or open, Y emulator, X pin, Select menu, L1/R1, Start, B). Default focus is Continue. Clock, This week and achievement cards on Home are display only. Down from the bottom row slides to the page below. Banner keeps today's D-pad order; Clock runs left and right along each band; on the shelf Right stops at the end and Down goes to the console under; in Dots and shapes Up and Down go between pins or Continue and the consoles.
@@ -39,6 +39,6 @@ Switches off gives pixel-identical pictures; all layouts and backgrounds render 
 
 ## Questions for the owner
 1. Big banner and Big clock: keep consoles on Home (recommended) or clock and week cards? (from the pictures)
-2. Game shelf: pins then recent (recommended), pins only, or recent only?
-3. Is a theme only the arrangement, background chosen separately, with today's Home replaced by Big banner as default (recommended)?
+2. Answered 2026-12-27: pins only.
+3. Answered 2026-12-27: yes; layout and background chosen separately, Big banner replaces today's Home as the default.
 4. Game art behind Home: sharp with a soft veil (recommended) or blurred? (from the pictures)
