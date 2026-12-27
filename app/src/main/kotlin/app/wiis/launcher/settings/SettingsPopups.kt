@@ -23,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,6 +91,8 @@ import app.wiis.designsystem.WiisTile
 import app.wiis.launcher.home.MenuRow
 import app.wiis.launcher.home.PopupLayer
 import app.wiis.launcher.home.PopupTitle
+import app.wiis.launcher.home.PopupFieldShape
+import app.wiis.launcher.home.popupFieldColors
 import app.wiis.launcher.settings.controls.SettingSwitch
 import app.wiis.launcher.settings.controls.SettingButton
 import app.wiis.launcher.settings.controls.SettingFact
@@ -469,10 +470,8 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
                 visualTransformation = if (e.masked) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = if (e.masked) KeyboardType.Password else KeyboardType.Text, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { shared.editText { it.copy(done = true) } }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = style.glassText, unfocusedTextColor = style.glassText,
-                    focusedBorderColor = style.glassText, unfocusedBorderColor = style.glassTextMuted, cursorColor = style.glassText,
-                ),
+                shape = PopupFieldShape,
+                colors = popupFieldColors(style),
                 modifier = Modifier.fillMaxWidth().focusRequester(field),
             )
             if (e.secret) {

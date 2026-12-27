@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.wiis.designsystem.glass
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.TILE_ICON_PATHS
@@ -385,8 +385,8 @@ fun SettingButton(
     enabled: Boolean = true,
     /** False: as wide as its label (an inline button in a page row), the same pill otherwise. */
     fullWidth: Boolean = true,
-    /** Touch screen, on the page itself: the glass fill with a line round it, so it shows on any background. */
-    outlined: Boolean = false,
+    /** Touch screen, on the page itself: a raised pill, so it shows on any background. */
+    raised: Boolean = false,
 ) {
     val style = LocalWiis.current
     val fg = if (primary) style.tabActiveText else style.glassText
@@ -395,9 +395,9 @@ fun SettingButton(
         modifier = modifier,
         enabled = enabled,
         radius = 24,
-        fill = if (primary) style.accent else if (outlined) style.glassFill else null,
+        fill = if (primary) style.accent else null,
         fillFocused = if (primary) style.accent else null,
-        outline = if (outlined) BorderStroke(1.5.dp, style.glassTextMuted) else null,
+        raised = raised,
         height = 48.dp,
         center = true,
         fullWidth = fullWidth,
@@ -577,8 +577,8 @@ private fun ControlRow(
     center: Boolean = false,
     fullWidth: Boolean = true,
     clickSound: UiEvent? = UiEvent.Select,
-    /** A line round the row (touch only). */
-    outline: BorderStroke? = null,
+    /** The raised glass surface in place of a flat fill (touch only). */
+    raised: Boolean = false,
     /** [height] is the least: the row is taller when its content is (a label on two lines). */
     grows: Boolean = false,
     /** A growing row's room above and below its content. */
@@ -603,9 +603,10 @@ private fun ControlRow(
             modifier
                 .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
                 .then(tall)
-                .clip(shape)
-                .background(if (pressed) fillFocused ?: style.plainFillFocused else base)
-                .then(if (outline != null) Modifier.border(outline, shape) else Modifier)
+                .then(
+                    if (raised) Modifier.glass(style, shape).then(if (pressed) Modifier.background(style.plainFillFocused, shape) else Modifier)
+                    else Modifier.clip(shape).background(if (pressed) fillFocused ?: style.plainFillFocused else base),
+                )
                 .clickable(interactionSource = interaction, indication = null, enabled = enabled) {
                     clickSound?.let(feedback::emit)
                     onClick()

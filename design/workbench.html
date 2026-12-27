@@ -2607,9 +2607,9 @@ function appDetailsHtml([name, col]) {
   const t = theme;
   return `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px"><div style="width:128px;height:128px;border-radius:36px;background:${col};box-shadow:0 1.5px 4.8px rgba(${rgb(t.shape.shadowColor)},0.35)"></div><div style="font-family:${fontStack(t.type.displayFont)};font-weight:${t.type.wordmarkWeight};font-size:28px;color:${css(t.colors.text)}">${esc(name)}</div><span role="button" style="width:220px;height:52px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-family:${fontStack(t.type.bodyFont)};font-size:16px;font-weight:600;background:${css(t.colors.tabActiveFill)};color:${css(t.colors.tabActiveText)}">Open</span></div>`;
 }
-/** Play (filled) and Pin side by side under the facts. Pin has the glass fill and a line around it, so it shows on any background. */
+/** Play (filled) and Pin side by side under the facts. Pin is a raised pill, so it shows on any background. */
 function detailButtonsHtml(g) {
-  const t = theme, b = (label, on) => `<span role="button" style="flex:1;height:48px;border-radius:99px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-family:${fontStack(t.type.bodyFont)};font-size:15px;font-weight:600;${on ? `background:${css(t.colors.tabActiveFill)};color:${css(t.colors.tabActiveText)}` : `background:${css(t.glass.fill)};border:1.5px solid ${css(t.glass.textMuted)};color:${css(t.glass.text)}`}">${label}</span>`;
+  const t = theme, b = (label, on) => `<span role="button" style="flex:1;height:48px;border-radius:99px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-family:${fontStack(t.type.bodyFont)};font-size:15px;font-weight:600;${on ? `background:${css(t.colors.tabActiveFill)};color:${css(t.colors.tabActiveText)}` : glassCss("border-radius:99px;")}">${label}</span>`;
   return `<div style="display:flex;gap:8px;width:100%;margin-top:6px">${b(playWord(g.key), true)}${b(isPinned(g.key) ? "Unpin" : "Pin", false)}</div>`;
 }
 /** A scrolling list shows whole rows only: it is cut to the rows that fit, stops on a row, and says how many are left. */
@@ -5409,7 +5409,7 @@ function detailTopHtml(det, art, tint, scrollId, keyPrefix, w, h, c, idx) {
 /** A clipped column that scrolls to keep the focused control whole (see stScrollTo). */
 const scrollBox = (id, inner, gap) => `<div class="st-scroll" data-scroll="${id}" style="position:relative;height:calc(100% + 12px);margin:-6px;overflow:hidden"><div class="st-inner" style="display:flex;flex-direction:column;gap:${gap}px;padding:6px;transition:transform .22s cubic-bezier(.2,.7,.2,1)">${inner}</div></div>`;
 function renderSettingsTop() {
-  const t = theme, r = mock.settings, c = stc(), pad = t.spacing.screenPadding, W = 833 - 2 * pad, H = 356;
+  const t = theme, r = mock.settings, c = stc(), pad = t.spacing.screenPadding, W = 833 - 2 * pad, H = 348;
   let n = 0; const idx = () => n++;
   let crumb = "", title = "Settings", body = "", hints = [["A", "OK"], ["B", "Close"]];
   if (!r.card) {
@@ -5463,7 +5463,7 @@ function renderSettingsTop() {
     }
   }
   const header = `<div style="display:flex;align-items:center;height:44px;flex:none;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(12, 500, css(t.colors.textMuted), "white-space:nowrap")}">${crumb}</span><span style="font-family:${c.display};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap">${esc(title)}</span></div><span style="margin-left:auto">${statusPillHtml()}</span></div>`;
-  const footer = `<div class="st-foot" style="height:34px;flex:none;display:flex;align-items:flex-end;justify-content:flex-end">${hintsHtml(hints)}</div>`;
+  const footer = `<div class="st-foot" style="height:42px;flex:none;display:flex;align-items:flex-end;justify-content:flex-end">${hintsHtml(hints)}</div>`;
   const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
   const bgSub = { kind: "system", id: stCard(r.card || r.row || "thor").colour };
   const bgLayer = ["art", "artLight", "dots"].includes(t.colors.backgroundStyle) ? `<div class="bg-layer">${artBgHtml(bgSub, 833, 468)}</div>` : `<div class="bg-layer" style="${backgroundCss(false)}"></div>`;
@@ -5715,7 +5715,8 @@ function renderSettingsBottom() {
   // As in the app: Back is a glass button, Done the dark one; they share the row 1 to 0.6; 17 px.
   const big = (html, flex) => html.replace("width:100%", "min-width:0").replace("flex:none", `flex:${flex}`).replace("padding:0 14px", "padding:0").replace("font-size:15px", "font-size:17px");
   const done = atLanding ? "" : big(twBtn("done", "Done", c, { primary: true, h: 56 }), ".6");
-  const back = big(twBtn("back", atLanding ? "Close Settings" : "‹ Back", c, { h: 56 }), "1").replace(`background:${css(c.soft2)}`, `background:${css(theme.glass.fill)};opacity:1`);
+  // A raised pill (Done stays dark and flat).
+  const back = `<button type="button" data-tw="back" style="${glassCss("border-radius:28px;")}flex:1;min-width:0;height:56px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;${txt(17, 600, c.text)}">${esc(atLanding ? "Close Settings" : "‹ Back")}</button>`;
   const rad = Math.max(10, t.shape.cardRadius - 4);
   $("#bottomScreen").innerHTML = `<div class="mock tw-root" style="${vars()}"><div class="bg-layer" style="${backgroundCss(true)}"></div><div class="content" style="padding:16px 20px;gap:14px;justify-content:flex-end">
     <div style="${glassCss(`border-radius:${rad}px;`)}flex:1;min-height:0;box-sizing:border-box;padding:16px 20px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative">

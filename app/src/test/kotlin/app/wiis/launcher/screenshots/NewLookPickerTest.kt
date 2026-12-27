@@ -27,6 +27,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -193,4 +195,38 @@ class NewLookPickerTest {
     @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun `a long emulator list shows whole rows and reaches Cancel`() = longEmulatorList(false)
 
     @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun `a long emulator list shows whole rows and reaches Cancel in dark mode`() = longEmulatorList(true)
+
+    /** Down to the foot and back up: the focused row is always drawn whole, with its room, and no band is left under the list. */
+    private fun upAgain(name: String) {
+        repeat(14) { press(Key.DirectionDown) }
+        repeat(14) {
+            press(Key.DirectionUp)
+            val at = compose.onNode(isFocused()).fetchSemanticsNode()
+            val popup = compose.onNodeWithTag("popup").fetchSemanticsNode().boundsInRoot
+            val room = 13 * compose.density.density
+            assertTrue("$name: ${at.boundsInRoot} has its room in $popup", at.boundsInRoot.top - popup.top >= room && popup.bottom - at.boundsInRoot.bottom >= room)
+        }
+        shot(name)
+        val top = compose.onNode(isFocused()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }
+        assertTrue("$name: Up leaves Cancel and reaches the first row, not $top", top in listOf("Emulator 1", "App 1", "App 2", "App 3"))
+    }
+
+    @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun `up a long emulator list the focused row is drawn whole`() {
+        emulators(false, 1.3f)
+        upAgain("newlook-picker-emulator-up")
+    }
+
+    @Test fun `up a long dock list the focused row is drawn whole`() {
+        dock(27)
+        upAgain("newlook-picker-dock-up")
+    }
+
+    /** No blank band above Cancel where the next row doesn't fit: from the last whole row to Cancel is the gap, not a row. */
+    @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun `no blank band under a long emulator list`() {
+        emulators(false, 1.3f)
+        val second = compose.onNodeWithText("Emulator 2").fetchSemanticsNode().boundsInRoot
+        val cancel = compose.onNodeWithText("Cancel").fetchSemanticsNode().boundsInRoot
+        val gap = (cancel.top - second.bottom) / compose.density.density
+        assertTrue("$gap dp between the second row and Cancel", gap in 10f..36f)
+    }
 }

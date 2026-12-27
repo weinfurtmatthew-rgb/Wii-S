@@ -116,6 +116,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -422,26 +423,38 @@ fun HeroHomeScreen(
     val picker = state.picker != null || state.dockPicker != null
     val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || picker || state.settings != null
     val content = remember { FocusRequester() }
+    // Home takes no focus under a picker (Settings moves focus itself, so only the pickers block it).
+    val pickerNow by rememberUpdatedState(picker)
     // Focus goes back where it was when the last popup closes (Compose puts it on the first item
     // when the popup's own focus goes away), unless what closed the popup moves focus itself: a tile
     // just added, the neighbour of one just removed, the next collection after one hidden.
     var focusMoves by remember { mutableStateOf(false) }
     var hadPopup by remember { mutableStateOf(false) }
-    // A picker opens without openPopup: note where focus is before it takes it. The dock picker puts focus back itself.
+    val memory = remember { FocusMemory() }
+    // The item that had focus when the popup opened.
+    var saved by remember { mutableStateOf<FocusRequester?>(null) }
+    fun saveFocus() {
+        content.saveFocusedChild()
+        saved = memory.last
+    }
+    // A picker opens without openPopup: note where focus is before it takes it.
     LaunchedEffect(picker) {
-        if (picker && !hadPopup) content.saveFocusedChild()
-        if (state.dockPicker != null) focusMoves = true
+        if (picker && !hadPopup) saveFocus()
     }
     LaunchedEffect(popup) {
         if (popup) { hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         withFrameNanos { }
         hadPopup = false
+        val back = saved
+        saved = null
         if (focusMoves) { focusMoves = false; return@LaunchedEffect }
+        // Gone from the screen meanwhile: Compose's own saved child, and failing that the first item.
+        if (back != null && runCatching { back.requestFocus() }.getOrDefault(false) != false) return@LaunchedEffect
         if (!content.restoreFocusedChild()) runCatching { content.requestFocus() }
     }
     fun openPopup(open: () -> Unit) {
-        if (!popup) content.saveFocusedChild()
+        if (!popup) saveFocus()
         open()
     }
     // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.
@@ -511,6 +524,7 @@ fun HeroHomeScreen(
     // Keys that went down while the launch sequence ran: their release does nothing either, even after the overlay is gone.
     val lockedDown = remember { HashSet<Long>() }
     CompositionLocalProvider(
+        LocalFocusMemory provides memory,
         LocalVerticalNav provides nav,
         // With the 3D sequence the tile lifts into it, so the veil is not shown (Off keeps it).
         LocalLaunching provides state.launching.takeIf { !state.launchAnimated },
@@ -632,6 +646,7 @@ fun HeroHomeScreen(
                 .safeDrawingPadding()
                 .padding(start = pad.dp, end = pad.dp, top = topPad.dp, bottom = (if (dockNav) 10 else topPad).dp)
                 .focusRequester(content)
+                .blockedUnder { pickerNow }
                 .focusGroup(),
         ) {
             HeroHeader(
@@ -2286,6 +2301,7 @@ private fun GlassApps(apps: List<AppEntry>, actions: HeroActions, onFocused: (Fo
             fillFocused = style.glassFill,
             ringRadius = spec.glass.radius.dp,
             modifier = whole
+                .remembersFocus()
                 .size(136.dp, 120.dp)
                 .then(if (app == apps.first()) Modifier.focusRequester(first) else Modifier)
                 .onFocusChanged { if (it.isFocused) onFocused(Focused.AppTile(app)) },
@@ -2831,5 +2847,5 @@ internal fun Modifier.focusTarget(key: String, target: HeroFocus?, actions: Hero
             actions.focusApplied()
         }
     }
-    return focusRequester(requester)
+    return remembersFocus(requester)
 }

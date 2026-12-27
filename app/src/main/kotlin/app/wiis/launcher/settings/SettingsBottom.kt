@@ -194,7 +194,8 @@ private fun BottomButton(label: String, onClick: () -> Unit, fill: Color, color:
         fillFocused = fill,
         ring = false,
         grow = false,
-        elevated = false,
+        // The glass one is a raised pill; the dark one stays flat.
+        elevated = fill == LocalWiis.current.glassFill,
         modifier = modifier.fillMaxHeight(),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

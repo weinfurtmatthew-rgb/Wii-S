@@ -1,5 +1,8 @@
 package app.wiis.launcher.home
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.focusGroup
 import app.wiis.launcher.settings.FadingPage
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.SizeTransform
@@ -122,10 +125,27 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
         if (!inSettings) settingsShown = false
     }
 
+    // The emulator picker gives focus back to the very tile it was opened from.
+    val picking by rememberUpdatedState(state.picker != null)
+    val memory = remember { FocusMemory() }
+    var saved by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(picking) {
+        if (picking) {
+            saved = memory.last
+        } else saved?.let { back ->
+            saved = null
+            withFrameNanos { }
+            runCatching { back.requestFocus() }
+        }
+    }
+
     val pad = style.spec.spacing.screenPadding.dp
     Box(Modifier.fillMaxSize().wiisBackground(style)) {
+        CompositionLocalProvider(LocalFocusMemory provides memory) {
         Column(
             Modifier
+                .blockedUnder { picking }
+                .focusGroup()
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .padding(horizontal = pad, vertical = (pad.value * 0.6f).dp)
@@ -151,6 +171,7 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
             SectionContent(state, vm, onPickFolder = onPickFolder, modifier = Modifier.weight(1f))
             state.message?.let { MessageBar(it, Modifier.padding(top = 10.dp)) }
             if (!inSettings) HintBar(hintsFor(state.section), Modifier.padding(top = 10.dp), pill = true)
+        }
         }
     }
 
@@ -339,7 +360,7 @@ private fun GamesShelves(state: HomeUiState, vm: HomeViewModel) {
                         contentPadding = PaddingValues(horizontal = roomH.dp, vertical = roomV.dp),
                     ) {
                         itemsIndexed(shelf.games, key = { _, g -> g.uri }, contentType = { _, _ -> "game" }) { index, game ->
-                            Box(Modifier.instantItem(rowViewport, rowState, anchorSpec, horizontal = true)) {
+                            Box(Modifier.instantItem(rowViewport, rowState, anchorSpec, horizontal = true).remembersFocus()) {
                                 GameTile(
                                     game = game,
                                     inRecent = shelf.id == HomeViewModel.RECENT_ID,
@@ -394,7 +415,7 @@ private fun GamesGrid(state: HomeUiState, vm: HomeViewModel) {
         state.shelves.forEach { shelf ->
             item(key = "h:${shelf.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { ShelfTitle(shelf) }
             items(shelf.games, key = { "${shelf.id}:${it.uri}" }, contentType = { "game" }) { game ->
-                Box(Modifier.instantItem(viewport, gridState)) {
+                Box(Modifier.instantItem(viewport, gridState).remembersFocus()) {
                     GameTile(
                         game = game,
                         inRecent = shelf.id == HomeViewModel.RECENT_ID,

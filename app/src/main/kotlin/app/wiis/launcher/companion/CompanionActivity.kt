@@ -434,7 +434,7 @@ private fun PlayAndPin(game: Game) {
                 if (launchable) {
                     app.wiis.launcher.settings.controls.SettingButton(if (game.stableKey in open) "Continue" else "Play", onClick = { graph.shared.requestLaunch(game) }, modifier = Modifier.widthIn(min = half), primary = true, fullWidth = false)
                 }
-                app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false, outlined = true)
+                app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false, raised = true)
             }
         }
     }

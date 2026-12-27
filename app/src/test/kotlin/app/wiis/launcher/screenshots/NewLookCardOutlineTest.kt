@@ -1,5 +1,9 @@
 package app.wiis.launcher.screenshots
 
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasClickAction
+import org.robolectric.RuntimeEnvironment
+import app.wiis.launcher.ui.HINT_PILL_TAG
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
@@ -126,4 +130,25 @@ class NewLookCardOutlineTest {
         val gap = (image.height - 1 - lowest) / 2f
         assertTrue("$gap dp between the pill and the screen's foot", gap in 9f..11f)
     }
+
+    /** What is over the pill (the landing page's cards, a section's rows) ends at least 8 dp above it. */
+    private fun pillClearsThePage(scale: Float, route: SettingsRoute, name: String) {
+        RuntimeEnvironment.setFontScale(scale)
+        try {
+            graph.shared.openSettings(route)
+            show(true) { val r by graph.shared.settings.collectAsState(); r?.let { SettingsScreen(it, onClose = {}, onPickRomFolder = {}) } }
+            shot(name)
+            val pill = compose.onNodeWithTag(HINT_PILL_TAG).fetchSemanticsNode().boundsInRoot
+            val above = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }.filter { it.top < pill.top && it.height > 0 }
+            val gap = (pill.top - above.maxOf { it.bottom }) / compose.density.density
+            assertTrue("$gap dp between the page and the hint pill", gap >= 8f)
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    @Test fun `the hint pill stands clear of the cards`() = pillClearsThePage(1f, SettingsRoute(), "newlook-settings-pill-over")
+    @Test fun `the hint pill stands clear of the cards at large text`() = pillClearsThePage(1.3f, SettingsRoute(), "newlook-settings-pill-over-13x")
+    @Test fun `the hint pill stands clear of a section's rows`() = pillClearsThePage(1f, SettingsRoute("wiis", "clock"), "newlook-settings-pill-card")
+    @Test fun `the hint pill stands clear of a section's rows at large text`() = pillClearsThePage(1.3f, SettingsRoute("wiis", "clock"), "newlook-settings-pill-card-13x")
 }

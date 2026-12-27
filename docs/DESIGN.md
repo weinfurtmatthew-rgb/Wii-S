@@ -65,7 +65,7 @@ Building Draft 3 on the device needed a few details the workbench doesn't show. 
 | Game counts | "1 game" / "6 games" | Proposed |
 | System screen | Keeps its dark panels from 0.2.0; the workbench sketches it frosted | Proposed |
 | Apps grid | A focused tile at the left edge isn't cut off (the workbench mock clips it) | Proposed |
-| Emulator and dock-app pickers | Dark dialogs as in 0.2.0 (not drawn in the workbench) | Proposed |
+| Emulator and dock-app pickers | Popups like the others, see "The new look" (not drawn in the workbench; was dark dialogs as in 0.2.0) | Proposed |
 
 ### Draft 4 directions (2026-11-14, from your iiSU and Cocoon references)
 
@@ -820,7 +820,7 @@ The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Buil
 | Curve under the wordmark | #7FB2F5, 3 dp, round ends, from 9.5% to 76.5% of the width, ends 5 dp under the baseline, dipping 3 dp | #8CC0FF | **Proposed** |
 | Nameplate divider | 1 x 16 dp, text colour at 18%, 10 dp each side | same | **Proposed** |
 | Home hint pill (Q2) | Raised glass, dock height, padding 6 left and 10 right, 14 dp after the dock (was 18; 6 when an open game's hints close up, was 10), may end 12 dp from the screen edge | same | **Proposed** |
-| Settings and older-layout hint pill | 4 dp above and below the hints, 6 left, 10 right; in Settings 10 dp off the screen's foot, as Home's pills (the page is 4 dp shorter for it; no longer drawn 1 dp lower) | same | **Proposed** |
+| Settings and older-layout hint pill | 4 dp above and below the hints, 6 left, 10 right; in Settings 10 dp off the screen's foot, as Home's pills; 8 dp at least between it and the page, at both text sizes (the page is 12 dp shorter than before the pill for it; no longer drawn 1 dp lower) | same | **Proposed** |
 | Multi-letter hint badge | Fully round (was 7 dp) | same | **Proposed** |
 | Bottom page tabs | Fully round; the open tab has its fill and a shadow, no lip | same | **Proposed** |
 | Dark card colours (Q4) | n/a | cards #2A2E52 to #212542, rim #454B78, muted text on glass #B3B6D6 | **Proposed** |
@@ -836,6 +836,11 @@ The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Buil
 | Card colour written as words ("Connected" on a network or device) | the card colour darkened (same hue) to 4.5:1 on the row | lightened the same way | **Proposed** |
 | Card colour on a card's edge, drawing and switches | 3:1 measured also at both ends of the card shade, so a shade darker in light mode | unchanged | **Proposed** |
 | Choice popup as a list | whole rows only, with small arrows where rows are hidden (was a bottom fade over a cut row) | same | **Proposed** |
+| Picker lists | whole rows only with the same arrows, and only as tall as the rows that fit; rows 10 dp apart, 14 dp of room for the focus ring at their sides and at the list's ends | same | **Proposed** |
+| Closing a popup or menu on Home | focus goes back to the very item it was on (the dock spot, that pinned or grid game) | same | **Proposed** |
+| Close Settings, "‹ Back" (bottom screen) and "Pin" (bottom Details) | the raised pill surface; "Done" and "Play" stay dark and flat. Pin loses its outline | same | **Lead's choice** 2026-12-27 |
+| Full-page list rows (Wi-Fi, Bluetooth, menu sounds) | stay flat | same | **Lead's choice** 2026-12-27 |
+| Name and password fields in popups | the keyboard screen field's shape: 14 dp corners, flat fill, no hard outline; the focus ring's colour round it while it has focus | same | **Lead's choice** 2026-12-27 |
 
 **Approved by the owner, 2026-12-26, from the mock sheets:** Q1 solid colour console tiles with white drawings; Q2 two pills; Q3 "Wii-s" with the blue curve; Q4 navy cards in dark mode. These four choices only; the measures in the table above stay Proposed.
 

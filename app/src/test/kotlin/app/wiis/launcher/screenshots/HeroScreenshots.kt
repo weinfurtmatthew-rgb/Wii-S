@@ -251,6 +251,14 @@ class HeroScreenshots {
 
     @Test fun boardPage() = shoot("top-24-board", withBoard(boardKey(Board.CLOCK)))
 
+    /**
+     * With no art at all (the covers above are stand-ins that paint their own band and title): the app's own
+     * cards, where the Jump back in card draws no title under its caption and no tile has a band at its top.
+     */
+    @Test fun newLookNoArtHome() = shoot("newlook-noart-home", home(focus = HomeViewModel.KEY_HERO).also { ratios.clear() })
+
+    @Test fun newLookNoArtBoard() = shoot("newlook-noart-board", withBoard(boardKey(Board.CLOCK)).also { ratios.clear() })
+
     /** The clock's date at both sizes in German at the largest text: the short form if the long one doesn't fit, never cut. */
     @Test fun clockDateNeverCutInGermanAtLargestText() {
         org.robolectric.RuntimeEnvironment.setQualifiers("+de-rDE")
@@ -2728,6 +2736,26 @@ class HeroScreenshots {
         press(Key.ButtonB)
         assertTrue("B closed it", dismissed == 1 && state.picker == null)
         assertTrue("focus is back on the game", compose.onNode(isFocused()).fetchSemanticsNode().id == before)
+    }
+
+    /** Select on a game, then B: the menu closes and focus is on the same game, not another of its list. */
+    private fun menuGivesFocusBack(start: HomeUiState) {
+        render({ start }, NoActions)
+        val before = compose.onNode(isFocused()).fetchSemanticsNode().id
+        press(Key.ButtonSelect)
+        compose.onNode(androidx.compose.ui.test.hasTestTag("popup")).assertExists()
+        press(Key.ButtonB)
+        assertTrue("focus is back on the game", compose.onNode(isFocused()).fetchSemanticsNode().id == before)
+    }
+
+    @Test fun newLookSelectMenuGivesFocusBackToAPinnedGame() {
+        val pinned = lib.first().second.take(5).map { game(lib.first().first, it.first) }
+        menuGivesFocusBack(home(focus = HomeViewModel.pinKey(pinned[3]), pinned = pinned))
+    }
+
+    @Test fun newLookSelectMenuGivesFocusBackToAGameInTheGrid() {
+        val games = lib.flatMap { (system, all) -> all.map { game(system, it.first) } }.take(12)
+        menuGivesFocusBack(home(focus = HomeViewModel.gridKey(games[7])).copy(view = app.wiis.launcher.home.HomeView.InSystem("gba"), viewGames = games))
     }
 
     // ---- Tester: the dock picker on the real Home -----------------------------------------------------

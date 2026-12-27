@@ -1,5 +1,6 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -191,6 +192,8 @@ private const val CURVE_TO = 0.765f
 val HINT_PILL_START = 6.dp
 val HINT_PILL_END = 10.dp
 private val HINT_PILL_OVER = 4.dp
+/** The raised pill itself, for a test to find. */
+const val HINT_PILL_TAG = "hintPill"
 
 /**
  * A raised pill behind a row of hints that takes no room up or down: [HINT_PILL_OVER] taller than the row each way,
@@ -209,6 +212,7 @@ private fun PilledRow(modifier: Modifier, onPillTop: (Float) -> Unit, content: @
                     layout(constraints.maxWidth, constraints.maxHeight) { pill.place(0, -over) }
                 }
                 .onGloballyPositioned { onPillTop(it.positionInRoot().y) }
+                .testTag(HINT_PILL_TAG)
                 .glassBox(style, CircleShape),
         )
         Box(Modifier.padding(start = HINT_PILL_START, end = HINT_PILL_END)) { content() }

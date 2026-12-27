@@ -377,7 +377,8 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
                 HintBar(
                     hintsFor(route, networksState, devicesState, graph.settingsSession.inPane.collectAsStateWithLifecycle().value),
-                    Modifier.heightIn(min = 30.dp).padding(top = 4.dp)
+                    // The room above keeps the pill 8 dp clear of what is over it; the pill stays put.
+                    Modifier.heightIn(min = 26.dp + HINT_ROOM).padding(top = HINT_ROOM)
                         // Where the bar starts, or its pill when that stands higher: a choice popup stops above it.
                         .onGloballyPositioned { rowTop.intValue = it.positionInRoot().y.toInt() },
                     pill = true,
@@ -645,6 +646,9 @@ private fun RowIcons(card: SettingsCard, colour: Color, modifier: Modifier = Mod
 
 /** Under the hint bar: its pill (4 dp past the bar) stands 10 dp off the screen's foot, as Home's does. */
 private val SETTINGS_FOOT = 12.dp
+
+/** Over the hint bar: its pill stands 4 dp above the bar, so this leaves 8 dp between it and the page. */
+private val HINT_ROOM = 12.dp
 
 private val ROW_HEIGHT = 44.dp
 // A settings row's padding, icon and the space after it: drawn and measured with these.

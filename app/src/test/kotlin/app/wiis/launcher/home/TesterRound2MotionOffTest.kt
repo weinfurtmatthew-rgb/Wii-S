@@ -199,6 +199,28 @@ class TesterRound2MotionOffTest {
 
     private val downUp = List(4) { Key.DirectionDown } + List(2) { Key.DirectionUp }
 
+    /** The emulator picker on the older layouts: B puts focus back on the very game Y was pressed on. */
+    private fun classicPickerGivesFocusBack(layout: String) {
+        val m = model()
+        render(layout, MotionLevel.Normal) { HomeScreen(m) }
+        fun at() = compose.onNode(isFocused()).fetchSemanticsNode().let { it.id to it.boundsInRoot }
+        listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionRight, Key.DirectionRight).forEach(::press)
+        val before = at()
+        press(Key.ButtonY)
+        pump(3_000) { m.state.value.picker != null }
+        settle()
+        assertTrue("Y opened the picker", m.state.value.picker != null)
+        assertTrue("focus left the game", at().first != before.first)
+        press(Key.ButtonB)
+        pump(1_000) { false }
+        settle()
+        assertTrue("B closed it", m.state.value.picker == null)
+        assertTrue("focus is back on the game: $before, now ${at()}", at() == before)
+    }
+
+    @Test fun classicShelvesPickerGivesFocusBack() = classicPickerGivesFocusBack("shelves")
+    @Test fun classicGridPickerGivesFocusBack() = classicPickerGivesFocusBack("grid")
+
     // ---- Home's classic layouts (HomeScreen.kt: GamesShelves, GamesGrid, AppsPane) ------------
 
     @Test fun motionOffShelvesAreInstant() {

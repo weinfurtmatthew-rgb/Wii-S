@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.SectionIcon
 import app.wiis.launcher.ui.CoverName
@@ -198,6 +199,16 @@ private fun MenuLine(entry: MenuEntry, tight: Boolean, asking: Boolean, modifier
     }
 }
 
+/** A popup's text field, shaped as the keyboard screen's: rounded, filled, and no line round it but the focus ring's. */
+val PopupFieldShape = RoundedCornerShape(14.dp)
+
+@Composable
+fun popupFieldColors(style: WiisStyle) = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = style.glassText, unfocusedTextColor = style.glassText, cursorColor = style.glassText,
+    focusedContainerColor = style.plainFill, unfocusedContainerColor = style.plainFill,
+    focusedBorderColor = style.focusRing, unfocusedBorderColor = Color.Transparent,
+)
+
 @Composable
 fun PopupTitle(title: String, subtitle: String, below: Dp = 10.dp) {
     val style = LocalWiis.current
@@ -312,10 +323,8 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
                 textStyle = style.body.copy(color = style.glassText),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onSave(name) }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = style.glassText, unfocusedTextColor = style.glassText,
-                    focusedBorderColor = style.glassText, unfocusedBorderColor = style.glassTextMuted, cursorColor = style.glassText,
-                ),
+                shape = PopupFieldShape,
+                colors = popupFieldColors(style),
                 modifier = Modifier.fillMaxWidth().focusRequester(field),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
