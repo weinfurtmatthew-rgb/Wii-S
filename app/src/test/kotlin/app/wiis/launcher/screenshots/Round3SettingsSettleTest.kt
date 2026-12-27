@@ -318,28 +318,24 @@ class Round3SettingsSettleTest {
         assertARowAtTheTop(netNames, netNames[0], 12f)
     }
 
-    /** On, then back by less than a row: it ends further back, never turning round on the way. */
-    private fun goesBack(route: SettingsRoute, names: List<String>, inset: Float, scale: Float, dark: Boolean, motion: MotionLevel? = null) {
+    /** On, then back [steps] x 6 dp: it ends with the row nearest to where it was let go at the top. */
+    private fun nearestRow(route: SettingsRoute, names: List<String>, inset: Float, scale: Float, dark: Boolean, motion: MotionLevel? = null) {
         show(route, scale, dark, motion)
         compose.mainClock.autoAdvance = false
         repeat(4) { drag(names[0], -30f, 8); frames() }
-        val name = names.last()
-        val at = { row(name).positionInRoot.y }
-        val start = at()
-        val seen = mutableListOf(start)
-        val list = listNode(names[0])
-        list.performTouchInput { down(center) }
-        repeat(5) { list.performTouchInput { moveBy(Offset(0f, 6.dp.toPx())) }; frame(); seen += at() }
-        list.performTouchInput { advanceEventTime(400); up() }
-        repeat(150) { frame(); seen += at() }
-        assertTrue("turned round: ${seen.distinct()}", seen.zipWithNext().all { (a, b) -> b >= a - 0.5f })
-        assertTrue("undone: from $start to ${seen.last()}", seen.last() > start + 10f)
-        assertARowAtTheTop(names, names[0], inset)
+        // Under half a row, and over half of one.
+        for (steps in listOf(3, 8)) {
+            drag(names[0], 6f, steps)
+            val let = offsets(names, names[0], inset)
+            val row = let.indices.minBy { abs(let[it]) }
+            frames()
+            assertEquals("$steps steps back, let go at $let", 0f, offsets(names, names[0], inset)[row], 1.5f)
+        }
     }
 
-    @Test fun `the Wi-Fi page dragged back settles on back`() = goesBack(SettingsRoute("thor", "wifi", page = "networks"), netNames, 12f, 1f, false)
-    @Test fun `the Wi-Fi page dragged back goes back with motion off`() = goesBack(SettingsRoute("thor", "wifi", page = "networks"), netNames, 12f, 1.3f, true, MotionLevel.Off)
-    @Test fun `a card's rows dragged back settle on back`() = goesBack(SettingsRoute("thor"), thor, 0f, 1.3f, true)
+    @Test fun `the Wi-Fi page dragged back settles on the nearest row`() = nearestRow(SettingsRoute("thor", "wifi", page = "networks"), netNames, 12f, 1f, false)
+    @Test fun `the Wi-Fi page settles on the nearest row with motion off`() = nearestRow(SettingsRoute("thor", "wifi", page = "networks"), netNames, 12f, 1.3f, true, MotionLevel.Off)
+    @Test fun `a card's rows dragged back settle on the nearest row`() = nearestRow(SettingsRoute("thor"), thor, 0f, 1.3f, true)
 
     @Test fun `a card's top row is not blank between the lift and the glide`() {
         show(SettingsRoute("thor"), 1.3f, true)

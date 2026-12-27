@@ -313,23 +313,23 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
         }, toRow = ::toRow)
     }
 
-    /** How far from here to rest with a row at the top, going [back] or on: 0 with one there. */
-    private fun toRow(back: Boolean): Float {
+    /** How far from here to the nearest row's top: 0 with one at the top. */
+    private fun toRow(): Float {
         val info = state.layoutInfo
         val first = info.visibleItemsInfo.firstOrNull() ?: return 0f
         if (first.offset >= 0) return 0f
-        if (back) return first.offset.toFloat()
         val next = first.offset + first.size + info.mainAxisItemSpacing
         // Near the end the next row's top may be out of reach: then back to the cut row's, which the room under the list allows.
         val last = info.visibleItemsInfo.last()
         val left = last.offset + last.size + info.afterContentPadding - info.viewportEndOffset
-        return (if (last.index == info.totalItemsCount - 1 && left < next - 1) first.offset else next).toFloat()
+        val on = next < -first.offset && (last.index < info.totalItemsCount - 1 || left >= next - 1)
+        return (if (on) next else first.offset).toFloat()
     }
 }
 
 /**
- * Runs as long as the list it serves. A finger's drag or fling that leaves the top row cut carries on,
- * the way the list was going, until a row is at the top: [toRow] says how far, 0 once there. [settling]
+ * Runs as long as the list it serves. A finger's drag or fling that leaves the top row cut moves on to
+ * the nearest row top: [toRow] says how far, 0 once there. [settling]
  * is true from the drag until then. A new drag takes over. A glide cut short by anything else (a press,
  * a move by focus) is taken up again at the next rest. With Motion Off ([glides] false) the list is
  * there at once.
@@ -342,11 +342,8 @@ private suspend fun settleOnRows(
     onDrag: (Boolean) -> Unit,
     onScroll: (moving: Boolean) -> Unit = {},
     onRest: () -> Unit = {},
-    toRow: (back: Boolean) -> Float,
+    toRow: () -> Float,
 ) = coroutineScope {
-    var back = false
-    /** A finger has been on the list since its direction was last read. */
-    var fresh = false
     var glide: Job? = null
     val screen = this
     launch {
@@ -355,7 +352,6 @@ private suspend fun settleOnRows(
             onDrag(drag)
             if (drag) {
                 settling.value = true
-                fresh = true
                 glide?.cancel()
             }
         }
@@ -367,14 +363,11 @@ private suspend fun settleOnRows(
         repeat(2) { withFrameNanos {} }
         onRest()
         if (!settling.value) return@collectLatest
-        // A press that moved nothing leaves neither flag set: the last direction holds.
-        if (fresh && (scroll.lastScrolledBackward || scroll.lastScrolledForward)) back = scroll.lastScrolledBackward
-        fresh = false
         // In a job of its own: the glide is itself a scroll in progress, which would cancel this block.
         glide = screen.launch {
             // Looked at again after each move, for rows that changed size meanwhile; not for ever.
             for (move in 1..SETTLE_MOVES) {
-                val by = toRow(back)
+                val by = toRow()
                 if (by == 0f) break
                 val moved = if (glides()) scroll.animateScrollBy(by) else scroll.scrollBy(by)
                 if (abs(moved) < 0.5f) break
@@ -464,15 +457,16 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
         if (!moving) rest = scroll.value
     }, onRest = { settled = true }, toRow = ::toRow)
 
-    /** How far from here to rest with a card's top at the top, going [back] or on: 0 with one there, or in a card too tall to fit. */
-    private fun toRow(back: Boolean): Float {
+    /** How far from here to the nearest card's top: 0 with one at the top, or in a card too tall to fit. */
+    private fun toRow(): Float {
         if (!overflows) return 0f
         val at = scroll.value
         val cut = tops.indexOfLast { it - room < at - 1 }
         if (cut < 0 || tall(cut)) return 0f
         val next = tops.getOrNull(cut + 1)?.minus(room)
         if (next != null && next <= at + 1) return 0f
-        return ((if (!back && next != null && next <= scroll.maxValue) next else tops[cut] - room) - at).toFloat()
+        val own = tops[cut] - room
+        return ((if (next != null && next <= scroll.maxValue && next - at < at - own) next else own) - at).toFloat()
     }
 
     /** Where to mark hidden cards: see [LazyWholeRows.marks]. */
@@ -482,7 +476,7 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
         // Read in every case, so the rest is saved as soon as it has lasted.
         val keep = settled
         // Between cards, about to settle, counts as moving.
-        if (!scroll.isScrollInProgress && toRow(back = false) == 0f) {
+        if (!scroll.isScrollInProgress && toRow() == 0f) {
             return marksAt(at).also { (above, below) ->
                 if (keep && above != null) restAbove = above
                 if (keep && below != null) restBelow = below

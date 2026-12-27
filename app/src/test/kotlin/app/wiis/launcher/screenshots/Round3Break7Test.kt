@@ -27,6 +27,7 @@ import app.wiis.launcher.home.HeroActions
 import app.wiis.launcher.home.HomeUiState
 import app.wiis.launcher.settings.LocalSettingsMotion
 import app.wiis.launcher.theme.MotionLevel
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -34,8 +35,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
-/** The settle's direction: a finger that wobbles as it lifts, and a touch that stops a flick. */
+/** The settle goes to the nearest row: a finger that wobbles as it lifts, and a touch that stops a flick. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -98,27 +100,25 @@ class Round3Break7Test {
         if (!on) drag(20f, 4)
     }
 
-    /** 52 dp one way, then 1 px the other as the finger lifts. */
+    /** 52 dp one way, then 1 px the other as the finger lifts: the list still ends on the row nearest where it is. */
     private fun wobble(dp: Float) {
         picker()
         start()
-        val from = at()
         down()
         repeat(8) { move(dp) }
-        val dragged = at()
         l().performTouchInput { moveBy(Offset(0f, if (dp < 0) 1f else -1f)) }
         frame()
+        val let = at()
         lift()
         frames()
-        val to = at()
-        assertTrue("dragged from $from to $dragged; a 1 px wobble at the lift sent it to $to", if (dp < 0) to > from + 1 else to < from - 1)
+        assertEquals("let go at $let", (let / 96f).roundToInt() * 96f, at(), 1.5f)
     }
 
-    @Test fun `a drag on is not undone by a 1 px wobble at the lift`() = wobble(-6.5f)
+    @Test fun `a 1 px wobble at the lift of a drag on changes nothing`() = wobble(-6.5f)
 
-    @Test fun `a drag back is not undone by a 1 px wobble at the lift`() = wobble(6.5f)
+    @Test fun `a 1 px wobble at the lift of a drag back changes nothing`() = wobble(6.5f)
 
-    /** A flick, then a still finger on the list while it is still flying. */
+    /** A flick, then a still finger on the list while it is still flying: it settles within half a row. */
     private fun stopAFlick(back: Boolean) {
         val sign = if (back) 1f else -1f
         val before = at()
@@ -134,12 +134,12 @@ class Round3Break7Test {
         val to = at()
         assertTrue("the flick did not move: $before, $held", (held - before) * -sign > 0f)
         assertTrue("on a row", onRow())
-        assertTrue("flicked from $before and stopped at $held, then went the other way, to $to", (to - held) * -sign >= -1.5f)
+        assertTrue("stopped at $held, then moved to $to", abs(to - held) <= 49f)
     }
 
-    @Test fun `a flick back stopped by a touch does not turn round`() { picker(); start(); stopAFlick(back = true) }
+    @Test fun `a flick back stopped by a touch moves at most half a row`() { picker(); start(); stopAFlick(back = true) }
 
-    @Test fun `a flick on stopped by a touch does not turn round`() { picker(); start(on = false); stopAFlick(back = false) }
+    @Test fun `a flick on stopped by a touch moves at most half a row`() { picker(); start(on = false); stopAFlick(back = false) }
 
-    @Test fun `a flick back of Add a tile stopped by a touch does not turn round`() { addGames(); start(); stopAFlick(back = true) }
+    @Test fun `a flick back of Add a tile stopped by a touch moves at most half a row`() { addGames(); start(); stopAFlick(back = true) }
 }

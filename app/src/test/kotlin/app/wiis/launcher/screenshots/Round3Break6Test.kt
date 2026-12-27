@@ -29,7 +29,7 @@ import app.wiis.designsystem.WiisTheme
 import app.wiis.launcher.home.CollectionEntry
 import app.wiis.launcher.home.CollectionPicker
 import app.wiis.launcher.ui.WholeCardsColumn
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +38,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
-/** The settle after a drag or fling of a column of cards: going back, and content that changes under it. */
+/** The settle after a drag or fling of a column of cards: to the nearest row, and content that changes under it. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -81,25 +81,27 @@ class Round3Break6Test {
         compose.onAllNodes(hasClickAction() and hasText(n)).fetchSemanticsNodes().any { abs(it.positionInRoot.y - list().top) <= 2f }
     }
 
-    /** Rows are 48 dp apart. A finger that goes back [dp] (the list follows it) ends where it began. */
-    private fun dragBack(dp: Float) {
+    /**
+     * Rows are 48 dp apart. A finger that goes back [dp] (the list follows it, less the touch slop) ends
+     * on the nearest row: under half a row where it began, over half one row back.
+     */
+    private fun dragBack(dp: Float, rows: Int) {
         picker()
         compose.mainClock.autoAdvance = false
         drag(-20f, 8)
         frames()
         val start = top()
         val at = y(start)
-        var followed = 0f
-        drag(dp / 10, 10) { followed = y(start) - at }
+        drag(dp / 10, 10)
         frames()
-        assertNotEquals("the list followed the finger ${followed}px, then went back: $start is at the top again", start, top())
+        assertEquals("$dp dp back from $start", rows * 96f, y(start) - at, 2f)
     }
 
-    @Test fun `a short drag back is not undone`() = dragBack(40f)
+    @Test fun `a drag back under half a row returns`() = dragBack(24f, 0)
 
-    @Test fun `a drag back of most of a row is not undone`() = dragBack(55f)
+    @Test fun `a drag back over half a row goes back one`() = dragBack(48f, 1)
 
-    @Test fun `a fling back does not turn round at its end`() {
+    @Test fun `a fling back settles within half a row of where it ran out`() {
         picker()
         compose.mainClock.autoAdvance = false
         repeat(2) { drag(-20f, 8); frames() }
@@ -108,10 +110,8 @@ class Round3Break6Test {
         move(14f, 4) { seen += y(name) }
         compose.onNode(hasScrollAction()).performTouchInput { up() }
         repeat(200) { frame(); seen += y(name) }
-        // Going back through the list moves the rows down; nothing should then move them up again.
-        val farthest = seen.max()
-        val reversed = farthest - seen.last()
-        assertTrue("flung down to $farthest then slid back ${reversed}px to ${seen.last()} (rows are 96px apart)", reversed <= 2f)
+        assertTrue("flung down to ${seen.max()}, then slid back to ${seen.last()} (rows are 96px apart)", seen.max() - seen.last() <= 49f)
+        top()
     }
 
     private var first by mutableStateOf(52)

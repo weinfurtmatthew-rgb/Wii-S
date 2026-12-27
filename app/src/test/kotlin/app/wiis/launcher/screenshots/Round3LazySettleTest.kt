@@ -88,22 +88,33 @@ class Round3LazySettleTest {
         list().performTouchInput { advanceEventTime(400); up() }
     }
 
-    private fun back(fling: Boolean) {
+    /** A drag of [dp] (less the touch slop) from a row, back or on: it ends [rows] rows that way. */
+    private fun nearest(dp: Float, rows: Int) {
         show()
         repeat(2) { drag(-20f, 8); frames() }
-        val name = 8
-        val seen = mutableListOf(y(name))
-        move(if (fling) 14f else 6f, if (fling) 4 else 5) { seen += y(name) }
-        list().performTouchInput { if (!fling) advanceEventTime(400); up() }
-        repeat(200) { frame(); seen += y(name) }
-        assertTrue("turned round: ${seen.distinct()}", seen.zipWithNext().all { (a, b) -> b >= a - 0.5f })
-        assertTrue("undone: $seen", seen.last() > seen.first() + 10f)
-        assertTrue("rests between rows", onARow())
+        val at = y(8)
+        drag(dp / 10, 10)
+        frames()
+        val pitch = with(compose.density) { 48.dp.toPx() }
+        assertEquals("$dp dp", rows * pitch * (if (dp > 0) 1 else -1), y(8) - at, 2f)
     }
 
-    @Test fun `a lazy list dragged back settles on back`() = back(fling = false)
+    @Test fun `a lazy list dragged back under half a row returns`() = nearest(24f, 0)
+    @Test fun `a lazy list dragged back over half a row goes back one`() = nearest(48f, 1)
+    @Test fun `a lazy list dragged on under half a row returns`() = nearest(-24f, 0)
+    @Test fun `a lazy list dragged on over half a row advances one`() = nearest(-48f, 1)
 
-    @Test fun `a lazy list flung back settles on back`() = back(fling = true)
+    @Test fun `a lazy list flung back settles within half a row of where it ran out`() {
+        show()
+        repeat(2) { drag(-20f, 8); frames() }
+        val seen = mutableListOf(y(8))
+        move(14f, 4) { seen += y(8) }
+        list().performTouchInput { up() }
+        repeat(200) { frame(); seen += y(8) }
+        val half = with(compose.density) { 24.dp.toPx() }
+        assertTrue("turned more than half a row: ${seen.distinct()}", seen.max() - seen.last() <= half + 1)
+        assertTrue("rests between rows", onARow())
+    }
 
     @Test fun `a lazy list blanks no row between the lift and the glide`() {
         show()

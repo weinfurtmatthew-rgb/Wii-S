@@ -205,40 +205,53 @@ class Round3SettleTest {
         shot("r3-select-menu-settled")
     }
 
-    /** A drag on, then one back: the row cut at the top is the one that comes down whole, not the one after it. */
-    private fun addATileBack(fling: Boolean) {
+    /** A drag of [dp] (less the touch slop) from a row, back or on: it ends [rows] rows that way. */
+    private fun addATileNearest(dp: Float, rows: Int) {
         addGames()
         compose.mainClock.autoAdvance = false
         repeat(2) { drag(-20f, 8); frames() }
-        val name = "Game 6"
-        val seen = mutableListOf(y(name))
-        val list = compose.onNode(hasScrollAction())
-        list.performTouchInput { down(center) }
-        repeat(if (fling) 4 else 5) { list.performTouchInput { moveBy(Offset(0f, (if (fling) 14f else 6f).dp.toPx())) }; frame(); seen += y(name) }
-        list.performTouchInput { if (!fling) advanceEventTime(400); up() }
-        repeat(200) { frame(); seen += y(name) }
-        assertTrue("turned back: $seen", seen.zipWithNext().all { (a, b) -> b >= a - 0.5f })
-        assertTrue("did not follow the finger: $seen", seen.last() > seen.first() + 10f)
+        val at = y("Game 6")
+        drag(dp / 10, 10)
+        frames()
+        val pitch = with(compose.density) { 48.dp.toPx() }
+        assertEquals("$dp dp", rows * pitch * (if (dp > 0) 1 else -1), y("Game 6") - at, 2f)
         assertARowAtTheTop("Game ")
     }
 
-    @Test fun `Add a tile dragged back settles on back`() = addATileBack(fling = false)
+    @Test fun `Add a tile dragged back under half a row returns`() = addATileNearest(24f, 0)
+    @Test fun `Add a tile dragged back over half a row goes back one`() = addATileNearest(48f, 1)
+    @Test fun `Add a tile dragged on under half a row returns`() = addATileNearest(-24f, 0)
+    @Test fun `Add a tile dragged on over half a row advances one`() = addATileNearest(-48f, 1)
 
-    @Test fun `Add a tile flung back settles on back`() = addATileBack(fling = true)
+    @Test fun `Add a tile flung back settles within half a row of where it ran out`() {
+        addGames()
+        compose.mainClock.autoAdvance = false
+        repeat(2) { drag(-20f, 8); frames() }
+        val seen = mutableListOf(y("Game 6"))
+        val list = compose.onNode(hasScrollAction())
+        list.performTouchInput { down(center) }
+        repeat(4) { list.performTouchInput { moveBy(Offset(0f, 14.dp.toPx())) }; frame(); seen += y("Game 6") }
+        list.performTouchInput { up() }
+        repeat(200) { frame(); seen += y("Game 6") }
+        val half = with(compose.density) { 24.dp.toPx() }
+        assertTrue("turned more than half a row: $seen", seen.max() - seen.last() <= half + 1)
+        assertARowAtTheTop("Game ")
+    }
 
-    @Test fun `a press that stops a glide back keeps going back`() {
+    @Test fun `a press that stops a glide still ends on the nearest row`() {
         collectionPicker()
         compose.mainClock.autoAdvance = false
         repeat(2) { drag(-20f, 8); frames() }
         drag(6f, 6)
         untilGliding("Collection 6")
-        val pressed = y("Collection 6")
         val list = compose.onNode(hasScrollAction())
         list.performTouchInput { down(center) }
         frames(30)
+        val held = y("Collection 6")
         list.performTouchInput { up() }
         frames()
-        assertTrue("turned back from $pressed to ${y("Collection 6")}", y("Collection 6") >= pressed - 0.5f)
+        val half = with(compose.density) { 24.dp.toPx() }
+        assertTrue("moved from $held to ${y("Collection 6")}", abs(y("Collection 6") - held) <= half + 1)
         assertARowAtTheTop("Collection ")
     }
 
