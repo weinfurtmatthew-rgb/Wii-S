@@ -223,4 +223,87 @@ class NewLookTouchAndThemeTest {
         }
         assertEquals("touches under the grid at scroll $scrolled px", "", hits.toString())
     }
+
+    /**
+     * Wherever a drag leaves the rows, a press below the grid's window or beside it opens no console, and one inside
+     * it still does. The window is what's left of the scrolling area without the room around it and below it.
+     */
+    private fun noTouchOutsideTheWindowAfterDrags() {
+        val opened = mutableListOf<String>()
+        val systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "gc").map { SystemEntry(it, it, 1) }
+        val game = Game("sample:gba/a", "sample", "a", "A", "a.rom", "gba", 1)
+        val state = HomeUiState(library = LibraryStatus.Ready, hero = game, pinned = emptyList(), systems = systems, games = listOf(game))
+        val actions = object : app.wiis.launcher.home.HeroActions by NoActions {
+            override fun openSystem(id: String) { opened += id }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            WiisTheme(spec = ThemeSpec(), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
+            }
+        }
+        fun settle() = repeat(20) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        settle()
+        val d = compose.density.density
+        fun grid() = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNode()
+        fun scrolled() = grid().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
+        val style = app.wiis.designsystem.WiisStyle(ThemeSpec(), app.wiis.designsystem.WiisFonts())
+        val room = app.wiis.launcher.home.room(style, 140) * d
+        val under = style.spec.gloss.shadowFocus * 2 * d
+        // A finger drag of [dy] px that rests before it lifts, so nothing flings.
+        fun drag(dy: Float) {
+            val box = grid().boundsInRoot
+            val from = Offset(box.left + box.width / 6, box.top + box.height / 2)
+            compose.onRoot().performTouchInput { down(from) }
+            for (k in 1..24) {
+                compose.onRoot().performTouchInput { moveTo(Offset(from.x, from.y + dy * k / 24), delayMillis = 16) }
+                compose.mainClock.advanceTimeBy(16)
+                compose.waitForIdle()
+            }
+            repeat(10) {
+                compose.onRoot().performTouchInput { moveTo(Offset(from.x, from.y + dy), delayMillis = 40) }
+                compose.mainClock.advanceTimeBy(40)
+            }
+            compose.onRoot().performTouchInput { up() }
+            settle()
+        }
+        fun tap(at: Offset): Boolean {
+            val before = opened.size
+            compose.onRoot().performTouchInput { click(at) }
+            settle()
+            return opened.size > before
+        }
+        for (distance in listOf(0, 30, 55, 80, 105, 160)) {
+            drag(400 * d)
+            assertEquals("back at the top", 0f, scrolled(), 0.5f)
+            if (distance > 0) drag(-distance * d)
+            val at = scrolled()
+            assertEquals("a drag opens nothing", emptyList<String>(), opened)
+            val box = grid().boundsInRoot
+            val left = box.left + room
+            val width = box.width - 2 * room
+            val foot = box.bottom - room - under
+            val columns = listOf(1, 3, 5).map { left + width * it / 6 }
+            val hits = StringBuilder()
+            for (dy in listOf(2, 8, 16, 24, 32, 40)) for (x in columns) {
+                if (foot + dy * d < box.bottom && tap(Offset(x, foot + dy * d))) hits.append("(${x / d},${(foot + dy * d) / d}) opens ${opened.last()}; ")
+            }
+            for (y in listOf(0.15f, 0.5f, 0.85f)) for (x in listOf(box.left + 2 * d, box.right - 2 * d)) {
+                val py = box.top + room + (foot - box.top - room) * y
+                if (tap(Offset(x, py))) hits.append("(${x / d},${py / d}) opens ${opened.last()}; ")
+            }
+            assertEquals("touches outside the window after a $distance dp drag (scroll $at px)", "", hits.toString())
+            assertTrue("inside the window a console still opens after a $distance dp drag", listOf(0.2f, 0.5f, 0.8f, 0.95f).any { y ->
+                tap(Offset(columns[0], box.top + room + (foot - box.top - room) * y))
+            })
+            opened.clear()
+        }
+    }
+
+    @Test fun `no touch outside the window after drags at xhdpi`() = noTouchOutsideTheWindowAfterDrags()
+
+    @Test @Config(qualifiers = "w731dp-h411dp-land-420dpi") fun `no touch outside the window after drags at 420 dpi`() = noTouchOutsideTheWindowAfterDrags()
+
+    @Test @Config(qualifiers = "w833dp-h468dp-land-369dpi") fun `no touch outside the window after drags at 369 dpi`() = noTouchOutsideTheWindowAfterDrags()
 }

@@ -1692,6 +1692,18 @@ private fun SystemsGrid(
                 .size(width, height)
                 .bleed(room, room, below = under)
                 .onFocusChanged { inside = it.hasFocus }
+                // A press that starts outside the grid's window (in the room around it for growth and shadows, where rows
+                // that aren't drawn lie) reaches no console: its down is taken here, before any tile sees it. The grid's
+                // scrolling looks at taken downs too, so a drag from there still scrolls.
+                .pointerInput(room, under) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val edge = room.roundToPx()
+                        val outside = down.position.x < edge || down.position.x >= size.width - edge ||
+                            down.position.y < edge || down.position.y >= size.height - edge - under.roundToPx()
+                        if (outside) down.consume()
+                    }
+                }
                 // The room below is for shadows only. While a row lies across the window's foot (mid-scroll, or where a drag
                 // left it), nothing is drawn there: that row would run into the pinned row.
                 .drawWithContent {
@@ -1708,16 +1720,7 @@ private fun SystemsGrid(
                 val targeted = row.any { HomeViewModel.sysKey(it.id) == state.heroFocus?.key }
                 val enabled = { inside || targeted || shown(i) }
                 Row(
-                    Modifier
-                        .graphicsLayer { alpha = if (shown(i)) 1f else 0f }
-                        // A row that isn't drawn takes no touch either (the room below for shadows reaches over the next one).
-                        // Only a touch that starts there: a drag goes on when its row has scrolled out.
-                        .pointerInput(i, pitch, windowPx) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                if (!shown(i)) down.consume()
-                            }
-                        },
+                    Modifier.graphicsLayer { alpha = if (shown(i)) 1f else 0f },
                     horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     row.forEachIndexed { c, entry ->
