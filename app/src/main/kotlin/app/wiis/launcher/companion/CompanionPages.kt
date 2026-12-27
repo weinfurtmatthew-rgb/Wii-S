@@ -519,7 +519,10 @@ private fun PlayChart(week: Week, history: History, color: Color, range: String,
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 CardTitle("Play time", Modifier.align(Alignment.CenterVertically))
                 Row(
-                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp), raised = false).clickable(onClick = onRange).onGloballyPositioned { onButtonPlaced(it.boundsInRoot()) }.padding(start = 12.dp, end = 8.dp),
+                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
+                        // Light: the glass rim is white on a white card, so the chip gets the achievement chip's thin line.
+                        .then(if (style.glassIsDark) Modifier else Modifier.border(1.dp, style.glassText.copy(alpha = 0.1f), RoundedCornerShape(10.dp)))
+                        .glassBox(style, RoundedCornerShape(10.dp), raised = false).clickable(onClick = onRange).onGloballyPositioned { onButtonPlaced(it.boundsInRoot()) }.padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {

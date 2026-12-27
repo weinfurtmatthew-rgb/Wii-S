@@ -50,7 +50,9 @@ import java.io.File
 /**
  * The new look, acceptance check 11: the hints shown on Home are the same list as before the pill, at 1x, 1.15x and
  * 1.3x, with no dock apps and with five, including "Continue" with "Select Menu"; and the pill never runs closer than
- * 12 dp to the screen's edge. [EXPECTED] was recorded by running this same test on the commit before the new look.
+ * 12 dp to the screen's edge. [EXPECTED] was recorded by running this same test on the commit before the new look, with one
+ * accepted change: at 1.3x with five dock apps and an open game the pill's room fits "A Continue, Select Menu" where "A Continue,
+ * X Pin" was, which is the owner's Continue rule ("Drop 'X Pin'", docs/DESIGN.md, Continue playing).
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -259,11 +261,11 @@ class NewLookHintsKeptTest {
 1.3 apps=5 shut collection: L1 Home R1 A Play X Pin
 1.3 apps=5 shut gametile: L1 Home R1 A Play Y Emulator
 1.3 apps=5 shut lastplayed: L1 Home R1 A Play Y Emulator
-1.3 apps=5 open hero: L1 Home Add a tile Game, app or widget R1 A Continue X Pin
-1.3 apps=5 open pinned: L1 Home Add a tile Game, app or widget R1 A Continue X Unpin
+1.3 apps=5 open hero: L1 Home Add a tile Game, app or widget R1 A Continue Select Menu
+1.3 apps=5 open pinned: L1 Home Add a tile Game, app or widget R1 A Continue Select Menu
 1.3 apps=5 open console: L1 Home Add a tile Game, app or widget R1 A Open Select Menu
-1.3 apps=5 open grid: L1 Home R1 A Continue X Pin
-1.3 apps=5 open collection: L1 Home R1 A Continue X Pin
+1.3 apps=5 open grid: L1 Home R1 A Continue Select Menu
+1.3 apps=5 open collection: L1 Home R1 A Continue Select Menu
 1.3 apps=5 open gametile: L1 Home R1 A Continue Y Emulator
 1.3 apps=5 open lastplayed: L1 Home R1 A Continue Y Emulator
 """

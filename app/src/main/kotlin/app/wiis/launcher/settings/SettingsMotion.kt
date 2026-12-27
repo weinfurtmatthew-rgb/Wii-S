@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -188,6 +189,8 @@ fun Modifier.balloonLayer(progress: () -> Float, origin: Rect?, level: MotionLev
     return this
         .onGloballyPositioned { c -> own = Rect(c.positionInRoot(), androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat())) }
         .graphicsLayer {
+            // As in [slideLayer]: a fading popup keeps its shadow.
+            compositingStrategy = CompositingStrategy.ModulateAlpha
             val me = own
             val p = progress()
             if (me == null || me.width <= 0f || me.height <= 0f) { alpha = 0f; return@graphicsLayer }
@@ -303,7 +306,7 @@ fun RevealHost(
                 // Home is the leaving page while Settings opens: no focus.
                 .then(if (open) Modifier.focusProperties { canFocus = false } else Modifier)
                 // Calm: Home fades out first and Settings fades in after, so the two never show as text on text.
-                .then(if (drawn == MotionLevel.Calm) Modifier.graphicsLayer { alpha = 1f - (t.value / CALM_SPLIT).coerceIn(0f, 1f) } else Modifier),
+                .then(if (drawn == MotionLevel.Calm) Modifier.graphicsLayer { alpha = 1f - (t.value / CALM_SPLIT).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha } else Modifier),
         ) { front() }
         if (open || backAlive) {
             // What is under the reveal: dimmed, and it takes no taps (the reveal is only part of the screen at first).
@@ -317,6 +320,8 @@ fun RevealHost(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        // Faded without a layer of its own size, which would cut the cards' shadows.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         val v = t.value.coerceIn(0f, 1f)
                         when (drawn) {
                             // Stays drawn until the close value reaches 0, which stops the one-frame flash when Off lands mid-close.
@@ -381,6 +386,8 @@ fun isForward(from: PageKey, to: PageKey, cards: List<String>): Boolean = when {
  */
 fun Modifier.slideLayer(p: () -> Float, level: MotionLevel): Modifier =
     if (level == MotionLevel.Off) this else graphicsLayer {
+        // Faded without a layer of its own size, which would cut the cards' shadows.
+        compositingStrategy = CompositingStrategy.ModulateAlpha
         val v = p().coerceIn(-1f, 1f)
         val u = kotlin.math.abs(v)
         if (level == MotionLevel.Calm) {

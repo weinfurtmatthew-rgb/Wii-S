@@ -2,6 +2,7 @@ package app.wiis.launcher.settings.quick
 
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import app.wiis.designsystem.bleed
 import app.wiis.designsystem.WiisStyle
 import app.wiis.launcher.settings.rows.bottomFade
 import androidx.compose.foundation.background
@@ -122,7 +123,8 @@ fun QuickPage(visible: Boolean = true, modifier: Modifier = Modifier) {
                 maxOf(listOf("Brightness", "Volume").maxOf { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width }.toDp(), SliderNameRoom)
             }
             // With large text, a card cut by the foot of the page fades out rather than showing a sliver.
-            Column(Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).heightIn(min = maxHeight), verticalArrangement = Arrangement.SpaceBetween) {
+            // Wider than its room by the pages' side padding, so the fade's layer doesn't cut the cards' shadows.
+            Column(Modifier.fillMaxSize().bleed(SHADOW_SIDE, 0.dp).bottomFade(scroll).verticalScroll(scroll).padding(horizontal = SHADOW_SIDE).heightIn(min = maxHeight), verticalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Gap)) {
                         val wifiHidden = !access.nearby && wifi.connection?.ssid == null && QuickValues.wifiOn(wifi)
@@ -170,6 +172,7 @@ fun QuickPage(visible: Boolean = true, modifier: Modifier = Modifier) {
 }
 
 private val Gap = 10.dp
+private val SHADOW_SIDE = 16.dp
 private val TileHeight = 74.dp
 private val TileWell = 42.dp
 private const val CARD_RADIUS = 16

@@ -106,11 +106,13 @@ fun WiisTile(
     LaunchedEffect(focused) { if (focused) feedback.emit(UiEvent.Move) }
 
     val reduce = motion.reduceMotion
-    val focusProgress by animateFloatAsState(
+    val focusState = animateFloatAsState(
         targetValue = if (focused) 1f else 0f,
         animationSpec = if (reduce) tween(120) else spring(motion.damping.coerceIn(0.05f, 2f), motion.stiffness.coerceIn(10f, 20_000f)),
         label = "focus",
     )
+    val focusProgress by focusState
+    val shadowProgress = remember { { focusState.value } }
     val pressProgress by animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
         animationSpec = if (reduce) tween(60) else spring(1f, 1_500f),
@@ -245,7 +247,7 @@ fun WiisTile(
         Box(
             Modifier
                 .matchParentSize()
-                .then(if (elevated) Modifier.raisedShadow(style, tileShape, shadowColor ?: style.shadowColor) { focusProgress } else Modifier)
+                .then(if (elevated) Modifier.raisedShadow(style, tileShape, shadowColor ?: style.shadowColor, shadowProgress) else Modifier)
                 .clip(tileShape)
                 .then(
                     if (glassCard) Modifier.background(style.glassShade)

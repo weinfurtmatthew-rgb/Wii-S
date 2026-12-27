@@ -3,6 +3,7 @@ package app.wiis.launcher.settings.controls
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import kotlinx.coroutines.CoroutineStart
+import app.wiis.launcher.settings.keyboard.softFill
 import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.settings.rememberMotionLevel
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -394,7 +395,8 @@ fun SettingButton(
         modifier = modifier,
         enabled = enabled,
         radius = 24,
-        fill = if (primary) style.accent else if (outlined) style.glassFill else null,
+        // Dark: the theme's tile colour is lost on the navy card, so a plain button is a see-through wash of the text colour.
+        fill = if (primary) style.accent else if (outlined) style.glassFill else if (style.glassIsDark) softFill(style) else null,
         fillFocused = if (primary) style.accent else null,
         outline = if (outlined) BorderStroke(1.5.dp, style.glassTextMuted) else null,
         height = 48.dp,

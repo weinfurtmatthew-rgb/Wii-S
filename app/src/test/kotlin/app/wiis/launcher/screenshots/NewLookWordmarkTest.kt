@@ -69,9 +69,10 @@ class NewLookWordmarkTest {
     @Test fun idle13xDark() = idle("newlook-idle-13x-dark", true, 1.3f)
 
     private fun older(name: String, dark: Boolean, scale: Float) {
+        val model = HomeViewModel(graph)
         show(name, dark, scale) {
             WiisTheme(spec = ThemeSpec().let { it.copy(layout = it.layout.copy(games = "grid")) }.resolve(dark), fonts = settingsFonts(), feedback = UiFeedback.None) {
-                HomeScreen(HomeViewModel(graph))
+                HomeScreen(model)
             }
         }
         assertTrue(box("Wii-s").height > 0f)

@@ -317,7 +317,7 @@ private fun KeyRow(height: Dp, keyGap: Dp, modifier: Modifier = Modifier, conten
 private fun keyText(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 1.2.em, color = style.glassText)
 
 /** The soft grey of Shift, Delete and ?123: the text colour at 9%, no border. */
-private fun softFill(style: WiisStyle) = style.glassText.copy(alpha = 0.09f)
+internal fun softFill(style: WiisStyle) = style.glassText.copy(alpha = 0.09f)
 
 /** A key; pressed, it takes the focused tile's fill. [fill] null: glass. */
 @Composable

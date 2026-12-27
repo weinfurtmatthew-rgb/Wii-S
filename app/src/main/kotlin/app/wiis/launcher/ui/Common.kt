@@ -1,5 +1,6 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import app.wiis.designsystem.lineBox
@@ -238,7 +239,7 @@ fun HintBar(hints: List<Pair<String, String>>, modifier: Modifier = Modifier, fi
     Row(if (fill) modifier.fillMaxWidth() else modifier, horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically) {
         PilledRow(Modifier, onPillTop) {
             Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-                hints.forEach { (button, label) -> Hint(button, label) }
+                hints.forEach { (button, label) -> Hint(button, label, ink = style.glassText) }
             }
         }
     }
@@ -253,7 +254,7 @@ internal fun Modifier.atLeastAsWideAsTall(): Modifier = layout { measurable, con
 
 /** One button hint: the badge, then what it does. */
 @Composable
-fun Hint(button: String, label: String, modifier: Modifier = Modifier) {
+fun Hint(button: String, label: String, modifier: Modifier = Modifier, ink: Color = Color.Unspecified) {
     val style = LocalWiis.current
     val tokens = style.spec.hints
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -274,7 +275,8 @@ fun Hint(button: String, label: String, modifier: Modifier = Modifier) {
             Text(button, style = style.label.copy(color = style.hintBadgeText), maxLines = 1, softWrap = false)
         }
         Spacer(Modifier.width(6.dp))
-        Text(label, style = style.label, maxLines = 1, softWrap = false)
+        // In a pill the words are on glass, not on the background: [ink] is then the glass's text colour.
+        Text(label, style = if (ink == Color.Unspecified) style.label else style.label.copy(color = ink), maxLines = 1, softWrap = false)
     }
 }
 

@@ -3,7 +3,8 @@ package app.wiis.designsystem
 import android.graphics.BlurMaskFilter
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.CacheDrawScope
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.CacheDrawModifierNode
+import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -23,15 +24,40 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /*
  * The raised, soft look (theme.gloss): a tinted shadow that deepens with focus, a shade on the glass, and a lip and a
- * line of light just inside the edge. Everything a surface needs is built once for its size (drawWithCache), so
- * drawing a frame, even mid-focus, allocates nothing.
+ * line of light just inside the edge. Everything a surface needs is built once for its size and look ([cachedDraw]:
+ * a recomposition that changes neither keeps it), so no blur or path is built from frame to frame, even mid-focus.
  */
+
+/**
+ * drawWithCache that is rebuilt only when [keys] change (drawWithCache itself starts over at every recomposition,
+ * as its lambda is new each time). [build] must depend on nothing but [keys] and what it reads as state.
+ */
+private fun Modifier.cachedDraw(vararg keys: Any?, build: CacheDrawScope.() -> DrawResult): Modifier =
+    this then KeyedDraw(keys.asList(), build)
+
+private class KeyedDraw(val keys: List<Any?>, val build: CacheDrawScope.() -> DrawResult) : ModifierNodeElement<KeyedDrawNode>() {
+    override fun create() = KeyedDrawNode(build)
+    override fun update(node: KeyedDrawNode) {
+        node.build = build
+        node.cache.invalidateDrawCache()
+    }
+    override fun equals(other: Any?) = other is KeyedDraw && other.keys == keys
+    override fun hashCode() = keys.hashCode()
+    override fun InspectorInfo.inspectableProperties() { name = "cachedDraw" }
+}
+
+private class KeyedDrawNode(var build: CacheDrawScope.() -> DrawResult) : DelegatingNode() {
+    val cache = delegate(CacheDrawModifierNode { build() })
+}
 
 /** One CSS shadow of the outline: [dy] down, blurred, [alpha] of the colour. */
 private class Drop(val dy: Float, blur: Float, color: Color, val alpha: Int) {
@@ -50,15 +76,17 @@ private class Drop(val dy: Float, blur: Float, color: Color, val alpha: Int) {
 fun Modifier.raisedShadow(style: WiisStyle, shape: Shape, color: Color = style.shadowColor, progress: () -> Float = RESTING): Modifier {
     if (style.spec.shape.shadow != "soft") return this
     val g = style.spec.gloss
-    return drawWithCache {
+    // A see-through shadow colour weakens the shadow by as much; a clear one turns it off.
+    if (color.alpha <= 0f) return this
+    return cachedDraw("shadow", style, shape, color, progress) {
         val outline = shape.createOutline(size, layoutDirection, this)
         val clip = Path().apply { addOutline(outline) }
         val rounded = (outline as? Outline.Rounded)?.roundRect?.takeIf { it.isSimple }
         fun drops(depth: Float): Array<Drop> {
             val e = depth.dp.toPx()
             return arrayOf(
-                Drop(e * 0.22f, e * 0.45f, color, (g.shadowNear * 255).roundToInt()),
-                Drop(e * 0.75f, e * 2f, color, (g.shadowFar * 255).roundToInt()),
+                Drop(e * 0.22f, e * 0.45f, color, (g.shadowNear * color.alpha * 255).roundToInt()),
+                Drop(e * 0.75f, e * 2f, color, (g.shadowFar * color.alpha * 255).roundToInt()),
             )
         }
         val rest = if (g.shadowRest > 0f) drops(g.shadowRest) else emptyArray()
@@ -138,7 +166,7 @@ private fun CacheDrawScope.bevel(style: WiisStyle, shape: Shape): Bevel {
 }
 
 /** The raised glass's own face, under its content: the shade, the lip and the light. The rim is the caller's border. */
-internal fun Modifier.glassFace(style: WiisStyle, shape: Shape): Modifier = drawWithCache {
+internal fun Modifier.glassFace(style: WiisStyle, shape: Shape): Modifier = cachedDraw("face", style, shape) {
     val outline = shape.createOutline(size, layoutDirection, this)
     val shade = style.glassShade
     val bevel = bevel(style, shape)
@@ -149,7 +177,7 @@ internal fun Modifier.glassFace(style: WiisStyle, shape: Shape): Modifier = draw
 }
 
 /** The lip and light again, over content that fills a raised glass tile to its edge. */
-internal fun Modifier.glassBevel(style: WiisStyle, shape: Shape): Modifier = drawWithCache {
+internal fun Modifier.glassBevel(style: WiisStyle, shape: Shape): Modifier = cachedDraw("bevel", style, shape) {
     val bevel = bevel(style, shape)
     onDrawWithContent {
         drawContent()
@@ -161,7 +189,7 @@ internal fun Modifier.glassBevel(style: WiisStyle, shape: Shape): Modifier = dra
  * The face of a solid console tile over its [color]: a sheen down it, a thicker lip in a darker shade of the colour, a
  * highlight along the top and a fine inner edge. [all] is the cream All games tile, which shines differently.
  */
-fun Modifier.colouredFace(style: WiisStyle, shape: Shape, color: Color, all: Boolean = false): Modifier = drawWithCache {
+fun Modifier.colouredFace(style: WiisStyle, shape: Shape, color: Color, all: Boolean = false): Modifier = cachedDraw("coloured", style, shape, color, all) {
     val g = style.spec.gloss
     val outline = shape.createOutline(size, layoutDirection, this)
     val top = if (all) g.allShine else g.tileShine

@@ -90,13 +90,14 @@ fun Modifier.lineBox(lineHeight: TextUnit): Modifier = layout { measurable, cons
 /**
  * Lets a clipping container (a scrolling grid or row) draw [horizontal]/[vertical] beyond its
  * layout bounds, so a focused tile can grow and lift without being cut off at the edges.
- * Pair it with the same amount of inner padding.
+ * Pair it with the same amount of inner padding. [below]: more at the foot only, for a shadow.
  */
-fun Modifier.bleed(horizontal: Dp, vertical: Dp): Modifier = layout { measurable, constraints ->
+fun Modifier.bleed(horizontal: Dp, vertical: Dp, below: Dp = 0.dp): Modifier = layout { measurable, constraints ->
     val h = horizontal.roundToPx()
     val v = vertical.roundToPx()
-    val placeable = measurable.measure(constraints.offset(2 * h, 2 * v))
-    layout((placeable.width - 2 * h).coerceAtLeast(0), (placeable.height - 2 * v).coerceAtLeast(0)) {
+    val b = below.roundToPx()
+    val placeable = measurable.measure(constraints.offset(2 * h, 2 * v + b))
+    layout((placeable.width - 2 * h).coerceAtLeast(0), (placeable.height - 2 * v - b).coerceAtLeast(0)) {
         placeable.place(-h, -v)
     }
 }

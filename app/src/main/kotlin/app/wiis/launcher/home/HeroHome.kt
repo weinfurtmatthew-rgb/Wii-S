@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import androidx.compose.animation.core.animateFloat
 import app.wiis.designsystem.toColorOr
 import app.wiis.designsystem.solidTileColor
 import app.wiis.designsystem.colouredFace
@@ -26,6 +27,7 @@ import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.CubicBezierEasing
@@ -869,7 +871,7 @@ private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, openG
         {
             dock()
             Box(Modifier.glassBox(style, CircleShape))
-            shown.forEach { (button, label) -> Hint(button, label) }
+            shown.forEach { (button, label) -> Hint(button, label, ink = style.glassText) }
         },
         modifier,
     ) { measurables, constraints ->
@@ -1297,14 +1299,20 @@ private fun HeroBody(
             // As in the workbench: the new page slides in 16% and fades up; the old one goes at once.
             val enter = when {
                 motion.reduceMotion || motion.tabTransition == "none" || ms == 0 -> EnterTransition.None
-                motion.tabTransition == "fade" -> fadeIn(tween(ms, easing = CssEaseOut))
-                else -> slideInHorizontally(tween(ms, easing = CssEaseOut)) { w -> ((if (forward) 0.16f else -0.16f) * w).roundToInt() } +
-                    fadeIn(tween(ms, easing = CssEaseOut))
+                motion.tabTransition == "fade" -> EnterTransition.None
+                else -> slideInHorizontally(tween(ms, easing = CssEaseOut)) { w -> ((if (forward) 0.16f else -0.16f) * w).roundToInt() }
             }
             (enter togetherWith fadeOut(tween(0))) using SizeTransform(clip = false)
         },
         label = "heroBody",
     ) { key ->
+        // The new page's fade is done here: fadeIn draws into a layer of its own size, which cuts the cards' shadows.
+        val ms = if (motion.reduceMotion || motion.tabTransition == "none") 0 else motion.tabTransitionMs.coerceIn(0, 2_000)
+        val shown = transition.animateFloat(
+            transitionSpec = { if (targetState == EnterExitState.Visible && ms > 0) tween(ms, easing = CssEaseOut) else snap() },
+            label = "heroBodyFade",
+        ) { if (it == EnterExitState.PreEnter) 0f else 1f }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value; compositingStrategy = CompositingStrategy.ModulateAlpha }, propagateMinConstraints = true) {
         when (key.section) {
             Section.Games -> when (val view = key.view) {
                 is HomeView.InSystem -> SystemGames(view.systemId, state, actions, onFocused)
@@ -1319,6 +1327,7 @@ private fun HeroBody(
                 is HomeView.InSystem -> SystemGames(view.systemId, state, actions, onFocused)
                 else -> CollectionsHome(state, actions, onFocused)
             }
+        }
         }
     }
 }
@@ -1620,10 +1629,10 @@ private fun PromptChip(prompt: String) {
 // ---- Systems grid ---------------------------------------------------------------------------
 
 @OptIn(ExperimentalFoundationApi::class)
-private class EdgeSpec(private val leadPx: Float) : BringIntoViewSpec {
+private class EdgeSpec(private val leadPx: Float, private val trailPx: Float = leadPx) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val before = offset - leadPx
-        val after = offset + size - (containerSize - leadPx)
+        val after = offset + size - (containerSize - trailPx)
         return when {
             before < 0f -> before
             after > 0f -> after
@@ -1661,7 +1670,10 @@ private fun SystemsGrid(
     val tilePx = with(density) { cellH.roundToPx() }
     val pitch = tilePx + with(density) { gap.roundToPx() }
     val windowPx = rows * pitch - (pitch - tilePx)
-    val spec = remember(roomPx) { EdgeSpec(roomPx) }
+    // A focused tile's shadow reaches further down than the focus room: the area goes on below for it.
+    val under = if (style.spec.shape.shadow == "soft") (style.spec.gloss.shadowFocus * 2f).dp else 0.dp
+    val underPx = with(density) { under.toPx() }
+    val spec = remember(roomPx, underPx) { EdgeSpec(roomPx, roomPx + underPx) }
     val scroll = rememberScrollState()
     var inside by remember { mutableStateOf(false) }
     fun shown(row: Int): Boolean {
@@ -1672,11 +1684,11 @@ private fun SystemsGrid(
         Column(
             Modifier
                 .size(width, height)
-                .bleed(room, room)
+                .bleed(room, room, below = under)
                 .onFocusChanged { inside = it.hasFocus }
                 .verticalScroll(scroll)
                 .instantWhenOff(scroll, spec)
-                .padding(room),
+                .padding(start = room, end = room, top = room, bottom = room + under),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             state.systems.chunked(cols).forEachIndexed { i, row ->
