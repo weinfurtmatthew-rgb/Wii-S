@@ -272,7 +272,7 @@ class Round3SettingsSettleTest {
         assertARowAtTheTop(names + "Paired" + "Found nearby", names[0], 12f)
     }
 
-    // Fails at 2c627fd: the cut row is not drawn for the two frames before the glide starts.
+    // Guards the two frames between the lift and the glide.
     @Test fun `a row cut at the edge stays drawn between the finger lifting and the glide`() {
         show(SettingsRoute("thor", "wifi", page = "networks"))
         compose.mainClock.autoAdvance = false
@@ -316,5 +316,52 @@ class Round3SettingsSettleTest {
         frames()
         assertEquals(null, graph.shared.settings.value?.popup)
         assertARowAtTheTop(netNames, netNames[0], 12f)
+    }
+
+    /** On, then back by less than a row: it ends further back, never turning round on the way. */
+    private fun goesBack(route: SettingsRoute, names: List<String>, inset: Float, scale: Float, dark: Boolean, motion: MotionLevel? = null) {
+        show(route, scale, dark, motion)
+        compose.mainClock.autoAdvance = false
+        repeat(4) { drag(names[0], -30f, 8); frames() }
+        val name = names.last()
+        val at = { row(name).positionInRoot.y }
+        val start = at()
+        val seen = mutableListOf(start)
+        val list = listNode(names[0])
+        list.performTouchInput { down(center) }
+        repeat(5) { list.performTouchInput { moveBy(Offset(0f, 6.dp.toPx())) }; frame(); seen += at() }
+        list.performTouchInput { advanceEventTime(400); up() }
+        repeat(150) { frame(); seen += at() }
+        assertTrue("turned round: ${seen.distinct()}", seen.zipWithNext().all { (a, b) -> b >= a - 0.5f })
+        assertTrue("undone: from $start to ${seen.last()}", seen.last() > start + 10f)
+        assertARowAtTheTop(names, names[0], inset)
+    }
+
+    @Test fun `the Wi-Fi page dragged back settles on back`() = goesBack(SettingsRoute("thor", "wifi", page = "networks"), netNames, 12f, 1f, false)
+    @Test fun `the Wi-Fi page dragged back goes back with motion off`() = goesBack(SettingsRoute("thor", "wifi", page = "networks"), netNames, 12f, 1.3f, true, MotionLevel.Off)
+    @Test fun `a card's rows dragged back settle on back`() = goesBack(SettingsRoute("thor"), thor, 0f, 1.3f, true)
+
+    @Test fun `a card's top row is not blank between the lift and the glide`() {
+        show(SettingsRoute("thor"), 1.3f, true)
+        compose.mainClock.autoAdvance = false
+        drag(thor[0], -6f, 12)
+        val name = thor[1]
+        val blank = (0 until 8).filter {
+            val file = File.createTempFile("cut", ".png")
+            compose.onRoot().captureRoboImage(file.path)
+            val image = BitmapFactory.decodeFile(file.path)
+            file.delete()
+            val scale = image.width / compose.onRoot().fetchSemanticsNode().size.width.toFloat()
+            val r = row(name)
+            val from = maxOf(r.positionInRoot.y, listNode(thor[0]).fetchSemanticsNode().positionInRoot.y)
+            val to = r.positionInRoot.y + r.size.height
+            // Light words on the dark card.
+            val drawn = to - from < r.size.height * 0.7f || (from.toInt() until to.toInt()).any { y ->
+                (r.positionInRoot.x.toInt() until (r.positionInRoot.x + 300).toInt()).any { x -> Color.luminance(image.getPixel((x * scale).toInt(), (y * scale).toInt())) > 0.5f }
+            }
+            frame()
+            !drawn
+        }
+        assertEquals("$name blank in frames $blank", emptyList<Int>(), blank)
     }
 }
