@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
+import app.wiis.launcher.home.DockPickerDialog
+import app.wiis.launcher.home.DockPicker
 import androidx.compose.runtime.Composable
 import org.junit.Assert.assertTrue
 import app.wiis.emulator.EmulatorChoice
@@ -2727,5 +2729,36 @@ class HeroScreenshots {
         assertTrue("B closed it", dismissed == 1 && state.picker == null)
         assertTrue("focus is back on the game", compose.onNode(isFocused()).fetchSemanticsNode().id == before)
     }
-}
 
+    // ---- Tester: the dock picker on the real Home -----------------------------------------------------
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun dockPickerOnHome(current: Int, close: Key) {
+        val many = (1..30).map { AppEntry("App $it", android.content.ComponentName("sample.app$it", "sample.Main"), android.os.Process.myUserHandle()) }
+        var state by mutableStateOf(home(focus = HomeViewModel.dockKey(0)).copy(dock = listOf(many[current])))
+        var chosen: String? = null
+        render({ state }, NoActions) {
+            state.dockPicker?.let { p ->
+                DockPickerDialog(p, state.dock.getOrNull(p.slot), { chosen = it.label; state = state.copy(dockPicker = null) }, { state = state.copy(dockPicker = null) })
+            }
+        }
+        fun where() = compose.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString { n ->
+            "\"" + n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text } +
+                "\" " + n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() + " at " + n.boundsInRoot
+        }
+        val spot = where()
+        state = state.copy(dockPicker = DockPicker(0, many))
+        settle()
+        val inPopup = compose.onAllNodes(isFocused() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("popup"))).fetchSemanticsNodes().size
+        compose.onRoot().captureRoboImage(File(outDir, "tester-dock-picker-home-$current.png").path)
+        assertTrue("focus is in the picker (current app is number ${current + 1}); focus is ${where()}", inPopup == 1)
+        press(close)
+        assertTrue("the picker closed", state.dockPicker == null)
+        compose.onRoot().captureRoboImage(File(outDir, "tester-dock-picker-after-$current.png").path)
+        assertTrue("focus was $spot; after closing it is ${where()}", where() == spot)
+    }
+
+    @Test fun testerDockPickerGivesFocusBackAfterB() = dockPickerOnHome(0, Key.ButtonB)
+    @Test fun testerDockPickerGivesFocusBackAfterPicking() = dockPickerOnHome(0, Key.ButtonA)
+    @Test fun testerDockPickerHasFocusWhenTheAppIsFarDown() = dockPickerOnHome(27, Key.ButtonB)
+}
