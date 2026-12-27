@@ -293,23 +293,27 @@ fun MessageBar(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A text button for menus and settings: a tile with a label. */
+/**
+ * A text button for menus and settings: a tile with a label. [onGlass]: it sits on a popup's glass, so on dark glass it
+ * is the see-through wash with the glass's text; elsewhere (and on light glass) the theme's tile with the page's text.
+ */
 @Composable
-fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, emphasized: Boolean = false, centered: Boolean = false) {
+fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, emphasized: Boolean = false, centered: Boolean = false, onGlass: Boolean = true) {
     val style = LocalWiis.current
+    val washed = onGlass && style.glassIsDark
     WiisTile(
         onClick = onClick,
         modifier = modifier,
         shape = style.cardShape,
-        fill = if (emphasized) style.accent else style.plainFill,
-        fillFocused = if (emphasized) style.accent else style.plainFillFocused,
+        fill = if (emphasized) style.accent else if (washed) style.plainFill else style.tile,
+        fillFocused = if (emphasized) style.accent else if (washed) style.plainFillFocused else style.tileFocused,
         elevated = false,
         grow = !centered,
     ) {
         val text: @Composable () -> Unit = {
             Text(
                 label,
-                style = style.body.copy(color = if (emphasized) style.tabActiveText else style.text),
+                style = style.body.copy(color = if (emphasized) style.tabActiveText else if (washed) style.glassText else style.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),

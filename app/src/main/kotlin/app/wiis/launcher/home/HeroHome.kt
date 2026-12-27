@@ -1,5 +1,7 @@
 package app.wiis.launcher.home
 
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.animation.core.animateFloat
@@ -1676,6 +1678,8 @@ private fun SystemsGrid(
     val under = if (style.spec.shape.shadow == "soft") (style.spec.gloss.shadowFocus * 2f).dp else 0.dp
     val underPx = with(density) { under.toPx() }
     val spec = remember(roomPx, underPx) { EdgeSpec(roomPx, roomPx + underPx) }
+    val systemRows = state.systems.chunked(cols)
+    val rowCount = systemRows.size
     val scroll = rememberScrollState()
     var inside by remember { mutableStateOf(false) }
     fun shown(row: Int): Boolean {
@@ -1688,10 +1692,11 @@ private fun SystemsGrid(
                 .size(width, height)
                 .bleed(room, room, below = under)
                 .onFocusChanged { inside = it.hasFocus }
-                // The room below for the shadow is for rows at rest only (a row out of the window is not drawn then). While
-                // the grid scrolls, rows are partly in it, so nothing is drawn there: it would run into the pinned row.
+                // The room below is for shadows only. While a row lies across the window's foot (mid-scroll, or where a drag
+                // left it), nothing is drawn there: that row would run into the pinned row.
                 .drawWithContent {
-                    if (!scroll.isScrollInProgress && scroll.value % pitch == 0) drawContent()
+                    val across = (0 until rowCount).any { shown(it) && it * pitch + tilePx > scroll.value + windowPx + 1 }
+                    if (!across) drawContent()
                     else clipRect(-size.width, -size.height, size.width * 2, size.height - underPx) { this@drawWithContent.drawContent() }
                 }
                 .verticalScroll(scroll)
@@ -1699,19 +1704,18 @@ private fun SystemsGrid(
                 .padding(start = room, end = room, top = room, bottom = room + under),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
-            state.systems.chunked(cols).forEachIndexed { i, row ->
+            systemRows.forEachIndexed { i, row ->
                 val targeted = row.any { HomeViewModel.sysKey(it.id) == state.heroFocus?.key }
                 val enabled = { inside || targeted || shown(i) }
                 Row(
                     Modifier
                         .graphicsLayer { alpha = if (shown(i)) 1f else 0f }
                         // A row that isn't drawn takes no touch either (the room below for shadows reaches over the next one).
+                        // Only a touch that starts there: a drag goes on when its row has scrolled out.
                         .pointerInput(i, pitch, windowPx) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (!shown(i)) event.changes.forEach { it.consume() }
-                                }
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                if (!shown(i)) down.consume()
                             }
                         },
                     horizontalArrangement = Arrangement.spacedBy(gap),

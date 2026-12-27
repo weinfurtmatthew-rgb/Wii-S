@@ -132,6 +132,8 @@ fun ConsoleGlyph(systemId: String, size: Dp, color: Color, modifier: Modifier = 
     )
 }
 
+private val GLYPH_SHADOW_ROOM = 6.dp
+
 /**
  * A console as a solid, toy-like shape for a coloured tile: its body filled with [ink] and its screens and buttons cut
  * out in the [tile]'s colour, over a soft shadow.
@@ -141,9 +143,10 @@ fun ConsoleSolidGlyph(systemId: String, size: Dp, ink: Color, tile: Color, modif
     val (body, cuts) = consoleSolidDrawing(systemId)
     Spacer(
         // One group: while a page fades, fill, line and cuts must not show through each other. The layer is the glyph's own,
-        // with the drawing's margin inside it for its little shadow.
-        modifier.size(size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-            val u = this.size.minDimension / 24f
+        // wider than the glyph all round so that its little shadow isn't cut.
+        modifier.size(size).bleed(GLYPH_SHADOW_ROOM, GLYPH_SHADOW_ROOM).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+            val room = GLYPH_SHADOW_ROOM.toPx()
+            val u = (this.size.minDimension - 2 * room) / 24f
             fun Path.scaled() = Path().also { it.addPath(this); it.transform(Matrix().apply { scale(u, u) }) }
             val solid = body.map { it.path.scaled() }
             val inner = cuts.map { Triple(it.path.scaled(), Stroke((it.width ?: 1.15f) * u, cap = StrokeCap.Round, join = StrokeJoin.Round), it.closed) }
@@ -160,6 +163,8 @@ fun ConsoleSolidGlyph(systemId: String, size: Dp, ink: Color, tile: Color, modif
             val cast = solid.map { it.asAndroidPath() }
             onDrawBehind {
                 drawIntoCanvas { canvas ->
+                    canvas.save()
+                    canvas.translate(room, room)
                     canvas.nativeCanvas.translate(0f, drop)
                     cast.forEach { canvas.nativeCanvas.drawPath(it, shadow) }
                     canvas.nativeCanvas.translate(0f, -drop)
@@ -169,6 +174,7 @@ fun ConsoleSolidGlyph(systemId: String, size: Dp, ink: Color, tile: Color, modif
                     if (closed) drawPath(path, tile)
                     drawPath(path, tile, style = stroke)
                 }
+                drawIntoCanvas { it.restore() }
             }
         },
     )

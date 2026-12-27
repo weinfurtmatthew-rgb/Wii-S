@@ -46,6 +46,7 @@ fun EmulatorPickerDialog(picker: EmulatorPicker, onPick: (EmulatorChoice) -> Uni
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 picker.options.forEach { opt ->
                     ActionTile(
+                        onGlass = false,
                         label = if (opt.installed) opt.name else "${opt.name} (not installed)",
                         onClick = { onPick(opt.choice) },
                         modifier = Modifier.fillMaxWidth(),
@@ -53,7 +54,7 @@ fun EmulatorPickerDialog(picker: EmulatorPicker, onPick: (EmulatorChoice) -> Uni
                 }
             }
         },
-        confirmButton = { ActionTile("Cancel", onClick = onDismiss) },
+        confirmButton = { ActionTile("Cancel", onClick = onDismiss, onGlass = false) },
     )
 }
 
@@ -100,6 +101,6 @@ fun DockPickerDialog(picker: DockPicker, current: AppEntry?, onPick: (AppEntry) 
                 }
             }
         },
-        confirmButton = { ActionTile("Cancel", onClick = onDismiss) },
+        confirmButton = { ActionTile("Cancel", onClick = onDismiss, onGlass = false) },
     )
 }

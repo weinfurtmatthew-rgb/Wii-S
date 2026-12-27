@@ -353,7 +353,7 @@ private fun GamesShelves(state: HomeUiState, vm: HomeViewModel) {
             }
         }
         item(key = "rescan", contentType = "action") {
-            ActionTile("Rescan library", onClick = vm::rescan, modifier = Modifier.instantItem(columnViewport, columnState).padding(start = roomH.dp))
+            ActionTile("Rescan library", onClick = vm::rescan, onGlass = false, modifier = Modifier.instantItem(columnViewport, columnState).padding(start = roomH.dp))
         }
     }
 }
