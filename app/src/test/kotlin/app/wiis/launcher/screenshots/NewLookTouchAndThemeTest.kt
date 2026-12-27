@@ -173,4 +173,54 @@ class NewLookTouchAndThemeTest {
     @Test @Config(qualifiers = "w731dp-h411dp-land-420dpi") fun `a scrolled console row keeps its shadow at 420 dpi`() = scrolledRowKeepsItsShadow(false)
 
     @Test @Config(qualifiers = "w833dp-h468dp-land-369dpi") fun `a scrolled console row keeps its shadow at 369 dpi`() = scrolledRowKeepsItsShadow(false)
+
+    /**
+     * A drag can leave a row lying across the window's foot. Below the foot that row is not drawn, so a touch there
+     * must not open it either; its visible part still opens.
+     */
+    @Test fun `after a drag between rows no undrawn console takes a touch`() {
+        val opened = mutableListOf<String>()
+        val systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "gc").map { SystemEntry(it, it, 1) }
+        val game = Game("sample:gba/a", "sample", "a", "A", "a.rom", "gba", 1)
+        val state = HomeUiState(library = LibraryStatus.Ready, hero = game, pinned = emptyList(), systems = systems, games = listOf(game))
+        val actions = object : app.wiis.launcher.home.HeroActions by NoActions {
+            override fun openSystem(id: String) { opened += id }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            WiisTheme(spec = ThemeSpec(), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
+            }
+        }
+        fun settle() = repeat(20) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        settle()
+        val d = compose.density.density
+        // Up by about half a row from the middle of the first row, resting before the finger lifts (no fling).
+        compose.onRoot().performTouchInput { down(Offset(464 * d, 200 * d)) }
+        for (k in 1..24) {
+            compose.onRoot().performTouchInput { moveTo(Offset(464 * d, (200 - 3 * k) * d), delayMillis = 16) }
+            compose.mainClock.advanceTimeBy(16)
+            compose.waitForIdle()
+        }
+        repeat(10) {
+            compose.onRoot().performTouchInput { moveTo(Offset(464 * d, 128 * d), delayMillis = 40) }
+            compose.mainClock.advanceTimeBy(40)
+        }
+        compose.onRoot().performTouchInput { up() }
+        settle()
+        val scrolled = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("the drag left the grid between rows: $scrolled px", scrolled > 20 * d && scrolled < 100 * d)
+        shot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, File("build/screenshots/tester-consoles-between-rows.png").outputStream())
+        assertEquals("the drag itself opens nothing", emptyList<String>(), opened)
+        val hits = StringBuilder()
+        // The window ends at 288 dp and its margin for the ring a few dp further down.
+        for (y in listOf(304, 312, 320, 328, 336, 344)) for (x in listOf(464, 597, 730)) {
+            val before = opened.size
+            compose.onRoot().performTouchInput { click(Offset(x * d, y * d)) }
+            settle()
+            if (opened.size > before) hits.append("($x,$y dp) opens ${opened.last()}; ")
+        }
+        assertEquals("touches under the grid at scroll $scrolled px", "", hits.toString())
+    }
 }
