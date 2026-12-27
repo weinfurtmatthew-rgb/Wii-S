@@ -1,7 +1,6 @@
 package app.wiis.launcher.home
 
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.animation.core.animateFloat
@@ -1696,12 +1695,17 @@ private fun SystemsGrid(
                 // that aren't drawn lie) reaches no console: its down is taken here, before any tile sees it. The grid's
                 // scrolling looks at taken downs too, so a drag from there still scrolls.
                 .pointerInput(room, under) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        val edge = room.roundToPx()
-                        val outside = down.position.x < edge || down.position.x >= size.width - edge ||
-                            down.position.y < edge || down.position.y >= size.height - edge - under.roundToPx()
-                        if (outside) down.consume()
+                    awaitPointerEventScope {
+                        // Every finger that comes down, not only the first of a gesture.
+                        while (true) {
+                            val edge = room.roundToPx()
+                            val foot = edge + under.roundToPx()
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { down ->
+                                val outside = down.position.x < edge || down.position.x >= size.width - edge ||
+                                    down.position.y < edge || down.position.y >= size.height - foot
+                                if (outside && down.changedToDownIgnoreConsumed()) down.consume()
+                            }
+                        }
                     }
                 }
                 // The room below is for shadows only. While a row lies across the window's foot (mid-scroll, or where a drag
