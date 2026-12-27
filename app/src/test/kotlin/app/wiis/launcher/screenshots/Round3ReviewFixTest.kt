@@ -24,6 +24,9 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.InputMode
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.graphics.Color
 import android.graphics.BitmapFactory
 import java.io.File
@@ -125,12 +128,16 @@ class Round3ReviewFixTest {
         walk("ollection ", "Collection 13", collections.size, "r3-add-to-collection-long")
     }
 
+    /** What Add a tile shows; a test may change it while the list is open. */
+    private var library by mutableStateOf(emptyList<Game>())
+
     private fun addGames(list: List<Game>, motion: MotionLevel? = null) {
+        library = list
         compose.setContent {
             val input = LocalInputModeManager.current
             LaunchedEffect(Unit) { input.requestInputMode(InputMode.Keyboard) }
             CompositionLocalProvider(LocalSettingsMotion provides motion) {
-                WiisTheme(fonts = settingsFonts(), feedback = UiFeedback.None) { AddTilePicker(HomeUiState(games = list), none, { _, _ -> }, {}) }
+                WiisTheme(fonts = settingsFonts(), feedback = UiFeedback.None) { AddTilePicker(HomeUiState(games = library), none, { _, _ -> }, {}) }
             }
         }
         settle()
@@ -333,6 +340,19 @@ class Round3ReviewFixTest {
             assertTrue("not just short of the end: $back", back > 2f && back < with(compose.density) { 19.dp.toPx() })
         }
         assertRestsOnARow()
+    }
+
+    @Test fun `a game gone while Add a tile rests at the end leaves the up arrow by the first row shown`() {
+        addGames(games.take(30))
+        repeat(29) { down(); settle() }
+        library = library.dropLast(1)
+        settle()
+        val list = list()
+        val tops = rows("Game ").map { it.positionInRoot.y - list.top }
+        assertTrue("the list came to rest on a row, so this tests nothing: $tops", tops.none { abs(it) <= 1f })
+        val first = tops.filter { it >= -1f }.min()
+        // As in [assertRestsOnARow]: the arrow's top is 10 dp above its row.
+        assertEquals("rows at $tops", list.top + first - with(compose.density) { 10.dp.toPx() }, arrowTops().first().toFloat(), 3f)
     }
 
     @Test fun `the arrows of Add to collection stay put under a finger and a fling`() {

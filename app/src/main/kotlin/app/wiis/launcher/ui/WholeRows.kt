@@ -285,8 +285,8 @@ class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
         val first = info.visibleItemsInfo.firstOrNull() ?: return null to null
         val moving = state.isScrollInProgress
         if (moving && byFocus) return ahead
-        // At rest, with a row at the top. (A drag that turns into a fling stops between rows for a moment.)
-        if (!moving && abs(first.offset) <= 1) return marksAt(0f, wholeAfter(0f)).also { if (it.second != null) restBelow = it.second }
+        // At rest: on a row, or wherever a change in the rows left it. (A drag that turns into a fling stops between rows for a moment, still settling.)
+        if (!moving && (!settling.value || abs(first.offset) <= 1)) return marksAt(0f, wholeAfter(0f)).also { if (it.second != null) restBelow = it.second }
         val last = info.visibleItemsInfo.last()
         val under = last.index < info.totalItemsCount - 1 || last.offset + last.size > info.viewportEndOffset + 1
         return (0.takeIf { state.canScrollBackward }) to (restBelow.takeIf { under })
