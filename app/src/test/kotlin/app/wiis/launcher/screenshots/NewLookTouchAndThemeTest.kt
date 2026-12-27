@@ -17,7 +17,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.wiis.designsystem.LocalWiis
@@ -110,4 +112,65 @@ class NewLookTouchAndThemeTest {
         }
         assertEquals("touches under the grid", "", hits.toString())
     }
+
+    /**
+     * A console row scrolled into place keeps the focused tile's shadow below it: it looks as a row that needed no
+     * scrolling does, at screen densities where the block and the rows round to different pixels too.
+     */
+    private fun scrolledRowKeepsItsShadow(dark: Boolean) {
+        val systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "gc").map { SystemEntry(it, it, 1) }
+        val game = Game("sample:gba/a", "sample", "a", "A", "a.rom", "gba", 1)
+        fun focusOn(id: String, token: Long) = app.wiis.launcher.home.HeroFocus(app.wiis.launcher.home.HomeViewModel.sysKey(id), token)
+        // First the same console where it needs no scrolling: the shadow takes the tile's colour, so like with like.
+        var state by mutableStateOf(
+            HomeUiState(
+                library = LibraryStatus.Ready, hero = game, pinned = emptyList(), games = listOf(game),
+                systems = systems.filterNot { it.id.startsWith("gb") }, heroFocus = focusOn("nds", 1L),
+            ),
+        )
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            val input = androidx.compose.ui.platform.LocalInputModeManager.current
+            var ready by androidx.compose.runtime.remember { mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard); ready = true }
+            WiisTheme(spec = ThemeSpec().resolve(dark), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                if (ready) HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), NoActions) { _, _ -> }
+            }
+        }
+        fun settle() = repeat(30) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle(); Thread.sleep(15) }
+        fun focused() = compose.onNode(androidx.compose.ui.test.isFocused()).fetchSemanticsNode().boundsInRoot
+        settle()
+        val before = focused()
+        val second = shot()
+        state = state.copy(systems = systems, heroFocus = focusOn("gb", 2L))
+        settle()
+        compose.onNode(androidx.compose.ui.test.isFocused()).performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) }
+        settle()
+        val after = focused()
+        val third = shot()
+        third.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, File("build/screenshots/tester-consoles-row3-${compose.density.density}-$dark.png").outputStream())
+        assertEquals("the third row scrolls into the second row's place", before.top, after.top, 3f)
+        val d = compose.density.density
+        var worst = 0
+        var at = ""
+        // Under the middle of the focused tile, from below its ring to where its shadow has faded.
+        for (dp in 8..18) {
+            val x = before.center.x.toInt()
+            val a = second.getPixel(x, (before.bottom + dp * d).toInt())
+            val b = third.getPixel(x, (after.bottom + dp * d).toInt())
+            val diff = maxOf(
+                kotlin.math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)),
+                kotlin.math.abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)),
+                kotlin.math.abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b)),
+            )
+            if (diff > worst) { worst = diff; at = "$dp dp under the tile: #%06X, in the second row #%06X".format(b and 0xFFFFFF, a and 0xFFFFFF) }
+        }
+        assertTrue("the shadow under a scrolled row differs by $worst ($at); tile $before then $after", worst <= 6)
+    }
+
+    @Test fun `a scrolled console row keeps its shadow`() = scrolledRowKeepsItsShadow(false)
+
+    @Test @Config(qualifiers = "w731dp-h411dp-land-420dpi") fun `a scrolled console row keeps its shadow at 420 dpi`() = scrolledRowKeepsItsShadow(false)
+
+    @Test @Config(qualifiers = "w833dp-h468dp-land-369dpi") fun `a scrolled console row keeps its shadow at 369 dpi`() = scrolledRowKeepsItsShadow(false)
 }
