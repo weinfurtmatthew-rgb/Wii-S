@@ -1,0 +1,113 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package app.wiis.launcher.screenshots
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.ThemeSpec
+import app.wiis.designsystem.UiFeedback
+import app.wiis.designsystem.WiisTheme
+import app.wiis.designsystem.colouredFace
+import app.wiis.designsystem.glassBox
+import app.wiis.emulator.Game
+import app.wiis.launcher.home.HeroHomeScreen
+import app.wiis.launcher.home.HomeUiState
+import app.wiis.launcher.home.LibraryStatus
+import app.wiis.launcher.home.SystemEntry
+import app.wiis.system.DeviceStatus
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The new look: the kept shadow layers follow the look and the size, and no hidden console takes a touch. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w833dp-h468dp-land-xhdpi")
+class NewLookTouchAndThemeTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun shot(): android.graphics.Bitmap {
+        val f = File.createTempFile("probe", ".png")
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage(f.path)
+        return android.graphics.BitmapFactory.decodeFile(f.path)
+    }
+
+    /** A surface switched to dark, resized and back draws the same pixels as one built that way. */
+    @Test fun `kept surface layers follow dark mode and size`() {
+        var dark by mutableStateOf(false)
+        var wide by mutableStateOf(200)
+        var fresh by mutableStateOf(0)
+        compose.setContent {
+            WiisTheme(spec = ThemeSpec().resolve(dark), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                val style = LocalWiis.current
+                androidx.compose.runtime.key(fresh) {
+                    Box(Modifier.fillMaxSize().background(Color.White).padding(40.dp)) {
+                        Box(Modifier.size(wide.dp, 100.dp).glassBox(style, RoundedCornerShape(18.dp)))
+                        Box(Modifier.padding(top = 140.dp).size(wide.dp, 90.dp).colouredFace(style, RoundedCornerShape(18.dp), Color(0xFF3FA7F5)))
+                    }
+                }
+            }
+        }
+        val light = shot()
+        dark = true; wide = 320
+        val switched = shot()
+        fresh++
+        val built = shot()
+        assertTrue("the look did change", !light.sameAs(switched))
+        assertTrue("switched in place equals built that way", switched.sameAs(built))
+        dark = false; wide = 200
+        assertTrue("and back again", shot().sameAs(light))
+    }
+
+    /** Consoles in the third row are not drawn; a touch under the grid must not open one of them. */
+    @Test fun `a touch under the consoles opens no hidden console`() {
+        val opened = mutableListOf<String>()
+        val systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "n3ds", "gc").map { SystemEntry(it, it, 1) }
+        val game = Game("sample:gba/a", "sample", "a", "A", "a.rom", "gba", 1)
+        val state = HomeUiState(library = LibraryStatus.Ready, hero = game, pinned = emptyList(), systems = systems, games = listOf(game))
+        val actions = object : app.wiis.launcher.home.HeroActions by NoActions {
+            override fun openSystem(id: String) { opened += id }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            WiisTheme(spec = ThemeSpec(), fonts = settingsFonts(), feedback = UiFeedback.None) {
+                HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
+            }
+        }
+        repeat(20) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        val d = compose.density.density
+        // The grid's two rows end at 78 + 2 x 96 + 18 = 288 dp; the third row would start at 306 dp.
+        val hits = StringBuilder()
+        for (y in listOf(292, 300, 308, 316, 324, 332, 340, 348)) for (x in listOf(464, 597, 730)) {
+            val before = opened.size
+            compose.onRoot().performTouchInput { click(Offset(x * d, y * d)) }
+            repeat(10) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+            if (opened.size > before) hits.append("($x,$y dp) opens ${opened.last()}; ")
+        }
+        assertEquals("touches under the grid", "", hits.toString())
+    }
+}
