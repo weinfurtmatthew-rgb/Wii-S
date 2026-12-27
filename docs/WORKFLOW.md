@@ -1,10 +1,11 @@
 # How every change is made
 
-Your rule (2026-12-15): every change runs through five agents. Your addition (2026-12-24): a sixth, **experience**, audits how it is to use. Nothing ships until the reviewer passes it with no findings.
+Your rule (2026-12-15): every change runs through five agents. Your addition (2026-12-24): a sixth, **experience**, audits how it is to use. Your addition (2026-12-27): a seventh, **designer**, designs anything you can see before it is built and checks it afterwards. Nothing ships until the reviewer passes it with no findings.
 
 | Step | Agent | Job | Writes code? |
 |---|---|---|---|
 | 1 | **decoder** | Turns your request into a detailed plan: what you asked, in your words; what it means on each screen (top, bottom, workbench); every file to touch; the exact behaviour, states and edge cases; acceptance checks the other agents test against; open questions for you; every visual value that would be new (a proposal for you) | No |
+| 1b | **designer** | Only for changes you can see. Before the build: draws it (mock pictures, measurements, states, every new value as Proposed). After the build, alongside steps 3 to 5: checks the screenshots match, and finds the same fault elsewhere | Mocks only |
 | 2 | **builder** | Builds exactly the plan, in its own worktree: app, workbench and docs, with tests and screenshots | Yes |
 | 3 | **tester** | Tests everything the builder built against every acceptance check in the plan: full unit and screenshot suite, lint on all modules, the release build, the workbench in a real browser. Writes the missing tests | Tests only |
 | 4 | **breaker** | Tries to break it: odd input, fast and repeated presses, pressing during animations, both screens at once, no permission, no network, rotation and process death, empty and huge libraries, secrets leaking. Every break comes with the steps to repeat it | Failing tests only |
@@ -14,9 +15,9 @@ Your rule (2026-12-15): every change runs through five agents. Your addition (20
 ## The loop
 
 1. The lead (the main session) gives your request to the **decoder**. If the plan has questions only you can answer, the lead asks you before anything is built.
-2. The **builder** builds the plan.
-3. The **tester**, the **breaker** and **experience** run on the builder's work, in parallel.
-4. Anything they find goes back to the **builder**. Steps 2 and 3 repeat until the tester and breaker report nothing and experience has no fault left to fix.
+2. For a change you can see, the **designer** designs it, and the lead shows you the pictures and asks anything that is yours to decide. The **builder** builds the plan and the design.
+3. The **tester**, the **breaker**, **experience** and, for a change you can see, the **designer** run on the builder's work, in parallel.
+4. Anything they find goes back to the **builder**. Steps 2 and 3 repeat until the tester and breaker report nothing and experience and the designer have no fault left to fix.
 5. The **reviewer** checks the result. Any finding at all sends it back to step 2.
 6. Only a reviewer pass ("PASS, zero findings") is merged, pushed and sent to you, together with the reviewer's feedback. Suggestions in the feedback are yours to decide; nothing in it changes without you.
 7. If the loop goes three rounds without a pass and only small findings are left, the lead keeps going until the reviewer passes it (your answer, 2026-12-23). If a finding is serious, keeps coming back or needs your decision, the lead stops and tells you what is stuck instead of going round again.
