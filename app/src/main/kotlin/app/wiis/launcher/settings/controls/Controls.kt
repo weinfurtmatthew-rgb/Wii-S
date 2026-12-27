@@ -3,7 +3,6 @@ package app.wiis.launcher.settings.controls
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import kotlinx.coroutines.CoroutineStart
-import app.wiis.launcher.settings.keyboard.softFill
 import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.settings.rememberMotionLevel
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -170,7 +169,8 @@ fun SwitchPill(on: Boolean, modifier: Modifier = Modifier) {
             Modifier
                 .offset(x = (3 + 18 * t).dp, y = 3.dp)
                 .size(20.dp)
-                .background(if (t > 0.5f) style.tabActiveText else style.glassFill, CircleShape)
+                // Off on navy, a knob of the card's colour would hardly show: it takes the muted text colour.
+                .background(if (t > 0.5f) style.tabActiveText else if (style.glassIsDark) style.glassTextMuted else style.glassFill, CircleShape)
                 .then(if (t > 0.5f) Modifier else Modifier.border(1.dp, style.glassText.copy(alpha = 0.12f), CircleShape)),
         )
     }
@@ -395,8 +395,7 @@ fun SettingButton(
         modifier = modifier,
         enabled = enabled,
         radius = 24,
-        // Dark: the theme's tile colour is lost on the navy card, so a plain button is a see-through wash of the text colour.
-        fill = if (primary) style.accent else if (outlined) style.glassFill else if (style.glassIsDark) softFill(style) else null,
+        fill = if (primary) style.accent else if (outlined) style.glassFill else null,
         fillFocused = if (primary) style.accent else null,
         outline = if (outlined) BorderStroke(1.5.dp, style.glassTextMuted) else null,
         height = 48.dp,
@@ -504,7 +503,7 @@ fun SettingChips(options: List<Pair<String, String>>, selected: String?, onPick:
                         .weight(1f)
                         .height(48.dp)
                         .clip(shape)
-                        .background(if (on) style.tabActiveFill else style.tile)
+                        .background(if (on) style.tabActiveFill else style.plainFill)
                         .clickable { feedback.emit(UiEvent.Select); onPick(id) },
                     contentAlignment = Alignment.Center,
                 ) { text() }
@@ -513,8 +512,8 @@ fun SettingChips(options: List<Pair<String, String>>, selected: String?, onPick:
                     onClick = { onPick(id) },
                     modifier = Modifier.weight(1f).height(44.dp),
                     shape = shape,
-                    fill = if (on) style.tabActiveFill else style.tile,
-                    fillFocused = if (on) style.tabActiveFill else style.tileFocused,
+                    fill = if (on) style.tabActiveFill else style.plainFill,
+                    fillFocused = if (on) style.tabActiveFill else style.plainFillFocused,
                     elevated = false,
                     ringRadius = 24.dp,
                     grow = false,
@@ -599,13 +598,13 @@ private fun ControlRow(
     if (touch) {
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
-        val base = fill ?: style.tile
+        val base = fill ?: style.plainFill
         Row(
             modifier
                 .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
                 .then(tall)
                 .clip(shape)
-                .background(if (pressed) fillFocused ?: style.tileFocused else base)
+                .background(if (pressed) fillFocused ?: style.plainFillFocused else base)
                 .then(if (outline != null) Modifier.border(outline, shape) else Modifier)
                 .clickable(interactionSource = interaction, indication = null, enabled = enabled) {
                     clickSound?.let(feedback::emit)
@@ -640,8 +639,8 @@ private fun ControlRow(
                     if (f.isFocused) scope.launch(start = start) { bring.bringIntoView(Rect(0f, -margin, size.width.toFloat(), size.height + margin)) }
                 },
             shape = shape,
-            fill = fill ?: style.tile,
-            fillFocused = fillFocused ?: style.tileFocused,
+            fill = fill ?: style.plainFill,
+            fillFocused = fillFocused ?: style.plainFillFocused,
             clickSound = if (enabled) clickSound else null,
             elevated = false,
             ringRadius = radius.dp,

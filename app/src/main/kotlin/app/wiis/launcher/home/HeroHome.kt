@@ -1,5 +1,7 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.animation.core.animateFloat
 import app.wiis.designsystem.toColorOr
 import app.wiis.designsystem.solidTileColor
@@ -1686,6 +1688,12 @@ private fun SystemsGrid(
                 .size(width, height)
                 .bleed(room, room, below = under)
                 .onFocusChanged { inside = it.hasFocus }
+                // The room below for the shadow is for rows at rest only (a row out of the window is not drawn then). While
+                // the grid scrolls, rows are partly in it, so nothing is drawn there: it would run into the pinned row.
+                .drawWithContent {
+                    if (!scroll.isScrollInProgress && scroll.value % pitch == 0) drawContent()
+                    else clipRect(-size.width, -size.height, size.width * 2, size.height - underPx) { this@drawWithContent.drawContent() }
+                }
                 .verticalScroll(scroll)
                 .instantWhenOff(scroll, spec)
                 .padding(start = room, end = room, top = room, bottom = room + under),
@@ -1695,7 +1703,17 @@ private fun SystemsGrid(
                 val targeted = row.any { HomeViewModel.sysKey(it.id) == state.heroFocus?.key }
                 val enabled = { inside || targeted || shown(i) }
                 Row(
-                    Modifier.graphicsLayer { alpha = if (shown(i)) 1f else 0f },
+                    Modifier
+                        .graphicsLayer { alpha = if (shown(i)) 1f else 0f }
+                        // A row that isn't drawn takes no touch either (the room below for shadows reaches over the next one).
+                        .pointerInput(i, pitch, windowPx) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (!shown(i)) event.changes.forEach { it.consume() }
+                                }
+                            }
+                        },
                     horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
                     row.forEachIndexed { c, entry ->

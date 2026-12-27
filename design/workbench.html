@@ -212,6 +212,8 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .screen .dock-hints .m-hints { height: 52px; }
 .screen .st-foot .m-hints { padding-block: 4px; transform: translateY(1px); }
 .screen .m-hints:empty { display: none; }
+/* Words in a pill are on glass, not on the background: the glass's text colour, as the app. */
+.screen .dock-hints .m-hint, .screen .st-foot .m-hint, .screen .content > .m-hints .m-hint { color: var(--g-text) !important; }
 .m-hint i { font-style: normal; height: 22px; min-width: 22px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; }
 .m-msg { margin-top: 10px; padding: 14px; flex: none; }
 .anim-slide-fwd { animation: slideFwd var(--t-tabms) ease-out; }
@@ -2679,7 +2681,7 @@ function renderBottomPage() {
   } else if (mock.focusApp) {
     main = appDetailsHtml(mock.focusApp);
   } else {
-    main = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="m-wordmark" style="margin:0;font-family:${fontStack(t.type.displayFont)};font-size:${t.type.logoSize}px;font-weight:${t.type.wordmarkWeight};color:${css(t.colors.accent)}">${esc(t.header.wordmark)}</div><div style="${labelStyle()}">Highlight a game on the top screen to see it here.</div></div>`;
+    main = `<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="m-wordmark" style="margin:0;font-family:${fontStack(t.type.displayFont)};font-size:${t.type.logoSize}px;font-weight:${t.type.wordmarkWeight};color:${logoColor(t.companion.background === "color" ? t.companion.backgroundColor : t.colors.background)}">${esc(t.header.wordmark)}</div><div style="${labelStyle()}">Highlight a game on the top screen to see it here.</div></div>`;
   }
   const body = page === "quick" ? quickPageHtml(false) : page === "stats" ? statsPageHtml(sub) : page === "achievements" ? achievementsPageHtml(sub) : main;
   const switcher = pages.length > 1;
@@ -2778,7 +2780,7 @@ function solidSystemTile(s, idx, w, h) {
 /** The values the raised surfaces' style rules use, on the two screens. */
 function surfaceVars() {
   const [a, b] = glossShade();
-  const vars = { "--g-top": a, "--g-bot": b, "--g-rim": css(theme.glass.border), "--g-edge": `${theme.glass.borderWidth}px`, "--g-box": glossBox(), "--g-curve": css(theme.gloss.curve), "--g-line": `rgba(${rgb(theme.glass.text)},.18)` };
+  const vars = { "--g-top": a, "--g-bot": b, "--g-rim": css(theme.glass.border), "--g-edge": `${theme.glass.borderWidth}px`, "--g-box": glossBox(), "--g-curve": css(theme.gloss.curve), "--g-text": css(theme.glass.text), "--g-line": `rgba(${rgb(theme.glass.text)},.18)` };
   for (const id of ["#topScreen", "#bottomScreen"]) for (const [k, v] of Object.entries(vars)) $(id).style.setProperty(k, v);
 }
 function edgeOverlay(rad) {
@@ -2838,6 +2840,11 @@ const CONSOLE_DETAIL = {
 /** Contrast of two hex colours, and a colour moved towards black or white until it reaches 3:1 on a surface. */
 function contrastOf(a, b) { const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }, L = (h) => { const [r, g, x] = rgb(h); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(x); }, p = L(a), q = L(b); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05); }
 function mixHex(a, b, t) { const x = rgb(a), y = rgb(b); return "#" + x.map((v, k) => Math.round(v + (y[k] - v) * t).toString(16).padStart(2, "0")).join(""); }
+/** As WiisStyle.logoColor: the accent, or where that is under 3:1 on [under], the glass text, the text, white or black. */
+function logoColor(under) {
+  const t = theme, pick = [t.colors.accent, t.glass.text, t.colors.text].find((k) => contrastOf(k, under) >= 3);
+  return css(pick || (contrastOf("#FFFFFF", under) > contrastOf("#000000", under) ? "#FFFFFF" : "#000000"));
+}
 /** The same hue and saturation at another lightness (0 to 1), so a darker console colour stays vivid instead of turning grey. */
 function atLightness(hex, l) {
   const [r, g, b] = rgb(hex).map((v) => v / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, L = (hi + lo) / 2, S = d ? d / (1 - Math.abs(2 * L - 1)) : 0;
@@ -3064,7 +3071,7 @@ function heroHeaderHtml(next) {
   const status = h.statusPill
     ? `<span class="status-pill" data-pill role="button" aria-label="Quick settings" style="${glassCss("border-radius:99px;")}font-family:${fontStack(t.type.bodyFont)};font-size:${Math.round(t.type.clockSize * 0.8)}px;font-weight:${t.type.clockWeight}">${WIFI(textColor)}${BATTERY(textColor)}<span>76%</span><span class="m-clock-text">${esc(clockText())}</span></span>`
     : `<span class="m-clock" style="font-family:${fontStack(t.type.bodyFont)};font-size:${t.type.clockSize}px;font-weight:${t.type.clockWeight};color:${css(t.colors.text)}">${esc(clockText())}</span>`;
-  const wordmark = h.showWordmark ? `<span class="m-wordmark" style="font-size:${t.type.logoSize}px;font-weight:${t.type.wordmarkWeight}">${esc(h.wordmark)}</span>` : "";
+  const wordmark = h.showWordmark ? `<span class="m-wordmark" style="color:${logoColor(t.colors.background)};font-size:${t.type.logoSize}px;font-weight:${t.type.wordmarkWeight}">${esc(h.wordmark)}</span>` : "";
   if (t.nav.style === "dock") {
     if (t.nav.captionPlace === "nameplate") return `<div class="m-header">${wordmark}<span style="flex:1"></span><div class="m-nameplate" id="mNameplate" style="${glassCss("border-radius:99px;")}"></div><span style="margin-left:auto">${status}</span></div>`;
     const caption = t.nav.captionPlace === "header" ? `<div class="m-caption in-header" id="mCaption"></div>` : `<span style="flex:1"></span>`;
@@ -4597,7 +4604,7 @@ function barsSvg(n, size, color) {
 }
 const barsText = (n) => ["No signal", "Weak", "Fair", "Good", "Excellent"][n] || "";
 function switchPill(on, c = stc()) {
-  const track = on ? css(stCurTint() || c.pill) : `rgba(${rgb(theme.glass.text)},0.2)`, knob = on ? c.pillText : css(theme.glass.fill);
+  const track = on ? css(stCurTint() || c.pill) : `rgba(${rgb(theme.glass.text)},0.2)`, knob = on ? c.pillText : lum(theme.glass.fill) < 0.3 ? css(theme.glass.textMuted) : css(theme.glass.fill);
   return `<span style="width:44px;height:26px;border-radius:13px;background:${track};position:relative;flex:none;display:inline-block;transition:background .15s"><span style="position:absolute;top:3px;left:${on ? 21 : 3}px;width:20px;height:20px;border-radius:10px;background:${knob};box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s"></span></span>`;
 }
 function trackHtml(v, c = stc(), h = 6, knob = 14, ringed = false) {

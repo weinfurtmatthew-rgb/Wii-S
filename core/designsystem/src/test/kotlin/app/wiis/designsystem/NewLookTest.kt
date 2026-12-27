@@ -41,6 +41,33 @@ class NewLookTest {
         }
     }
 
+    @Test fun `plain controls on a dark card read, and what marks a state stands out`() {
+        val style = WiisStyle(ThemeSpec().resolve(true), WiisFonts())
+        fun over(top: Color, under: Color) = mix(under, top.copy(alpha = 1f), top.alpha)
+        val (top, bottom) = style.glassShadeEnds
+        for (card in listOf(top, bottom)) {
+            val row = over(style.plainFill, card)
+            assertTrue("text on a row", contrastOf(style.glassText, row) >= 4.5)
+            assertTrue("muted text on a row", contrastOf(style.glassTextMuted, row) >= 4.5)
+            // A switched-off knob on its track, and the chosen chip beside an unchosen one.
+            val offTrack = over(style.glassText.copy(alpha = 0.16f), row)
+            assertTrue("off knob ${contrastOf(style.glassTextMuted, offTrack)}", contrastOf(style.glassTextMuted, offTrack) >= 3.0)
+            assertTrue("chosen chip", contrastOf(style.tabActiveFill, row) >= 3.0)
+        }
+        val light = WiisStyle(ThemeSpec(), WiisFonts())
+        assertEquals("light keeps its tile colour", light.tile, light.plainFill)
+    }
+
+    @Test fun `a wordmark whose accent can't be read takes a colour that can`() {
+        val plain = WiisStyle(ThemeSpec(), WiisFonts())
+        assertEquals(plain.accent, plain.logoColor(plain.background))
+        val mine = WiisStyle(
+            ThemeSpec.parse("""{"schema":3,"name":"Mine","colors":{"background":"#15141E","text":"#FFFFFF"},"glass":{"fill":"#FFFFFF","text":"#1E1B27"}}"""),
+            WiisFonts(),
+        )
+        assertTrue(contrastOf(mine.logoColor(mine.background), mine.background) >= 3.0)
+    }
+
     @Test fun `the card shade ends on the approved colours`() {
         val light = WiisStyle(ThemeSpec(), WiisFonts())
         assertEquals(Color(0xFFFFFFFF), light.glassShadeEnds.first)

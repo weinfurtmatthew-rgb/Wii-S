@@ -212,7 +212,7 @@ private fun Pill(text: String, size: TextUnit, padding: PaddingValues, lit: Bool
                 .height(PillHeight)
                 .glassBox(style, CircleShape)
                 // Pressed, it takes the focused tile's fill, as the keys do.
-                .then(if (pressed) Modifier.background(style.tileFocused, CircleShape) else if (lit) Modifier.background(style.glassText.copy(alpha = 0.12f), CircleShape) else Modifier)
+                .then(if (pressed) Modifier.background(style.plainFillFocused, CircleShape) else if (lit) Modifier.background(style.glassText.copy(alpha = 0.12f), CircleShape) else Modifier)
                 .padding(padding),
             contentAlignment = Alignment.Center,
         ) { Text(text, style = keyText(style).copy(fontSize = size, fontWeight = FontWeight.SemiBold), maxLines = 1) }
@@ -317,7 +317,7 @@ private fun KeyRow(height: Dp, keyGap: Dp, modifier: Modifier = Modifier, conten
 private fun keyText(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 21.sp, lineHeight = 1.2.em, color = style.glassText)
 
 /** The soft grey of Shift, Delete and ?123: the text colour at 9%, no border. */
-internal fun softFill(style: WiisStyle) = style.glassText.copy(alpha = 0.09f)
+private fun softFill(style: WiisStyle) = style.glassText.copy(alpha = 0.09f)
 
 /** A key; pressed, it takes the focused tile's fill. [fill] null: glass. */
 @Composable
@@ -335,7 +335,7 @@ private fun Key(
             .fillMaxHeight()
             .then(
                 when {
-                    pressed -> Modifier.background(style.tileFocused, KeyShape).border(1.dp, style.glassBorder, KeyShape)
+                    pressed -> Modifier.background(style.plainFillFocused, KeyShape).border(1.dp, style.glassBorder, KeyShape)
                     fill != null -> Modifier.background(fill, KeyShape)
                     else -> Modifier.glassBox(style, KeyShape)
                 },
@@ -409,7 +409,7 @@ private fun DeleteKey(modifier: Modifier, delete: () -> Unit) {
     Box(
         modifier
             .fillMaxHeight()
-            .background(if (pressed) style.tileFocused else softFill(style), KeyShape)
+            .background(if (pressed) style.plainFillFocused else softFill(style), KeyShape)
             .clip(KeyShape)
             // TalkBack: its name, and a double tap that deletes one character.
             .semantics {

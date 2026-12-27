@@ -824,7 +824,9 @@ The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Buil
 | Multi-letter hint badge | Fully round (was 7 dp) | same | **Proposed** |
 | Bottom page tabs | Fully round; the open tab has its fill and a shadow, no lip | same | **Proposed** |
 | Dark card colours (Q4) | n/a | cards #2A2E52 to #212542, rim #454B78, muted text on glass #B3B6D6 | **Proposed** |
-| Plain (not main) button on a card | unchanged (tile colour) | the glass text colour at 9% instead of the tile colour, which vanished on navy (about #343854), as in the mock | **Proposed** |
+| Plain controls on a card (rows, switches, choices, chips, sliders, the Quick panel's rows, plain buttons, keyboard key pressed) | unchanged (tile colour; focused or pressed, the focused tile colour) | the glass text colour at 9% instead of the tile colour, which vanished on navy (about #343854), as in the mock; 16% focused or pressed | **Proposed** |
+| Knob of a switch that is off | unchanged (card colour) | muted glass text, so it stands 3:1 off its track | **Proposed** |
+| Wordmark colour when the accent is under 3:1 on the background | glass text, else text, else white or black | same | **Proposed** |
 | Bottom Stats "Last 12 weeks" chip outline | 1 dp, glass text 10%, as on the achievement chip | unchanged (the card rim) | **Proposed** |
 | Words of a hint inside a pill | the glass text colour, so they read on the pill whatever the theme's background text is | same | **Proposed** |
 | A theme's see-through shadow colour | its alpha weakens the raised shadows by as much; clear means none | same | **Proposed** |

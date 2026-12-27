@@ -155,16 +155,16 @@ fun rememberClockForms(): List<String> {
 
 /**
  * The wordmark with the blue curve under it. [lineHeight] is the box it takes (the header keeps its height; the larger
- * letters and the curve just spill out of it).
+ * letters and the curve just spill out of it). [under]: what it stands on when that isn't the theme's background.
  */
 @Composable
-fun Wordmark(modifier: Modifier = Modifier, lineHeight: TextUnit = TextUnit.Unspecified) {
+fun Wordmark(modifier: Modifier = Modifier, lineHeight: TextUnit = TextUnit.Unspecified, under: Color? = null) {
     val style = LocalWiis.current
     var baseline by remember { mutableFloatStateOf(0f) }
     val box = if (lineHeight.isSpecified) modifier.lineBox(lineHeight) else modifier
     Text(
         style.spec.header.wordmark,
-        style = style.logo,
+        style = style.logo.copy(color = style.logoColor(under ?: style.background)),
         maxLines = 1,
         softWrap = false,
         onTextLayout = { baseline = it.firstBaseline },
@@ -301,8 +301,8 @@ fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
         onClick = onClick,
         modifier = modifier,
         shape = style.cardShape,
-        fill = if (emphasized) style.accent else style.tile,
-        fillFocused = if (emphasized) style.accent else style.tileFocused,
+        fill = if (emphasized) style.accent else style.plainFill,
+        fillFocused = if (emphasized) style.accent else style.plainFillFocused,
         elevated = false,
         grow = !centered,
     ) {

@@ -74,10 +74,22 @@ class WiisStyle(val spec: ThemeSpec, val fonts: WiisFonts) {
     /** The lip along the bottom of a raised surface and the line of light inside its top. */
     val glassLip = shaded(gloss.lipColor, gloss.lipMix)
     val glassLight = gloss.highlightColor.toColorOr(Color.White).copy(alpha = gloss.highlight.coerceIn(0f, 1f))
+    /**
+     * The wordmark's colour over [under]: the accent, or where a theme leaves that under 3:1 (a light-text theme that
+     * sets no accent), the glass text colour, the text colour, or else white or black.
+     */
+    fun logoColor(under: Color): Color = listOf(accent, glassText, text).firstOrNull { contrastOf(it, under) >= 3.0 }
+        ?: if (contrastOf(Color.White, under) > contrastOf(Color.Black, under)) Color.White else Color.Black
     /** The curve under the wordmark. */
     val logoCurve = gloss.curve.toColorOr(Color(0xFF7FB2F5))
     /** True when the glass is dark (dark mode): drawings on it are lightened to stay readable. */
     val glassIsDark = glassFill.luminance() < 0.3f
+    /**
+     * A plain control on a card (a row, a chip, a button that is not the main one), at rest and pressed or focused. Dark:
+     * a see-through wash of the card's text colour, as the tile colour is lost on a navy card. Light: the tile colours.
+     */
+    val plainFill = if (glassIsDark) glassText.copy(alpha = 0.09f) else tile
+    val plainFillFocused = if (glassIsDark) glassText.copy(alpha = 0.16f) else tileFocused
 
     fun systemColor(systemId: String): Color = spec.systemColor(systemId)
 

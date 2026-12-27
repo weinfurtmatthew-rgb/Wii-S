@@ -266,7 +266,7 @@ private fun NothingHighlighted(focus: Focus, style: app.wiis.designsystem.WiisSt
                             Text(f.app.label, style = style.heading)
                         }
                         else -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Wordmark()
+                            Wordmark(under = if (style.spec.companion.background == "color") style.companionBackground else null)
                             Text("Highlight a game on the top screen to see it here.", style = style.label)
                         }
                     }

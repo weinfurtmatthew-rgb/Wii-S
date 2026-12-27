@@ -1,5 +1,7 @@
 package app.wiis.designsystem
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -138,7 +140,9 @@ fun ConsoleGlyph(systemId: String, size: Dp, color: Color, modifier: Modifier = 
 fun ConsoleSolidGlyph(systemId: String, size: Dp, ink: Color, tile: Color, modifier: Modifier = Modifier) {
     val (body, cuts) = consoleSolidDrawing(systemId)
     Spacer(
-        modifier.size(size).drawWithCache {
+        // One group: while a page fades, fill, line and cuts must not show through each other. The layer is the glyph's own,
+        // with the drawing's margin inside it for its little shadow.
+        modifier.size(size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
             val u = this.size.minDimension / 24f
             fun Path.scaled() = Path().also { it.addPath(this); it.transform(Matrix().apply { scale(u, u) }) }
             val solid = body.map { it.path.scaled() }
