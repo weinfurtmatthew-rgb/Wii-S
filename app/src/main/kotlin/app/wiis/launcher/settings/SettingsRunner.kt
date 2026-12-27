@@ -1,5 +1,7 @@
 package app.wiis.launcher.settings
 
+import app.wiis.emulator.isNoConnection
+import app.wiis.emulator.NO_INTERNET
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -79,7 +81,8 @@ class SettingsRunner internal constructor(
             SettingsCommand.OpenLocation -> launch(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS), "wifi")
             is SettingsCommand.OpenUrl -> runCatching {
                 context.startActivity(Intent(Intent.ACTION_VIEW, command.url.toUri()))
-            }.onFailure { say("ra", "No browser could open ${command.url}.") }
+            // The message goes to the row the link was opened from.
+            }.onFailure { say(graph.shared.settings.value?.row ?: "ra", "No browser could open ${command.url}.") }
             is SettingsCommand.Share -> runCatching {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, command.text)
                 context.startActivity(Intent.createChooser(send, "Share Wii-S report"))
@@ -163,7 +166,7 @@ class SettingsRunner internal constructor(
                                 graph.art.prefetch(graph.currentGames(), force = true)
                                 "SteamGridDB is on. Fetching art for games that have none…"
                             },
-                            onFailure = { "Couldn't connect: ${it.message}. Check the key and the Wi-Fi." },
+                            onFailure = { if (isNoConnection(it)) NO_INTERNET else "Couldn't connect. Check the key and the Wi-Fi." },
                         ))
                     } finally {
                         session.setBusy("art.key", false)
@@ -186,7 +189,7 @@ class SettingsRunner internal constructor(
                     try {
                         say("ra", graph.ra.test(creds).fold(
                             onSuccess = { profile -> graph.raCredentials = creds; "Signed in as ${profile.user.ifEmpty { creds.user }} · ${profile.totalPoints} points." },
-                            onFailure = { "Couldn't sign in: ${it.message}. Check the username, the key and the Wi-Fi." },
+                            onFailure = { if (isNoConnection(it)) NO_INTERNET else "Couldn't sign in. Check the username, the key and the Wi-Fi." },
                         ))
                     } finally {
                         session.setBusy("ra", false)

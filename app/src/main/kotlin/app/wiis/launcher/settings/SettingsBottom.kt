@@ -63,6 +63,7 @@ fun SettingsBottom(route: SettingsRoute) {
         controls.start()
         onDispose { controls.stop() }
     }
+    val (networksState, devicesState) = rememberPageStates(controls)
     val power by controls.power.collectAsStateWithLifecycle()
     // The card in play: the focused one on the landing page, else the one Settings is in.
     val card = SettingsTree.card(route.card ?: route.row) ?: SettingsTree.cards.first()
@@ -94,15 +95,16 @@ fun SettingsBottom(route: SettingsRoute) {
                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                hintsFor(route).forEach { (button, label) -> Hint(button, label) }
+                hintsFor(route, networksState, devicesState, graph.settingsSession.inPane.collectAsStateWithLifecycle().value).forEach { (button, label) -> Hint(button, label) }
             }
         }
         Row(Modifier.fillMaxWidth().height(BUTTON_HEIGHT), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BottomButton(
                 if (back == null) "Close Settings" else "‹ Back",
                 onClick = {
+                    // Clearing the field closes its popup: a step back on top of that would leave the page too.
                     if (route.popup is SettingsPopup.Text) graph.shared.setText(null)
-                    if (back == null) graph.shared.closeSettings()
+                    else if (back == null) graph.shared.closeSettings()
                     else graph.shared.moveSettings { (it.back() ?: it).copy(by = SettingsScreenSide.Bottom) }
                 },
                 fill = style.glassFill,

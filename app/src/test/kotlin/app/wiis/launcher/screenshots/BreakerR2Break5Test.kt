@@ -80,7 +80,8 @@ class BreakerR2Break5Test {
 
     /** What is drawn for [title]: the text on screen (a cut name is found by its whole name, which it speaks). */
     private fun drawn(title: String): List<TextLayoutResult> = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-        .fetchSemanticsNodes().filter { n ->
+        // Only what is placed: the Select menu also measures an unplaced copy of itself.
+        .fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }.filter { n ->
             n.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() == title ||
                 n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == title
         }.map { n -> mutableListOf<TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.first() }
@@ -109,7 +110,7 @@ class BreakerR2Break5Test {
     /** The Select menu's badge letter is whole at the odd sizes too (0.85 and 1.3 as well as 2). */
     private fun menuBadgeLetterWhole(scale: Float, tag: String) {
         RuntimeEnvironment.setFontScale(scale)
-        render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "X") {}), {}) }
+        render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "pin", "X") {}), {}) }
         compose.onRoot().captureRoboImage(File(outDir, "r2-break5-menu-badge-$tag.png").path)
         val letter = drawn("X").single()
         assertTrue("the letter is cut at $tag: ${letter.size} for ${letter.multiParagraph.height}", !letter.didOverflowHeight && letter.size.height >= letter.multiParagraph.height.toInt())

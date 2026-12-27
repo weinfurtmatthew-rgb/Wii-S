@@ -61,6 +61,9 @@ sealed interface SettingsPopup {
 
     /** Typing: the text itself is in SharedState.text, so the bottom screen's keyboard can type it. */
     data class Text(override val id: String) : SettingsPopup
+
+    /** A few facts and the buttons for them (a box art source). */
+    data class Info(override val id: String) : SettingsPopup
 }
 
 /**

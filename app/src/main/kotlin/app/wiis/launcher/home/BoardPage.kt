@@ -1,5 +1,18 @@
 package app.wiis.launcher.home
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import app.wiis.launcher.ui.rememberLazyWholeRows
+import app.wiis.launcher.ui.wholeRowArrows
+import app.wiis.launcher.ui.wholeRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import app.wiis.launcher.settings.instantItem
+import app.wiis.launcher.settings.rememberInstantViewport
+import app.wiis.launcher.settings.instantViewport
+import app.wiis.emulator.ACHIEVEMENTS_FAILED
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.sizeIn
@@ -12,10 +25,6 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Layout
 import app.wiis.launcher.ui.CoverName
 import app.wiis.launcher.ui.coverNameSize
-import androidx.compose.foundation.lazy.rememberLazyListState
-import app.wiis.launcher.settings.instantItem
-import app.wiis.launcher.settings.instantViewport
-import app.wiis.launcher.settings.rememberInstantViewport
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
@@ -42,8 +51,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -554,7 +561,7 @@ private fun TextStyle.notOver(size: Float) = if (fontSize.value > size) copy(fon
 
 /** At large text a line is set smaller, down to 12 dp, before anything of it is lost (as "Launching…"). */
 @Composable
-private fun drawnFloor(): Float = 12f / LocalDensity.current.fontScale
+internal fun drawnFloor(): Float = 12f / LocalDensity.current.fontScale
 
 /** A small tile's icon over its name: at large text the icon gives up height and the name is set smaller, so neither is cut. */
 @Composable
@@ -929,7 +936,7 @@ private fun AchievementsFace(state: RecentUnlocks, p: PlacedTile) {
                         WholeText("Press A to set it up in Wii-S settings.", muted, maxLines = 2)
                     }
                 }
-                is RecentUnlocks.Failed -> FirstWhole(state.message, "Couldn't load achievements.", muted, maxLines = if (big) 4 else 2)
+                is RecentUnlocks.Failed -> FirstWhole(state.message, ACHIEVEMENTS_FAILED, muted, maxLines = if (big) 4 else 2)
                 is RecentUnlocks.Ready -> {
                     if (items.isEmpty()) {
                         WholeText("Nothing unlocked in the last 30 days", muted, maxLines = 3)
@@ -1003,7 +1010,7 @@ internal fun BoxWithConstraintsScope.fitsWhole(text: String, style: TextStyle, m
 
 /** [text] where it fits whole, else the shorter [other]. */
 @Composable
-private fun FirstWhole(text: String, other: String, style: TextStyle, maxLines: Int) {
+internal fun FirstWhole(text: String, other: String, style: TextStyle, maxLines: Int) {
     BoxWithConstraints {
         WholeText(if (fitsWhole(text, style, maxLines)) text else other, style, maxLines)
     }
@@ -1042,7 +1049,8 @@ private val CATEGORY_ICONS = mapOf("games" to "gamepad", "widgets" to "widget", 
 /** A row in Add that opens a settings page instead of adding a tile. */
 internal const val SETTINGS_ENTRY = "settings"
 
-/** "Add a tile here…": a kind of tile, then which one. B goes back a step. */
+/** "Add a tile here": a kind of tile, then which one. B goes back a step. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (kind: String, ref: String) -> Unit, onDismiss: () -> Unit) {
     val style = LocalWiis.current
@@ -1065,7 +1073,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
             AddEntry(Board.RANDOM, "", "Random game", "Y for another", icon = { TileIcon("dice", 22.dp, style.glassText) }),
         )
         "html" -> if (!state.widgetsFolderSet) {
-            listOf(AddEntry(SETTINGS_ENTRY, "widgets", "Choose your widgets folder…", "Wii-S settings", icon = { TileIcon("settings", 22.dp, style.glassText) }))
+            listOf(AddEntry(SETTINGS_ENTRY, "widgets", "Choose your widgets folder", "Wii-S settings", icon = { TileIcon("settings", 22.dp, style.glassText) }))
         } else {
             state.htmlWidgets.map { w -> AddEntry(Board.HTML, w.ref, w.name, w.ref.substringBeforeLast('/', "").ifEmpty { "HTML" }, icon = { TileIcon("code", 22.dp, style.glassText) }) }
         }
@@ -1086,7 +1094,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
             else -> TileIcon(CATEGORY_ICONS.getValue(id), CATEGORY_ICON, style.glassText)
         }
     }
-    PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp) {
+    PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp, modifier = Modifier.padding(vertical = 12.dp)) {
         Column {
             val open = category
             if (open == null) {
@@ -1100,7 +1108,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
                 }
             } else {
                 val list = entries(open)
-                PopupTitle(categories.first { it.first == open }.second, "B to go back")
+                PopupTitle(categories.first { it.first == open }.second, "Add a tile")
                 if (list.isEmpty()) {
                     val empty = when (open) {
                         "html" -> "No .html files in your widgets folder yet. Back"
@@ -1109,11 +1117,26 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
                     }
                     MenuRow(empty, null, Modifier.focusRequester(first)) { last = category; category = null }
                 } else {
-                    val listState = rememberLazyListState()
+                    // Lazy: a library can hold thousands of games. Whole rows only, as tall as the screen allows; arrows mark what is hidden.
+                    val rows = rememberLazyWholeRows()
                     val viewport = rememberInstantViewport()
-                    LazyColumn(Modifier.heightIn(max = 272.dp).instantViewport(viewport), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        itemsIndexed(list, key = { _, e -> e.kind + ":" + e.ref }) { i, e ->
-                            MenuRow(e.label, null, Modifier.instantItem(viewport, listState).then(if (i == 0) Modifier.focusRequester(first) else Modifier), detail = e.detail, leading = e.icon) { onPick(e.kind, e.ref) }
+                    val usual = LocalBringIntoViewSpec.current
+                    CompositionLocalProvider(LocalBringIntoViewSpec provides rows) {
+                        LazyColumn(
+                            Modifier.weight(1f, fill = false).wholeRowArrows(rows, style.glassTextMuted).instantViewport(viewport),
+                            state = rows.state,
+                            contentPadding = PaddingValues(bottom = with(LocalDensity.current) { rows.room.toDp() }),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            itemsIndexed(list, key = { _, e -> e.kind + ":" + e.ref }) { i, e ->
+                                CompositionLocalProvider(LocalBringIntoViewSpec provides usual) {
+                                    MenuRow(
+                                        e.label, null,
+                                        Modifier.instantItem(viewport, rows.state, rows).wholeRow(rows, i).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                                        detail = e.detail, leading = e.icon,
+                                    ) { onPick(e.kind, e.ref) }
+                                }
+                            }
                         }
                     }
                 }

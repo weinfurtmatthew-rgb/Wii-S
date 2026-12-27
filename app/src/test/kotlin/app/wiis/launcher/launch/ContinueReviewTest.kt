@@ -61,7 +61,7 @@ class ContinueReviewTest {
     @Test fun `the question on the menu row is announced`() {
         compose.setContent {
             WiisTheme(spec = ThemeSpec().resolve(false), feedback = UiFeedback.None) {
-                QuickMenu("Game", "System", listOf(MenuEntry("Start over", confirm = "Press again to start over") {}), onDismiss = {})
+                QuickMenu("Game", "System", listOf(MenuEntry("Start over", "restart", confirm = "Press again to start over") {}), onDismiss = {})
             }
         }
         compose.onNodeWithText("Start over").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))

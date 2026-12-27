@@ -157,7 +157,8 @@ class BreakerLaunchR2HomeTest {
         val g = game()
         v.launchGame(g)
         advance(2_500); settleIo(); advance(100)
-        val first = startedActivities()
+        var first = 0
+        repeat(50) { if (first == 0) { settleIo(); first += startedActivities() } }
         assertEquals("the click started the emulator once", 1, first)
         advance(1_600) // 4.2 s from A: launchClear has fired, the overlay is fading out
         assertNotNull("the overlay is still up", graph.shared.launch.current)

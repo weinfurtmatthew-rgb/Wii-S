@@ -104,7 +104,8 @@ class CoverNameTest {
     private fun game(title: String) = Game("t:$title", "t", title, title, "x.nds", "nds", 1)
 
     private fun drawn(title: String): List<TextLayoutResult> = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-        .fetchSemanticsNodes().filter { n ->
+        // Only what is placed: the Select menu also measures an unplaced copy of itself.
+        .fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }.filter { n ->
             n.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() == title ||
                 n.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text == title
         }.map { n -> mutableListOf<TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(it) }.first() }
@@ -125,7 +126,7 @@ class CoverNameTest {
     /** The Select menu's button badge grows with its letter, as the hint badges do. */
     @Test fun menuBadgeLetterIsWholeAt13x() {
         RuntimeEnvironment.setFontScale(1.3f)
-        render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "X") {}), {}) }
+        render { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "pin", "X") {}), {}) }
         shot("r2-menu-badge-13x")
         val letter = drawn("X").single()
         assertTrue("the letter is cut: ${letter.size} for ${letter.multiParagraph.height}", !letter.didOverflowHeight && letter.size.height >= letter.multiParagraph.height.toInt())
@@ -143,7 +144,7 @@ class CoverNameTest {
     /** Tester, round 2, fifth pass: the menu row's badge letter at 1x and 1.3x; the badge grows with it, the letter is never cut. */
     private fun menuBadge(scale: Float, tag: String, dark: Boolean = false) {
         RuntimeEnvironment.setFontScale(scale)
-        render(dark = dark) { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "X") {}), {}) }
+        render(dark = dark) { app.wiis.launcher.home.QuickMenu("Echo Run", "Nintendo DS", listOf(app.wiis.launcher.home.MenuEntry("Pin", "pin", "X") {}), {}) }
         shot("tester-r2-5-menu-badge-$tag")
         val letter = drawn("X").single()
         assertTrue("$tag: the letter is cut: ${letter.size} for ${letter.multiParagraph.height}", !letter.didOverflowHeight && letter.size.height >= letter.multiParagraph.height.toInt())

@@ -4,6 +4,9 @@ package app.wiis.launcher.screenshots
 
 import android.content.ComponentName
 import android.os.Process
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -172,7 +175,7 @@ class ContinueTesterTest {
         for ((name, make) in places) {
             go(make())
             press(Key.ButtonSelect)
-            assertEquals("$name closed: the menu is up", 1, count("Emulator…"))
+            assertEquals("$name closed: the menu is up", 1, compose.onAllNodes(hasText("Emulator") and hasAnyAncestor(hasTestTag("popup"))).fetchSemanticsNodes().size)
             assertEquals("$name closed", 0, count("Start over"))
             go(HomeUiState())
             go(open(make()))

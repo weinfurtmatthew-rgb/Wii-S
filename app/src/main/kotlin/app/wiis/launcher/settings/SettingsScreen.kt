@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings
 
+import app.wiis.system.controls.SystemControls
+import app.wiis.launcher.settings.rows.NOTHING_FOUND
+import app.wiis.launcher.settings.rows.NO_NETWORKS
 import app.wiis.launcher.settings.controls.LocalControlFocus
 import app.wiis.launcher.settings.controls.ControlFocus
 import androidx.compose.ui.focus.FocusDirection
@@ -102,6 +105,7 @@ import app.wiis.launcher.settings.controls.LocalTouchScreen
 import app.wiis.launcher.settings.rows.ControllerTestState
 import app.wiis.launcher.settings.rows.LocalItemFocus
 import app.wiis.launcher.settings.rows.PAGE_TITLES
+import app.wiis.launcher.settings.rows.PagePane
 import app.wiis.launcher.settings.rows.RowDetail
 import app.wiis.launcher.settings.rows.SettingsPage
 import app.wiis.launcher.settings.rows.StickState
@@ -199,20 +203,8 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
 
     // The Wi-Fi and Bluetooth pages only list something once Android allows it: the hints say what A does until then.
     val access by controls.access.collectAsStateWithLifecycle()
-    val wifiState by controls.wifi.collectAsStateWithLifecycle()
     val scanState by controls.wifiScan.collectAsStateWithLifecycle()
-    val btState by controls.bluetooth.collectAsStateWithLifecycle()
-    val refusals by session.nearbyRefusals.collectAsStateWithLifecycle()
-    val networksState = when {
-        !access.nearby -> if (refusals >= 2) PageState.Other else PageState.AllowNearby
-        wifiState.enabled == false || scanState.blocked == ScanBlock.WifiOff || scanState.blocked == ScanBlock.LocationOff -> PageState.Other
-        else -> PageState.Listing
-    }
-    val devicesState = when {
-        !btState.available || !btState.on -> PageState.Other
-        !access.nearby && btState.paired.isEmpty() -> if (refusals >= 2) PageState.Other else PageState.AllowNearby
-        else -> PageState.Listing
-    }
+    val (networksState, devicesState) = rememberPageStates(controls)
 
     // One focus memory per page, so a page that is sliding away keeps its own while the next one starts.
     val focusByPage = remember { mutableMapOf<PageKey, SettingsFocus>() }
@@ -228,7 +220,10 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         val r = currentRoute
         feedback.emit(UiEvent.Back)
         when {
-            r.popup is SettingsPopup.Text -> { graph.shared.setText(null); host.move { it.back() ?: it } }
+            // Clearing the field closes its popup: a step back on top of that would leave the page too.
+            r.popup is SettingsPopup.Text -> graph.shared.setText(null)
+            // Back from the buttons beside a page's list goes to the list, not off the page.
+            r.popup == null && r.page != null && graph.settingsSession.inPane.value -> focusFor(PageKey(r.card, r.page)).pane.leave()
             r.popup != null || r.page != null -> host.move { it.back() ?: it }
             r.card != null && focusFor(PageKey(r.card, null)).inDetail -> focusFor(PageKey(r.card, null)).focusRow(r.row)
             else -> {
@@ -340,8 +335,17 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                     .fillMaxSize()
                     .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = 6.dp)),
             ) {
-                SettingsHeader(route, showStatus = !embedded, pill = pill)
-                Spacer(Modifier.height(12.dp))
+                val justScanned = rememberJustScanned(scanState.updatedAt)
+                val note = when {
+                    route.page == "sources" -> "Tried in this order"
+                    route.page != "networks" || networksState != PageState.Listing -> null
+                    scanState.scanning -> "Scanning…"
+                    justScanned && scanState.blocked != ScanBlock.TooSoon -> "Updated just now"
+                    else -> null
+                }
+                SettingsHeader(route, note, showStatus = !embedded, pill = pill)
+                // Larger text runs further below the header's 44 dp (where Home's pill is, so that stays): the page starts lower.
+                Spacer(Modifier.height(12.dp + 44.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)))
                 Box(
                     Modifier
                         .weight(1f)
@@ -371,7 +375,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                     }
                 }
                 HintBar(
-                    hintsFor(route, networksState, devicesState),
+                    hintsFor(route, networksState, devicesState, graph.settingsSession.inPane.collectAsStateWithLifecycle().value),
                     Modifier.heightIn(min = 32.dp).padding(top = 6.dp)
                         // Where the bar starts: a choice popup stops above it.
                         .onGloballyPositioned { hintTop.intValue = it.positionInRoot().y.toInt() },
@@ -413,23 +417,45 @@ fun breadcrumb(route: SettingsRoute): Pair<String, String> {
     }
 }
 
+/** The Wi-Fi and Bluetooth pages' states, for both screens' hints. */
+@Composable
+internal fun rememberPageStates(controls: SystemControls): Pair<PageState, PageState> {
+    val access by controls.access.collectAsStateWithLifecycle()
+    val wifiState by controls.wifi.collectAsStateWithLifecycle()
+    val scanState by controls.wifiScan.collectAsStateWithLifecycle()
+    val btState by controls.bluetooth.collectAsStateWithLifecycle()
+    val refusals by LocalContext.current.graph.settingsSession.nearbyRefusals.collectAsStateWithLifecycle()
+    val networks = when {
+        !access.nearby -> if (refusals >= 2) PageState.Other else PageState.AllowNearby
+        wifiState.enabled == false || scanState.blocked == ScanBlock.WifiOff || scanState.blocked == ScanBlock.LocationOff -> PageState.Other
+        else -> PageState.Listing
+    }
+    val devices = when {
+        !btState.available || !btState.on -> PageState.Other
+        !access.nearby && btState.paired.isEmpty() -> if (refusals >= 2) PageState.Other else PageState.AllowNearby
+        else -> PageState.Listing
+    }
+    return networks to devices
+}
+
 /** What A does on a page that has no list to pick from yet (no permission, Wi-Fi off…). */
 internal enum class PageState { Listing, AllowNearby, Other }
 
-internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.Listing, devices: PageState = PageState.Listing): List<Pair<String, String>> = when {
-    route.popup != null -> listOf("A" to "OK", "B" to if (route.popup is SettingsPopup.Choice) "Back" else "Cancel")
+internal fun hintsFor(route: SettingsRoute, networks: PageState = PageState.Listing, devices: PageState = PageState.Listing, inPane: Boolean = false): List<Pair<String, String>> = when {
+    route.popup != null -> listOf("A" to "OK", "B" to if (route.popup is SettingsPopup.Choice || route.popup is SettingsPopup.Info) "Back" else "Cancel")
     route.page == "test" -> listOf("B" to "Hold to leave")
     route.page == "networks" -> when (networks) {
-        PageState.Listing -> listOf("A" to "Join", "Y" to "Scan", "B" to "Back")
+        // On an empty list's line A does what Y would, so only A is shown.
+        PageState.Listing -> if (route.item == NO_NETWORKS) listOf("A" to "Scan", "B" to "Back") else listOf("A" to "Join", "Y" to "Scan", "B" to "Back")
         PageState.AllowNearby -> listOf("A" to "Allow", "B" to "Back")
         PageState.Other -> listOf("A" to "OK", "B" to "Back")
     }
     route.page == "devices" -> when (devices) {
-        PageState.Listing -> listOf("A" to "OK", "Y" to "Search", "B" to "Back")
+        PageState.Listing -> if (route.item == NOTHING_FOUND) listOf("A" to "Search", "B" to "Back") else listOf("A" to "OK", "Y" to "Search", "B" to "Back")
         PageState.AllowNearby -> listOf("A" to "Allow", "B" to "Back")
         PageState.Other -> listOf("A" to "OK", "B" to "Back")
     }
-    route.page == "events" -> listOf("A" to "Play", "B" to "Back")
+    route.page == "events" -> listOf("A" to if (inPane) "OK" else "Play", "B" to "Back")
     route.page == "report" -> listOf("↕" to "Scroll", "A" to "OK", "B" to "Back")
     route.page != null -> listOf("A" to "OK", "B" to "Back")
     route.card != null -> listOf("A" to "OK", "B" to "Back", "L1/R1" to "Card")
@@ -447,29 +473,50 @@ private fun Modifier.overflowBelow(): Modifier = layout { measurable, constraint
 }
 
 @Composable
-private fun SettingsHeader(route: SettingsRoute, showStatus: Boolean, pill: PillAnchor) {
+private fun SettingsHeader(route: SettingsRoute, note: String?, showStatus: Boolean, pill: PillAnchor) {
     val style = LocalWiis.current
     val (crumb, title) = breadcrumb(route)
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                crumb,
-                style = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 14.sp, color = style.textMuted),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                title,
-                modifier = Modifier.overflowBelow(),
-                style = style.heading.copy(
-                    lineHeight = (style.spec.type.wordmarkSize * 0.9f + 4).sp,
-                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
-                ),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val crumbStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 14.sp, color = style.textMuted)
+            val measurer = rememberTextMeasurer()
+            val room = constraints.maxWidth
+            // The note joins the breadcrumb only where the whole line fits.
+            val line = remember(crumb, note, room, crumbStyle, measurer) {
+                val both = if (note == null) crumb else "$crumb · $note"
+                if (measurer.measure(both, crumbStyle, softWrap = false, maxLines = 1).size.width <= room) both else crumb
+            }
+            Column {
+                Text(line, style = crumbStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    title,
+                    modifier = Modifier.overflowBelow(),
+                    style = style.heading.copy(
+                        lineHeight = (style.spec.type.wordmarkSize * 0.9f + 4).sp,
+                        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
+                    ),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (showStatus) SettingsStatus(Modifier.reportPill(pill))
     }
 }
+
+/** True for a minute after the network list was last refreshed, at [updatedAt] (0: never). */
+@Composable
+private fun rememberJustScanned(updatedAt: Long): Boolean {
+    var fresh by remember(updatedAt) { mutableStateOf(updatedAt > 0 && System.currentTimeMillis() - updatedAt < JUST_SCANNED_MS) }
+    LaunchedEffect(updatedAt) {
+        if (fresh) {
+            delay(updatedAt + JUST_SCANNED_MS - System.currentTimeMillis())
+            fresh = false
+        }
+    }
+    return fresh
+}
+
+private const val JUST_SCANNED_MS = 60_000L
 
 /** Time, Wi-Fi and battery, as on Home's status pill (from the same device state as the rows). */
 @Composable
@@ -494,6 +541,7 @@ private fun SettingsStatus(modifier: Modifier = Modifier) {
 /** Where focus is inside a card's page, and how to put it back on a row. */
 private class SettingsFocus {
     var inDetail by mutableStateOf(false)
+    val pane = PagePane()
     val rows = mutableMapOf<String, FocusRequester>()
     fun row(id: String): FocusRequester = rows.getOrPut(id) { FocusRequester() }
     fun focusRow(id: String?) { id?.let { runCatching { row(it).requestFocus() } } }
@@ -729,23 +777,42 @@ private fun PageView(route: SettingsRoute, focus: SettingsFocus, reportScroll: a
     var count by remember { mutableIntStateOf(0) }
     var hasFocus by remember { mutableStateOf(false) }
     val container = remember { FocusRequester() }
-    val itemFocus: (String) -> Modifier = { id ->
+    val itemFocus: @Composable (String) -> Modifier = { id ->
+        val requester = remember(id) { FocusRequester() }
+        DisposableEffect(id) {
+            items[id] = requester
+            count = items.size
+            onDispose { if (items[id] === requester) items.remove(id) }
+        }
         Modifier
-            .focusRequester(items.getOrPut(id) { FocusRequester() })
-            .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.item != id) host.move { r -> r.copy(item = id) } }
+            .focusRequester(requester)
+            // Not under a popup: focus passing over a row as one popup replaces another must not move the highlight.
+            .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.let { r -> r.popup == null && r.item != id } == true) host.move { r -> r.copy(item = id) } }
     }
-    SideEffect { count = items.size }
     // Focus the highlighted item (or the first) on opening, and whenever the list loses it.
     LaunchedEffect(count, hasFocus) {
         if (hasFocus || route.popup != null) return@LaunchedEffect
         withFrameNanos { }
-        val target = route.item?.let { items[it] } ?: items.values.firstOrNull()
+        val target = host.graph.shared.settings.value?.item?.let { items[it] } ?: items.values.firstOrNull()
         runCatching { target?.requestFocus() ?: container.requestFocus() }
+    }
+    // A popup closed (or a chain of them): back to the row it was opened from, wherever focus passed meanwhile.
+    var under by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(route.popup == null) {
+        if (route.popup != null) { under = route.item; return@LaunchedEffect }
+        val row = under ?: return@LaunchedEffect
+        under = null
+        // After the screen's own return of focus to what opened the popup.
+        withFrameNanos { }
+        withFrameNanos { }
+        // The row can be gone by now (a network out of range): then the highlight stays where it is, or goes to the first.
+        val to = row.takeIf { it in items } ?: host.graph.shared.settings.value?.item?.takeIf { it in items } ?: items.keys.firstOrNull() ?: return@LaunchedEffect
+        host.move { it.copy(item = to) }
+        items[to]?.let { runCatching { it.requestFocus() } }
     }
     LaunchedEffect(route.item, route.by) {
         if (route.by == SettingsScreenSide.Bottom && route.popup == null) route.item?.let { id -> items[id]?.let { runCatching { it.requestFocus() } } }
     }
-    DisposableEffect(Unit) { onDispose { focus.inDetail = false } }
     CompositionLocalProvider(LocalItemFocus provides itemFocus) {
         Box(
             Modifier
@@ -754,7 +821,7 @@ private fun PageView(route: SettingsRoute, focus: SettingsFocus, reportScroll: a
                 .onFocusChanged { hasFocus = it.hasFocus }
                 .focusGroup(),
         ) {
-            SettingsPage(page, Modifier.fillMaxSize(), reportScroll)
+            SettingsPage(page, Modifier.fillMaxSize(), reportScroll, focus.pane)
         }
     }
 }

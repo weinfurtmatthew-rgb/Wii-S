@@ -1,5 +1,27 @@
 package app.wiis.launcher.ui
 
+import app.wiis.launcher.settings.rememberMotionLevel
+import app.wiis.launcher.theme.MotionLevel
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.interaction.InteractionSource
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.translate
 import app.wiis.launcher.settings.instantWhenOff
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animate
@@ -71,7 +93,8 @@ import kotlin.math.roundToInt
 
 /*
  * "Whole rows only" (0.5.4): a list shows only the rows, tiles or cards that fit completely.
- * Moving focus past the last one scrolls a whole one in; nothing of the ones outside is drawn.
+ * Moving focus past the last one scrolls a whole one in; at rest nothing of the ones outside is drawn
+ * (while a list moves, the rows sliding in and out are).
  */
 
 /**
@@ -113,19 +136,23 @@ fun LazyGridState.rowShown(index: Int): Boolean {
 }
 
 /**
- * A scrolling column of cards that shows whole cards only. A card that doesn't fit completely
- * isn't drawn; moving focus into it scrolls until it fits, with a card's top edge at the top. A
- * card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
+ * A scrolling column of cards that rests showing whole cards only. A card that doesn't fit completely
+ * isn't drawn then; moving focus into it scrolls until it fits, with a card's top edge [padding] below
+ * the top. A finger's drag or fling draws the cards it passes and ends on the nearest card's top (see
+ * [settleOnRows]). A card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
+ * Where all the cards fit, the column is only as tall as they are. Where they don't, with [arrows] a
+ * small arrow of that colour marks each end that has cards hidden.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding: Dp = 8.dp, content: @Composable () -> Unit) {
+fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding: Dp = 8.dp, arrows: Color? = null, content: @Composable () -> Unit) {
     val scroll = rememberScrollState()
     val cards = remember(scroll) { WholeCards(scroll) }
     // Nested scrollers (a text field's) keep the usual behaviour.
     val inner = LocalBringIntoViewSpec.current
-    LaunchedEffect(cards) { snapshotFlow { scroll.isScrollInProgress }.collect { if (!it) cards.rest = scroll.value } }
-    BoxWithConstraints(modifier) {
+    cards.glides = rememberMotionLevel() != MotionLevel.Off
+    LaunchedEffect(cards) { cards.run() }
+    BoxWithConstraints(if (arrows == null) modifier else modifier.moreArrows(arrows, cards::marks)) {
         cards.viewport = constraints.maxHeight
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
@@ -146,10 +173,11 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
                     bottoms[i] = y + p.height
                     y += p.height + gap
                 }
-                cards.update(tops, bottoms)
+                cards.update(tops, bottoms, pad)
                 val natural = (if (placeables.isEmpty()) pad else y - gap) + pad
+                cards.overflows = natural > cards.viewport
                 // Room to scroll the last card's snap to the top, so every snap can be reached.
-                val height = max(natural, cards.lastSnap() + cards.viewport)
+                val height = if (natural <= cards.viewport) natural else max(natural, cards.lastSnap() + cards.viewport)
                 layout(width, height) {
                     placeables.forEachIndexed { i, p -> p.placeWithLayer(pad, tops[i]) { alpha = if (cards.shows(i)) 1f else 0f } }
                 }
@@ -157,6 +185,222 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
         }
     }
 }
+
+/** The small up and down arrows of a list with rows hidden, in the gap just past the rows that show: [marks] says where. */
+private fun Modifier.moreArrows(color: Color, marks: () -> Pair<Int?, Int?>): Modifier = drawWithCache {
+    val half = ARROW_WIDTH.toPx() / 2
+    val tall = ARROW_HEIGHT.toPx()
+    val away = ARROW_AWAY.toPx()
+    // Built once per size, not on every draw: each points from a base line at y = 0.
+    fun arrow(way: Float) = Path().apply {
+        moveTo(size.width / 2 - half, 0f)
+        lineTo(size.width / 2, way * tall)
+        lineTo(size.width / 2 + half, 0f)
+    }
+    val up = arrow(-1f)
+    val down = arrow(1f)
+    val line = Stroke(width = ARROW_LINE.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    onDrawWithContent {
+        drawContent()
+        val (above, below) = marks()
+        above?.let { translate(top = it - away) { drawPath(up, color, style = line) } }
+        below?.let { translate(top = it + away) { drawPath(down, color, style = line) } }
+    }
+}
+
+/**
+ * A lazy column (for lists too long to build at once) that draws whole rows only, with arrows where
+ * there is more: the column takes [state], [room] under its last row and, as its BringIntoViewSpec,
+ * this; each row takes [wholeRow] and the column's own modifier [wholeRowArrows]. Focus moving past the
+ * last row scrolls straight to a row's top, in one move; so does the end of a finger's drag or fling.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Stable
+class LazyWholeRows(val state: LazyListState) : BringIntoViewSpec {
+    /** The rows whole where the last move by focus started, and where it is going. */
+    private var rest = emptySet<Int>()
+    private var target = emptySet<Int>()
+    /** The scroll under way was asked for by focus, not a finger. */
+    private var byFocus = false
+    private var dragging = false
+    /** A finger has moved the list and it isn't on a row yet: see [settleOnRows]. */
+    private val settling = mutableStateOf(false)
+    /** Where the arrows stand: where the move by focus under way will rest, and under the last row at the last rest. */
+    private var ahead: Pair<Int?, Int?> = null to null
+    private var restBelow: Int? = null
+    /** The snap after a drag glides; not with Motion Off. */
+    var glides = true
+    /** Room under the last row, in px, so the end too can rest with a row at its top; only where the list overflows. */
+    var room by mutableIntStateOf(0)
+        private set
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        if (!state.isScrollInProgress) rest = wholeAfter(0f)
+        val distance = if (offset < -0.5f) {
+            offset
+        } else {
+            // On to the first row's top that lets the focused row in; asked afresh each frame, so it lands there.
+            val need = (offset + size - containerSize).coerceAtLeast(0f)
+            state.layoutInfo.visibleItemsInfo.firstOrNull { it.offset >= need - 0.5f }?.offset?.toFloat() ?: need
+        }
+        // A press while a finger drags the list, or while it flings, leaves every row drawn.
+        if (distance != 0f && !dragging && (byFocus || !state.isScrollInProgress)) {
+            byFocus = true
+            val whole = wholeAfter(distance)
+            target = whole
+            ahead = marksAt(distance, whole)
+        }
+        return distance
+    }
+
+    /** The rows that are whole once the list has scrolled [by]. */
+    private fun wholeAfter(by: Float): Set<Int> {
+        val info = state.layoutInfo
+        return info.visibleItemsInfo.filter { it.offset - by >= info.viewportStartOffset - 1 && it.offset - by + it.size <= info.viewportEndOffset + 1 }.mapTo(HashSet()) { it.index }
+    }
+
+    private fun whole(index: Int): Boolean = index in wholeAfter(0f)
+
+    fun shows(index: Int): Boolean {
+        // Read in every case, so a row is looked at again on each frame of a move.
+        state.firstVisibleItemScrollOffset
+        val moving = state.isScrollInProgress
+        return when {
+            // Every row stays drawn until the settle is done, so none blinks out between the lift and the glide.
+            !moving && !settling.value -> whole(index)
+            moving && byFocus -> index in rest || index in target
+            else -> true
+        }
+    }
+
+    /**
+     * Where to mark hidden rows: just above the first that shows, when some are above it, and likewise
+     * below. An arrow never follows a moving row: it stands where the list will rest, and under a finger
+     * (whose rest isn't known) where it last rested.
+     */
+    fun marks(): Pair<Int?, Int?> {
+        // Read in every case, so the arrows are looked at again on each frame of a move.
+        state.firstVisibleItemScrollOffset
+        val info = state.layoutInfo
+        val first = info.visibleItemsInfo.firstOrNull() ?: return null to null
+        val moving = state.isScrollInProgress
+        if (moving && byFocus) return ahead
+        // At rest: on a row, or wherever a change in the rows left it. (A drag that turns into a fling stops between rows for a moment, still settling.)
+        if (!moving && (!settling.value || abs(first.offset) <= 1)) return marksAt(0f, wholeAfter(0f)).also { if (it.second != null) restBelow = it.second }
+        val last = info.visibleItemsInfo.last()
+        val under = last.index < info.totalItemsCount - 1 || last.offset + last.size > info.viewportEndOffset + 1
+        return (0.takeIf { state.canScrollBackward }) to (restBelow.takeIf { under })
+    }
+
+    /** The [marks] once the list has scrolled [by] and rests, with the rows [whole] there. */
+    private fun marksAt(by: Float, whole: Set<Int>): Pair<Int?, Int?> {
+        val info = state.layoutInfo
+        val shown = info.visibleItemsInfo.filter { it.index in whole }
+        val first = shown.firstOrNull() ?: return null to null
+        val last = shown.last()
+        return ((first.offset - by).roundToInt().takeIf { first.index > 0 }) to
+            ((last.offset + last.size - by).roundToInt().takeIf { last.index < info.totalItemsCount - 1 })
+    }
+
+    /** Runs as long as the list does. */
+    suspend fun run() = coroutineScope {
+        launch {
+            snapshotFlow { (state.canScrollForward || state.canScrollBackward) to state.layoutInfo }.collect { (overflows, info) ->
+                if (overflows) room = max(room, (info.visibleItemsInfo.maxOfOrNull { it.size } ?: 0) + info.mainAxisItemSpacing)
+            }
+        }
+        settleOnRows(state, state.interactionSource, settling, { glides }, onDrag = { drag ->
+            dragging = drag
+            if (drag) byFocus = false
+        }, toRow = ::toRow)
+    }
+
+    /** How far from here to the nearest row's top: 0 with one at the top. */
+    private fun toRow(): Float {
+        val info = state.layoutInfo
+        val first = info.visibleItemsInfo.firstOrNull() ?: return 0f
+        if (first.offset >= 0) return 0f
+        val next = first.offset + first.size + info.mainAxisItemSpacing
+        // Near the end the next row's top may be out of reach: then back to the cut row's, which the room under the list allows.
+        val last = info.visibleItemsInfo.last()
+        val left = last.offset + last.size + info.afterContentPadding - info.viewportEndOffset
+        val on = next < -first.offset && (last.index < info.totalItemsCount - 1 || left >= next - 1)
+        return (if (on) next else first.offset).toFloat()
+    }
+}
+
+/**
+ * Runs as long as the list it serves. A finger's drag or fling that leaves the top row cut moves on to
+ * the nearest row top: [toRow] says how far, 0 once there. [settling]
+ * is true from the drag until then. A new drag takes over. A glide cut short by anything else (a press,
+ * a move by focus) is taken up again at the next rest. With Motion Off ([glides] false) the list is
+ * there at once.
+ */
+private suspend fun settleOnRows(
+    scroll: ScrollableState,
+    interactions: InteractionSource,
+    settling: MutableState<Boolean>,
+    glides: () -> Boolean,
+    onDrag: (Boolean) -> Unit,
+    onScroll: (moving: Boolean) -> Unit = {},
+    onRest: () -> Unit = {},
+    toRow: () -> Float,
+) = coroutineScope {
+    var glide: Job? = null
+    val scope = this
+    launch {
+        interactions.interactions.collect {
+            val drag = it is DragInteraction.Start
+            onDrag(drag)
+            if (drag) {
+                settling.value = true
+                glide?.cancel()
+            }
+        }
+    }
+    snapshotFlow { scroll.isScrollInProgress }.collectLatest { moving ->
+        onScroll(moving)
+        if (moving) return@collectLatest
+        // A drag that turns into a fling is at rest for a moment: only what stays at rest counts.
+        repeat(2) { withFrameNanos {} }
+        onRest()
+        if (!settling.value) return@collectLatest
+        // In a job of its own: the glide is itself a scroll in progress, which would cancel this block.
+        glide = scope.launch {
+            // Looked at again after each move, for rows that changed size meanwhile; not for ever.
+            for (move in 1..SETTLE_MOVES) {
+                val by = toRow()
+                if (by == 0f) break
+                val moved = if (glides()) scroll.animateScrollBy(by) else scroll.scrollBy(by)
+                if (abs(moved) < 0.5f) break
+            }
+            settling.value = false
+        }
+    }
+}
+
+private const val SETTLE_MOVES = 3
+
+@Composable
+fun rememberLazyWholeRows(): LazyWholeRows {
+    val state = rememberLazyListState()
+    val rows = remember(state) { LazyWholeRows(state) }
+    rows.glides = rememberMotionLevel() != MotionLevel.Off
+    LaunchedEffect(rows) { rows.run() }
+    return rows
+}
+
+@Composable
+fun Modifier.wholeRow(rows: LazyWholeRows, index: Int): Modifier =
+    // What isn't drawn takes no touch either.
+    noTouchWhere { !rows.shows(index) }.graphicsLayer { alpha = if (rows.shows(index)) 1f else 0f }
+
+fun Modifier.wholeRowArrows(rows: LazyWholeRows, color: Color): Modifier = moreArrows(color, rows::marks)
+
+private val ARROW_WIDTH = 14.dp
+private val ARROW_HEIGHT = 5.dp
+private val ARROW_AWAY = 4.dp
+private val ARROW_LINE = 2.dp
 
 /**
  * For a card in a [WholeCardsColumn] (a settings section): from outside the column, focus only
@@ -180,20 +424,90 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     var inside = false
     /** The scroll before the one running now; cards whole there stay drawn while they slide away. */
     var rest = 0
+    /** The cards are taller than the column, all together. */
+    var overflows by mutableStateOf(false)
     private var target = 0
+    /** The scroll under way was asked for by focus, not a finger. */
+    var byFocus = false
+    var dragging = false
+    /** As [LazyWholeRows]'s: a finger has moved the column and it isn't on a card's top yet. */
+    private val settling = mutableStateOf(false)
+    /** The column has stayed at rest for two frames: where the arrows stand is then worth keeping. */
+    private var settled by mutableStateOf(false)
+    /** The settle after a drag glides; not with Motion Off. */
+    var glides = true
+    /** Where the arrows stood at the last rest; before any, above where a card rests at the top. */
+    private var restAbove: Int? = null
+    private var restBelow: Int? = null
     private var tops = IntArray(0)
     private var bottoms = IntArray(0)
+    /** The room kept above the top card and below the bottom one, for their focus ring. */
+    private var room = 0
+    /** Counts the layouts that moved a card, so that [marks] looks again when one changes size at rest. */
+    private var moves = 0
+    private var moved by mutableIntStateOf(0)
 
-    fun update(tops: IntArray, bottoms: IntArray) {
+    fun update(tops: IntArray, bottoms: IntArray, room: Int) {
+        // Counted in a plain field: measuring must not read the state it writes.
+        if (!tops.contentEquals(this.tops) || !bottoms.contentEquals(this.bottoms)) moved = ++moves
         this.tops = tops
         this.bottoms = bottoms
+        this.room = room
     }
 
-    private fun tall(i: Int) = bottoms[i] - tops[i] > viewport
-    private fun whole(i: Int, at: Int) = tops[i] >= at - 1 && bottoms[i] <= at + viewport + 1
+    /** Runs as long as the column does. */
+    suspend fun run() = settleOnRows(scroll, scroll.interactionSource, settling, { glides }, onDrag = { drag ->
+        dragging = drag
+        if (drag) byFocus = false
+    }, onScroll = { moving ->
+        settled = false
+        if (!moving) rest = scroll.value
+    }, onRest = { settled = true }, toRow = ::toRow)
+
+    /** How far from here to the nearest card's top: 0 with one at the top, or in a card too tall to fit. */
+    private fun toRow(): Float {
+        if (!overflows) return 0f
+        val at = scroll.value
+        val cut = tops.indexOfLast { it - room < at - 1 }
+        if (cut < 0 || tall(cut)) return 0f
+        val next = tops.getOrNull(cut + 1)?.minus(room)
+        if (next != null && next <= at + 1) return 0f
+        val own = tops[cut] - room
+        return ((if (next != null && next <= scroll.maxValue && next - at < at - own) next else own) - at).toFloat()
+    }
+
+    /** Where to mark hidden cards: see [LazyWholeRows.marks]. */
+    fun marks(): Pair<Int?, Int?> {
+        // Read in every case, so the arrows follow a card that changed size.
+        moved
+        if (!overflows) return null to null
+        val at = scroll.value
+        // Read in every case, so the rest is saved as soon as it has lasted.
+        val keep = settled
+        // Between cards, about to settle, counts as moving.
+        if (!scroll.isScrollInProgress && (!settling.value || toRow() == 0f)) {
+            return marksAt(at).also { (above, below) ->
+                if (keep && above != null) restAbove = above
+                if (keep && below != null) restBelow = below
+            }
+        }
+        if (byFocus) return marksAt(target.coerceIn(0, scroll.maxValue.coerceAtLeast(0)))
+        val above = (restAbove ?: room).takeIf { tops.first() - room < at - 1 }
+        return above to restBelow.takeIf { bottoms.last() + room > at + viewport + 1 }
+    }
+
+    /** The [marks] with the column at rest, scrolled to [at]. */
+    private fun marksAt(at: Int): Pair<Int?, Int?> {
+        val shown = tops.indices.filter { tall(it) || whole(it, at) }
+        if (shown.isEmpty()) return null to null
+        return (if (shown.first() > 0) tops[shown.first()] - at else null) to (if (shown.last() < tops.lastIndex) bottoms[shown.last()] - at else null)
+    }
+
+    private fun tall(i: Int) = bottoms[i] - tops[i] + 2 * room > viewport
+    private fun whole(i: Int, at: Int) = tops[i] - room >= at - 1 && bottoms[i] + room <= at + viewport + 1
 
     /** The scroll that shows card [i] whole with a card's top at the top: the first card top that does. */
-    private fun snapFor(i: Int): Int = tops.firstOrNull { it >= bottoms[i] - viewport } ?: tops[i]
+    private fun snapFor(i: Int): Int = (tops.firstOrNull { it - room >= bottoms[i] + room - viewport } ?: tops[i]) - room
 
     fun lastSnap(): Int = if (tops.isEmpty() || tall(tops.lastIndex)) 0 else snapFor(tops.lastIndex)
 
@@ -209,12 +523,21 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
     fun shows(i: Int): Boolean {
         if (i !in tops.indices || tall(i)) return true
         val s = scroll.value
-        if (!scroll.isScrollInProgress) return whole(i, s)
+        val moving = scroll.isScrollInProgress
+        if (!moving && !settling.value) return whole(i, s)
         val overlaps = tops[i] < s + viewport && bottoms[i] > s
-        return overlaps && (whole(i, rest) || whole(i, target))
+        // As in [LazyWholeRows.shows]: under a finger, a fling or the settle after them, every card is drawn.
+        return overlaps && (!(moving && byFocus) || whole(i, rest) || whole(i, target))
     }
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val distance = distanceTo(offset, size, containerSize)
+        // As in [LazyWholeRows]: a press while a finger drags or flings the column is not a move by focus.
+        if (distance != 0f && !dragging && (byFocus || !scroll.isScrollInProgress)) byFocus = true
+        return distance
+    }
+
+    private fun distanceTo(offset: Float, size: Float, containerSize: Float): Float {
         val s = scroll.value
         // An instant scroll (Motion Off) is over before it is ever seen running: what rests is where it is now.
         if (!scroll.isScrollInProgress) rest = s
@@ -235,7 +558,7 @@ private class WholeCards(private val scroll: ScrollState) : BringIntoViewSpec {
         // Decided from where the scroll last rested, so the answer holds while it moves.
         val want = when {
             whole(i, rest) -> rest
-            tops[i] < rest -> tops[i]
+            tops[i] - room < rest -> tops[i] - room
             else -> snapFor(i)
         }.coerceIn(0, scroll.maxValue.coerceAtLeast(0))
         target = want

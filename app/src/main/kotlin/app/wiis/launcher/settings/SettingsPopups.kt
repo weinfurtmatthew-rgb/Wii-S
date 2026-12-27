@@ -93,6 +93,9 @@ import app.wiis.launcher.home.MenuRow
 import app.wiis.launcher.home.PopupLayer
 import app.wiis.launcher.home.PopupTitle
 import app.wiis.launcher.settings.controls.SettingSwitch
+import app.wiis.launcher.settings.controls.SettingButton
+import app.wiis.launcher.settings.controls.SettingFact
+import app.wiis.launcher.settings.rows.rememberInfo
 import app.wiis.launcher.settings.rows.Choice
 import app.wiis.launcher.settings.rows.ChoiceOption
 import app.wiis.launcher.settings.rows.muted
@@ -127,6 +130,7 @@ fun SettingsPopupView(
             }
             is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
             is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
+            is SettingsPopup.Info -> InfoPopup(popup.id, onDismiss, balloon)
         }
     }
 }
@@ -368,7 +372,7 @@ private fun Modifier.keepRoomInView(room: Dp, scroll: ScrollState, moved: Boolea
  * Makes the area [by] larger on every side while taking the layout room it had: what is inside it (and what clips there) reaches [by] beyond the
  * bounds this modifier reports, so the scrolling card row has room for a focused card's ring without the cards moving.
  */
-private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
     val b = by.roundToPx()
     val p = measurable.measure(constraints.offset(horizontal = 2 * b, vertical = 2 * b))
     layout((p.width - 2 * b).coerceAtLeast(0), (p.height - 2 * b).coerceAtLeast(0)) { p.place(-b, -b) }
@@ -415,6 +419,27 @@ private fun ConfirmPopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
                     centered = true,
                     modifier = Modifier.weight(1.4f).height(48.dp),
                 )
+            }
+        }
+    }
+}
+
+/** Facts and, under them, their buttons; the first one takes focus. */
+@Composable
+private fun InfoPopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
+    val info = rememberInfo(id) ?: return
+    val first = remember { FocusRequester() }
+    RequestFocusAfterFrame(first)
+    PopupLayer(onDismiss, 440.dp, balloon = balloon) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PopupTitle(info.title, "")
+            Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
+                info.facts.forEach { (label, value) -> SettingFact(label, value) }
+            }
+            info.buttons.forEachIndexed { i, b ->
+                key(b.label) {
+                    SettingButton(b.label, onClick = b.run, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier, primary = i == 0, handsOff = b.handsOff)
+                }
             }
         }
     }

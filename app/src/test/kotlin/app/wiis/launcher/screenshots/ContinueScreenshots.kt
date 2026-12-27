@@ -259,7 +259,7 @@ class ContinueScreenshots {
     @Test fun `no Start over where the emulator does not allow it`() {
         show(home(SHORT, HomeViewModel.KEY_HERO, canStartOver = false))
         press(Key.ButtonSelect)
-        assertEquals(1, count("Emulator…"))
+        assertEquals(1, count("Emulator"))
         assertEquals(0, count("Start over"))
     }
 }

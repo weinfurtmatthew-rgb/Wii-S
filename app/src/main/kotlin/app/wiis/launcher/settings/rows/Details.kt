@@ -626,7 +626,7 @@ private fun WidgetsDetail(widgets: Widgets) {
     SettingButton(if (folder == null) "Choose a folder…" else "Change folder…", onClick = { host.command(SettingsCommand.PickFolder("widgets")) }, primary = folder == null)
     if (folder != null) SettingButton("Remove folder", onClick = { host.popup(SettingsPopup.Confirm("widgets.removeFolder")) })
     Note("Your own widgets are web pages: each .html file, or folder with an index.html, is one.")
-    Note("Add any widget below Home: Select › Add a tile here…")
+    Note("Add any widget below Home: Select › Add a tile here")
 }
 
 private data class GamesInfo(val folder: String?, val games: Int, val systems: Int, val truncated: Boolean, val unreadable: List<String> = emptyList(), val kept: Int = 0, val scanned: Boolean = true)
@@ -784,7 +784,7 @@ private fun AchievementsDetail() {
 private fun ReportDetail() {
     val host = LocalSettingsHost.current
     Note("Displays and how the bottom screen is placed, smoothness, the theme, box art, emulators and your library (folder and counts, no file names). Nothing is sent until you share it.")
-    SettingButton("Create the report", onClick = { host.session.report.value = null; host.openPage("report") }, primary = true)
+    SettingButton("Create the report", onClick = { host.session.report.value = null; host.say("report", null); host.openPage("report") }, primary = true)
 }
 
 @Composable
