@@ -325,7 +325,8 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
             }
             val pad = style.spec.spacing.screenPadding
-            val hintTop = remember { mutableIntStateOf(Int.MAX_VALUE) }
+            val rowTop = remember { mutableIntStateOf(Int.MAX_VALUE) }
+            val pillTop = remember { mutableIntStateOf(Int.MAX_VALUE) }
             // The header's pill sits where Home's pill is (the header is 44 dp tall, 14 dp down, so its pill's centre is 36 dp down).
             val homePill = LocalHomePill.current
             val safeTop = WindowInsets.safeDrawing.getTop(density)
@@ -377,8 +378,10 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 HintBar(
                     hintsFor(route, networksState, devicesState, graph.settingsSession.inPane.collectAsStateWithLifecycle().value),
                     Modifier.heightIn(min = 32.dp).padding(top = 6.dp)
-                        // Where the bar starts: a choice popup stops above it.
-                        .onGloballyPositioned { hintTop.intValue = it.positionInRoot().y.toInt() },
+                        // Where the bar starts, or its pill when that stands higher: a choice popup stops above it.
+                        .onGloballyPositioned { rowTop.intValue = it.positionInRoot().y.toInt() },
+                    pill = true,
+                    onPillTop = { pillTop.intValue = it.toInt() },
                 )
             }
             // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
@@ -388,7 +391,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
             val lastText = remember { arrayOfNulls<TextEntry>(1) }
             if (text != null) lastText[0] = text
             BalloonHost(visible = route.popup != null, origin = { pill.bounds }) { balloon, closing ->
-                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { if (hintTop.intValue == Int.MAX_VALUE) Int.MAX_VALUE else hintTop.intValue - top.intValue }) } }
+                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { val hint = minOf(rowTop.intValue, pillTop.intValue); if (hint == Int.MAX_VALUE) Int.MAX_VALUE else hint - top.intValue }) } }
             }
         }
     }

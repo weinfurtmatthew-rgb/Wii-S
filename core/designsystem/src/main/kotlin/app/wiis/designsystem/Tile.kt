@@ -1,6 +1,5 @@
 package app.wiis.designsystem
 
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -85,6 +84,8 @@ fun WiisTile(
     onLongClick: (() -> Unit)? = null,
     /** True while something else draws this tile (the launch sequence's 3D card): the tile stays composed and focused but draws nothing. */
     hidden: Boolean = false,
+    /** The shadow's colour when not the theme's (a coloured tile tints its own). */
+    shadowColor: Color? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val style = LocalWiis.current
@@ -132,6 +133,8 @@ fun WiisTile(
     val themeRadius = spec.shape.tileRadius.dp
     val baseFill = fill ?: style.tile
     val focusFill = fillFocused ?: style.tileFocused
+    // A tile of glass is a raised card: shaded, with the lip and light inside its edge.
+    val glassCard = elevated && baseFill == style.glassFill && focusFill == style.glassFill
 
     Box(
         modifier
@@ -242,29 +245,16 @@ fun WiisTile(
         Box(
             Modifier
                 .matchParentSize()
-                .then(
-                    if (elevated && spec.shape.shadow == "soft") {
-                        Modifier.softShadow(tileShape, style.shadowColor) { focusProgress }
-                    } else {
-                        Modifier
-                    },
-                )
+                .then(if (elevated) Modifier.raisedShadow(style, tileShape, shadowColor ?: style.shadowColor) { focusProgress } else Modifier)
                 .clip(tileShape)
-                .background(lerp(baseFill, focusFill, focusProgress.coerceIn(0f, 1f)))
+                .then(
+                    if (glassCard) Modifier.background(style.glassShade)
+                    else Modifier.background(lerp(baseFill, focusFill, focusProgress.coerceIn(0f, 1f))),
+                )
                 .then(
                     if (spec.shape.tileBorderWidth > 0) Modifier.border(spec.shape.tileBorderWidth.dp, style.tileBorder, tileShape) else Modifier,
                 ),
         )
-        Box(Modifier.clip(tileShape)) { content(focused) }
+        Box(Modifier.clip(tileShape).then(if (glassCard) Modifier.glassBevel(style, tileShape) else Modifier)) { content(focused) }
     }
-}
-
-/**
- * The workbench's tile shadow, `0 (e/2)dp (1.6e)dp` in [color] at half strength, where e grows
- * from 3 to 12 with focus. Drawn only outside the tile's outline (like a CSS box-shadow), so it
- * never darkens a see-through glass tile from underneath, which an elevation shadow would.
- */
-fun Modifier.softShadow(shape: Shape, color: Color, progress: () -> Float): Modifier = drawBehind {
-    val e = 3f + 9f * progress().coerceIn(0f, 1f)
-    drawBoxShadow(shape, (e * 0.5f).dp.toPx(), (e * 1.6f).dp.toPx(), color.copy(alpha = color.alpha * 0.5f))
 }

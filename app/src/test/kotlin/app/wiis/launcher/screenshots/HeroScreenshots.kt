@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -777,7 +778,6 @@ class HeroScreenshots {
             pinned = pinned ?: recent,
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, recent, systems),
-            systemSamples = HomeModel.systemSamples(library, { played[it.title] ?: 0L }, { ratios[it.uri] != null }, hero),
             heroFocus = focus?.let { HeroFocus(it, 1L) },
             dock = listOf("Browser", "Video", "Store", "Music", "Files").map(::app),
         )
@@ -825,7 +825,7 @@ class HeroScreenshots {
         val ids = spec.systemColors.keys.toList() - "recent"
         val entries = ids.map { SystemEntry(it, names[it] ?: it, 3) }
         val games = ids.map { game(it, "Sample $it") }
-        val live = Live(home(focus = HomeViewModel.sysKey(ids.first())).copy(systems = entries, systemSamples = ids.zip(games).toMap()))
+        val live = Live(home(focus = HomeViewModel.sysKey(ids.first())).copy(systems = entries))
         render({ live.state }, live, dark)
         compose.onRoot().captureRoboImage(File(outDir, "polish-home-consoles-$tag-0.png").path)
         // Walk down the grid a page at a time, so that all eighteen are drawn in one of the frames.
@@ -838,6 +838,24 @@ class HeroScreenshots {
 
     @Test fun polishAllConsolesLight() = allConsoles(false, "light")
     @Test fun polishAllConsolesDark() = allConsoles(true, "dark")
+
+    // ---- The new look: Home at large text, and with the hints off ------------------------------------
+
+    private fun newLook(name: String, dark: Boolean, fontScale: Float = 1f, look: ThemeSpec = spec) {
+        org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
+        try {
+            render({ home(focus = HomeViewModel.sysKey("nds")) }, NoActions, dark, look = look)
+            compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    @Test fun newLookHomeAt13x() = newLook("newlook-home-13x", false, 1.3f)
+    @Test fun newLookHomeDarkAt13x() = newLook("newlook-home-13x-dark", true, 1.3f)
+
+    @Test fun newLookHintsOffHasNoPill() {
+        newLook("newlook-home-nohints", false, look = spec.copy(hints = spec.hints.copy(show = false)))
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Open"), useUnmergedTree = true).assertCountEquals(0)
+    }
 
     private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec) {
         val theme = look.resolve(dark)
@@ -1119,7 +1137,7 @@ class HeroScreenshots {
             val d = compose.density.density
             fun box(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
             // 12 dp clear, and the pill's own 20 dp of padding inside that.
-            val left = (plate.boundsInRoot.left - box("Wii-S").right) / d
+            val left = (plate.boundsInRoot.left - box("Wii-s").right) / d
             val right = (box("76%").left - plate.boundsInRoot.right) / d
             check(left >= 32f && right >= 32f) { "too close: $left dp and $right dp" }
         } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }

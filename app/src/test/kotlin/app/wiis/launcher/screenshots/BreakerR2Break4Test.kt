@@ -103,7 +103,6 @@ class BreakerR2Break4Test {
             pinned = pinned,
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, pinned, systems),
-            systemSamples = HomeModel.systemSamples(library, { 0L }, { false }, hero),
             heroFocus = null,
             dock = emptyList<AppEntry>(),
         )

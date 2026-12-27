@@ -494,7 +494,6 @@ class QuickScreenshots {
             pinned = recent.take(6),
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, recent, systems),
-            systemSamples = HomeModel.systemSamples(library, { order[it.title] ?: 0L }, { true }, hero),
             heroFocus = HeroFocus(HomeViewModel.KEY_HERO, 1L),
             dock = listOf("Browser", "Video", "Store", "Music", "Files").map(::app),
         )

@@ -92,7 +92,7 @@ New setting values (workbench only until you choose; the launcher draws them onc
 | Ring can't reach the title pill | Big cards grow by at most 8 dp a side (new setting `motion.focusGrowMax`); gap below the header 24 dp (was 16); compact title pill | Proposed |
 | Typeface | Poppins | **Your answer** |
 | Accent on light | Ink #23212D | **Your answer** |
-| Dark palette | Background #15141C → #1D1C26, surfaces #23222D, text #ECEAF3 / #A9A5B9, light active tab and hint badges, mint ring kept | Proposed |
+| Dark palette | Background #15141C → #1D1C26, surfaces #23222D (glass now navy, see "The new look"), text #ECEAF3 / #A9A5B9, light active tab and hint badges, mint ring kept | Proposed |
 | Light or dark | Follows Android's dark theme (setting `appearance`); System → Theme → Appearance on the Thor overrides | Proposed |
 | Bottom screen pages | Details, Stats, RetroAchievements, swiped by touch, labels at the top (`companion.pageStyle`, or dots) | **Your request**; page designs proposed |
 | Stats page | Total time, sessions, average, longest, first played, this week Monday to Sunday with today in the console colour; for a console: total, games played, top three, this week | Replaced by "Production polish, round 1" (2026-12-22) |
@@ -802,28 +802,28 @@ Made under the owner's free range. Mocked up in the workbench; not built yet.
 
 ### The new look (2026-12-26)
 
-The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Mocked up only; not built.** In the workbench choose "Try a look → New look (proposed)"; the switches under the screens show each option. Sheets: `node design/concepts/new-look.js` writes today-beside-new pictures and one close-up per question to dist/new-look/. Layout, sizes, radii, fonts, motion, focus ring, wording and sounds are unchanged.
+The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Built** in the app (2026-12-27) and in the workbench, where it is now the only look. The values are theme tokens (`gloss`, `dark.gloss`, `type.logoSize`, `header.wordmark`, the glass rim and the shadow colour), so an imported theme takes it with its own glass colour. Layout, sizes, radii, fonts, motion, focus ring and sounds are unchanged; the dotted background is not part of this step.
 
 | Detail | Light | Dark | Status |
 |---|---|---|---|
-| Card shade (top-level cards, tiles, floating panels; nested parts stay flat; art gets the shadow only) | `glass.fill` at the top to 7% #5B5FC7 mixed in at the bottom | 5% white mixed at the top to `glass.fill` | **Proposed** |
-| Rim (`glass.border`, width) | #FFFFFF, 1.5 dp (was #DCDAE5, 1) | #46445A, 1.5 (was #383645) | **Proposed** |
-| Bottom lip, inside the card; top highlight | 2 dp #D6D4EA; 1 dp #FFFFFF | 2 dp #121118; 1 dp white 10% | **Proposed** |
+| Card shade (top-level cards, tiles, floating panels, pills, keys; nested parts stay flat; art gets the shadow only) | `glass.fill` at the top to 7% #5B5FC7 mixed in at the bottom | `glass.fill` at the top to 21% #000306 mixed in at the bottom (navy: #2A2E52 to #212542) | **Proposed** |
+| Rim (`glass.border`, width) | #FFFFFF, 1.5 dp (was #DCDAE5, 1) | #454B78, 1.5 (was #383645) | **Proposed** |
+| Bottom lip, inside the card; top highlight | 2 dp, 20% #322896 in the fill (#D6D4EA on white); 1 dp #FFFFFF | 2 dp, 50% #000006 in the fill (#15172C on navy); 1 dp white 10% | **Proposed** |
 | Shadow colour | #4C4F8F (was #4A4766) | #000000 | **Proposed** |
 | Shadow depth e, rest and focused | 8 and 16 (were 3 and 12), as two shadows: y 0.22e, blur 0.45e, 14%; and y 0.75e, blur 2e, 30% | the same at 18% and 39% | **Proposed** |
 | Coloured console tile (Q1) | Solid console colour; sheen 22% white at the top, 2% at 45%, 8% black at the bottom; 3 dp lip (colour with 22% black); 1.5 dp top highlight white 55% and 1 dp inner edge 18%; shadow tinted with the colour (35% shadow colour); no coloured outline, no faded art | 12% #15141C mixed in first; highlight 25%, edge 6% | **Proposed** |
-| Drawing on a coloured tile | White solid shape, screens and buttons cut out in the tile's colour; 60% of the shorter side (was 56%); shadow 2 dp down, 1.5 blur, black 20% | same | **Proposed** |
-| Keeping the drawing readable | The console colour is deepened (same hue) until white is at least 3:1 at the tile's centre. Other way shown under Q1: true colours, #23212D drawing where white is too faint | same | **Proposed** |
-| All games tile | #F6EFDF, #23212D books, lip 14% black | #3A3630, #ECEAF3 books | **Proposed** |
-| Wordmark size; logo text (Q3) | 30 sp (was 26); "Wii-s" | same | **Proposed** |
-| Curve under the wordmark | #7FB2F5, 3 dp, round ends, from 8% to 78% of the width, dipping 3 dp | #8CC0FF | **Proposed** |
+| Drawing on a coloured tile | White solid shape, screens and buttons cut out in the tile's colour (cut lines 1.15, dots 1.9 units); 60% of the shorter side (was 56%); shadow 2 dp down, 1.5 blur, black 20% | same | **Proposed** |
+| Keeping the drawing readable | The console colour is deepened (same hue) until white is at least 3:1 at the tile's centre | same | **Proposed** |
+| All games tile | #F6EFDF, #23212D books, lip 14% black, sheen 50% white | #3A3630, #ECEAF3 books, sheen 10% | **Proposed** |
+| Wordmark size; logo text (Q3) | 30 sp (`type.logoSize`, was 26; headings keep 26), in the same line box; "Wii-s" | same | **Proposed** |
+| Curve under the wordmark | #7FB2F5, 3 dp, round ends, from 9.5% to 76.5% of the width, ends 5 dp under the baseline, dipping 3 dp | #8CC0FF | **Proposed** |
 | Nameplate divider | 1 x 16 dp, text colour at 18%, 10 dp each side | same | **Proposed** |
-| Home hint pill (Q2) | Raised glass, dock height, padding 6 left and 10 right, 14 dp after the dock (was 18), may end 12 dp from the screen edge | same | **Proposed** |
-| Settings hint pill | 4 dp above and below, 6 left, 10 right, drawn 3 dp lower | same | **Proposed** |
+| Home hint pill (Q2) | Raised glass, dock height, padding 6 left and 10 right, 14 dp after the dock (was 18; 6 when an open game's hints close up, was 10), may end 12 dp from the screen edge | same | **Proposed** |
+| Settings and older-layout hint pill | 4 dp above and below, 6 left, 10 right, drawn 1 dp lower (3 in the mock, where it ran off the screen); takes no room up or down | same | **Proposed** |
 | Multi-letter hint badge | Fully round (was 7 dp) | same | **Proposed** |
 | Bottom page tabs | Fully round; the open tab has its fill and a shadow, no lip | same | **Proposed** |
-| Dark card colours (Q4) | n/a | cards #2A2E52 to #212542, rim #454B78, lip #15172C, muted text #B3B6D6 | **Proposed** |
+| Dark card colours (Q4) | n/a | cards #2A2E52 to #212542, rim #454B78, muted text on glass #B3B6D6 | **Proposed** |
 
-**Approved by the owner, 2026-12-26, from those sheets:** Q1 solid colour console tiles with white drawings; Q2 two pills; Q3 "Wii-s" with the blue curve; Q4 navy cards in dark mode. These four choices only; the measures in the table above stay Proposed.
+**Approved by the owner, 2026-12-26, from the mock sheets:** Q1 solid colour console tiles with white drawings; Q2 two pills; Q3 "Wii-s" with the blue curve; Q4 navy cards in dark mode. These four choices only; the measures in the table above stay Proposed.
 
-The questions as asked: Q1 console tiles (a solid colour, b today's pale with gloss); Q2 bottom bar (a two pills, b one long bar, c no pill); Q3 logo (a "Wii-s", b "Wii-S"); Q4 dark cards (a navy, b dark grey). If Q1 is a, "Console drawings: colours, light mode" (approved 2026-12-22) and the faded art of "XMB system icons" no longer apply to the Home tiles.
+The questions as asked: Q1 console tiles (a solid colour, b today's pale with gloss); Q2 bottom bar (a two pills, b one long bar, c no pill); Q3 logo (a "Wii-s", b "Wii-S"); Q4 dark cards (a navy, b dark grey). With Q1 answered a, "Console drawings: colours, light mode" (approved 2026-12-22) and the faded art of "XMB system icons" no longer apply to the Home tiles (the corner tabs and page titles are unchanged).

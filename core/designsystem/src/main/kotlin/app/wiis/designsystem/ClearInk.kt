@@ -96,3 +96,21 @@ fun titleInk(color: Color, glassFill: Color): Color {
     val ink = mix(color, Color.Black, 0.15f)
     return if (glassFill.luminance() < 0.3f) ink else clearOn(ink, glassFill.copy(alpha = 1f))
 }
+
+/**
+ * A solid console tile's colour: [color] with [under] mixed in by [amount] (dark mode dims it), then deepened, keeping
+ * its hue, until a white drawing has [min] contrast on the middle of the tile, where the sheen adds 5% white.
+ */
+fun solidTileColor(color: Color, under: Color, amount: Float, min: Double = 3.0): Color {
+    val base = mix8(color, under, amount.toDouble())
+    var c = base
+    var l = lightnessOf(c)
+    while (l > 0.1 && contrastOf(Color.White, mix8(c, Color.White, TILE_MIDDLE_SHEEN)) < min) {
+        c = atLightness(base, l)
+        l -= 0.01
+    }
+    return c
+}
+
+/** How much white the sheen puts over a coloured tile's centre. */
+const val TILE_MIDDLE_SHEEN = 0.05

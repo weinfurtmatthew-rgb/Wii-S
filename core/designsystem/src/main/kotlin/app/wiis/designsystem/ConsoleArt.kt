@@ -61,10 +61,13 @@ internal val CONSOLE_DETAIL: Map<String, String> = mapOf(
 /** From this size up a console is drawn with its details. */
 const val CONSOLE_DETAIL_FROM_DP = 28f
 private const val OUTLINE = 1.6f
+/** A solid drawing's cut and button lines, a touch heavier than the line drawing's. */
+private const val SOLID_CUT = "1.15"
+private const val SOLID_DOT = "1.9"
 private val NAMED_WIDTHS = mapOf("W2" to 1.05f, "W3" to 1.7f)
 
 /** One shape of a drawing: [width] is its own line width in grid units, null for the drawing's. */
-internal class ArtStroke(val path: Path, val width: Float?)
+internal class ArtStroke(val path: Path, val width: Float?, val closed: Boolean = false)
 
 private val ELEMENT = Regex("<(/?)(\\w+)([^>]*?)/?>")
 private val ATTRIBUTE = Regex("([\\w-]+)=\"([^\"]*)\"")
@@ -92,7 +95,7 @@ internal fun parseArt(svg: String): List<ArtStroke> {
             "circle" -> Path().apply { addOval(Rect(n("cx") - n("r"), n("cy") - n("r"), n("cx") + n("r"), n("cy") + n("r"))) }
             else -> error("Unreadable drawing: $svg")
         }
-        strokes += ArtStroke(path, width ?: group)
+        strokes += ArtStroke(path, width ?: group, closed = tag != "path")
     }
     require(read == svg.length) { "Unreadable drawing: $svg" }
     return strokes
@@ -107,4 +110,19 @@ internal fun consoleDrawing(systemId: String, sizeDp: Float, callerWidth: Float)
     val svg = detail ?: CONSOLE_ART[systemId] ?: CONSOLE_ART.getValue("pad")
     val width = if (detail != null || (large && systemId == "all")) OUTLINE else callerWidth
     return synchronized(parsed) { parsed.getOrPut(svg) { parseArt(svg) } } to width
+}
+
+/**
+ * The same drawing split for a solid tile: the body (everything before the detail group) and the cuts inside it. The
+ * Switch gains its two dividers as cuts, and the plain pad is its body with its buttons cut.
+ */
+internal fun consoleSolidDrawing(systemId: String): Pair<List<ArtStroke>, List<ArtStroke>> {
+    val svg = CONSOLE_DETAIL[systemId] ?: CONSOLE_ART[systemId] ?: CONSOLE_ART.getValue("pad")
+    val at = svg.indexOf("<g ")
+    val body = if (at < 0) svg else svg.substring(0, at)
+    var cuts = if (at < 0) "" else svg.substring(at)
+    if (systemId == "switch") cuts += """<path d="M5.9 6.6v10.8M18.1 6.6v10.8"/>"""
+    if (svg == CONSOLE_ART["pad"]) cuts = svg.substring(svg.indexOf("<path"))
+    cuts = cuts.replace("W2", SOLID_CUT).replace("W3", SOLID_DOT)
+    return synchronized(parsed) { parsed.getOrPut(body) { parseArt(body) } to parsed.getOrPut(cuts) { parseArt(cuts) } }
 }

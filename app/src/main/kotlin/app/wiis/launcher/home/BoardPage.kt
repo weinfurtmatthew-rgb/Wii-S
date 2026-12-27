@@ -607,7 +607,7 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
             ConsoleMark(game.systemId)
             if (p.h > 1) {
                 Column(
-                    Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().glassBox(style, RoundedCornerShape(max(8, style.spec.glass.radius - 8).dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().glassBox(style, RoundedCornerShape(max(8, style.spec.glass.radius - 8).dp), raised = false).padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     // "Last played · Played 3 h" says it twice: with a playtime the label drops.
                     val meta = listOfNotNull(label.takeIf { played <= 0 || it != "Last played" }, if (played > 0) "Played ${formatPlaytime(played)}" else null).joinToString(" · ")

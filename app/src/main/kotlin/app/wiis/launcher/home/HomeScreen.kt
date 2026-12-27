@@ -79,6 +79,7 @@ import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ClockText
 import app.wiis.launcher.ui.GameTile
 import app.wiis.launcher.ui.HintBar
+import app.wiis.launcher.ui.Wordmark
 import app.wiis.launcher.ui.MessageBar
 import app.wiis.system.AppEntry
 
@@ -148,7 +149,7 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
             Spacer(Modifier.height(style.spec.spacing.headerGap.dp))
             SectionContent(state, vm, onPickFolder = onPickFolder, modifier = Modifier.weight(1f))
             state.message?.let { MessageBar(it, Modifier.padding(top = 10.dp)) }
-            if (!inSettings) HintBar(hintsFor(state.section), Modifier.padding(top = 10.dp))
+            if (!inSettings) HintBar(hintsFor(state.section), Modifier.padding(top = 10.dp), pill = true)
         }
     }
 
@@ -199,7 +200,7 @@ private fun Header(current: Section, onSelect: (Section) -> Unit) {
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (header.showWordmark) {
-            Text(header.wordmark, style = style.wordmark)
+            Wordmark()
             Spacer(Modifier.width(14.dp))
         }
         Section.entries.forEachIndexed { i, section ->

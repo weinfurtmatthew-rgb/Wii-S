@@ -1,5 +1,10 @@
 package app.wiis.launcher.home
 
+import app.wiis.designsystem.toColorOr
+import app.wiis.designsystem.solidTileColor
+import app.wiis.designsystem.colouredFace
+import app.wiis.designsystem.ConsoleSolidGlyph
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.TextMeasurer
 import app.wiis.launcher.ui.coverNameSize
@@ -56,9 +61,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import app.wiis.designsystem.titleInk
 import app.wiis.designsystem.ConsoleGlyph
@@ -145,7 +147,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.ConsoleIcon
-import app.wiis.designsystem.tileInk
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.SectionIcon
@@ -171,6 +172,9 @@ import app.wiis.launcher.ui.BgSubject
 import app.wiis.launcher.ui.ClockText
 import app.wiis.launcher.ui.Hint
 import app.wiis.launcher.ui.HintBar
+import app.wiis.launcher.ui.HINT_PILL_END
+import app.wiis.launcher.ui.HINT_PILL_START
+import app.wiis.launcher.ui.Wordmark
 import app.wiis.launcher.ui.rememberArt
 import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
@@ -848,27 +852,40 @@ internal fun menuFor(
 }
 
 /**
- * The dock with the button hints after it. The dock's left edge lines up with the content above
- * and never moves, whatever the hints say; the hints follow its right edge. A hint that doesn't
- * fit is left out whole, along with the ones after it.
+ * The dock with the button hints after it, the hints in a raised pill of the dock's height. The dock's left edge
+ * lines up with the content above and never moves, whatever the hints say; the pill follows its right edge and hugs
+ * the hints it holds, and may end [HINT_PILL_EDGE] from the screen's edge. A hint that doesn't fit is left out whole,
+ * along with the ones after it; with none there is no pill.
  *
  * On an [openGame] the A hint reads "Continue", which is longer than "Play": the gaps close up when that
  * lets another hint in, and X (pin) gives way to "Select Menu", which holds "Start over".
  */
 @Composable
 private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, openGame: Boolean, dock: @Composable () -> Unit) {
-    val shown = if (LocalWiis.current.spec.hints.show) hints else emptyList()
-    Layout({ dock(); shown.forEach { (button, label) -> Hint(button, label) } }, modifier) { measurables, constraints ->
+    val style = LocalWiis.current
+    val shown = if (style.spec.hints.show) hints else emptyList()
+    val spill = (style.spec.spacing.screenPadding.dp - HINT_PILL_EDGE).coerceAtLeast(0.dp)
+    Layout(
+        {
+            dock()
+            Box(Modifier.glassBox(style, CircleShape))
+            shown.forEach { (button, label) -> Hint(button, label) }
+        },
+        modifier,
+    ) { measurables, constraints ->
         val dockP = measurables[0].measure(constraints.copy(minWidth = 0))
         val width = constraints.maxWidth
-        val all = measurables.drop(1).mapIndexed { i, m -> shown[i].first to m.measure(Constraints()) }
+        val all = measurables.drop(2).mapIndexed { i, m -> shown[i].first to m.measure(Constraints()) }
+        val before = HINT_PILL_START.roundToPx()
+        val after = HINT_PILL_END.roundToPx()
+        val end = width + spill.roundToPx()
 
         // The hints that fit, in order, each with where it starts.
         fun fit(list: List<Pair<String, Placeable>>, dockGap: Dp, gap: Dp): List<Pair<String, Pair<Placeable, Int>>> {
-            var x = dockP.width + dockGap.roundToPx()
+            var x = dockP.width + dockGap.roundToPx() + before
             return buildList {
                 for ((button, p) in list) {
-                    if (x + p.width > width) break
+                    if (x + p.width + after > end) break
                     add(button to (p to x))
                     x += p.width + gap.roundToPx()
                 }
@@ -886,20 +903,29 @@ private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, openG
         }
         val placed = fitted.map { it.second }
         val height = maxOf(dockP.height, placed.maxOfOrNull { it.first.height } ?: 0)
+        val pill = placed.takeIf { it.isNotEmpty() }?.let {
+            val from = it.first().second - before
+            val to = it.last().second + it.last().first.width + after
+            from to measurables[1].measure(Constraints.fixed(to - from, height))
+        }
         layout(width, height) {
             dockP.place(0, (height - dockP.height) / 2)
+            pill?.let { (x, p) -> p.place(x, 0) }
             placed.forEach { (p, px) -> p.place(px, (height - p.height) / 2) }
         }
     }
 }
 
-/** Between the dock and its first hint, and between hints. */
-private val DOCK_HINTS_GAP = 18.dp
+/** Between the dock and the hint pill, and between hints. */
+private val DOCK_HINTS_GAP = 14.dp
 private val HINTS_GAP = 14.dp
 
 /** The same, closed up to fit an open game's hints. */
-private val TIGHT_DOCK_HINTS_GAP = 10.dp
+private val TIGHT_DOCK_HINTS_GAP = 6.dp
 private val TIGHT_HINTS_GAP = 8.dp
+
+/** The least the hint pill keeps clear of the screen's edge. */
+private val HINT_PILL_EDGE = 12.dp
 
 // ---- Header ---------------------------------------------------------------------------------
 
@@ -920,7 +946,7 @@ private fun HeroHeader(
         NameplateRow(
             start = {
                 if (header.showWordmark) {
-                    Text(header.wordmark, style = style.wordmark, maxLines = 1, softWrap = false, modifier = Modifier.lineBox(style.spec.type.wordmarkSize.sp))
+                    Wordmark(lineHeight = style.spec.type.wordmarkSize.sp)
                 }
             },
             end = { if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText() },
@@ -930,7 +956,7 @@ private fun HeroHeader(
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (header.showWordmark) {
-            Text(header.wordmark, style = style.wordmark, maxLines = 1, softWrap = false, modifier = Modifier.lineBox(style.spec.type.wordmarkSize.sp))
+            Wordmark(lineHeight = style.spec.type.wordmarkSize.sp)
         }
         val afterWordmark = if (header.showWordmark) 14 + 10 else 0
         if (dockNav) {
@@ -1031,6 +1057,9 @@ private fun TabsPill(current: Section, actions: HeroActions, onFocused: (Focused
 
 private data class CaptionInfo(val label: String, val title: String, val meta: String, val color: Color, val hints: List<Pair<String, String>>)
 
+/** The line between a nameplate's title and its second line, as the dock's divider. */
+private val NAMEPLATE_DIVIDER = 16.dp
+
 /** The smallest a name too long for the pill is set, in sp. */
 private const val NAMEPLATE_MIN_SIZE = 12f
 
@@ -1060,7 +1089,8 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
             val room = constraints.maxWidth
             fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
             val name = oneSpaced(info.title)
-            val withSub = sub.isNotEmpty() && width(name, titleStyle) + with(LocalDensity.current) { 10.dp.roundToPx() } + width(sub, subStyle) <= room
+            // The second line has its divider before it: 10 dp, the line, 10 dp.
+            val withSub = sub.isNotEmpty() && width(name, titleStyle) + with(LocalDensity.current) { 21.dp.roundToPx() } + width(sub, subStyle) <= room
             val title = if (withSub) name else wholeWords(name) { width(it, titleStyle) <= room }
             // Down to a size that can still be read; below that the text's own "…" cuts it.
             val floor = minOf(NAMEPLATE_MIN_SIZE, titleStyle.fontSize.value)
@@ -1079,7 +1109,10 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier).width(titleWidth).alignByBaseline().lineBox((ty.tileTitleSize * 1.2f).sp),
                 )
-                if (withSub) Text(sub, style = subStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+                if (withSub) {
+                    Box(Modifier.size(1.dp, NAMEPLATE_DIVIDER).align(Alignment.CenterVertically).background(style.glassText.copy(alpha = 0.18f)))
+                    Text(sub, style = subStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+                }
             }
         }
     }
@@ -1486,7 +1519,7 @@ private fun HeroCard(
                     .align(Alignment.BottomStart)
                     .padding(10.dp)
                     .fillMaxWidth()
-                    .glassBox(style, RoundedCornerShape(max(8, radius - 8).dp))
+                    .glassBox(style, RoundedCornerShape(max(8, radius - 8).dp), raised = false)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             )
             // The console-colour edge steps aside for the focus ring: one ring at a time.
@@ -1657,7 +1690,7 @@ private fun SystemsGrid(
                         // From outside the grid only the rows it shows take focus, so Up from the
                         // pinned row or the dock never lands on a row out of sight.
                         val spot = Modifier.navSpot(HomeViewModel.sysKey(entry.id), "systems", enabled, page = 0) { i to c }
-                        SystemTile(entry, state.allPreview, state.systemSamples[entry.id], cellW, cellH, state.heroFocus, actions, onFocused, spot)
+                        SystemTile(entry, state.allPreview, cellW, cellH, state.heroFocus, actions, onFocused, spot)
                     }
                 }
             }
@@ -1669,7 +1702,6 @@ private fun SystemsGrid(
 private fun SystemTile(
     entry: SystemEntry,
     allPreview: List<String>,
-    sample: Game?,
     w: Dp,
     h: Dp,
     target: HeroFocus?,
@@ -1685,7 +1717,7 @@ private fun SystemTile(
     val shape = RoundedCornerShape(g.radius.dp)
     val tint = st.tint.coerceIn(0f, 1f)
     if (st.style == "xmb") {
-        XmbTile(entry, sample, w, h, target, actions, onFocused, modifier)
+        XmbTile(entry, w, h, target, actions, onFocused, modifier)
         return
     }
     WiisTile(
@@ -1738,65 +1770,37 @@ private fun SystemTile(
     }
 }
 
-/** Desaturate and lift contrast 1.25×, like the workbench's `grayscale(1) contrast(1.25)` for faded art. */
-private val FadedArt = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            0.266f, 0.894f, 0.09f, 0f, -32f,
-            0.266f, 0.894f, 0.09f, 0f, -32f,
-            0.266f, 0.894f, 0.09f, 0f, -32f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    ),
-)
-
 /**
- * XMB icon (as iiSU calls them): the system's own art, zoomed into its middle (past titles and
- * logos), desaturated and faint, a wash of the console colour, one bold drawing with a gradient,
- * and a gradient edge. No text: the nameplate names the focused system.
+ * XMB icon (as iiSU calls them): a solid tile in the console's colour (deepened until white reads on it) with one bold
+ * white drawing; All games is cream with dark books. No text: the nameplate names the focused system.
  */
 @Composable
-private fun XmbTile(entry: SystemEntry, sample: Game?, w: Dp, h: Dp, target: HeroFocus?, actions: HeroActions, onFocused: (Focused) -> Unit, modifier: Modifier = Modifier) {
+private fun XmbTile(entry: SystemEntry, w: Dp, h: Dp, target: HeroFocus?, actions: HeroActions, onFocused: (Focused) -> Unit, modifier: Modifier = Modifier) {
     val style = LocalWiis.current
-    val g = style.spec.glass
-    val color = systemTint(entry.id, style)
-    val shape = RoundedCornerShape(g.radius.dp)
-    val tint = style.spec.systemTile.tint.coerceIn(0f, 1f)
-    val px = with(LocalDensity.current) { maxOf(w, h).roundToPx() }
-    val glyphColors = if (style.glassIsDark) listOf(mix(color, Color.White, 0.45f), mix(color, Color.White, 0.08f))
-    else tileInk(color, style.glassFill, tint)
+    val gloss = style.spec.gloss
+    val radius = style.spec.glass.radius.dp
+    val shape = RoundedCornerShape(radius)
+    val all = entry.id == HomeModel.ALL
+    val color = remember(style, entry.id) {
+        if (all) gloss.allTile.toColorOr(style.tile)
+        else solidTileColor(style.systemColor(entry.id), gloss.tileDeepenColor.toColorOr(Color.Black), gloss.tileDeepen)
+    }
+    val ink = if (all) gloss.allInk.toColorOr(style.text) else Color.White
     WiisTile(
         onClick = { actions.openSystem(entry.id) },
         shape = shape,
-        fill = style.glassFill,
-        fillFocused = style.glassFill,
-        ringRadius = g.radius.dp,
+        fill = color,
+        fillFocused = color,
+        ringRadius = radius,
+        // Its own colour in its shadow, mostly the shadow's own under the cream tile.
+        shadowColor = mix(color, style.shadowColor, if (all) 0.7f else 0.35f),
         modifier = modifier
             .size(w, h)
             .focusTarget(HomeViewModel.sysKey(entry.id), target, actions)
             .onFocusChanged { if (it.isFocused) onFocused(Focused.System(entry)) },
     ) {
-        Box(Modifier.fillMaxSize()) {
-            rememberArt(sample, px)?.let { art ->
-                Image(
-                    art.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = FadedArt,
-                    modifier = Modifier.matchParentSize().graphicsLayer {
-                        scaleX = 2.2f
-                        scaleY = 2.2f
-                        transformOrigin = TransformOrigin(0.5f, 0.58f)
-                        alpha = 0.16f + 0.2f * tint
-                    },
-                )
-            }
-            Box(Modifier.matchParentSize().drawBehind { drawRect(cssLinearGradient(135f, size, listOf(color.copy(alpha = 0.26f * tint), color.copy(alpha = 0.08f * tint)))) })
-            ConsoleGlyph(
-                entry.id, (minOf(w.value, h.value) * 0.56f).roundToInt().dp, color,
-                Modifier.align(Alignment.Center), strokeUnits = 2.1f, brush = Brush.linearGradient(glyphColors),
-            )
-            Box(Modifier.matchParentSize().border(2.dp, Brush.linearGradient(listOf(mix(color, Color.White, 0.35f), mix(color, Color.Black, 0.1f))), shape))
+        Box(Modifier.fillMaxSize().colouredFace(style, shape, color, all)) {
+            ConsoleSolidGlyph(entry.id, (minOf(w.value, h.value) * 0.6f).roundToInt().dp, ink, color, Modifier.align(Alignment.Center).offset(y = (-1.5).dp))
         }
     }
 }
@@ -1974,7 +1978,7 @@ private fun SystemGames(systemId: String, state: HomeUiState, actions: HeroActio
         Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ButtonBadge("B")
             if (systemId != HomeModel.ALL) {
-                Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(32.dp).glass(style, CircleShape, raised = false), contentAlignment = Alignment.Center) {
                     ConsoleIcon(systemId, 20.dp, titleInk(style.systemColor(systemId), style.glassFill))
                 }
             }
@@ -2004,7 +2008,7 @@ private fun CollectionGames(id: String, state: HomeUiState, actions: HeroActions
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ButtonBadge("B")
-            Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp).glass(style, CircleShape, raised = false), contentAlignment = Alignment.Center) {
                 SectionIcon("collections", 20.dp, style.glassText)
             }
             Text(
@@ -2624,7 +2628,8 @@ private fun NavDock(state: HomeUiState, actions: HeroActions, onFocused: (Focuse
     val ringColor = style.focusRing
     Row(
         Modifier
-            .graphicsLayer { translationY = rise.value * riseBy; alpha = 1f - rise.value }
+            // Faded draw by draw, not through an offscreen layer, which would cut the dock's shadow at its edges.
+            .graphicsLayer { translationY = rise.value * riseBy; alpha = 1f - rise.value; compositingStrategy = CompositingStrategy.ModulateAlpha }
             .glassBox(style, CircleShape)
             .onPlaced { dock[0] = it; items.keys.forEach(::measure) }
             .drawBehind {

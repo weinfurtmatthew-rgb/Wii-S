@@ -45,22 +45,28 @@ import kotlin.math.sin
  * Frosted-glass surface: the theme's glass colour at its opacity, with a bright edge.
  * The art background behind it is already blurred, so translucency reads as frosted glass
  * without a per-panel backdrop blur (which Android doesn't offer for in-window content).
+ *
+ * [raised]: it stands off the screen (shade, lip, shadow: a card, a panel, a pill). False for a part nested in one,
+ * which stays flat. [drop] false: the shadow is the caller's, drawn before it clips to the shape.
  */
-fun Modifier.glass(style: WiisStyle, shape: Shape = style.glassShape): Modifier {
+fun Modifier.glass(style: WiisStyle, shape: Shape = style.glassShape, raised: Boolean = true, drop: Boolean = raised): Modifier {
     val g = style.spec.glass
-    return background(style.glassFill, shape)
-        .then(if (g.borderWidth > 0f) Modifier.border(g.borderWidth.dp, style.glassBorder, shape) else Modifier)
+    val face = if (raised) (if (drop) raisedShadow(style, shape) else this).glassFace(style, shape) else background(style.glassFill, shape)
+    return face.then(if (g.borderWidth > 0f) Modifier.border(g.borderWidth.dp, style.glassBorder, shape) else Modifier)
 }
 
 /**
  * [glass] for a box that takes its size from its content (a pill, a dock, a panel). As in the
  * workbench (CSS border-box), the border adds to the box's size instead of covering the content.
  */
-fun Modifier.glassBox(style: WiisStyle, shape: Shape = style.glassShape): Modifier =
-    glass(style, shape).padding(style.glassEdge)
+fun Modifier.glassBox(style: WiisStyle, shape: Shape = style.glassShape, raised: Boolean = true, drop: Boolean = raised): Modifier =
+    glass(style, shape, raised, drop).padding(style.glassEdge)
 
-/** What [glassBox] keeps clear at each side for its line. Whoever works out the room inside from outside takes it off twice. */
-val WiisStyle.glassEdge: Dp get() = spec.glass.borderWidth.coerceAtLeast(0f).dp
+/**
+ * What [glassBox] keeps clear at each side for its line. Whoever works out the room inside from outside takes it off twice.
+ * The half dp that the raised rim (1.5 dp) has over a 1 dp line is drawn over the padding, so nothing moves or grows.
+ */
+val WiisStyle.glassEdge: Dp get() = spec.glass.borderWidth.coerceAtLeast(0f).let { if (it in 1f..1.5f) 1f else it }.dp
 
 /**
  * CSS `line-height: <multiplier>` between lines of a wrapped text (for a single line, see [lineBox]).

@@ -412,7 +412,7 @@ fun <K> SlideHost(
     LaunchedEffect(key) {
         if (ms > 0) { moving = true; delay(ms + 60L); moving = false }
     }
-    Box(modifier.then(if (moving) Modifier.clipLoose(16.dp, 6.dp) else Modifier)) {
+    Box(modifier.then(if (moving) Modifier.clipLoose(16.dp, 16.dp) else Modifier)) {
         AnimatedContent(
             targetState = key,
             modifier = Modifier.fillMaxSize(),

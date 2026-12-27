@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
@@ -64,6 +65,17 @@ class WiisStyle(val spec: ThemeSpec, val fonts: WiisFonts) {
     val glassText = g.text.toColorOr(Color(0xFF1E1B27))
     val glassTextMuted = g.textMuted.toColorOr(glassText.copy(alpha = 0.7f))
     val glassShape = RoundedCornerShape(g.radius.dp)
+    private val gloss = spec.gloss
+    private fun shaded(with: String, by: Float, alpha: Float = glassFill.alpha) =
+        mix(glassFill, with.toColorOr(glassFill).copy(alpha = alpha), by.coerceIn(0f, 1f))
+    /** A raised surface's glass, top to bottom. */
+    val glassShade = Brush.verticalGradient(listOf(shaded(gloss.shadeTopColor, gloss.shadeTop), shaded(gloss.shadeBottomColor, gloss.shadeBottom)))
+    val glassShadeEnds = shaded(gloss.shadeTopColor, gloss.shadeTop) to shaded(gloss.shadeBottomColor, gloss.shadeBottom)
+    /** The lip along the bottom of a raised surface and the line of light inside its top. */
+    val glassLip = shaded(gloss.lipColor, gloss.lipMix)
+    val glassLight = gloss.highlightColor.toColorOr(Color.White).copy(alpha = gloss.highlight.coerceIn(0f, 1f))
+    /** The curve under the wordmark. */
+    val logoCurve = gloss.curve.toColorOr(Color(0xFF7FB2F5))
     /** True when the glass is dark (dark mode): drawings on it are lightened to stay readable. */
     val glassIsDark = glassFill.luminance() < 0.3f
 
@@ -79,6 +91,7 @@ class WiisStyle(val spec: ThemeSpec, val fonts: WiisFonts) {
 
     private val t = spec.type
     val wordmark = TextStyle(fontFamily = fonts.display, fontWeight = FontWeight(t.wordmarkWeight.w()), fontSize = t.wordmarkSize.sp, color = accent)
+    val logo = wordmark.copy(fontSize = t.logoSize.coerceIn(8, 96).sp)
     val tab = TextStyle(fontFamily = fonts.display, fontWeight = FontWeight(t.tabWeight.w()), fontSize = t.tabSize.sp)
     val shelfTitle = TextStyle(
         fontFamily = fonts.display,

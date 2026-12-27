@@ -68,7 +68,6 @@ class LaunchLockKeysTest {
         return HomeUiState(
             section = Section.Games, library = LibraryStatus.Ready, hero = hero, pinned = recent, systems = systems,
             allPreview = HomeModel.allTilePreview(hero, recent, systems),
-            systemSamples = HomeModel.systemSamples(library, { 0L }, { false }, hero),
             heroFocus = HeroFocus(HomeViewModel.KEY_HERO, 1L),
         )
     }

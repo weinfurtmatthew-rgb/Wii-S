@@ -44,6 +44,8 @@ data class ThemeSpec(
     /** Light palette (used unless dark mode is on). */
     val colors: ColorTokens = ColorTokens(),
     val glass: GlassTokens = GlassTokens(),
+    /** The raised, soft surfaces and the coloured console tiles (Proposed; docs/DESIGN.md "The new look"). */
+    val gloss: GlossTokens = GlossTokens(),
     /** Dark palette: replaces the colours, glass colours, hint colours and shadow colour in dark mode. */
     val dark: DarkTokens = DarkTokens(),
     val systemColors: Map<String, String> = DEFAULT_SYSTEM_COLORS,
@@ -109,7 +111,7 @@ data class ThemeSpec(
     fun upgraded(): ThemeSpec = if (schema >= 4) this else copy(
         schema = 4,
         appearance = "light",
-        dark = DarkTokens(colors = colors, glass = glass, hints = hints, shadowColor = shape.shadowColor),
+        dark = DarkTokens(colors = colors, glass = glass, gloss = gloss, hints = hints, shadowColor = shape.shadowColor),
     )
 
     /** This theme with its dark palette swapped in when [dark] is true. Layout, type and motion are shared. */
@@ -118,6 +120,7 @@ data class ThemeSpec(
         val d = this.dark
         return copy(
             colors = d.colors,
+            gloss = d.gloss,
             glass = glass.copy(
                 fill = d.glass.fill, opacity = d.glass.opacity, border = d.glass.border,
                 borderOpacity = d.glass.borderOpacity, text = d.glass.text, textMuted = d.glass.textMuted,
@@ -130,7 +133,8 @@ data class ThemeSpec(
     companion object {
         val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true; prettyPrint = true }
         fun parse(text: String): ThemeSpec =
-            json.decodeFromJsonElement(serializer(), cleanLaunch(json.parseToJsonElement(text))).upgraded().let { it.copy(launch = it.launch.sanitized()) }
+            json.decodeFromJsonElement(serializer(), cleanLaunch(json.parseToJsonElement(text))).upgraded()
+                .let { it.copy(launch = it.launch.sanitized(), gloss = it.gloss.sanitized(), dark = it.dark.copy(gloss = it.dark.gloss.sanitized())) }
 
         /**
          * One rule for every number in the launch group (the workbench's LaunchJS.sanitize applies the same): a value that is
@@ -250,9 +254,9 @@ data class GlassTokens(
     val opacity: Float = 1f,
     /** Blur of whatever is behind the glass, in dp. */
     val blur: Int = 24,
-    val border: String = "#DCDAE5",
+    val border: String = "#FFFFFF",
     val borderOpacity: Float = 1f,
-    val borderWidth: Float = 1f,
+    val borderWidth: Float = 1.5f,
     /** Text on glass. */
     val text: String = "#23212D",
     val textMuted: String = "#625F72",
@@ -267,7 +271,69 @@ data class DarkTokens(
     val glass: GlassTokens = DARK_GLASS,
     /** Only the button colours are used. */
     val hints: HintTokens = DARK_HINTS,
+    val gloss: GlossTokens = DARK_GLOSS,
     val shadowColor: String = "#000000",
+)
+
+/**
+ * How a surface is raised: its shade, the lip and highlight inside its edge, its shadow, and the coloured console tiles.
+ * The colours are mixed into the theme's own glass, so an imported theme keeps its colour. The rim is the glass's border.
+ */
+@Immutable @Serializable
+data class GlossTokens(
+    /** The glass fill with [shadeTopColor] mixed in by [shadeTop] at the top, and the same for the bottom. */
+    val shadeTopColor: String = "#FFFFFF",
+    val shadeTop: Float = 0f,
+    val shadeBottomColor: String = "#5B5FC7",
+    val shadeBottom: Float = 0.07f,
+    /** The lip along the bottom, inside the rim: the fill with [lipColor] mixed in by [lipMix], [lip] dp high. */
+    val lipColor: String = "#322896",
+    val lipMix: Float = 0.2f,
+    val lip: Float = 2f,
+    /** The line of light just inside the top: [highlightColor] at [highlight] opacity, 1 dp. */
+    val highlightColor: String = "#FFFFFF",
+    val highlight: Float = 1f,
+    /** Shadow depth e in dp at rest and focused, drawn as a near shadow (0.22e down, 0.45e blur) and a far one (0.75e, 2e). */
+    val shadowRest: Float = 8f,
+    val shadowFocus: Float = 16f,
+    val shadowNear: Float = 0.14f,
+    val shadowFar: Float = 0.3f,
+    /** The curve under the wordmark. */
+    val curve: String = "#7FB2F5",
+    /** A coloured console tile: white at the top, black at the bottom, a lip, a highlight and a fine inner edge. */
+    val tileShine: Float = 0.22f,
+    val tileShade: Float = 0.08f,
+    val tileLip: Float = 3f,
+    val tileLipShade: Float = 0.22f,
+    val tileHighlight: Float = 0.55f,
+    val tileEdge: Float = 0.18f,
+    /** Mixed into a console's colour first (dark mode dims the tiles). */
+    val tileDeepenColor: String = "#15141C",
+    val tileDeepen: Float = 0f,
+    /** The All games tile. */
+    val allTile: String = "#F6EFDF",
+    val allInk: String = "#23212D",
+    val allLip: Float = 0.14f,
+    val allShine: Float = 0.5f,
+) {
+    /** Depths and lips held to 0 to 40 dp, mixes and opacities to 0 to 1. */
+    fun sanitized(): GlossTokens {
+        fun part(v: Float) = v.coerceIn(0f, 1f)
+        fun dp(v: Float) = v.coerceIn(0f, 40f)
+        return copy(
+            shadeTop = part(shadeTop), shadeBottom = part(shadeBottom), lipMix = part(lipMix), lip = dp(lip),
+            highlight = part(highlight), shadowRest = dp(shadowRest), shadowFocus = dp(shadowFocus),
+            shadowNear = part(shadowNear), shadowFar = part(shadowFar), tileShine = part(tileShine), tileShade = part(tileShade),
+            tileLip = dp(tileLip), tileLipShade = part(tileLipShade), tileHighlight = part(tileHighlight), tileEdge = part(tileEdge),
+            tileDeepen = part(tileDeepen), allLip = part(allLip), allShine = part(allShine),
+        )
+    }
+}
+
+val DARK_GLOSS = GlossTokens(
+    shadeBottomColor = "#000306", shadeBottom = 0.21f, lipColor = "#000006", lipMix = 0.5f, highlight = 0.1f,
+    shadowNear = 0.18f, shadowFar = 0.39f, curve = "#8CC0FF", tileHighlight = 0.25f, tileEdge = 0.06f, tileDeepen = 0.12f,
+    allTile = "#3A3630", allInk = "#ECEAF3", allShine = 0.1f,
 )
 
 val DARK_COLORS = ColorTokens(
@@ -278,7 +344,7 @@ val DARK_COLORS = ColorTokens(
     hintBadge = "#ECEAF3", hintBadgeText = "#15141C", messageBar = "#22212C",
 )
 
-val DARK_GLASS = GlassTokens(fill = "#23222D", border = "#383645", text = "#ECEAF3", textMuted = "#A9A5B9")
+val DARK_GLASS = GlassTokens(fill = "#2A2E52", border = "#454B78", borderWidth = 1.5f, text = "#ECEAF3", textMuted = "#B3B6D6")
 
 val DARK_HINTS = HintTokens(colorA = "#ECEAF3", colorB = "#ECEAF3", colorX = "#ECEAF3", colorY = "#ECEAF3", colorOther = "#ECEAF3")
 
@@ -317,7 +383,7 @@ data class ShapeTokens(
     val focusRingGap: Int = 1,
     /** "none", "soft" (blurred drop shadow) or "hard" (solid offset block, retro). */
     val shadow: String = "soft",
-    val shadowColor: String = "#4A4766",
+    val shadowColor: String = "#4C4F8F",
     val shadowOffset: Int = 6,
     /** Coloured band naming the system: "none", "top", "bottom", "left". */
     val systemStrip: String = "none",
@@ -345,6 +411,8 @@ data class TypeTokens(
     val displayFont: String = "Poppins",
     val bodyFont: String = "Poppins",
     val wordmarkSize: Int = 26,
+    /** The wordmark's own size (the headings that follow [wordmarkSize] keep theirs). */
+    val logoSize: Int = 30,
     val wordmarkWeight: Int = 700,
     val tabSize: Int = 15,
     val tabWeight: Int = 600,
@@ -444,7 +512,7 @@ data class MotionTokens(
 @Immutable @Serializable
 data class HeaderTokens(
     val showWordmark: Boolean = true,
-    val wordmark: String = "Wii-S",
+    val wordmark: String = "Wii-s",
     val clock24h: Boolean = false,
     val showDate: Boolean = false,
     val tabGames: String = "Home",

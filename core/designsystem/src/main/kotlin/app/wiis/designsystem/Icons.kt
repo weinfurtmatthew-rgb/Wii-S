@@ -1,5 +1,9 @@
 package app.wiis.designsystem
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -122,6 +126,46 @@ fun ConsoleGlyph(systemId: String, size: Dp, color: Color, modifier: Modifier = 
             }
             val paint: Brush = brush ?: SolidColor(color)
             onDrawBehind { scaled.forEach { (path, stroke) -> drawPath(path, paint, style = stroke) } }
+        },
+    )
+}
+
+/**
+ * A console as a solid, toy-like shape for a coloured tile: its body filled with [ink] and its screens and buttons cut
+ * out in the [tile]'s colour, over a soft shadow.
+ */
+@Composable
+fun ConsoleSolidGlyph(systemId: String, size: Dp, ink: Color, tile: Color, modifier: Modifier = Modifier) {
+    val (body, cuts) = consoleSolidDrawing(systemId)
+    Spacer(
+        modifier.size(size).drawWithCache {
+            val u = this.size.minDimension / 24f
+            fun Path.scaled() = Path().also { it.addPath(this); it.transform(Matrix().apply { scale(u, u) }) }
+            val solid = body.map { it.path.scaled() }
+            val inner = cuts.map { Triple(it.path.scaled(), Stroke((it.width ?: 1.15f) * u, cap = StrokeCap.Round, join = StrokeJoin.Round), it.closed) }
+            val line = Stroke(1.5f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val drop = 2.dp.toPx()
+            val shadow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.argb(51, 0, 0, 0)
+                style = android.graphics.Paint.Style.FILL_AND_STROKE
+                strokeWidth = 1.5f * u
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                maskFilter = android.graphics.BlurMaskFilter(1.5.dp.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+            }
+            val cast = solid.map { it.asAndroidPath() }
+            onDrawBehind {
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.translate(0f, drop)
+                    cast.forEach { canvas.nativeCanvas.drawPath(it, shadow) }
+                    canvas.nativeCanvas.translate(0f, -drop)
+                }
+                solid.forEach { drawPath(it, ink); drawPath(it, ink, style = line) }
+                inner.forEach { (path, stroke, closed) ->
+                    if (closed) drawPath(path, tile)
+                    drawPath(path, tile, style = stroke)
+                }
+            }
         },
     )
 }

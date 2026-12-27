@@ -95,12 +95,13 @@ import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ClockText
 import app.wiis.launcher.ui.GameArt
 import app.wiis.launcher.ui.HintBar
+import app.wiis.launcher.ui.Wordmark
 import app.wiis.launcher.ui.SystemBadge
 import app.wiis.launcher.ui.WiisRoot
 import app.wiis.launcher.ui.formatLastPlayed
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
-import app.wiis.designsystem.softShadow
+import app.wiis.designsystem.raisedShadow
 import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.SystemRing
@@ -265,7 +266,7 @@ private fun NothingHighlighted(focus: Focus, style: app.wiis.designsystem.WiisSt
                             Text(f.app.label, style = style.heading)
                         }
                         else -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(style.spec.header.wordmark, style = style.wordmark)
+                            Wordmark()
                             Text("Highlight a game on the top screen to see it here.", style = style.label)
                         }
                     }
@@ -453,7 +454,7 @@ private fun CoverPanel(game: Game, style: WiisStyle, modifier: Modifier) {
     val shape = RoundedCornerShape(style.spec.shape.tileRadius.dp)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val frame = if (ratio > maxWidth / maxHeight) Modifier.fillMaxWidth().aspectRatio(ratio) else Modifier.fillMaxHeight().aspectRatio(ratio)
-        Box(frame.softShadow(shape, style.shadowColor) { 0f }.clip(shape)) {
+        Box(frame.raisedShadow(style, shape).clip(shape)) {
             Cover(game, px, color, titleSize = style.spec.type.tileTitleSize, marked = true)
             SystemRing(color, shape)
             ConsoleMark(game.systemId)
