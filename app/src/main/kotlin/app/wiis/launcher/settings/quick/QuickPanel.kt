@@ -1,8 +1,11 @@
 package app.wiis.launcher.settings.quick
 
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.unit.IntOffset
 import app.wiis.designsystem.lineBox
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
@@ -200,6 +203,8 @@ fun QuickPanel(
                         else -> Modifier.balloonLayer(progress, origin, level)
                     },
                 )
+                // Leaving, a finger goes through it to what is underneath.
+                .outOfReach { closing }
                 // B closes it here, before Android turns B into Back (and in tests, which have no Back).
                 .onPreviewKeyEvent { e ->
                     if (!closing && e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onClose(); true } else false
@@ -223,7 +228,8 @@ fun QuickPanel(
         ) {
             PanelHeader(
                 power.percent, QuickValues.battery(power), Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
-                spots = morph?.header,
+                // Leaving, its rows are laid out aside: what was measured stands.
+                spots = if (closing) null else morph?.header,
                 // Drawn by the travelling copies meanwhile.
                 travelling = { morphing && flies() && progress() < 1f },
                 percentTravels = { pill?.percent != null },
@@ -260,6 +266,16 @@ fun QuickPanel(
     }
     }
 }
+
+/**
+ * While [gone], out of a finger's reach and still drawn where it was: laid out far to one side and drawn
+ * back. A row that is merely covered or disabled would still take the tap, or change its look.
+ */
+private fun Modifier.outOfReach(gone: () -> Boolean): Modifier = drawWithContent {
+    if (gone()) translate(left = -ASIDE.toFloat()) { this@drawWithContent.drawContent() } else drawContent()
+}.absoluteOffset { IntOffset(if (gone()) ASIDE else 0, 0) }
+
+private const val ASIDE = 100_000
 
 /** The time large, the date under it, and the battery at the right. */
 @Composable

@@ -186,7 +186,7 @@ class PillAnchor {
         val at = clockAt ?: return null
         val l = clockLayout ?: return null
         val start = timeStart
-        val x = if (start == 0) l.getLineLeft(0) else l.getBoundingBox(start).left
+        val x = if (start == 0) l.getLineLeft(0) else l.leftOf(start until l.layoutInput.text.length)
         return Offset(at.x + x, at.y + l.firstBaseline)
     }
 
@@ -196,8 +196,11 @@ class PillAnchor {
         val l = clockLayout ?: return null
         val start = timeStart
         if (start == 0) return null
-        return l.layoutInput.text.text.substring(0, start - 2) to Offset(at.x + l.getBoundingBox(0).left, at.y + l.firstBaseline)
+        return l.layoutInput.text.text.substring(0, start - 2) to Offset(at.x + l.leftOf(0 until start - 2), at.y + l.firstBaseline)
     }
+
+    /** The left edge of all of [range]: in right-to-left text its first character is at the right. */
+    private fun TextLayoutResult.leftOf(range: IntRange): Float = range.minOf { getBoundingBox(it).left }
 
     fun percentSpot(): Offset? = percentAt?.let { Offset(it.x, it.y + percentBaseline) }
 }

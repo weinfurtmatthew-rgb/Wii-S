@@ -747,12 +747,17 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .focusRequester(detail)
                 .onFocusChanged { focus.inDetail = it.hasFocus }
                 .focusGroup(),
         ) {
             CompositionLocalProvider(LocalPaneTop provides paneTop) {
-                FadeHost(rowId, Modifier.fillMaxSize()) { id -> RowDetail(id, Modifier.fillMaxSize()) }
+                FadeHost(rowId, Modifier.fillMaxSize()) { id ->
+                    // Only the shown row's page answers to [detail]: asked while the old one still fades, the press
+                    // would aim at that one, which lets nothing in, and be lost.
+                    Box(Modifier.fillMaxSize().then(if (id == rowId) Modifier.focusRequester(detail) else Modifier).focusGroup(), propagateMinConstraints = true) {
+                        RowDetail(id, Modifier.fillMaxSize())
+                    }
+                }
             }
         }
     }
