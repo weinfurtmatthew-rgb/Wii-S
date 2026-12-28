@@ -695,7 +695,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                     }
                 }.onFailure { e ->
                     local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
-                    showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
+                    showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-s › Games folder.", error = true)
                 }
             } finally {
                 scanning = false

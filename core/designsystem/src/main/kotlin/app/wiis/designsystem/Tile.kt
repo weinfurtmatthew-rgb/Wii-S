@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -216,6 +217,9 @@ fun WiisTile(
                         else -> themeRadius.toPx()
                     }
                     val r = corner + outset
+                    style.focusEdge?.let {
+                        drawFocusEdge(it, focusProgress, Offset.Zero, size, corner, ringGap.toPx(), ringWidth.toPx(), spec.shape.focusEdgeWidth.dp.toPx())
+                    }
                     drawRoundRect(
                         color = style.focusRing.copy(alpha = style.focusRing.alpha * focusProgress.coerceIn(0f, 1f)),
                         topLeft = Offset(-outset, -outset),
@@ -264,4 +268,24 @@ fun WiisTile(
         Box(Modifier.clip(tileShape).then(if (glassCard && !art) Modifier.glassBevel(style, tileShape) else Modifier)) { content(focused) }
         if (marks != null) Box(Modifier.matchParentSize().clip(tileShape)) { marks(focused) }
     }
+}
+
+/**
+ * The thin line inside the focus ring, drawn before the ring round the target at [topLeft] with
+ * [corner]: it lies against the ring's inner side in the [gap] ([edge] wide, never over the target)
+ * and runs half a dp under the ring, so no seam shows. Nothing without a gap, a ring or a width.
+ */
+fun DrawScope.drawFocusEdge(color: Color, alpha: Float, topLeft: Offset, size: Size, corner: Float, gap: Float, ringWidth: Float, edge: Float) {
+    if (gap <= 0f || ringWidth <= 0f || edge <= 0f) return
+    val inner = (gap - edge).coerceAtLeast(0f)
+    val outer = gap + minOf(0.5.dp.toPx(), ringWidth)
+    val out = (inner + outer) / 2
+    val r = corner + inner + 0.5.dp.toPx()
+    drawRoundRect(
+        color = color.copy(alpha = color.alpha * alpha.coerceIn(0f, 1f)),
+        topLeft = Offset(topLeft.x - out, topLeft.y - out),
+        size = Size(size.width + out * 2, size.height + out * 2),
+        cornerRadius = CornerRadius(r, r),
+        style = Stroke(outer - inner),
+    )
 }

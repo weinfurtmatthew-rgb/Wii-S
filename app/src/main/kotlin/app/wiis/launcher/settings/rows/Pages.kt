@@ -132,7 +132,7 @@ private fun networkFacts(n: WifiNetwork, internet: Boolean): String = listOfNotN
 ).joinToString(" · ")
 
 private const val NO_PERMISSION =
-    "To list networks and scan, Android needs two things from Wii-S: “Nearby devices” and your precise location. Android asks in two dialogs. Wii-S uses them only to show this list."
+    "To list networks and scan, Android needs two things from Wii-s: “Nearby devices” and your precise location. Android asks in two dialogs. Wii-s uses them only to show this list."
 
 @Composable
 private fun NetworksPage(modifier: Modifier) {
@@ -244,7 +244,7 @@ private fun DevicesPage(modifier: Modifier) {
             SmallButton("turnOn", "Turn on", primary = true) { host.command(SettingsCommand.TurnOnBluetooth) }
         }
         !connectAllowed -> ExplainerCard(
-            "Allow Wii-S to see devices",
+            "Allow Wii-s to see devices",
             "Android shows Bluetooth devices only to apps allowed \"Nearby devices\".",
         ) {
             if (refusals >= 2) SmallButton("appSettings", "Open app settings", primary = true) { host.android(AndroidScreen.AppDetails) }

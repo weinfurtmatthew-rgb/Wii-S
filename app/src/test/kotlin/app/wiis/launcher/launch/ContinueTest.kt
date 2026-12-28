@@ -353,7 +353,7 @@ class ContinueTest {
         start(gba); start(gba); start(game("gba", 2)); start(gba)
         assertTrue("RetroArch is never closed for a start", closed.isEmpty())
         start(game("gc", 2))
-        assertEquals("Dolphin may hold a game Wii-S never saw", listOf(packageOf("dolphin")), closed)
+        assertEquals("Dolphin may hold a game Wii-s never saw", listOf(packageOf("dolphin")), closed)
         closed.clear()
         start(wii)
         assertEquals(listOf(packageOf("dolphin")), closed)

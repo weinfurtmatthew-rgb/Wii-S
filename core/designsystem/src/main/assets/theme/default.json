@@ -1,6 +1,6 @@
 {
   "schema": 4,
-  "name": "Wii-S",
+  "name": "Wii-s",
   "appearance": "system",
   "layout": {
     "games": "hero",
@@ -34,6 +34,7 @@
     "textMuted": "#5A5769",
     "accent": "#23212D",
     "focusRing": "#3FD39A",
+    "focusEdge": "#23212D",
     "focusGlow": "#3FD39A",
     "focusGlowStrength": 0.0,
     "tabActiveFill": "#23212D",
@@ -99,6 +100,7 @@
       "textMuted": "#A9A5B9",
       "accent": "#ECEAF3",
       "focusRing": "#3FD39A",
+      "focusEdge": "#23212D",
       "focusGlow": "#3FD39A",
       "focusGlowStrength": 0.0,
       "tabActiveFill": "#ECEAF3",
@@ -189,6 +191,7 @@
     "focusRingWidth": 3,
     "cardEdgeWidth": 2,
     "focusRingGap": 1,
+    "focusEdgeWidth": 1,
     "shadow": "soft",
     "shadowColor": "#4C4F8F",
     "shadowOffset": 6,

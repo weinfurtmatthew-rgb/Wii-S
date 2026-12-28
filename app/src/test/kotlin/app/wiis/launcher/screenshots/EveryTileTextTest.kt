@@ -207,7 +207,7 @@ class EveryTileTextTest {
             if (ready && state != null) {
                 WiisTheme(spec = ThemeSpec().resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
                     val widgets = WidgetRenderers(
-                        html = { ref, _, _, modifier -> if (ref == NOTE) WidgetNote("Choose your widgets folder in Wii-S settings → Widgets.", modifier) else WidgetName("code", WidgetPaths.name(ref)) },
+                        html = { ref, _, _, modifier -> if (ref == NOTE) WidgetNote("Choose your widgets folder in Wii-s settings → Widgets.", modifier) else WidgetName("code", WidgetPaths.name(ref)) },
                         android = { id, _ -> if (state.board.widgetLabels["$id"] == null) WidgetNote("This widget is gone. Remove the tile, then add it again.", androidx.compose.ui.Modifier) else WidgetName("widget", state.board.widgetLabels.getValue("$id")) },
                     )
                     CompositionLocalProvider(LocalImageSource provides images, LocalSettingsMotion provides MotionLevel.Off, LocalWidgetRenderers provides widgets) {
@@ -223,7 +223,7 @@ class EveryTileTextTest {
 
     /** Wii-S's own words for a tile, which must be drawn (not left out) on every tile that has them to say. */
     private val always = listOf("App not installed", "Emulator not installed", "Game not found", "Collection not found", "No games yet", "Android settings", "Nothing unlocked in the last 30 days", "Press A to sign in",
-        "RetroAchievements", "Sign in to RetroAchievements", "Press A to set it up in Wii-S settings.", "Couldn't load achievements.", "Recent achievements", "App", "Emulator", "Everything else", "Nothing yet", "This week", "Loading…")
+        "RetroAchievements", "Sign in to RetroAchievements", "Press A to set it up in Wii-s settings.", "Couldn't load achievements.", "Recent achievements", "App", "Emulator", "Everything else", "Nothing yet", "This week", "Loading…")
 
     /** A tile's small lines: none may be set larger than a name or value on the same tile. */
     private val captions = Regex("Random|Last played|Played .*|(Last played · )?Played .*|This week|Collection|\\d+ games?|Recent achievements|Unlocks|Latest achievement|.* · \\d+ pts|App|Emulator|Everything else")

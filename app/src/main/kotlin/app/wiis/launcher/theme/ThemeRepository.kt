@@ -114,7 +114,7 @@ class ThemeRepository(private val context: Context) {
             }
         } ?: error("Couldn't open that file.")
         val spec = ThemeSpec.parse(text)
-        require(spec.schema <= SUPPORTED_SCHEMA) { "This theme needs a newer version of Wii-S." }
+        require(spec.schema <= SUPPORTED_SCHEMA) { "This theme needs a newer version of Wii-s." }
         try {
             writeAtomically(file, ThemeSpec.encode(spec).toByteArray())
         } catch (e: java.io.IOException) {

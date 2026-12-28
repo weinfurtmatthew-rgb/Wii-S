@@ -58,12 +58,21 @@ class ClearInkTest {
         for ((id, inks) in workbench) assertEquals(id, color(inks.title), titleInk(spec.systemColor(id), glass))
     }
 
-    @Test fun `dark mode's page title drawing is the colour a little darker, as before`() {
+    @Test fun `dark mode's page title drawing is lightened to 3 to 1 on the card, and no further than it needs`() {
         val dark = spec.resolve(true)
+        val fill = color(dark.glass.fill)
+        var lightened = 0
         for (id in workbench.keys) {
             val own = dark.systemColor(id)
-            assertEquals(id, mix(own, androidx.compose.ui.graphics.Color.Black, 0.15f), titleInk(own, color(dark.glass.fill)))
+            val base = mix(own, androidx.compose.ui.graphics.Color.Black, 0.15f)
+            val ink = titleInk(own, fill)
+            assertTrue("$id ${contrastOf(ink, fill)}", contrastOf(ink, fill) >= 3.0)
+            if (contrastOf(base, fill) >= 3.0) assertEquals(id, base, ink) else {
+                lightened++
+                assertTrue("$id is lightened more than it needs", contrastOf(ink, fill) < 3.2)
+            }
         }
+        assertTrue("no drawing needed it", lightened > 0)
     }
 
     @Test fun `dark glass keeps the white tab drawing`() {

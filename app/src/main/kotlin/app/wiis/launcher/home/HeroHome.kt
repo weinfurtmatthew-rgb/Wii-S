@@ -3,6 +3,7 @@ package app.wiis.launcher.home
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
+import app.wiis.designsystem.drawFocusEdge
 import app.wiis.designsystem.toColorOr
 import app.wiis.designsystem.solidTileColor
 import app.wiis.designsystem.colouredFace
@@ -801,7 +802,7 @@ private fun menuTitle(f: Focused, state: HomeUiState): Pair<String, String> {
         is Focused.AppTile -> f.app.label to "App"
         is Focused.Tile -> f.title.ifEmpty { tileKindName(f.tile) } to "Below Home"
         is Focused.Cell -> "Empty space" to "Below Home"
-        else -> "Wii-S" to ""
+        else -> "Wii-s" to ""
     }
 }
 
@@ -869,7 +870,7 @@ internal fun menuFor(
             else -> Unit
         }
     }
-    return items + MenuEntry("Wii-S settings", "settings", "Start", lineAbove = items.isNotEmpty()) { close(); actions.openSettings(null) }
+    return items + MenuEntry("Wii-s settings", "settings", "Start", lineAbove = items.isNotEmpty()) { close(); actions.openSettings(null) }
 }
 
 /**
@@ -2621,10 +2622,13 @@ private class Glider(private val scope: CoroutineScope) {
         drawRoundRect(color.copy(alpha = color.alpha * a), Offset(left.value, top.value), Size(right.value - left.value, h), CornerRadius(h / 2f))
     }
 
-    /** The focus ring: [width] thick, [gap] clear of the target, following its corner. */
-    fun DrawScope.drawRing(color: Color, width: Float, gap: Float) {
+    /** The focus ring: [width] thick, [gap] clear of the target, following its corner, with [line] inside it. */
+    fun DrawScope.drawRing(color: Color, width: Float, gap: Float, line: Color?, lineWidth: Float) {
         val a = alpha.value
         if (!placed || a <= 0f) return
+        line?.let {
+            drawFocusEdge(it, a, Offset(left.value, top.value), Size(right.value - left.value, bottom.value - top.value), corner.value, gap, width, lineWidth)
+        }
         val out = gap + width / 2f
         val r = corner.value + out
         drawRoundRect(
@@ -2680,6 +2684,8 @@ private fun NavDock(state: HomeUiState, actions: HeroActions, onFocused: (Focuse
 
     val pillColor = style.tabActiveFill
     val ringColor = style.focusRing
+    val ringLine = style.focusEdge
+    val ringLineWidth = with(density) { style.spec.shape.focusEdgeWidth.dp.toPx() }
     Row(
         Modifier
             // Faded draw by draw, not through an offscreen layer, which would cut the dock's shadow at its edges.
@@ -2688,7 +2694,7 @@ private fun NavDock(state: HomeUiState, actions: HeroActions, onFocused: (Focuse
             .onPlaced { dock[0] = it; items.keys.forEach(::measure) }
             .drawBehind {
                 with(pill) { draw(pillColor) }
-                with(highlight) { drawRing(ringColor, ringWidth, ringGap) }
+                with(highlight) { drawRing(ringColor, ringWidth, ringGap, ringLine, ringLineWidth) }
             }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),

@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings.rows
 
+import app.wiis.designsystem.title
 import android.content.Context
 import app.wiis.launcher.AppGraph
 import app.wiis.launcher.BuildConfigInfo
@@ -29,7 +30,7 @@ private fun providerLabel(id: String) = when (id) {
 
 fun buildReport(context: Context, g: AppGraph): String = buildString {
     val probe = g.displayProbe
-    appendLine("Wii-S report — ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
+    appendLine("Wii-s report — ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
     appendLine("Launcher ${BuildConfigInfo.versionName(context)}")
     appendLine(probe.deviceSummary())
     appendLine()
@@ -53,7 +54,7 @@ fun buildReport(context: Context, g: AppGraph): String = buildString {
     appendLine()
     appendLine("== Theme ==")
     val spec = g.themes.spec.value
-    appendLine("${spec.name} (${if (g.themes.isImported) "imported" else "built-in"}), schema ${spec.schema}")
+    appendLine("${spec.title} (${if (g.themes.isImported) "imported" else "built-in"}), schema ${spec.schema}")
     appendLine("Fonts: ${g.fonts.status.value}")
     appendLine("Launch animation: ${g.effectiveLaunchSetting().title}")
     appendLine(g.shared.launchRenderer.value.line())

@@ -85,9 +85,9 @@ fun rowValue(rowId: String, v: SettingsValues): String? = when (rowId) {
     "widgets" -> v.widgetsFolder ?: "No folder"
     "games" -> v.romFolder ?: "No folder"
     "bottom" -> if (v.bottomShown) "On" else "Off"
-    "homeapp" -> if (v.access.home) "Wii-S" else "Another app"
+    "homeapp" -> if (v.access.home) "Wii-s" else "Another app"
     "ra" -> v.raUser ?: "Signed out"
-    "about" -> "Wii-S ${v.version}"
+    "about" -> "Wii-s ${v.version}"
     else -> null
 }
 

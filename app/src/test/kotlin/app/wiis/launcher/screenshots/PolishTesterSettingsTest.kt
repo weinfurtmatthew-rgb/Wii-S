@@ -273,7 +273,7 @@ class PolishTesterSettingsTest {
     }
 
     @Test fun `19 about, blank maker and blank patch date`() = about("blank", DeviceInfo(android = "13", sdk = 33)) {
-        has("on this Thor"); has("Wii-S 0.9.0"); gone("Security patch", "Chip", "Memory"); has("Android")
+        has("on this Thor"); has("Wii-s 0.9.0"); gone("Security patch", "Chip", "Memory"); has("Android")
     }
     @Test fun `19 about, a patch date that is not a date`() = about("badpatch", DeviceInfo(manufacturer = "AYN", model = "Thor", android = "13", securityPatch = "unknown")) {
         has("on AYN Thor"); has("Security patch"); has("unknown")
@@ -351,7 +351,7 @@ class PolishTesterSettingsTest {
     @Test fun `25 an imported Draft 4 theme with statColors reads Wii-S`() {
         importTheme("Draft 4", ""","companion":{"statColors":["#2F86F6","#1FA968","#8A5CF6","#F28C28"]}""")
         open("wiis", "theme")
-        has("Wii-S"); has("imported")
+        has("Wii-s"); has("imported")
         assertEquals(0, count("Draft 4", substring = true))
         shot("theme-draft4-imported")
         goTo("wiis", "clock")

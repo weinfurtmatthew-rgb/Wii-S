@@ -845,3 +845,13 @@ The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Buil
 **Approved by the owner, 2026-12-26, from the mock sheets:** Q1 solid colour console tiles with white drawings; Q2 two pills; Q3 "Wii-s" with the blue curve; Q4 navy cards in dark mode. These four choices only; the measures in the table above stay Proposed.
 
 The questions as asked: Q1 console tiles (a solid colour, b today's pale with gloss); Q2 bottom bar (a two pills, b one long bar, c no pill); Q3 logo (a "Wii-s", b "Wii-S"); Q4 dark cards (a navy, b dark grey). With Q1 answered a, "Console drawings: colours, light mode" (approved 2026-12-22) and the faded art of "XMB system icons" no longer apply to the Home tiles (the corner tabs and page titles are unchanged).
+
+#### The owner's answers of 2026-12-27
+
+Relayed by the lead; the ring and the drawings were picked from the mock sheet dist/new-look-app/ring-and-icons.png. The sizes and the colour value are **Proposed** until the owner has seen them built.
+
+| Detail | Light | Dark | Status |
+|---|---|---|---|
+| The app's name, everywhere a person reads it (app, emulator, Android's labels and service texts, share and clipboard titles, the crash report and its file name, the workbench). A stored or imported theme name or wordmark that is exactly "Wii-S" shows as "Wii-s"; any other text of yours is kept | "Wii-s" | same | **Your answer** 2026-12-27 |
+| Line inside the focus ring (`colors.focusEdge`, `shape.focusEdgeWidth`): filling the ring's gap, running half a dp under the mint; with a wider themed gap it stays against the ring; none if the gap or the ring is 0; it fades, grows and glides with the ring. Only where the card glass is light (an imported dark palette gets none). Not round popup text fields or the crash screen | 1 dp solid #23212D ("B: inside, solid") | none | **Your answer** 2026-12-27 (the look); #23212D and 1 dp **Proposed** |
+| Console drawing beside a page's title | unchanged: the console colour 15% darker, then 3:1 on the card | the same colour lightened (same hue) until 3:1 on the card ("A: a little") | **Your answer** 2026-12-27. So the approved "Console drawings: colours" row's "dark mode is unchanged" no longer holds for page titles; it still holds for tiles and tabs |

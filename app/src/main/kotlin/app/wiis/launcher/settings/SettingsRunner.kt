@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import app.wiis.designsystem.title
 import app.wiis.emulator.isNoConnection
 import app.wiis.emulator.NO_INTERNET
 import android.content.Intent
@@ -59,7 +60,7 @@ class SettingsRunner internal constructor(
                     session.joining.value = network.ssid
                     launch(intent, "wifi")
                 } else {
-                    say("wifi", "This Android can't add networks for Wii-S: pick ${network.ssid} in Android's Wi-Fi panel.")
+                    say("wifi", "This Android can't add networks for Wii-s: pick ${network.ssid} in Android's Wi-Fi panel.")
                     openAndroid(AndroidScreen.WifiPanel)
                 }
             }
@@ -85,7 +86,7 @@ class SettingsRunner internal constructor(
             }.onFailure { say(graph.shared.settings.value?.row ?: "ra", "No browser could open ${command.url}.") }
             is SettingsCommand.Share -> runCatching {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, command.text)
-                context.startActivity(Intent.createChooser(send, "Share Wii-S report"))
+                context.startActivity(Intent.createChooser(send, "Share Wii-s report"))
             }.onFailure { say("report", "Android couldn't share it.") }
         }
     }
@@ -139,7 +140,7 @@ class SettingsRunner internal constructor(
         pendingFile = null
         uri ?: return
         if (what == "theme") {
-            say("theme", graph.themes.import(uri).fold({ "Applied \"${it.name}\"." }, { if (it is SaveFailedException) it.message.orEmpty() else "That file isn't a Wii-S theme: ${it.message}" }))
+            say("theme", graph.themes.import(uri).fold({ "Applied \"${it.title}\"." }, { if (it is SaveFailedException) it.message.orEmpty() else "That file isn't a Wii-s theme: ${it.message}" }))
         } else {
             val event = what.removePrefix("sound:")
             say("sounds", graph.sounds.importCustom(event, uri).fold({ "\"$it\" now plays for ${EVENT_LABELS[event] ?: event}." }, { if (it is SaveFailedException) it.message.orEmpty() else "Couldn't use that file: ${it.message}" }))

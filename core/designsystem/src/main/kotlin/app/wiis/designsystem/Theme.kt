@@ -84,6 +84,8 @@ class WiisStyle(val spec: ThemeSpec, val fonts: WiisFonts) {
     val logoCurve = gloss.curve.toColorOr(Color(0xFF7FB2F5))
     /** True when the glass is dark (dark mode): drawings on it are lightened to stay readable. */
     val glassIsDark = glassFill.luminance() < 0.3f
+    /** The line inside the focus ring, where the cards are light: null on dark ones (mint is clear enough there). */
+    val focusEdge: Color? = if (glassIsDark) null else c.focusEdge.toColorOr(text)
     /**
      * A plain control on a card (a row, a chip, a button that is not the main one), at rest and pressed or focused. Dark:
      * a see-through wash of the card's text colour, as the tile colour is lost on a navy card. Light: the tile colours.

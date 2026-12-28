@@ -4,6 +4,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import app.wiis.designsystem.shownWordmark
 import app.wiis.designsystem.lineBox
 import app.wiis.designsystem.glassBox
 import androidx.compose.runtime.mutableFloatStateOf
@@ -164,7 +165,7 @@ fun Wordmark(modifier: Modifier = Modifier, lineHeight: TextUnit = TextUnit.Unsp
     var baseline by remember { mutableFloatStateOf(0f) }
     val box = if (lineHeight.isSpecified) modifier.lineBox(lineHeight) else modifier
     Text(
-        style.spec.header.wordmark,
+        style.spec.header.shownWordmark,
         style = style.logo.copy(color = style.logoColor(under ?: style.background)),
         maxLines = 1,
         softWrap = false,

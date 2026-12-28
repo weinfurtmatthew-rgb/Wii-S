@@ -1,5 +1,12 @@
 package app.wiis.launcher.screenshots
 
+import app.wiis.designsystem.drawFocusEdge
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasClickAction
 import org.robolectric.RuntimeEnvironment
@@ -151,4 +158,54 @@ class NewLookCardOutlineTest {
     @Test fun `the hint pill stands clear of the cards at large text`() = pillClearsThePage(1.3f, SettingsRoute(), "newlook-settings-pill-over-13x")
     @Test fun `the hint pill stands clear of a section's rows`() = pillClearsThePage(1f, SettingsRoute("wiis", "clock"), "newlook-settings-pill-card")
     @Test fun `the hint pill stands clear of a section's rows at large text`() = pillClearsThePage(1.3f, SettingsRoute("wiis", "clock"), "newlook-settings-pill-card-13x")
+
+    // ---- The line inside the focus ring, on light cards --------------------------------------------
+
+    private val line = 0xFF23212D.toInt()
+
+    /** A focused 100 dp tile: the pixels just left of it, at mid height, from its edge outwards. */
+    private fun outside(dark: Boolean): List<Int> {
+        val requester = androidx.compose.ui.focus.FocusRequester()
+        show(dark) {
+            LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; requester.requestFocus() }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                app.wiis.designsystem.WiisTile(onClick = {}, grow = false, modifier = Modifier.size(100.dp).testTag("tile").focusRequester(requester)) {}
+            }
+        }
+        val bounds = compose.onNodeWithTag("tile").fetchSemanticsNode().boundsInRoot
+        val shot = shot("newlook-ring-line-${if (dark) "dark" else "light"}")
+        return (1..8).map { shot.getPixel(bounds.left.toInt() - it, bounds.center.y.toInt()) }
+    }
+
+    @Test fun theRingHasADarkLineInsideItOnLightCards() {
+        val px = outside(false)
+        // 1 dp of line filling the gap (2 px at 2x), then the mint.
+        assertTrue(px.joinToString { Integer.toHexString(it) }, px[0] == line && px[1] == line)
+        assertTrue(px.joinToString { Integer.toHexString(it) }, px.subList(3, 8).all { it == 0xFF3FD39A.toInt() })
+    }
+
+    @Test fun theRingHasNoLineOnDarkCards() {
+        val px = outside(true)
+        assertTrue(px.joinToString { Integer.toHexString(it) }, px.none { it == line } && px[4] == 0xFF3FD39A.toInt())
+    }
+
+    @Test fun theLineStaysAgainstTheRingAndIsLeftOutWithoutAGapOrARing() {
+        show(false) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawRect(Color.White)
+                val tile = androidx.compose.ui.geometry.Size(100f, 100f)
+                fun edge(y: Float, gap: Float, ring: Float, width: Float) = drawFocusEdge(Color.Black, 1f, androidx.compose.ui.geometry.Offset(100f, y), tile, 0f, gap, ring, width)
+                edge(20f, 8f, 6f, 2f)
+                edge(220f, 0f, 6f, 2f)
+                edge(420f, 2f, 0f, 2f)
+                edge(620f, 2f, 6f, 0f)
+            }
+        }
+        val shot = shot("newlook-ring-line-themed")
+        fun dark(x: Int, y: Int) = android.graphics.Color.red(shot.getPixel(x, y)) < 128
+        // A 8 px gap: clear of the target for 6 px, then the 2 px line and 1 px under the ring.
+        assertTrue((1..5).none { dark(100 - it, 70) })
+        assertTrue(dark(100 - 7, 70) && dark(100 - 8, 70))
+        for (y in listOf(270, 470, 670)) assertTrue("$y", (1..10).none { dark(100 - it, y) })
+    }
 }

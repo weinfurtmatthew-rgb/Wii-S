@@ -251,7 +251,7 @@ class ClippingScreenshots {
         show(scale, false, three, 1) { GameStatsPage(stats, LocalWiis.current.systemColor("nds")) }
         shot(name)
         assertTrue("$name: the card", nodes("Recent sessions").isNotEmpty() == card)
-        if (card) assertWhole(name, nodes("Sessions are counted from Wii-S 0.4.0 on.").single())
+        if (card) assertWhole(name, nodes("Sessions are counted from Wii-s 0.4.0 on.").single())
     }
 
     @Test fun noSessions1x() = noSessions(1f, "clip-stats-none-1x", true)

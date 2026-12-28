@@ -18,8 +18,15 @@ import kotlinx.serialization.json.jsonObject
 
 private val DRAFT_NAME = Regex("^Draft \\d")
 
-/** The theme's name as it is shown: the built-in proposal and themes exported from its drafts read "Wii-S". */
-val ThemeSpec.title: String get() = if (DRAFT_NAME.containsMatchIn(name)) "Wii-S" else name
+/** The app's name, and how themes made before the new spelling stored it (shown as the new one). */
+private const val APP_NAME = "Wii-s"
+private const val OLD_APP_NAME = "Wii-S"
+
+/** The theme's name as it is shown: the built-in proposal and themes exported from its drafts read "Wii-s". */
+val ThemeSpec.title: String get() = if (name == OLD_APP_NAME || DRAFT_NAME.containsMatchIn(name)) APP_NAME else name
+
+/** The wordmark as it is drawn; any other text of your own is kept as it is. */
+val HeaderTokens.shownWordmark: String get() = if (wordmark == OLD_APP_NAME) APP_NAME else wordmark
 
 /** The prefix that asks for a system colour kept readable on the glass (see [ThemeSpec.systemColor]). */
 const val CARD_COLOUR_PREFIX = "card:"
@@ -37,7 +44,7 @@ const val CARD_COLOUR_PREFIX = "card:"
 @Serializable
 data class ThemeSpec(
     val schema: Int = 4,
-    val name: String = "Wii-S",
+    val name: String = "Wii-s",
     /** "system" follows Android's dark theme; "light" or "dark" fixes one. The Thor can override it. */
     val appearance: String = "system",
     val layout: LayoutTokens = LayoutTokens(),
@@ -240,6 +247,8 @@ data class ColorTokens(
     val textMuted: String = "#5A5769",
     val accent: String = "#23212D",
     val focusRing: String = "#3FD39A",
+    /** The thin line inside the focus ring, drawn on light cards only (width: [ShapeTokens.focusEdgeWidth]). */
+    val focusEdge: String = "#23212D",
     val focusGlow: String = "#3FD39A",
     val focusGlowStrength: Float = 0f,
     val tabActiveFill: String = "#23212D",
@@ -385,6 +394,8 @@ data class ShapeTokens(
     /** The console-colour edge of the Settings cards (the landing card and the bottom screen's card): its own value, not the focus ring's. */
     val cardEdgeWidth: Int = 2,
     val focusRingGap: Int = 1,
+    /** The width of [ColorTokens.focusEdge], filling the ring's gap; 0 leaves it out. */
+    val focusEdgeWidth: Int = 1,
     /** "none", "soft" (blurred drop shadow) or "hard" (solid offset block, retro). */
     val shadow: String = "soft",
     val shadowColor: String = "#4C4F8F",

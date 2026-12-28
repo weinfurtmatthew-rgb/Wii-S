@@ -81,10 +81,9 @@ private val DARK_INK = Color(0xFF23212D)
 fun tabInk(color: Color, glassFill: Color): Color =
     if (glassFill.luminance() < 0.3f || contrastOf(Color.White, color) >= 3.0) Color.White else DARK_INK
 
-/** The drawing beside a console page's title: its colour a little darker, and in light mode then made 3:1 on the glass. */
+/** The drawing beside a console page's title: its colour a little darker, then 3:1 on the glass (lightened on dark cards). */
 fun titleInk(color: Color, glassFill: Color): Color {
-    val ink = mix(color, Color.Black, 0.15f)
-    return if (glassFill.luminance() < 0.3f) ink else clearOn(ink, glassFill.copy(alpha = 1f))
+    return clearOn(mix(color, Color.Black, 0.15f), glassFill.copy(alpha = 1f))
 }
 
 /**

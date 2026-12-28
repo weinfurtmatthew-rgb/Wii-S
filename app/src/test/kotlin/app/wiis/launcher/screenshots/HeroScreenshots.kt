@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import app.wiis.launcher.home.DockPickerDialog
 import app.wiis.launcher.home.DockPicker
 import androidx.compose.runtime.Composable
@@ -1551,7 +1553,7 @@ class HeroScreenshots {
             check(has("Below Home")) { "no subtitle" }
             menuShot("${name}random-${scale}x-${if (dark) "dark" else "light"}")
             val lines = menuLines()
-            check(lines.size == 9 && lines.last().startsWith("Wii-S settings")) { "$lines" }
+            check(lines.size == 9 && lines.last().startsWith("Wii-s settings")) { "$lines" }
             menuShot("${name}random-end-${scale}x-${if (dark) "dark" else "light"}")
         } finally {
             org.robolectric.RuntimeEnvironment.setFontScale(1f)
@@ -1568,7 +1570,7 @@ class HeroScreenshots {
     @Test fun aShortMenuIsOnlyAsTallAsItsLines() {
         openMenu(home(focus = HomeViewModel.sysKey("nds")), 1f)
         val popup = compose.onNode(androidx.compose.ui.test.hasTestTag("popup")).fetchSemanticsNode().size.height / compose.density.density
-        check(popup < 220f) { "Open and Wii-S settings in a $popup dp popup" }
+        check(popup < 220f) { "Open and Wii-s settings in a $popup dp popup" }
         menuShot("console-1x-light")
     }
 
@@ -2869,4 +2871,25 @@ class HeroScreenshots {
 
     @Test fun newLookSettingsFromTheBottomScreenGiveFocusBack() = settingsGiveFocusBack(false)
     @Test fun newLookSettingsFromTheBottomScreenGiveFocusBackWithMotionOff() = settingsGiveFocusBack(true)
+
+    // ---- The ring's line along the dock, and the console drawing beside a page's title ------------
+
+    private fun dockRing(name: String, dark: Boolean): Int {
+        render({ home(focus = HomeViewModel.dockKey(0)) }, NoActions, dark)
+        val bounds = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        val file = File(outDir, "$name.png")
+        compose.onRoot().captureRoboImage(file.path)
+        return android.graphics.BitmapFactory.decodeFile(file.path).getPixel(bounds.left.toInt() - 1, bounds.center.y.toInt())
+    }
+
+    @Test fun newLookDockRingHasItsLine() = assertEquals(0xFF23212D.toInt(), dockRing("newlook-ring-dock", false))
+    @Test fun newLookDockRingDarkHasNoLine() = assertNotEquals(0xFF23212D.toInt(), dockRing("newlook-ring-dock-dark", true))
+
+    private fun systemPage(id: String, name: String, dark: Boolean) {
+        val games = lib.first().second.map { game(lib.first().first, it.first) }
+        shoot(name, home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(id), viewGames = games), dark)
+    }
+
+    @Test fun newLookPageTitleDrawing() = systemPage("gc", "newlook-title-gc", false)
+    @Test fun newLookPageTitleDrawingDark() = systemPage("gc", "newlook-title-gc-dark", true)
 }
