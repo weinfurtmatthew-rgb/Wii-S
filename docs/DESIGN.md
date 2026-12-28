@@ -877,7 +877,7 @@ At Motion Normal the status pill becomes the quick panel, and stretches into Set
 | Settings shrink, closing | `smooth(475 ms)` | **Proposed** |
 | Stretching shape | from the pill's bounds to the screen; corner radius `min(width, height) / 2 x (1 - p^3)` | **Proposed** |
 | Its surface | the pill's glass (fill, rim, raised shadow), opaque; rim and shadow fade out over p 0.85 to 1 | **Proposed** (existing tokens, new use) |
-| Pill contents inside it | gone over p 0 to 0.25; at the shape's end edge, centred, moving to the top | **Proposed** |
+| Pill contents inside it | gone over p 0 to 0.25; at the shape's end edge, centred, moving to the top. Closing back from the panel they keep to the top and show only as much as the shape has left the panel's | **Proposed** |
 | Settings page | fades in over p 0.30 to 0.85, clipped inside the rim | **Proposed** |
 | Corner pill arriving (Settings' own) | at p 0.93; alpha 0 to 1 in 80 ms; scale 1.7 to 1 on the balloon spring (0.6 / 200) | **Proposed** |
 | Corner pill leaving | scale to 1.5 and fade, 120 ms, the page still; then the shrink starts | **Proposed** |
@@ -886,7 +886,7 @@ At Motion Normal the status pill becomes the quick panel, and stretches into Set
 | Quick panel's glass | pill bounds to panel bounds, radius from the pill's to 24 dp, with the spring's overshoot | **Proposed** |
 | Panel contents | fade over p 0.55 to 0.98, rising 8 dp over p 0.55 to 1 | **Proposed** |
 | Time and battery | text 13 to 28 sp (time) and 13 to 14 sp (percentage), icon 18 to 22 dp; scaled layers, anchored by left edge and baseline; the travel never overshoots (`min(p, 1)`) | **Proposed** |
-| Travel: battery icon and percentage | down over `min(p / 0.25, 1)`, across over p | **Proposed** |
+| Travel: battery icon and percentage | down over `min(p / 0.25, 1)`, across over `min(p / 0.55, 1)` (across before the panel's date shows, so it never crosses it) | **Proposed** |
 | Travel: time | across over `(p - 0.15) / 0.85` (held to 0..1), down and size over p | **Proposed** |
 | Pill style to header style | pill text alpha 1 to 0 over p 0.45 to 0.65, header text 0 to 1 over p 0.35 to 0.55 | **Proposed** |
 | Wi-Fi icon | fades over p 0 to 0.25 where it is; the panel's Wi-Fi row keeps its own | **Proposed** |

@@ -46,7 +46,10 @@ object QuickMorph {
     /** The time goes across later than it goes down, so it never crosses the battery. */
     fun timeAcross(p: Float): Float = seg(travel(p), 0.15f, 1f)
 
-    /** The battery goes down out of the time's way at once; across with the growth. */
+    /** The battery and percentage are across before the panel's date shows ([contentAlpha]), so they never cross it. */
+    fun batteryAcross(p: Float): Float = min(travel(p) / 0.55f, 1f)
+
+    /** The battery goes down out of the time's way at once. */
     fun batteryDown(p: Float): Float = min(travel(p) / 0.25f, 1f)
 
     /** Pill-styled and header-styled text cross-fade where they travel, so the text never thins out. */
@@ -73,9 +76,16 @@ object Stretch {
     /** The pill's own contents inside the shape. */
     fun contentsAlpha(t: Float): Float = 1f - seg(t, 0f, 0.25f)
 
-    /** Where those contents' top left is: at the shape's end edge, centred and moving up to its top. */
-    fun contentsAt(shape: Rect, pill: Size, t: Float, rtl: Boolean): Offset =
-        Offset(if (rtl) shape.left else shape.right - pill.width, shape.top + (shape.height - pill.height) / 2f * (1f - t))
+    /**
+     * Where those contents' top left is: at the shape's end edge, centred and moving up to its top. Going
+     * back from the panel ([panelShare] of it left) they keep to the top, where the pill is, rather than the
+     * middle of a panel-sized shape; they also show only as far as that share has gone.
+     */
+    fun contentsAt(shape: Rect, pill: Size, t: Float, rtl: Boolean, panelShare: Float = 0f): Offset =
+        Offset(
+            if (rtl) shape.left else shape.right - pill.width,
+            shape.top + (shape.height - pill.height) / 2f * (1f - t) * (1f - panelShare),
+        )
 }
 
 /**

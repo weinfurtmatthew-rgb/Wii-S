@@ -4722,7 +4722,8 @@ function rvApply() {
   set.style.opacity = String(seg(x, 0.3, 0.85));
   set.style.clipPath = x >= 1 ? "" : `inset(${rect.t + bw}px ${833 - rect.r + bw}px ${468 - rect.b + bw}px ${rect.l + bw}px round ${Math.max(0, rad - bw)}px)`;
   const inside = root.querySelector(".rv-pillin");
-  if (inside) Object.assign(inside.style, { left: `${rect.r - (p.r - p.l)}px`, top: `${rect.t + ((h - (p.b - p.t)) / 2) * (1 - x)}px`, width: `${p.r - p.l}px`, height: `${p.b - p.t}px`, opacity: String(RV.panel && RV.open ? 0 : 1 - seg(x, 0, 0.25)) });
+  // Going back from the panel they keep to the top, where the pill is, and show only as the shape becomes the pill.
+  if (inside) Object.assign(inside.style, { left: `${rect.r - (p.r - p.l)}px`, top: `${rect.t + ((h - (p.b - p.t)) / 2) * (1 - x) * (1 - share)}px`, width: `${p.r - p.l}px`, height: `${p.b - p.t}px`, opacity: String(RV.panel && RV.open ? 0 : (1 - seg(x, 0, 0.25)) * (1 - share)) });
   const ghost = root.querySelector(".rv-ghost");
   if (ghost) ghost.style.opacity = String(RV.open ? 1 - seg(x, 0, 0.25) : 0);
   const corner = root.querySelector(".rv-corner"), sp = RV.setPill;
@@ -4799,7 +4800,9 @@ function renderTop() {
     if (ms <= 0) rvFinish();
     else if (!RV.raf) { RV.last = 0; RV.raf = requestAnimationFrame(rvLoop); }
   }
-  RV[open ? "set" : "home"] = face;
+  // Home's picture is only ever taken from a painted screen (above): a face just rendered has no art background
+  // or hint bar yet, and kept as the page under a reopening Settings it showed black.
+  if (open) RV.set = face;
   if (ms <= 0 || (RV.x === RV.target && !RV.raf)) return;
   // The page that is not live is a picture of what was there: no ids, no focus, nothing to press.
   // Its ids are renamed so they don't clash with the live page, and its SVG gradients follow the new names.
@@ -4882,18 +4885,23 @@ function qmApply() {
     copy(pbatt, box(pbatt), gone); copy(ppct, box(ppct), gone);
     return true;
   }
-  const to = box(time), across = seg(q, 0.15, 1), grow = mix1(1, to.h / from.h, q), mid = (bx) => bx.t + bx.h / 2;
+  const to = box(time), across = seg(q, 0.15, 1), mid = (bx) => bx.t + bx.h / 2;
   const pillA = 1 - seg(q, 0.45, 0.65), headA = seg(q, 0.35, 0.55);
-  const at = (f, g, x, y, s) => ({ l: mix1(f.l, g.l, x), t: mix1(mid(f), mid(g), y) - (f.h * s) / 2 });
-  const tAt = at(from, to, across, q, grow);
-  copy(pclock, tAt, pillA, grow); layer.lastElementChild.textContent = words;
-  copy(time, { l: tAt.l, t: mix1(mid(from), mid(to), q) - (to.h * (grow * from.h / to.h)) / 2 }, headA, grow * from.h / to.h);
-  layer.lastElementChild.textContent = words;
-  const down = Math.min(q / 0.25, 1), ib = box(pbatt), ih = box(icon), iscale = mix1(1, ih.w / ib.w, q);
-  copy(pbatt, at(ib, ih, q, down, iscale), 1, iscale);
-  const pb = box(ppct), ph = box(pct), pgrow = mix1(1, ph.h / pb.h, q), pAt = at(pb, ph, q, down, pgrow);
-  copy(ppct, pAt, pillA, pgrow);
-  copy(pct, { l: pAt.l, t: mix1(mid(pb), mid(ph), down) - (ph.h * (pgrow * pb.h / ph.h)) / 2 }, headA, pgrow * pb.h / ph.h);
+  // Texts go by their left and baseline, both styles at one size (by their fonts, not their line boxes), so they are one text.
+  const baseline = (el) => { const mark = document.createElement("span"); mark.style.cssText = "display:inline-block;width:0;height:0"; el.appendChild(mark); const y = box(mark).t; mark.remove(); return y - box(el).t; };
+  const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+  const text = (pillEl, headEl, f, g, x, y, words) => {
+    const fb = f.t + baseline(pillEl), gb = g.t + baseline(headEl), ratio = size(headEl) / size(pillEl), grow = mix1(1, ratio, q);
+    const l = mix1(f.l, g.l, x), base = mix1(fb, gb, y);
+    for (const [src, alpha, scale] of [[pillEl, pillA, grow], [headEl, headA, grow / ratio]]) {
+      copy(src, { l, t: base - scale * baseline(src) }, alpha, scale); layer.lastElementChild.textContent = words;
+    }
+  };
+  text(pclock, time, from, to, across, q, words);
+  // The battery and percentage are across before the panel's date shows.
+  const down = Math.min(q / 0.25, 1), over = Math.min(q / 0.55, 1), ib = box(pbatt), ih = box(icon), iscale = mix1(1, ih.w / ib.w, q);
+  copy(pbatt, { l: mix1(ib.l, ih.l, over), t: mix1(mid(ib), mid(ih), down) - (ib.h * iscale) / 2 }, 1, iscale);
+  text(ppct, pct, box(ppct), box(pct), over, down, ppct.textContent);
   return true;
 }
 function qmLoop() {

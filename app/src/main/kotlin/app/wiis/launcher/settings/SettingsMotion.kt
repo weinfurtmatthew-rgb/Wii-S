@@ -159,6 +159,15 @@ fun smooth(ms: Int): AnimationSpec<Float> {
     return spring(dampingRatio = 1f, stiffness = w * w)
 }
 
+/**
+ * The stretch's own [smooth]: it runs to a thousandth of the way, not the usual hundredth, which here is a
+ * strip of Home at one end and a jump into the pill at the other.
+ */
+private fun revealSpring(ms: Int): AnimationSpec<Float> {
+    val w = 5.8f / (ms.coerceAtLeast(1) / 1000f)
+    return spring(dampingRatio = 1f, stiffness = w * w, visibilityThreshold = 0.001f)
+}
+
 /** Where a balloon grows from: the status pill's bounds in the root, and how far it has inflated. */
 class Balloon(val progress: () -> Float, val origin: Rect?)
 
@@ -392,7 +401,7 @@ fun RevealHost(
                         morph.cornerScale.animateTo(1f, spring(SettingsMotion.BALLOON_DAMPING, SettingsMotion.BALLOON_STIFFNESS))
                         morph.settled = true
                     }
-                    t.animateTo(1f, smooth(ms))
+                    t.animateTo(1f, revealSpring(ms))
                 }
             }
             else -> {
@@ -403,7 +412,7 @@ fun RevealHost(
                     morph.cornerAlpha.animateTo(0f, tween(SettingsMotion.CORNER_LEAVE_MS, easing = LinearEasing))
                 }
                 morph.closing(t.value)
-                t.animateTo(0f, smooth(ms))
+                t.animateTo(0f, revealSpring(ms))
                 morph.forgetPanel()
             }
         }
@@ -534,11 +543,11 @@ private fun StretchContents(morph: PillMorph, open: Boolean, shapeAt: Density.(S
                 val p = measurable.measure(Constraints())
                 val v = morph.t.value
                 val (rect, _) = shapeAt(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()), v)
-                val at = Stretch.contentsAt(rect, Size(bounds.width, bounds.height), v, layoutDirection == LayoutDirection.Rtl)
+                val at = Stretch.contentsAt(rect, Size(bounds.width, bounds.height), v, layoutDirection == LayoutDirection.Rtl, morph.panelShare(v))
                 layout(constraints.maxWidth, constraints.maxHeight) {
                     p.placeWithLayer(at.x.roundToInt(), at.y.roundToInt()) {
                         compositingStrategy = CompositingStrategy.ModulateAlpha
-                        alpha = Stretch.contentsAlpha(morph.t.value)
+                        alpha = Stretch.contentsAlpha(morph.t.value) * (1f - morph.panelShare(morph.t.value))
                     }
                 }
             }

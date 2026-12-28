@@ -41,6 +41,8 @@ class PillMorphTest {
         near(1f, QuickMorph.travel(1.09f))
         near(0f, QuickMorph.timeAcross(0.15f)); near(1f, QuickMorph.timeAcross(1f))
         near(1f, QuickMorph.batteryDown(0.25f)); near(0.4f, QuickMorph.batteryDown(0.1f))
+        // Across before the panel's date starts to show, so the battery never crosses it.
+        near(1f, QuickMorph.batteryAcross(0.55f)); near(0f, QuickMorph.contentAlpha(0.55f))
     }
 
     /** Either style, or the two together, is always strong enough to read. */

@@ -147,7 +147,7 @@ internal fun QuickFlyers(morph: PillMorph, pill: PillAnchor, progress: () -> Flo
         pill.date()?.let { (date, _) ->
             Flyer(at = { pill.date()?.second?.minus(root()) }, alpha = { QuickMorph.dateAlpha(q()) }, byBaseline = true) { Text(date, style = pillText, maxLines = 1, softWrap = false) }
         }
-        val icon = travel(pill.batteryAt, spots.icon, QuickMorph::travel, QuickMorph::batteryDown)
+        val icon = travel(pill.batteryAt, spots.icon, QuickMorph::batteryAcross, QuickMorph::batteryDown)
         val small = with(density) { PillBatterySize.toPx() / PanelBatterySize.toPx() }
         Flyer(
             at = icon,
@@ -155,7 +155,7 @@ internal fun QuickFlyers(morph: PillMorph, pill: PillAnchor, progress: () -> Flo
             scale = { if (flies()) small + (1f - small) * q() else small },
         ) { BatteryIcon(PanelBatterySize, style.glassText, pill.percent) }
         pill.percent?.let { percent ->
-            val at = travel(pill.percentSpot(), spots.percent, QuickMorph::travel, QuickMorph::batteryDown)
+            val at = travel(pill.percentSpot(), spots.percent, QuickMorph::batteryAcross, QuickMorph::batteryDown)
             val grow = { if (flies()) 1f + (percentGrowth - 1f) * q() else 1f }
             Flyer(at, { pillAlpha() }, byBaseline = true, scale = grow) { Text("$percent%", style = pillText, maxLines = 1, softWrap = false) }
             Flyer(at, { headerAlpha() }, byBaseline = true, scale = { grow() / percentGrowth }) { Text("$percent%", style = panelBatteryStyle(style), maxLines = 1, softWrap = false) }
