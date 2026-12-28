@@ -56,8 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -685,7 +685,7 @@ private val HEADER_GAP = 12.dp
 private val CARD_LIST_PAD = 6.dp
 private val CARD_LIST_PAD_LARGE = 3.dp
 /** Under this height (dp) a card's pane is too short for Right to find its way from the Sound row by itself. */
-private const val SHORT_SCREEN = 400
+private val SHORT_SCREEN = 400.dp
 
 /** Over the hint bar: its pill stands 4 dp above the bar, so this leaves 8 dp between it and the page. */
 private val HINT_ROOM = 12.dp
@@ -705,7 +705,8 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
     val detail = remember { FocusRequester() }
     val rowId = route.row?.takeIf { id -> card.rows.any { it.id == id } } ?: card.rows.first().id
     // Only left to right: mirrored, the pane is on the other side and Right from a row goes nowhere.
-    val shortScreen = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN && LocalLayoutDirection.current == LayoutDirection.Ltr
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val shortScreen = windowHeight < SHORT_SCREEN && LocalLayoutDirection.current == LayoutDirection.Ltr
     LaunchedEffect(Unit) { withFrameNanos { }; focus.focusRow(rowId) }
     LaunchedEffect(route.row, route.by) {
         if (route.by == SettingsScreenSide.Bottom && route.popup == null) focus.focusRow(route.row)
