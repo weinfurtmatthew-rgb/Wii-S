@@ -80,6 +80,7 @@ import app.wiis.launcher.settings.RevealHost
 import app.wiis.launcher.settings.smooth
 import app.wiis.launcher.settings.LocalQuickLink
 import app.wiis.launcher.settings.PillAnchor
+import app.wiis.launcher.settings.LocalUnderPicker
 import app.wiis.launcher.settings.PillTouchTarget
 import app.wiis.launcher.settings.QuickLink
 import app.wiis.launcher.settings.reportPill
@@ -459,7 +460,7 @@ fun HeroHomeScreen(
         open()
     }
     // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.
-    val quickAvailable = !quick && menu == null && picking == null && naming == null && adding == null && htmlOpen == null && state.settings == null
+    val quickAvailable = !quick && menu == null && picking == null && naming == null && adding == null && htmlOpen == null && !picker && state.settings == null
     val quickLink = QuickLink(
         open = { from -> if (!quick) { feedback.emit(UiEvent.Tab); quickFrom = from; quickSnap = false; openPopup { quick = true } } },
         isOpen = quick,
@@ -750,7 +751,7 @@ fun HeroHomeScreen(
             back = {
                 // Settings grows out of the status pill over Home; it stays drawn (inert) while it shrinks back into the pill.
                 (state.settings ?: lastRoute[0])?.let { route ->
-                    CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds) {
+                    CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds, LocalUnderPicker provides picker) {
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -781,7 +782,7 @@ fun HeroHomeScreen(
                 closing = closing,
             )
             // Over Settings too, a tap on the pill the panel is going back into reopens it.
-            if (closing && state.settings != null && state.settings.popup == null) {
+            if (closing && state.settings != null && state.settings.popup == null && !picker) {
                 val anchor = remember { PillAnchor() }
                 anchor.bounds = quickFrom ?: pill.bounds
                 PillTouchTarget(anchor, enabled = true) { quickLink.open(quickFrom ?: pill.bounds) }

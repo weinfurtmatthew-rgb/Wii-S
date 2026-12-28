@@ -167,26 +167,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             // A word wider than its card would break in the middle: such a popup is shown as the list instead. 44 dp of padding around
             // the cards, 12 dp between them and 12 dp inside each side of a card.
             val fits = wordsFit(choice.options, (popupWidth - 44.dp - 12.dp * (n - 1)) / n - 24.dp)
-            // Centred, so the popup's bottom is at (height + popup height) / 2; it stops 8 dp short of the hint bar. [hintTop] and
-            // the layer are in the same space (the Settings screen's own), so a screen under a header works out the same.
-            val layerHeight = constraints.maxHeight
-            val hint = hintTop()
-            var popupCap = Dp.Unspecified
-            var liftPx = 0
-            if (hint < layerHeight) {
-                val limit = hint - with(density) { 8.dp.roundToPx() }
-                val floor = with(density) { MIN_POPUP_HEIGHT.roundToPx() }
-                val clear = 2 * limit - layerHeight
-                if (clear >= floor) popupCap = with(density) { clear.toDp() }
-                else {
-                    // The floor applies only when there is room above the bar: the popup is then lifted off the centre so it still ends clear of the bar.
-                    // With less room than that, the bar wins and the popup is as tall as the room.
-                    val h = minOf(floor, limit).coerceAtLeast(0)
-                    popupCap = with(density) { h.toDp() }
-                    liftPx = ((layerHeight + h) / 2 - limit).coerceAtLeast(0)
-                }
-            }
-            val lifted = if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier
+            val (popupCap, lifted) = hintBarCap(hintTop(), constraints.maxHeight)
             // Cards that would open scrolled to their end with their titles out of sight are shown as the list instead. That is only known
             // once the cards are laid out, so it is decided before any of them asks for focus (which is what scrolls the row).
             var tooTall by remember(id, density.fontScale, maxWidth, maxHeight) { mutableStateOf(false) }
@@ -238,10 +219,30 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 }
             }
         }
-    } else {
+    } else BoxWithConstraints(Modifier.fillMaxSize()) {
+        val (popupCap, lifted) = hintBarCap(hintTop(), constraints.maxHeight)
         RequestFocusAfterFrame(requesters[start])
-        ChoiceList(choice, requesters, pick, onDismiss, balloon)
+        ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
     }
+}
+
+/**
+ * How tall a centred popup may be so that it stops 8 dp short of the hint bar, and what lifts it when that is less
+ * than the least a popup is. [hint] (where the bar starts) and [layerHeight] are px in the Settings screen's own space.
+ */
+@Composable
+private fun hintBarCap(hint: Int, layerHeight: Int): Pair<Dp, Modifier> {
+    if (hint >= layerHeight) return Dp.Unspecified to Modifier
+    val density = LocalDensity.current
+    val limit = hint - with(density) { 8.dp.roundToPx() }
+    val floor = with(density) { MIN_POPUP_HEIGHT.roundToPx() }
+    val clear = 2 * limit - layerHeight
+    if (clear >= floor) return with(density) { clear.toDp() } to Modifier
+    // The floor applies only when there is room above the bar: the popup is then lifted off the centre so it still ends clear of the bar.
+    // With less room than that, the bar wins and the popup is as tall as the room.
+    val h = minOf(floor, limit).coerceAtLeast(0)
+    val liftPx = ((layerHeight + h) / 2 - limit).coerceAtLeast(0)
+    return with(density) { h.toDp() } to if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier
 }
 
 /** True when every word of every card's title and caption is no wider than [width] at the current font scale, so none breaks in the middle. */

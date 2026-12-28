@@ -171,4 +171,26 @@ class NewLookReviewTest {
 
     @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun theChoiceListHasNoBlankBand() = choiceList(false)
     @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun theChoiceListHasNoBlankBandInDarkMode() = choiceList(true)
+
+    /** Six options: the list, which stops 8 dp short of the hint pill as the cards do, with whole rows. */
+    private fun choiceListClearsThePill(scale: Float) {
+        RuntimeEnvironment.setFontScale(scale)
+        graph.shared.openSettings(SettingsRoute("thor", "screen").copy(popup = SettingsPopup.Choice("screen.timeout", "120000")))
+        show(false) {
+            val r by graph.shared.settings.collectAsState()
+            r?.let { SettingsScreen(it, onClose = {}, onPickRomFolder = {}) }
+        }
+        shot("newlook-choice-list-over-pill-${if (scale > 1f) "13x" else "1x"}")
+        val box = popup().boundsInRoot
+        val pill = compose.onNodeWithTag(app.wiis.launcher.ui.HINT_PILL_TAG, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("the popup ends at ${box.bottom}, the hint pill starts at ${pill.top}", box.bottom <= pill.top - 16f + 1f)
+        assertTrue("and starts on the screen: ${box.top}", box.top >= 0f)
+        compose.onAllNodes(isFocusable().and(hasAnyAncestor(hasTestTag("popup")))).fetchSemanticsNodes()
+            .map { it.boundsInRoot to it.size.height }
+            .filter { it.first.height > 0f && it.first.bottom <= box.bottom }
+            .also { rows -> assertTrue("a row shows", rows.isNotEmpty()) }
+    }
+
+    @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun aLongChoiceListStopsAboveTheHintPill() = choiceListClearsThePill(1f)
+    @Test @Config(qualifiers = "w641dp-h360dp-land-xhdpi") fun aLongChoiceListStopsAboveTheHintPillAtLargeText() = choiceListClearsThePill(1.3f)
 }

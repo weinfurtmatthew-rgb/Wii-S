@@ -186,6 +186,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     // The status pill: popups balloon out of it, and tapping it opens the quick panel.
     val pill = remember { PillAnchor() }
     val quick = LocalQuickLink.current
+    val underPicker = LocalUnderPicker.current
 
     // Focus goes back to the control that opened a popup (or the quick panel) when it closes.
     val main = remember { FocusRequester() }
@@ -336,7 +337,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 Modifier
                     .fillMaxSize()
                     // Behind a popup nothing is there for a screen reader.
-                    .then(if (route.popup != null || quick?.isOpen == true) Modifier.clearAndSetSemantics {} else Modifier)
+                    .then(if (route.popup != null || quick?.isOpen == true || underPicker) Modifier.clearAndSetSemantics {} else Modifier)
                     .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = SETTINGS_FOOT)),
             ) {
                 val justScanned = rememberJustScanned(scanState.updatedAt)
@@ -390,7 +391,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 )
             }
             // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
-            if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen) { quick?.open(pill.bounds) }
+            if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen && !underPicker) { quick?.open(pill.bounds) }
             val lastPopup = remember { arrayOfNulls<SettingsPopup>(1) }
             if (route.popup != null) lastPopup[0] = route.popup
             val lastText = remember { arrayOfNulls<TextEntry>(1) }
