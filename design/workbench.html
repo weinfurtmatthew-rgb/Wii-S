@@ -5014,31 +5014,79 @@ function stPage(page) {
   return { title: page, items: [] };
 }
 function stSgdbKey() { stText("sources.sgdb.key", "SteamGridDB API key", true, "Save and test", () => { PREF.sgdb = "saved"; stNote("Key works: saved"); }); }
-const REPORT = `Wii-s 0.9.0 report · ${new Date().toISOString().slice(0, 10)}
-Device: AYN Thor · Android 13 (SDK 33)
-Build: Thor_13.0_20251020 · patch 2025-09-05
-Chip: Snapdragon 8 Gen 2 · 16 GB
+// A sample of the app's report (rows/Report.kt): the same sections, lines and order.
+const REPORT = `Wii-s report — ${new Date().toISOString().slice(0, 19).replace("T", " ")}
+Launcher 0.9.0
+AYN Thor (kalama) Android 13 / API 33, build Thor_13.0_20251020
 
-Displays
-  0  top     1920×1080  833×468 dp  60 Hz
-  4  bottom  1240×1080  538×468 dp  60 Hz
-Bottom screen: on · method Window
+== Displays ==
+#0 "Built-in Screen" 1920x1080 @60Hz 369dpi ON
+    flags: SECURE PROTECTED_BUFFERS TRUSTED raw=0x83
+    modes: 1920x1080@60* 1920x1080@120
+#4 "Bottom Screen" 1240x1080 @60Hz 369dpi ON
+    flags: SECURE PROTECTED_BUFFERS PRESENTATION TRUSTED raw=0x8b
+    modes: 1240x1080@60*
 
-Library: SD card › ROMs
-  22 games · 6 systems
-  GBA 3 · GC 3 · N3DS 2 · N64 4 · NDS 6 · PS2 4
+== Home resolution ==
+Default HOME: app.wiis.launcher/app.wiis.launcher.home.HomeActivity
+SECONDARY_HOME candidates:
+  app.wiis.launcher/app.wiis.launcher.companion.CompanionActivity
+config_secondaryHomePackage: (not readable)
+Companion: RUNNING on display 4, mode C (window)
+Bottom screen method: window
+Last placement: 21:14:07 window shown on display 4
+Bottom screen picked: 4
+Home button: off
 
-Emulators
-  NDS   melonDS 1.0 (installed)
-  N3DS  Azahar 2124 (installed)
-  GC    Dolphin 2412 (installed)
-  PS2   NetherSX2 (installed)
-  N64   RetroArch · mupen64plus
+== Performance (top screen) ==
+Refresh rate: requested 60 Hz, running 60 Hz
+Cold start → first frame: 420 ms  (budget 500 ms)
+Resume → frame: median 90 ms, worst 130 ms over 12  (budget 150 ms)
+Janky frames: 8 / 2400 (0.33%)  (budget < 1%)
 
-Box art: folder, libretro, SteamGridDB
-  20 of 22 covers · cache 1.2 GB
+== Theme ==
+Wii-s (built-in), schema 4
+Fonts: Poppins: 4 weights (built in)
+Launch animation: On
+Launch renderer: not started yet
+  GL renderer: -
+  GL version: -
+  EGL config: -
+  Shaders: -
+  Last renderer error: none
+  EGL probe on the main thread: -; draw check (occlusion query): not tried
+  Top window: surface -; display -; world rectangle -
+    last phase -; stopped: -; GL view now: not composed
+  Bottom window: surface -; display -; world rectangle -
+    last phase -; stopped: -; GL view now: not composed
+  Frames in the last run: top 0, bottom 0
+Sounds: on; your files: none
 
-Recent errors: none in the last 7 days`;
+== Box art ==
+Art for 20 of 22 games (your folder 6, libretro 14). Missing: n64 1, ps2 1
+Sources: your folder, libretro
+
+== Emulators ==
+RetroArch    OK  com.retroarch.aarch64 v1.20.0
+    launch mode singleInstance, resume intent, game remembered: no
+Dolphin      OK  org.dolphinemu.dolphinemu v2412
+    launch mode singleTask, resume intent, game remembered: no
+Azahar       OK  org.azahar_emu.azahar v2124
+    launch mode singleTop, resume intent, game remembered: no
+melonDS      OK  me.magnum.melonds v1.0
+    launch mode singleTop, resume intent, game remembered: no
+NetherSX2    OK  xyz.aethersx2.android v2.2n
+    launch mode singleTask, resume intent, game remembered: no
+Don't keep activities: off
+
+== Library ==
+22 games from content://com.android.externalstorage.documents/tree/primary%3AROMs
+  gba: 3
+  gc: 3
+  n3ds: 2
+  n64: 4
+  nds: 6
+  ps2: 4`;
 
 // ---- route changes ----
 function stFocusKey() {

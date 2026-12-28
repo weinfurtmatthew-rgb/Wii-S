@@ -1,8 +1,6 @@
 package app.wiis.launcher.settings.rows
 
 import android.content.SharedPreferences
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,7 +38,6 @@ import app.wiis.launcher.settings.LocalSettingsHost
 import app.wiis.launcher.settings.SettingsCommand
 import app.wiis.launcher.settings.SettingsPopup
 import app.wiis.launcher.settings.SettingsTree
-import app.wiis.launcher.settings.controls.LocalTouchScreen
 import app.wiis.launcher.settings.controllersValue
 import app.wiis.launcher.settings.controls.SettingButton
 import app.wiis.launcher.settings.controls.SettingFact

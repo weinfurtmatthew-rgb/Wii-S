@@ -71,7 +71,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -93,7 +92,6 @@ import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.graph
 import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ClockText
-import app.wiis.launcher.ui.GameArt
 import app.wiis.launcher.ui.HintBar
 import app.wiis.launcher.ui.Wordmark
 import app.wiis.launcher.ui.SystemBadge

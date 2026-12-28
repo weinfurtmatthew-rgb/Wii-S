@@ -43,7 +43,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -54,7 +53,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -78,7 +76,6 @@ import app.wiis.launcher.settings.controls.rememberSystemControls
 import app.wiis.launcher.ui.rememberClockText
 import app.wiis.system.controls.AndroidScreen
 import kotlinx.coroutines.delay
-import java.util.Date
 import kotlin.math.roundToInt
 
 /** The panel's width and its gap to the screen's edges (docs: 320 dp, full height minus 16 dp). */
