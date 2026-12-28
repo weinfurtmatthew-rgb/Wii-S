@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 
 /*
  * Keeping a console's drawing clear on light mode's pale surfaces, as design/workbench.html does it
- * (contrastOf, atLightness, clearOn, tabInk): the same hue and saturation at a lower
+ * (contrastOf, atLightness, clearOn, tabFill): the same hue and saturation at a lower
  * lightness, so a darker console colour stays vivid instead of turning grey. Worked on 8-bit
  * channels so both give the same colours. Dark mode is unchanged.
  */
@@ -75,11 +75,12 @@ fun clearOn(color: Color, surface: Color, min: Double = 3.0): Color {
     return if (step < 0) Color.Black else Color.White
 }
 
-private val DARK_INK = Color(0xFF23212D)
-
-/** The corner tab's drawing: white, or a dark ink where white is too faint on that console's colour (light mode only). */
-fun tabInk(color: Color, glassFill: Color): Color =
-    if (glassFill.luminance() < 0.3f || contrastOf(Color.White, color) >= 3.0) Color.White else DARK_INK
+/**
+ * The corner tab's colour under its white drawing: the console's own, or, in light mode where white is under
+ * 3:1 on it, the same hue deepened until it is not.
+ */
+fun tabFill(color: Color, glassFill: Color): Color =
+    if (glassFill.luminance() < 0.3f) color else clearOn(color, Color.White)
 
 /** The drawing beside a console page's title: its colour a little darker, then 3:1 on the glass (lightened on dark cards). */
 fun titleInk(color: Color, glassFill: Color): Color {

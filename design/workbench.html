@@ -2878,8 +2878,8 @@ function clearOn(hex, surface, min = 3) {
   for (let l = lightnessOf(hex), c = hex; l > 0 && l < 1; l += step, c = atLightness(hex, l)) if (contrastOf(c, surface) >= min) return c;
   return step < 0 ? "#000000" : "#ffffff";
 }
-/** The corner tab's drawing: white, or the dark ink where white is too faint on that console's colour (light mode only; dark mode keeps white). */
-function tabInk(color) { return lum(theme.glass.fill) < 0.3 || contrastOf("#ffffff", color) >= 3 ? "#FFFFFF" : "#23212D"; }
+/** The corner tab's colour under its white drawing: the console's own, or, in light mode where white is under 3:1 on it, the same hue deepened until it is not. */
+function tabFill(color) { return lum(theme.glass.fill) < 0.3 ? color : clearOn(color, "#ffffff"); }
 let gradSeq = 0;
 function consoleGlyph(sys, size, color, sw = 2, gradient = null) {
   const big = size >= 28 && CONSOLE_DETAIL[sys];
@@ -2936,7 +2936,7 @@ function consoleMark(sys) {
   if (t.tile.consoleIcon === "tab") {
     // iiSU-style: the frame's top-left corner grows into a tab holding the console drawing in white.
     const box = t.tile.consoleIconSize + 10;
-    return `<span class="c-tab" style="width:${box}px;height:${box}px;background:${css(sysColor(sys))};border-radius:0 0 ${Math.round(box * 0.42)}px 0">${consoleGlyph(sys, Math.round(box * 0.64), tabInk(sysColor(sys)), 2.4)}</span>`;
+    return `<span class="c-tab" style="width:${box}px;height:${box}px;background:${css(tabFill(sysColor(sys)))};border-radius:0 0 ${Math.round(box * 0.42)}px 0">${consoleGlyph(sys, Math.round(box * 0.64), "#FFFFFF", 2.4)}</span>`;
   }
   const s = t.tile.consoleIconSize;
   return `<span class="c-icon" style="width:${s + 8}px;height:${s + 8}px;${glassCss("border-radius:99px;", false)}">${consoleIcon(sys, s, mix(sysColor(sys), "#000000", 0.15))}</span>`;
