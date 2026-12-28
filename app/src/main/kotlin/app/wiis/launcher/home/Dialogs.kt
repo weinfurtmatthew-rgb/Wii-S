@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.unit.offset
 import androidx.compose.foundation.layout.ColumnScope
 import app.wiis.launcher.ui.LazyWholeRows
 import app.wiis.launcher.ui.rememberLazyWholeRows
@@ -86,7 +87,7 @@ private fun PickerPopup(
     }
     // Nothing behind it takes a touch.
     Box(Modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } }) {
-        PopupLayer(onDismiss, width, Modifier.padding(vertical = 12.dp).pointerInput(Unit) { detectTapGestures { } }) {
+        PopupLayer(onDismiss, width, title, Modifier.padding(vertical = 12.dp).pointerInput(Unit) { detectTapGestures { } }) {
             Column(Modifier.onFocusChanged { held = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     title,
@@ -96,7 +97,8 @@ private fun PickerPopup(
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
                 content()
-                ActionTile("Cancel", onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(end = 6.dp).focusRequester(cancel))
+                // No growth: a grown button's ring would cover the row above it.
+                ActionTile("Cancel", onClick = onDismiss, modifier = Modifier.align(Alignment.End).focusRequester(cancel), grow = false)
             }
         }
     }
@@ -108,6 +110,16 @@ private fun PickerPopup(
  */
 private val RING_ROOM = 14.dp
 private val ROW_GAP = 10.dp
+
+/**
+ * Wider by [by] on each side than the room it takes: the ring's room lies over the popup's own padding, so a row's
+ * edge is where the popup's content starts.
+ */
+private fun Modifier.bleedSides(by: Dp): Modifier = layout { measurable, constraints ->
+    val b = by.roundToPx()
+    val placed = measurable.measure(constraints.offset(horizontal = 2 * b))
+    layout((placed.width - 2 * b).coerceAtLeast(0), placed.height) { placed.place(-b, 0) }
+}
 
 /**
  * A picker's list: whole rows only, with the choice list's arrows where there is more, and only as tall as the
@@ -183,12 +195,13 @@ fun EmulatorPickerDialog(picker: EmulatorPicker, onPick: (EmulatorChoice) -> Uni
     val first = remember { FocusRequester() }
     val rows = rememberLazyWholeRows()
     PickerPopup("Play ${picker.game.title} with…", 420.dp, onDismiss, first, ready = { rows.bringUp(0) }) {
-        PickerRows(rows, picker.options.size, Modifier.weight(1f, fill = false)) { i ->
+        PickerRows(rows, picker.options.size, Modifier.weight(1f, fill = false).bleedSides(RING_ROOM)) { i ->
             val opt = picker.options[i]
             ActionTile(
                 label = if (opt.installed) opt.name else "${opt.name} (not installed)",
                 onClick = { onPick(opt.choice) },
                 modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                grow = false,
             )
         }
     }
@@ -212,7 +225,7 @@ fun DockPickerDialog(picker: DockPicker, current: AppEntry?, onPick: (AppEntry) 
         rows.bringUp(startAt / columns.coerceAtLeast(1))
     }
     PickerPopup("App for this spot", 520.dp, onDismiss, start, ready) {
-        BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = APP_LIST_MOST)) {
+        BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = APP_LIST_MOST).bleedSides(RING_ROOM)) {
             val across = max(1, ((maxWidth - RING_ROOM * 2 + APP_GAP) / (APP_CELL + APP_GAP)).toInt())
             SideEffect { columns = across }
             PickerRows(rows, (picker.options.size + across - 1) / across) { row ->
@@ -228,6 +241,7 @@ fun DockPickerDialog(picker: DockPicker, current: AppEntry?, onPick: (AppEntry) 
                             fill = if (style.glassIsDark) style.plainFill else style.tile,
                             fillFocused = if (style.glassIsDark) style.plainFillFocused else style.tileFocused,
                             elevated = false,
+                            grow = false,
                             modifier = Modifier.weight(1f).then(if (i == startAt) Modifier.focusRequester(start) else Modifier),
                         ) {
                             Column(Modifier.padding(10.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

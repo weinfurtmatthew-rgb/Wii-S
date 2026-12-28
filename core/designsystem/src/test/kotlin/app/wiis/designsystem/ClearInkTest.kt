@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The clearer console colours: the values design/workbench.html's tileInk, tabInk and clearOn give for the built-in theme. */
+/** The clearer console colours: the values design/workbench.html's tabInk and clearOn give for the built-in theme. */
 class ClearInkTest {
     private class Inks(val tab: String, val title: String)
 

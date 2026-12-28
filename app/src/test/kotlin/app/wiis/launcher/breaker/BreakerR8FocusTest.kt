@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
@@ -41,7 +40,6 @@ import app.wiis.launcher.home.HeroActions
 import app.wiis.launcher.home.HeroFocus
 import app.wiis.launcher.home.HeroHomeScreen
 import app.wiis.launcher.home.HomeUiState
-import app.wiis.launcher.home.HomeView
 import app.wiis.launcher.home.HomeViewModel
 import app.wiis.launcher.home.LibraryStatus
 import app.wiis.launcher.home.SystemEntry

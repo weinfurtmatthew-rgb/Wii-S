@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings.quick
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import app.wiis.designsystem.lineBox
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
@@ -160,6 +163,10 @@ fun QuickPanel(
                 // Focus never leaves the panel while it is open; closing, it lets go to whoever had it before.
                 .focusProperties { onExit = { if (!closing) cancelFocusChange() } }
                 .focusGroup()
+                .semantics {
+                    paneTitle = "Quick settings"
+                    isTraversalGroup = true
+                }
                 .glassBox(style, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }
                 // With large text the rows are taller than the panel: a cut one fades rather than showing a sliver.

@@ -477,7 +477,7 @@ private fun StorageDetail() {
         }
     }
     sizes?.let { (art, remote) ->
-        SubHeading("Wii-s's own data")
+        SubHeading("Wii-s data")
         SettingFact("Box art", formatBytes(art))
         SettingFact("Pictures from the web", formatBytes(remote))
     }

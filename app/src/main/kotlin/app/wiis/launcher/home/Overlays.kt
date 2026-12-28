@@ -1,5 +1,9 @@
 package app.wiis.launcher.home
 
+import app.wiis.designsystem.drawFocusRing
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -79,7 +83,7 @@ internal val LocalPopupClosing = compositionLocalOf { false }
  * inside it until it closes (B, or [onDismiss] from the caller); the first item takes focus.
  */
 @Composable
-fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, padding: Dp = 18.dp, content: @Composable () -> Unit) {
+fun PopupLayer(onDismiss: () -> Unit, width: Dp, title: String, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, padding: Dp = 18.dp, content: @Composable () -> Unit) {
     val style = LocalWiis.current
     val closing = LocalPopupClosing.current
     BackHandler(onBack = onDismiss)
@@ -96,6 +100,11 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, 
             modifier
                 .then(if (balloon != null) Modifier.balloonLayer(balloon.progress, balloon.origin, level) else Modifier)
                 .testTag("popup")
+                // A screen reader says what has opened, and goes through it as one group.
+                .semantics {
+                    paneTitle = title
+                    isTraversalGroup = true
+                }
                 .width(width)
                 // B closes it here, before Android turns B into Back (and in tests, which have no Back).
                 .onPreviewKeyEvent { e ->
@@ -157,7 +166,7 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
         val tight = usual > constraints.maxHeight - (MENU_MARGIN * 2).roundToPx()
         val gap = if (tight) 2.dp else 4.dp
         val menu = subcompose("menu") {
-            PopupLayer(onDismiss, MENU_WIDTH, Modifier.padding(vertical = if (tight) 6.dp else MENU_MARGIN), padding = if (tight) 12.dp else MENU_PADDING) {
+            PopupLayer(onDismiss, MENU_WIDTH, title, Modifier.padding(vertical = if (tight) 6.dp else MENU_MARGIN), padding = if (tight) 12.dp else MENU_PADDING) {
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     PopupTitle(title, subtitle, below = if (tight) 6.dp else 10.dp)
                     // Where even that is too tall, it keeps its title and scrolls its lines, whole ones only, with arrows.
@@ -206,14 +215,26 @@ private fun MenuLine(entry: MenuEntry, tight: Boolean, asking: Boolean, modifier
 }
 
 /** A popup's text field, shaped as the keyboard screen's: rounded, filled, and no line round it but the focus ring's. */
-val PopupFieldShape = RoundedCornerShape(14.dp)
+private val POPUP_FIELD_CORNER = 14.dp
+val PopupFieldShape = RoundedCornerShape(POPUP_FIELD_CORNER)
 
 @Composable
 fun popupFieldColors(style: WiisStyle) = OutlinedTextFieldDefaults.colors(
     focusedTextColor = style.glassText, unfocusedTextColor = style.glassText, cursorColor = style.glassText,
     focusedContainerColor = style.plainFill, unfocusedContainerColor = style.plainFill,
-    focusedBorderColor = style.focusRing, unfocusedBorderColor = Color.Transparent,
+    focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
 )
+
+/** Round a popup's text field while it has focus: the same ring everything else wears. */
+@Composable
+fun Modifier.popupFieldRing(): Modifier {
+    val style = LocalWiis.current
+    var focused by remember { mutableStateOf(false) }
+    return onFocusChanged { focused = it.hasFocus }.drawWithContent {
+        drawContent()
+        if (focused) drawFocusRing(style, POPUP_FIELD_CORNER.toPx())
+    }
+}
 
 @Composable
 fun PopupTitle(title: String, subtitle: String, below: Dp = 10.dp) {
@@ -292,7 +313,7 @@ fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPi
     val style = LocalWiis.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    PopupLayer(onDismiss, 400.dp, Modifier.padding(vertical = MENU_MARGIN)) {
+    PopupLayer(onDismiss, 400.dp, "Add to collection", Modifier.padding(vertical = MENU_MARGIN)) {
         Column {
             PopupTitle("Add to collection", gameTitle)
             // Whole rows only, as tall as the screen allows; arrows mark what is hidden.
@@ -319,7 +340,7 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
     var name by remember { mutableStateOf(initial) }
     val field = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { field.requestFocus() } }
-    PopupLayer(onDismiss, 420.dp) {
+    PopupLayer(onDismiss, 420.dp, title) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PopupTitle(title, "")
             OutlinedTextField(
@@ -331,7 +352,7 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
                 keyboardActions = KeyboardActions(onDone = { onSave(name) }),
                 shape = PopupFieldShape,
                 colors = popupFieldColors(style),
-                modifier = Modifier.fillMaxWidth().focusRequester(field),
+                modifier = Modifier.fillMaxWidth().popupFieldRing().focusRequester(field),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionTile("Save", onClick = { onSave(name) }, emphasized = true)

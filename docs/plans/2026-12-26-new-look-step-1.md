@@ -8,15 +8,13 @@
 The other values in section 5, and the mock builder's changes to them, are still Proposed.
 
 
-**BLOCKED ON QUESTIONS for app code.** The mock (change 1) can be built now, showing both sides of each question, so the owner answers from pictures.
-
-Nothing was edited and Gradle was not run. Line numbers come from `/home/user/Wii-S/.claude/worktrees/round3` at 9c1ad76, which had uncommitted edits to `PageParts.kt`, `Pages.kt` and `workbench.html`. Build from main after round 3 and Continue playing are both merged. Continue playing changes `DockRow`, the hint gaps and the card's chip, so those lines will move.
+**Built** (2026-12-27), in the app and the workbench, with the owner's answers above. What follows is the plan as written before the build; its line numbers are long gone.
 
 ## 1. The request
 
 The task: "the glossy look on every screen (raised soft cards, coloured icon tiles, pill shapes, the Wii-s wordmark as in the concepts, the dock and hint bar), light and dark."
 
-Recorded owner answers (`/home/user/Wii-S/docs/plans/2026-12-26-concept-design.md` and the session record):
+Recorded owner answers (`docs/plans/2026-12-26-concept-design.md` and the session record):
 - Wanted: "The glossy look", "Scenes behind Home", "Richer bottom screen". "New pages" (My Thor page, icon grids, carousel) was not picked.
 - Order: "Look, then backgrounds".
 - "Yes, use the concepts". "Yes, drop round 4 and go to the new look".
@@ -62,13 +60,12 @@ No new buttons, taps, states or animations.
 ## 4. Files
 
 ### Change 1: mock only, then stop for the owner
-- `/home/user/Wii-S/design/workbench.html`
+- `design/workbench.html`
   - Teach `glassCss` (line 2719), `xmbTileHtml` (2936), `hintsHtml` (2163), the header and wordmark (2192, 3014) and the tile shadow to read an optional `theme.gloss`.
   - With no `gloss`, the pictures must be pixel-identical to today's.
   - Add a `LOOKS` entry, "New look (proposed)" (line 1776), with switches for Q1 to Q4.
   - Do not touch `#proposal` (line 398). The `WorkbenchParityTest` sync test (ThemeSpecTest.kt:124) requires it to equal `default.json`.
-- `/home/user/Wii-S/design/concepts/new-look.js`: new Playwright script, following `dotted-background.js` there. It writes today-beside-new sheets to `/home/user/Wii-S/dist/new-look/` at `deviceScaleFactor: 2`.
-- `/home/user/Wii-S/docs/DESIGN.md`: the Proposed table from section 5.
+- `docs/DESIGN.md`: the Proposed table from section 5.
 
 Pictures needed, light and dark:
 - Home with the card focused and with a console focused, plus Home over the dotted background.
@@ -78,7 +75,7 @@ Pictures needed, light and dark:
 - A close-up of each question's options.
 
 ### Change 2: app, only after approval, only the chosen options
-All under `/home/user/Wii-S/`. Paths below are those of the merged main.
+All under ``. Paths below are those of the merged main.
 - **Theme:** `core/designsystem/src/main/kotlin/app/wiis/designsystem/ThemeSpec.kt`
   - Add `GlossTokens` and `DarkTokens.gloss`.
   - Handle them in `resolve` (116) and `upgraded` (109).

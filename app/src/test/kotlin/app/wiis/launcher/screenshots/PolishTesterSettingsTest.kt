@@ -348,7 +348,7 @@ class PolishTesterSettingsTest {
 
     // ---- 25: an old theme file ---------------------------------------------------------------
 
-    @Test fun `25 an imported Draft 4 theme with statColors reads Wii-S`() {
+    @Test fun `25 an imported Draft 4 theme with statColors reads Wii-s`() {
         importTheme("Draft 4", ""","companion":{"statColors":["#2F86F6","#1FA968","#8A5CF6","#F28C28"]}""")
         open("wiis", "theme")
         has("Wii-s"); has("imported")

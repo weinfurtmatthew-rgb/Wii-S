@@ -1,5 +1,6 @@
 package app.wiis.launcher.settings
 
+import app.wiis.launcher.home.popupFieldRing
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Canvas
@@ -195,7 +196,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             if (!fits || tooTall) {
                 RequestFocusAfterFrame(requesters[start])
                 ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
-            } else PopupLayer(onDismiss, popupWidth, modifier = lifted.alpha(if (measured) 1f else 0f), balloon = balloon) {
+            } else PopupLayer(onDismiss, popupWidth, choice.title, modifier = lifted.alpha(if (measured) 1f else 0f), balloon = balloon) {
                 // Measured again whenever what reset the decision changes (the window's size can, while the popup is open).
                 LaunchedEffect(requesters, density.fontScale, maxWidth, maxHeight) {
                     withFrameNanos { }
@@ -266,7 +267,7 @@ private fun ChoiceList(
     val style = LocalWiis.current
     val title = strong(15, FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
-    PopupLayer(onDismiss, LIST_WIDTH, modifier = modifier, balloon = balloon) {
+    PopupLayer(onDismiss, LIST_WIDTH, choice.title, modifier = modifier, balloon = balloon) {
         Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - 36.dp).coerceAtLeast(0.dp))) {
             PopupTitle(choice.title, "")
             BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 300.dp)) {
@@ -275,7 +276,8 @@ private fun ChoiceList(
                 fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false, maxLines = 1).size.width +
                     measurer.measure(o.line, style.label.copy(color = style.glassTextMuted), softWrap = false, maxLines = 1).size.width <= room
                 // Whole rows only, never one cut by the popup's foot; arrows mark what is hidden.
-                WholeCardsColumn(spacing = 4.dp, padding = 0.dp, arrows = style.glassTextMuted) {
+                // At the popup's least height it keeps that height, and the band it may leave.
+                WholeCardsColumn(spacing = 4.dp, padding = 0.dp, arrows = style.glassTextMuted, trim = maxHeight == Dp.Unspecified || maxHeight > MIN_POPUP_HEIGHT) {
                     choice.options.forEachIndexed { i, o ->
                         MenuRow(
                             o.title, null, Modifier.focusRequester(requesters[i]),
@@ -405,7 +407,7 @@ private fun ConfirmPopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
     val confirm = rememberConfirm(id) ?: return
     val cancel = remember { FocusRequester() }
     RequestFocusAfterFrame(cancel)
-    PopupLayer(onDismiss, 440.dp, balloon = balloon) {
+    PopupLayer(onDismiss, 440.dp, confirm.title, balloon = balloon) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PopupTitle(confirm.title, "")
             if (confirm.line.isNotEmpty()) Text(confirm.line, style = muted(14), modifier = Modifier.padding(horizontal = 6.dp))
@@ -429,7 +431,7 @@ private fun InfoPopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
     val info = rememberInfo(id) ?: return
     val first = remember { FocusRequester() }
     RequestFocusAfterFrame(first)
-    PopupLayer(onDismiss, 440.dp, balloon = balloon) {
+    PopupLayer(onDismiss, 440.dp, info.title, balloon = balloon) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PopupTitle(info.title, "")
             Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
@@ -457,7 +459,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
     val e = entry ?: kept ?: return
     val field = remember { FocusRequester() }
     RequestFocusAfterFrame(field)
-    PopupLayer(onDismiss, 460.dp, balloon = balloon) {
+    PopupLayer(onDismiss, 460.dp, e.label, balloon = balloon) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PopupTitle(e.label, "")
             OutlinedTextField(
@@ -470,7 +472,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
                 keyboardActions = KeyboardActions(onDone = { shared.editText { it.copy(done = true) } }),
                 shape = PopupFieldShape,
                 colors = popupFieldColors(style),
-                modifier = Modifier.fillMaxWidth().focusRequester(field),
+                modifier = Modifier.fillMaxWidth().popupFieldRing().focusRequester(field),
             )
             if (e.secret) {
                 SettingSwitch("Show", !e.masked, onChange = { show -> shared.editText { it.copy(masked = !show) } })

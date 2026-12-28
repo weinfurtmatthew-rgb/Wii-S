@@ -156,7 +156,7 @@ class WorkbenchParityTest {
 }
 
 class ThemeTitleTest {
-    @Test fun `the drafts read Wii-S and other names are kept`() {
+    @Test fun `the drafts read Wii-s and other names are kept`() {
         assertEquals("Wii-s", ThemeSpec().title)
         assertEquals("Wii-s", ThemeSpec(name = "Draft 4").title)
         assertEquals("Wii-s", ThemeSpec(name = "Draft 4, neon dark").title)

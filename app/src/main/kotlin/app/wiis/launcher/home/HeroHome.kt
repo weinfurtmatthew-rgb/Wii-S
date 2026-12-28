@@ -648,6 +648,8 @@ fun HeroHomeScreen(
                 .padding(start = pad.dp, end = pad.dp, top = topPad.dp, bottom = (if (dockNav) 10 else topPad).dp)
                 .focusRequester(content)
                 .blockedUnder { pickerNow }
+                // Behind a popup nothing is there for a screen reader (Settings is a page, not a popup).
+                .then(if (popup && state.settings == null) Modifier.clearAndSetSemantics {} else Modifier)
                 .focusGroup(),
         ) {
             HeroHeader(

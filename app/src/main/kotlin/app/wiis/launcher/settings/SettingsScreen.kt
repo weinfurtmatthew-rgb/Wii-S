@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -334,6 +335,8 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
             Column(
                 Modifier
                     .fillMaxSize()
+                    // Behind a popup nothing is there for a screen reader.
+                    .then(if (route.popup != null || quick?.isOpen == true) Modifier.clearAndSetSemantics {} else Modifier)
                     .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = SETTINGS_FOOT)),
             ) {
                 val justScanned = rememberJustScanned(scanState.updatedAt)
@@ -345,8 +348,9 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                     else -> null
                 }
                 SettingsHeader(route, note, showStatus = !embedded, pill = pill)
+                // The page keeps the height it had before the hint pill: the pill's room comes out of this gap.
                 // Larger text runs further below the header's 44 dp (where Home's pill is, so that stays): the page starts lower.
-                Spacer(Modifier.height(12.dp + 44.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)))
+                Spacer(Modifier.height((if (embedded) HEADER_GAP_EMBEDDED else 0.dp) + 44.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)))
                 Box(
                     Modifier
                         .weight(1f)
@@ -481,7 +485,8 @@ private fun SettingsHeader(route: SettingsRoute, note: String?, showStatus: Bool
     val style = LocalWiis.current
     val (crumb, title) = breadcrumb(route)
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        BoxWithConstraints(Modifier.weight(1f)) {
+        // The titles stand a little high, clear of the page that starts right under the header. The pill stays.
+        BoxWithConstraints(Modifier.weight(1f).offset(y = if (showStatus) -HEADER_LIFT else 0.dp)) {
             val crumbStyle = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 14.sp, color = style.textMuted)
             val measurer = rememberTextMeasurer()
             val room = constraints.maxWidth
@@ -646,6 +651,12 @@ private fun RowIcons(card: SettingsCard, colour: Color, modifier: Modifier = Mod
 
 /** Under the hint bar: its pill (4 dp past the bar) stands 10 dp off the screen's foot, as Home's does. */
 private val SETTINGS_FOOT = 12.dp
+
+/** How far the header's titles stand above the middle of the header. */
+private val HEADER_LIFT = 6.dp
+
+/** Under the header in an older layout's Settings section, which has no foot padding of its own. */
+private val HEADER_GAP_EMBEDDED = 6.dp
 
 /** Over the hint bar: its pill stands 4 dp above the bar, so this leaves 8 dp between it and the page. */
 private val HINT_ROOM = 12.dp

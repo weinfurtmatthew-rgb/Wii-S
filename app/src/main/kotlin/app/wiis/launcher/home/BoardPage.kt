@@ -1098,7 +1098,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
             else -> TileIcon(CATEGORY_ICONS.getValue(id), CATEGORY_ICON, style.glassText)
         }
     }
-    PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp, modifier = Modifier.padding(vertical = 12.dp)) {
+    PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp, title = "Add a tile", modifier = Modifier.padding(vertical = 12.dp)) {
         Column {
             val open = category
             if (open == null) {

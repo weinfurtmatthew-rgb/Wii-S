@@ -302,7 +302,7 @@ fun MessageBar(text: String, modifier: Modifier = Modifier) {
  * is the see-through wash with the glass's text; elsewhere (and on light glass) the theme's tile with the page's text.
  */
 @Composable
-fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, emphasized: Boolean = false, centered: Boolean = false, onGlass: Boolean = true) {
+fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, emphasized: Boolean = false, centered: Boolean = false, onGlass: Boolean = true, grow: Boolean = !centered) {
     val style = LocalWiis.current
     val washed = onGlass && style.glassIsDark
     WiisTile(
@@ -312,7 +312,7 @@ fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
         fill = if (emphasized) style.accent else if (washed) style.plainFill else style.tile,
         fillFocused = if (emphasized) style.accent else if (washed) style.plainFillFocused else style.tileFocused,
         elevated = false,
-        grow = !centered,
+        grow = grow,
     ) {
         val text: @Composable () -> Unit = {
             Text(

@@ -1,5 +1,6 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.ui.layout.layout
 import app.wiis.launcher.settings.rememberMotionLevel
 import app.wiis.launcher.theme.MotionLevel
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -141,23 +142,32 @@ fun LazyGridState.rowShown(index: Int): Boolean {
  * the top. A finger's drag or fling draws the cards it passes and ends on the nearest card's top (see
  * [settleOnRows]). A card taller than the column can't fit: it is drawn cut, and scrolls as little as it can.
  * Where all the cards fit, the column is only as tall as they are. Where they don't, with [arrows] a
- * small arrow of that colour marks each end that has cards hidden.
+ * small arrow of that colour marks each end that has cards hidden. With [trim] an overflowing column
+ * is only as tall as the whole cards that fit, so no blank band is left under them (for cards all as
+ * tall as each other).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding: Dp = 8.dp, arrows: Color? = null, content: @Composable () -> Unit) {
+fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding: Dp = 8.dp, arrows: Color? = null, trim: Boolean = false, content: @Composable () -> Unit) {
     val scroll = rememberScrollState()
     val cards = remember(scroll) { WholeCards(scroll) }
     // Nested scrollers (a text field's) keep the usual behaviour.
     val inner = LocalBringIntoViewSpec.current
     cards.glides = rememberMotionLevel() != MotionLevel.Off
     LaunchedEffect(cards) { cards.run() }
+    var most by remember { mutableIntStateOf(Int.MAX_VALUE) }
     BoxWithConstraints(if (arrows == null) modifier else modifier.moreArrows(arrows, cards::marks)) {
-        cards.viewport = constraints.maxHeight
+        val room = constraints.maxHeight
+        cards.viewport = minOf(room, most)
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
                 content = { CompositionLocalProvider(LocalBringIntoViewSpec provides inner, LocalWholeCards provides cards) { content() } },
-                modifier = Modifier.fillMaxWidth().onFocusChanged { cards.inside = it.hasFocus }.verticalScroll(scroll).instantWhenOff(scroll, cards).noTouchWhere { !cards.showsAt(it.y) },
+                modifier = Modifier.fillMaxWidth().onFocusChanged { cards.inside = it.hasFocus }
+                    .then(if (trim) Modifier.layout { measurable, constraints ->
+                        val list = measurable.measure(constraints.copy(minHeight = 0, maxHeight = minOf(constraints.maxHeight, most)))
+                        layout(list.width, list.height) { list.place(0, 0) }
+                    } else Modifier)
+                    .verticalScroll(scroll).instantWhenOff(scroll, cards).noTouchWhere { !cards.showsAt(it.y) },
             ) { measurables, constraints ->
                 val pad = padding.roundToPx()
                 val gap = spacing.roundToPx()
@@ -175,6 +185,12 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
                 }
                 cards.update(tops, bottoms, pad)
                 val natural = (if (placeables.isEmpty()) pad else y - gap) + pad
+                if (trim) {
+                    // The foot of the last card that fits whole from the top.
+                    val fit = if (natural <= room) Int.MAX_VALUE else (bottoms.lastOrNull { it + pad <= room }?.plus(pad) ?: room)
+                    if (fit != most) most = fit
+                    cards.viewport = minOf(room, fit)
+                }
                 cards.overflows = natural > cards.viewport
                 // Room to scroll the last card's snap to the top, so every snap can be reached.
                 val height = if (natural <= cards.viewport) natural else max(natural, cards.lastSnap() + cards.viewport)

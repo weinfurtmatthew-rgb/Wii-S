@@ -136,7 +136,6 @@ fun WiisTile(
     }
 
     val ringWidth = spec.shape.focusRingWidth.dp
-    val ringGap = spec.shape.focusRingGap.dp
     val themeRadius = spec.shape.tileRadius.dp
     val baseFill = fill ?: style.tile
     val focusFill = fillFocused ?: style.tileFocused
@@ -209,24 +208,13 @@ fun WiisTile(
             .drawWithContent {
                 drawContent()
                 if (ring && ringWidth.value > 0f && focusProgress > 0.01f) {
-                    val outset = ringGap.toPx() + ringWidth.toPx() / 2
                     // The ring follows the tile's own corners (a circle, a rounded square), unless told a radius.
                     val corner = ringRadius?.toPx() ?: when (val o = tileShape.createOutline(size, layoutDirection, this)) {
                         is Outline.Rounded -> o.roundRect.topLeftCornerRadius.x
                         is Outline.Rectangle -> 0f
                         else -> themeRadius.toPx()
                     }
-                    val r = corner + outset
-                    style.focusEdge?.let {
-                        drawFocusEdge(it, focusProgress, Offset.Zero, size, corner, ringGap.toPx(), ringWidth.toPx(), spec.shape.focusEdgeWidth.dp.toPx())
-                    }
-                    drawRoundRect(
-                        color = style.focusRing.copy(alpha = style.focusRing.alpha * focusProgress.coerceIn(0f, 1f)),
-                        topLeft = Offset(-outset, -outset),
-                        size = Size(size.width + outset * 2, size.height + outset * 2),
-                        cornerRadius = CornerRadius(r, r),
-                        style = Stroke(ringWidth.toPx()),
-                    )
+                    drawFocusRing(style, corner, focusProgress)
                 }
             },
         // A fixed-size tile (caller sets width/height) hands its size to the content; a free-sized
@@ -268,6 +256,27 @@ fun WiisTile(
         Box(Modifier.clip(tileShape).then(if (glassCard && !art) Modifier.glassBevel(style, tileShape) else Modifier)) { content(focused) }
         if (marks != null) Box(Modifier.matchParentSize().clip(tileShape)) { marks(focused) }
     }
+}
+
+/**
+ * The focus ring round what is drawn here, whose corner is [corner] px: the theme's gap clear of it,
+ * with the line inside it on light cards. Everything that takes focus wears this one.
+ */
+fun DrawScope.drawFocusRing(style: WiisStyle, corner: Float, alpha: Float = 1f) {
+    val shape = style.spec.shape
+    val width = shape.focusRingWidth.dp.toPx()
+    val gap = shape.focusRingGap.dp.toPx()
+    if (width <= 0f) return
+    style.focusEdge?.let { drawFocusEdge(it, alpha, Offset.Zero, size, corner, gap, width, shape.focusEdgeWidth.dp.toPx()) }
+    val outset = gap + width / 2
+    val r = corner + outset
+    drawRoundRect(
+        color = style.focusRing.copy(alpha = style.focusRing.alpha * alpha.coerceIn(0f, 1f)),
+        topLeft = Offset(-outset, -outset),
+        size = Size(size.width + outset * 2, size.height + outset * 2),
+        cornerRadius = CornerRadius(r, r),
+        style = Stroke(width),
+    )
 }
 
 /**

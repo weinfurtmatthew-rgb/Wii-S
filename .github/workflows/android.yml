@@ -25,11 +25,11 @@ jobs:
         run: ./gradlew testDebugUnitTest :app:lintDebug :emulator:lintDebug :core:designsystem:lintDebug :core:system:lintDebug assembleDebug assembleRelease :benchmark:assembleBenchmark --stacktrace
       # assembleRelease above is the release check: it runs R8 (minify + shrink) and signing config resolution.
       - name: Name the APK
-        run: cp app/build/outputs/apk/release/app-release.apk "Wii-S-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "Wii-s-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: wii-s-apk
-          path: Wii-S-*.apk
+          path: Wii-s-*.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -49,5 +49,5 @@ jobs:
           name: wii-s-apk
       - uses: softprops/action-gh-release@v2
         with:
-          files: Wii-S-*.apk
+          files: Wii-s-*.apk
           generate_release_notes: true

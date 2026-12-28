@@ -176,8 +176,8 @@ Your answers: a page below Home reached with Down, a grid of sized tiles, holdin
 | Order | Yours A to Z, then suggestions, largest first | Proposed |
 | Collection card | Its covers by count (one fills it, two side by side, three as one tall and two stacked, four in a square, 2 dp apart), name and count below; four across, two whole rows | **Your answer** (cover mosaic); the layouts are proposed |
 | Inside a collection | Its games A to Z in the two-row grid; B goes back to its card | Proposed |
-| Select | A menu for whatever is highlighted, "Wii-S settings" last; Select no longer switches Games and Apps | **Your answer** (like iiSU) |
-| Menu look | Glass panel 380 dp wide over the screen dimmed 40% (55% in dark), the item's name and console or count on top, each row showing the button that does it directly (X, Y, A, Start), a line above Wii-S settings. B or Select closes; focus goes back where it was | Proposed |
+| Select | A menu for whatever is highlighted, "Wii-s settings" last; Select no longer switches Games and Apps | **Your answer** (like iiSU) |
+| Menu look | Glass panel 380 dp wide over the screen dimmed 40% (55% in dark), the item's name and console or count on top, each row showing the button that does it directly (X, Y, A, Start), a line above Wii-s settings. B or Select closes; focus goes back where it was | Proposed |
 | On a game | Pin / Unpin (X), Add to collection, Remove from the collection (inside one), Emulator (Y) | **Your answer**; Add to collection lists New collection, yours, then suggestions |
 | On a collection | Open (A), Keep (suggestions), Rename, Hide (series) or Delete (yours) | Proposed |
 | Naming | A popup with the Android keyboard; Save or the keyboard's Done | Proposed |
@@ -243,7 +243,7 @@ Older theme files (schema 3 and before) have one palette; the launcher and the w
 
 ### Settings overhaul (2026-12-15)
 
-Your answers: Settings is full screen with three cards (My Thor, Wii-S, Accounts & help) opening a list with a detail pane, with a quick panel on hold Start; Wi-Fi and Bluetooth are listed in Wii-S and you type passwords in Wii-S, with Android confirming; the bottom screen gets a Quick page at any time (and, while Settings is open on top, hints only: see Settings motion below). Everything below is **proposed** until you answer.
+Your answers: Settings is full screen with three cards (My Thor, Wii-s, Accounts & help) opening a list with a detail pane, with a quick panel on hold Start; Wi-Fi and Bluetooth are listed in Wii-s and you type passwords in Wii-s, with Android confirming; the bottom screen gets a Quick page at any time (and, while Settings is open on top, hints only: see Settings motion below). Everything below is **proposed** until you answer.
 
 | Detail | Value | Status |
 |---|---|---|
@@ -270,7 +270,7 @@ Your answers (first round): the flip style was "slide and flip" and the panels f
 
 | Detail | Value | Status |
 |---|---|---|
-| Motion setting | Wii-S › Clock, hints & motion › Motion: Off, Calm, Normal (replaces the Reduce motion switch). The old switch's stored value still works: on becomes Calm, off becomes Normal. Not chosen yet: Off when Android's "remove animations" is on, else Calm when the theme says reduce motion, else Normal | Proposed |
+| Motion setting | Wii-s › Clock, hints & motion › Motion: Off, Calm, Normal (replaces the Reduce motion switch). The old switch's stored value still works: on becomes Calm, off becomes Normal. Not chosen yet: Off when Android's "remove animations" is on, else Calm when the theme says reduce motion, else Normal | Proposed |
 | Off | Nothing animates in Settings, the quick panel or popups; every change is instant. The rest of Wii-S treats Off and Calm as "reduce motion" | Proposed |
 | Calm | No 3D, no overshoot. Balloon: fades in over 220 ms while scaling from 85% (from the pill), out in 160 ms. Settings over Home: a 220 ms fade (revised 2026-12-16). Pages: 24 dp slide with a fade, 220 ms. Row detail fade 120 ms | Proposed (new) |
 | Normal | Balloon in about 0.55 s (spring), out 220 ms; Settings reveal 380 ms (revised 2026-12-16); page slide 360 ms; row detail cross-fade 160 ms | Proposed (new) |
@@ -300,7 +300,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Reveal and the quick panel | Opening Settings from the quick panel snaps the panel shut instead of deflating it, so the two never fight or double-dim | Proposed |
 | Header pill | Settings' header pill is placed exactly on Home's status pill (same bounds), so the reveal ends on it without a jump | Proposed |
 | Card colour: My Thor | `systemColors.recent`, #008CB4 (teal). The device itself; cool and calm. Contrast: 3.9:1 on light glass, 4.0:1 on dark glass | Proposed |
-| Card colour: Wii-S | `systemColors.snes`, #8C6CF0 (violet). The launcher's own look; the most distinct from the other two. Contrast: 3.8:1 on light glass, 4.1:1 on dark glass | Proposed |
+| Card colour: Wii-s | `systemColors.snes`, #8C6CF0 (violet). The launcher's own look; the most distinct from the other two. Contrast: 3.8:1 on light glass, 4.1:1 on dark glass | Proposed |
 | Card colour: Accounts & help | `systemColors.nes`, #E4483C (coral red). Warm, for the one card about you and about asking for help. Contrast: 4.0:1 on light glass, 3.9:1 on dark glass | Proposed |
 | Where the colour shows | The backdrop glow (the focused card's colour on the landing page, the card's own inside it), the drawings (lines in the colour, the second stroke in the text colour), the landing card's edge and icon strip, a 4 × 20 dp bar at the left of the open row, and the "on" side of switches and sliders. The mint focus ring, hint badges, focused text and the primary buttons keep their colours (white on these colours is only 3.8 to 4.0:1, under the 4.5:1 text rule) | Proposed |
 | Landing card edge | 2 dp (its own value, `shape.cardEdgeWidth`; it no longer follows the focus ring's width) in the card's colour, instead of the 1 dp glass border | **Approved** by the user 2026-12-22 (2 dp) |
@@ -317,7 +317,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 | Card colour guard | A card's colour keeps 3:1 against the theme's glass over its background in light and dark, for every theme: when it would not, the same hue is darkened or lightened until it does (the default theme's three colours are unchanged) | Proposed |
 | Focused landing card | The colour edge is hidden while a card is focused, so only the one mint ring shows (as Home's tiles hide the console colour) | Proposed |
 | Long names | A big value never ends in "…" and is never cut: over 14 characters it drops to 22 sp (and stops growing with the font past 1.3x), wraps as many lines as it needs (at hyphens first, mid-word only inside one unbreakable token), and its caption goes under it | Proposed |
-| Storage and About leads | Storage: the free space ("301 GB free", "of 512 GB"); About: the device name with "Wii-S 0.8.1" beside it | Proposed |
+| Storage and About leads | Storage: the free space ("301 GB free", "of 512 GB"); About: the device name with "Wii-s 0.8.1" beside it | Proposed |
 | Rows column width | 324 dp (was 300), so "Signed out" fits beside "RetroAchievements" | Proposed |
 | Calm hand-over | Home fades out over the first 45% of the 220 ms, then Settings fades in over the rest, so their text never mixes; the theme's background sits under both so the window never shows between | Proposed |
 | Hint-bar badges | Each badge is at least 22 dp and grows with its letters, so a large font does not cut them; the bar sits 6 dp under the panes at every size | Proposed |
@@ -524,7 +524,7 @@ Sounds (each a synth recipe the current engine renders; the workbench sliders no
 
 The hum is shared by On and Short. Older themes without these sounds use the defaults. Bump plays for a failure and Back for a cancel.
 
-Setting (Settings > Wii-S > Clock, hints & motion, under Motion; in the app in round 2, mirrored in the workbench now)
+Setting (Settings > Wii-s > Clock, hints & motion, under Motion; in the app in round 2, mirrored in the workbench now)
 
 | Option | Text | Status |
 |---|---|---|
@@ -571,8 +571,8 @@ A "Home button" section at the bottom of Settings › Controllers. It uses the e
 | Section heading | "Home button" | **Approved** by the user 2026-12-22 |
 | Values | "Off", "On", "Not running"; options "Hold", "Press" | **Approved** by the user 2026-12-22 |
 | Captions | "hold to go Home", "press to go Home" | **Approved** by the user 2026-12-22 |
-| Explanation | "Takes you to Wii-S from a game or app with a controller's Home or Guide button." | **Approved** by the user 2026-12-22 |
-| Privacy note | "Android sends Wii-S every button press to do this. Wii-S only looks for that one button, and keeps and sends nothing." | **Approved** by the user 2026-12-22 |
+| Explanation | "Takes you to Wii-s from a game or app with a controller's Home or Guide button." | **Approved** by the user 2026-12-22 |
+| Privacy note | "Android sends Wii-s every button press to do this. Wii-s only looks for that one button, and keeps and sends nothing." | **Approved** by the user 2026-12-22 |
 | Buttons | "Turn on in Android…", "App info…", "Accessibility settings…" (none emphasised; each with the hand-off arrow) | **Approved** by the user 2026-12-22 |
 | Restricted note | "If Android says Restricted setting: open App info, choose ⋮, then Allow restricted settings, and try again." | **Approved** by the user 2026-12-22 |
 | Choice title | "Go Home on" | **Approved** by the user 2026-12-22 |
@@ -580,9 +580,9 @@ A "Home button" section at the bottom of Settings › Controllers. It uses the e
 | Press option | "Press": "Goes Home at once. The game never sees the button", the `gamepad` icon | **Approved** by the user 2026-12-22 |
 | Pad note | "Some controllers, such as Switch pads, already go Home on their own." | **Approved** by the user 2026-12-22 |
 | Not-running note | "Switch it off and on again in Android's Accessibility settings." | **Proposed** |
-| Android service label | "Wii-S Home button" | **Proposed** |
-| Android summary | "Home/Guide button goes to Wii-S" | **Proposed** |
-| Android description | "Press or hold a controller's Home or Guide button to go to Wii-S. Android shows Wii-S every button press. Wii-S only looks for that one button. Nothing is kept or sent." | **Proposed** |
+| Android service label | "Wii-s Home button" | **Proposed** |
+| Android summary | "Home/Guide button goes to Wii-s" | **Proposed** |
+| Android description | "Press or hold a controller's Home or Guide button to go to Wii-s. Android shows Wii-s every button press. Wii-s only looks for that one button. Nothing is kept or sent." | **Proposed** |
 
 ### Production polish, round 1 (2026-12-22)
 
@@ -603,10 +603,10 @@ From the review of every screen for anything that looks generated or unfinished.
 | Bottom Details: Pin | Glass fill with a 1.5 dp line in the muted text colour (was a fill with 1.05:1 against the page) | **Approved** by the user 2026-12-22, as shown |
 | Settings: drawings | Every row has its own (Menu sounds, Clock, Home app and Android settings used another row's); the battery has a bolt only while charging | **Approved** by the user 2026-12-22, as shown |
 | Settings: big values, shown in the pictures | Menu sounds "10 sounds, from the theme"; Games folder "22 games, on 6 consoles"; a big value leads every page that has one | **Approved** by the user 2026-12-22, as shown |
-| Settings: big values, not in the pictures | Box art "20 of 22, games have art"; Widgets "2 widgets, of your own"; Bottom screen "Showing"; Home app "Wii-S, is the home app"; Theme "Wii-S, built in" | **Approved** by the user 2026-12-22, as shown |
-| Settings: said once | A slider has no number of its own when the big value shows it; About leads with "Wii-S 0.8.3, on AYN Thor" and lists only Android, Security patch, Chip and Memory. The list on the left keeps its short values | **Approved** by the user 2026-12-22, as shown |
+| Settings: big values, not in the pictures | Box art "20 of 22, games have art"; Widgets "2 widgets, of your own"; Bottom screen "Showing"; Home app "Wii-s, is the home app"; Theme "Wii-s, built in" | **Approved** by the user 2026-12-22, as shown |
+| Settings: said once | A slider has no number of its own when the big value shows it; About leads with "Wii-s 0.8.3, on AYN Thor" and lists only Android, Security patch, Chip and Memory. The list on the left keeps its short values | **Approved** by the user 2026-12-22, as shown |
 | Dates | Follow the device's region everywhere ("Dec 14" or "14 Dec") | **Your answer** |
-| Plain words | "HTML widgets" is "Your own widgets"; "Method: Window / App" is "Drawn by: Wii-S / A separate app"; the theme's name "Draft 4" is "Wii-S"; "13 (API 33)" is "13" | **Approved** by the user 2026-12-22, as shown |
+| Plain words | "HTML widgets" is "Your own widgets"; "Method: Window / App" is "Drawn by: Wii-s / A separate app"; the theme's name "Draft 4" is "Wii-s"; "13 (API 33)" is "13" | **Approved** by the user 2026-12-22, as shown |
 | Big value and its caption | The caption drops under the value when the two don't fit on one line | **Proposed** |
 | Stats at large text: top cards | The total stops growing past 1.3x; fact names wrap and values are never cut; the two cards grow past 88 dp. Past 1.3x the total and the facts are stacked, each the page's width, with 8 dp above and below | Replaced by "Text size cap" (2026-12-24) |
 | Stats at large text: below them | Past 1.3x the chart drops its "Play time" title and its guide numbers (the range button stays) and is as wide as 1 to the list's 1.2. A console's "Top games" is left out, since not one of its rows fits, and the chart takes the width | Replaced by "Text size cap" (2026-12-24) |
@@ -660,7 +660,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Bottom screen in Settings | The card fills the space above the buttons: the highlighted row's own drawing (176 x 132), its name (28 sp) and one line on what it is for (17 sp); the card's drawing and line on the landing page | **Approved** by the user 2026-12-22, as shown |
 | Bottom screen in Settings: the lines | One for each of the 3 cards and 20 rows (`ST_HELP` in the workbench) | **Approved** by the user 2026-12-22, from the full list |
 | Add a tile | An icon and a count on every line, Games first, no "..." (nothing leaves Wii-S) | **Approved** by the user 2026-12-22, as shown |
-| Error screen | "Start Wii-S" is the one light button, "Start with the top screen only" under it with "Leaves the bottom screen off until the next update."; the report in its own card with Share, Copy and Save. Text: "Something went wrong last time. Start it again, and share the report if it keeps happening." | **Approved** by the user 2026-12-22, as shown |
+| Error screen | "Start Wii-s" is the one light button, "Start with the top screen only" under it with "Leaves the bottom screen off until the next update."; the report in its own card with Share, Copy and Save. Text: "Something went wrong last time. Start it again, and share the report if it keeps happening." | **Approved** by the user 2026-12-22, as shown |
 | Large text: choice popups | When the row of cards would overflow by more than 60 dp (opening at its end would hide the titles), the plain list instead, decided before focus. A list row's caption shows only where it fits whole; rows 4 dp apart; the list's last 28 dp fade while more is below | **Lead's choice** 2026-12-23 |
 | Settings detail panes | The top 28 dp fade while there is more above (the bottom already did); the focused control is never under a fade | **Lead's choice** 2026-12-23 |
 | Nameplate, not enough room | It takes only the room between the wordmark and the status pill, at least 12 dp from each, and moves off centre if it must. No word is cut: the second line of text (the place or count) goes first, then the title's last words, ending in "…" | **Lead's choice** 2026-12-24 |
@@ -717,7 +717,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 
 | Detail | Value | Status |
 |---|---|---|
-| Largest text | **Cap Wii-S at 1.3x**: "Wii-S stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-S draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
+| Largest text | **Cap Wii-s at 1.3x**: "Wii-s stops growing its text past 1.3x, whatever the Thor is set to. Removes most of these faults, but very large text is no longer supported." Every window Wii-s draws (both screens, dialogs, popups, the error screen); below 1.3x nothing changes. This supersedes what the rows in this file say about text above 1.3x ("above 1.3x", "above 1.5x", "up to 1.5x" and the like): those sizes are no longer reached | **Approved** by the user 2026-12-24 |
 | What the cap reaches, noted after the approval | Not covered, being drawn by others: a live Android widget (its own app) and Android's toasts (the system). Your own HTML widgets get the same capped text size | **Proposed** (not shown to the user) |
 
 ### Continue playing (2026-12-24)
@@ -820,7 +820,7 @@ The glossy look, step 1 (plan: docs/plans/2026-12-26-new-look-step-1.md). **Buil
 | Curve under the wordmark | #7FB2F5, 3 dp, round ends, from 9.5% to 76.5% of the width, ends 5 dp under the baseline, dipping 3 dp | #8CC0FF | **Proposed** |
 | Nameplate divider | 1 x 16 dp, text colour at 18%, 10 dp each side | same | **Proposed** |
 | Home hint pill (Q2) | Raised glass, dock height, padding 6 left and 10 right, 14 dp after the dock (was 18; 6 when an open game's hints close up, was 10), may end 12 dp from the screen edge | same | **Proposed** |
-| Settings and older-layout hint pill | 4 dp above and below the hints, 6 left, 10 right; in Settings 10 dp off the screen's foot, as Home's pills; 8 dp at least between it and the page, at both text sizes (the page is 12 dp shorter than before the pill for it; no longer drawn 1 dp lower) | same | **Proposed** |
+| Settings and older-layout hint pill | 4 dp above and below the hints, 6 left, 10 right; in Settings 10 dp off the screen's foot, as Home's pills; 8 dp at least between it and the page, at both text sizes (the page keeps the height it had before the pill: see the 2026-12-28 choices) | same | **Proposed** |
 | Multi-letter hint badge | Fully round (was 7 dp) | same | **Proposed** |
 | Bottom page tabs | Fully round; the open tab has its fill and a shadow, no lip | same | **Proposed** |
 | Dark card colours (Q4) | n/a | cards #2A2E52 to #212542, rim #454B78, muted text on glass #B3B6D6 | **Proposed** |
@@ -855,3 +855,14 @@ Relayed by the lead; the ring and the drawings were picked from the mock sheet d
 | The app's name, everywhere a person reads it (app, emulator, Android's labels and service texts, share and clipboard titles, the crash report and its file name, the workbench). A stored or imported theme name or wordmark that is exactly "Wii-S" shows as "Wii-s"; any other text of yours is kept | "Wii-s" | same | **Your answer** 2026-12-27 |
 | Line inside the focus ring (`colors.focusEdge`, `shape.focusEdgeWidth`): filling the ring's gap, running half a dp under the mint; with a wider themed gap it stays against the ring; none if the gap or the ring is 0; it fades, grows and glides with the ring. Only where the card glass is light (an imported dark palette gets none). Not round popup text fields or the crash screen | 1 dp solid #23212D ("B: inside, solid") | none | **Your answer** 2026-12-27 (the look); #23212D and 1 dp **Proposed** |
 | Console drawing beside a page's title | unchanged: the console colour 15% darker, then 3:1 on the card | the same colour lightened (same hue) until 3:1 on the card ("A: a little") | **Your answer** 2026-12-27. So the approved "Console drawings: colours" row's "dark mode is unchanged" no longer holds for page titles; it still holds for tiles and tabs |
+
+#### Lead's choices of 2026-12-28
+
+| Detail | Light | Dark | Status |
+|---|---|---|---|
+| Settings' page under the header | as tall as before the hint pill: the 12 dp gap under the header goes (6 dp stays in an older layout's Settings section), and the header's titles stand 6 dp higher so they stay clear of the page. The status pill stays where Home's is | same | **Lead's choice** 2026-12-28 |
+| Name and password fields with focus | the same ring as everywhere: 3 dp mint, 1 dp clear, with the line inside it | 3 dp mint, 1 dp clear | **Lead's choice** 2026-12-28 |
+| Picker rows, cells and Cancel | no growth on focus (the ring would cover the row above); the ring only | same | **Lead's choice** 2026-12-28 |
+| Picker popup edges | rows and cells 18 dp from the popup's edges, Cancel ending where they end (the ring's room lies over the popup's padding) | same | **Lead's choice** 2026-12-28 |
+| Choice popup as a list | only as tall as the whole rows that fit: no blank band | same | **Lead's choice** 2026-12-28 |
+| Popups for a screen reader | named by their title, gone through as one group, and what is behind them is hidden | same | **Lead's choice** 2026-12-28 |

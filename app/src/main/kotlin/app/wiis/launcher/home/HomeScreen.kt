@@ -1,5 +1,6 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.focusGroup
@@ -145,6 +146,7 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
         Column(
             Modifier
                 .blockedUnder { picking }
+                .then(if (picking) Modifier.clearAndSetSemantics {} else Modifier)
                 .focusGroup()
                 .fillMaxSize()
                 .safeDrawingPadding()
