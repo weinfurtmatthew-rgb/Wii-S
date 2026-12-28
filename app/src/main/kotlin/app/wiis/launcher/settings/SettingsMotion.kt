@@ -1,6 +1,20 @@
 package app.wiis.launcher.settings
 
 import androidx.compose.animation.core.Easing
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
+import app.wiis.launcher.ui.StatusPillContents
+import app.wiis.launcher.ui.StatusPill
+import app.wiis.designsystem.glassEdge
+import app.wiis.designsystem.glass
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.SideEffect
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -38,6 +52,7 @@ import app.wiis.designsystem.LocalWiis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -54,6 +69,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -96,8 +112,18 @@ fun rememberMotionLevel(): MotionLevel {
 
 /** Every value Settings' motion uses. All of them are proposals (docs/DESIGN.md › Settings motion). */
 object SettingsMotion {
-    /** Settings growing out of the status pill (and back): Normal runs on `smooth()`. */
-    fun revealMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 220; MotionLevel.Normal -> 380 }
+    /** Settings stretching out of the status pill, and back into it: Normal runs on `smooth()`. */
+    fun revealMs(level: MotionLevel, opening: Boolean): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 220; MotionLevel.Normal -> if (opening) 505 else 475 }
+
+    // The corner pill that settles over Settings: how long it fades in, the size it comes from, the
+    // size it swells to as it leaves and how long that takes.
+    const val CORNER_FADE_MS = 80
+    const val CORNER_FROM_SCALE = 1.7f
+    const val CORNER_LEAVE_SCALE = 1.5f
+    const val CORNER_LEAVE_MS = 120
+
+    /** The quick panel's corner, in dp. */
+    const val PANEL_RADIUS = 24
 
     /** A page sliding in (and the old one out) inside Settings. */
     fun slideMs(level: MotionLevel): Int = when (level) { MotionLevel.Off -> 0; MotionLevel.Calm -> 220; MotionLevel.Normal -> 360 }
@@ -136,9 +162,44 @@ fun smooth(ms: Int): AnimationSpec<Float> {
 /** Where a balloon grows from: the status pill's bounds in the root, and how far it has inflated. */
 class Balloon(val progress: () -> Float, val origin: Rect?)
 
-/** The status pill's place on the screen, reported by the pill, read by whatever balloons out of it. */
+/**
+ * The status pill's place on the screen and what is in it, reported by the pill, read by whatever
+ * grows out of it. Places are in the root; texts are given by their left and baseline.
+ */
 class PillAnchor {
     var bounds: Rect? by mutableStateOf(null)
+    var online by mutableStateOf(false)
+    var percent: Int? by mutableStateOf(null)
+    var clock by mutableStateOf("")
+    var wifiAt: Offset? by mutableStateOf(null)
+    var batteryAt: Offset? by mutableStateOf(null)
+    var percentAt: Offset? by mutableStateOf(null)
+    var percentBaseline by mutableStateOf(0f)
+    var clockAt: Offset? by mutableStateOf(null)
+    var clockLayout: TextLayoutResult? by mutableStateOf(null)
+
+    /** Where the time starts inside the clock text (a date in front of it, when the pill shows one). */
+    private val timeStart: Int get() = clockLayout?.layoutInput?.text?.text?.let { t -> t.lastIndexOf("  ").let { if (it < 0) 0 else it + 2 } } ?: 0
+
+    /** The time's left edge and baseline. */
+    fun timeSpot(): Offset? {
+        val at = clockAt ?: return null
+        val l = clockLayout ?: return null
+        val start = timeStart
+        val x = if (start == 0) l.getLineLeft(0) else l.getBoundingBox(start).left
+        return Offset(at.x + x, at.y + l.firstBaseline)
+    }
+
+    /** The date in front of the time, and its left edge and baseline; null when the pill has none. */
+    fun date(): Pair<String, Offset>? {
+        val at = clockAt ?: return null
+        val l = clockLayout ?: return null
+        val start = timeStart
+        if (start == 0) return null
+        return l.layoutInput.text.text.substring(0, start - 2) to Offset(at.x + l.getBoundingBox(0).left, at.y + l.firstBaseline)
+    }
+
+    fun percentSpot(): Offset? = percentAt?.let { Offset(it.x, it.y + percentBaseline) }
 }
 
 /**
@@ -154,7 +215,8 @@ val LocalHomePill = compositionLocalOf<Rect?> { null }
 val LocalUnderHomePopup = compositionLocalOf { false }
 
 /** Opens the quick panel from the status pill; [isOpen] is whether it shows now. Provided by Home. */
-class QuickLink(val open: (Rect?) -> Unit, val isOpen: Boolean)
+/** [live]: Settings is open, not on its way out (its pill takes no taps then: Home's does). */
+class QuickLink(val open: (Rect?) -> Unit, val isOpen: Boolean, val live: Boolean = true)
 
 val LocalQuickLink = compositionLocalOf<QuickLink?> { null }
 
@@ -256,14 +318,18 @@ fun BalloonHost(
 }
 
 /**
- * Settings growing out of the status pill over Home: [front] is Home, [back] is Settings. [open]
- * grows it (false shrinks it back into the pill). Settings is laid out at full size and only
- * revealed: a rounded rectangle grows from the pill's bounds (and radius) to the whole screen, so
- * nothing is scaled. Home stays under it, dimmed up to 25% (the quick panel's dim). Normal runs it
- * on [smooth] (a critically damped spring, no overshoot, settling in [SettingsMotion.revealMs]);
- * Calm fades Settings in over Home; Off swaps them (and takes effect at once, even mid-motion; Calm and
- * Normal changes wait until the reveal is settled). It always turns round at once from where it
- * is: [open] changing mid-motion retargets the one animation, nothing restarts or queues.
+ * Settings stretching out of the status pill over Home: [front] is Home, [back] is Settings. [open]
+ * grows it (false shrinks it back into the pill). Normal: the pill's own glass stretches from its
+ * bounds (or the quick panel's, see [PillMorph.openFrom]) to the whole screen, the page fades in
+ * inside it, laid out at full size and never moved, and a corner pill settles on Settings' own once
+ * the shape is nearly there; closing, that pill leaves first and then the shape shrinks. It runs on
+ * [smooth] (a critically damped spring, no overshoot, settling in [SettingsMotion.revealMs]); Calm
+ * fades Settings in over Home; Off swaps them (and takes effect at once, even mid-motion; Calm and
+ * Normal changes wait until the reveal and the pill are settled). It always turns round at once from
+ * where it is: [open] changing mid-motion retargets the one animation, nothing restarts or queues.
+ * Every opening composes [back] afresh, so what takes focus once takes it again when Settings is
+ * reopened while still closing. [morph] holds the state shared with the pills and the quick panel;
+ * [PillMorph.jump] finishes everything at once.
  * The page that is leaving (Home while opening, Settings while closing) takes no focus and no taps.
  */
 @Composable
@@ -272,42 +338,85 @@ fun RevealHost(
     origin: () -> Rect?,
     modifier: Modifier = Modifier,
     level: MotionLevel = rememberMotionLevel(),
+    morph: PillMorph = remember { PillMorph(open) },
     front: @Composable () -> Unit,
     back: @Composable () -> Unit,
 ) {
-    val t = remember { Animatable(if (open) 1f else 0f) }
+    val t = morph.t
     // The level that draws one motion is latched. Off always applies at once (even mid-motion: the
-    // reveal snaps to where it is heading). Calm and Normal apply only once the reveal is settled at
-    // 0 or 1, never mid-motion (that would jump a frame), and a reversal does not change that.
+    // reveal snaps to where it is heading). Calm and Normal apply only once the reveal and the corner
+    // pill are settled, never mid-motion (that would jump a frame), and a reversal does not change that.
     var drawn by remember { mutableStateOf(level) }
     val openNow by rememberUpdatedState(open)
+    SideEffect {
+        morph.open = open
+        morph.normal = drawn == MotionLevel.Normal
+    }
     LaunchedEffect(level) {
         if (level == MotionLevel.Off) {
             drawn = level
-            t.snapTo(if (openNow) 1f else 0f)
         } else {
-            snapshotFlow { t.value <= 0f || t.value >= 1f }.first { it }
+            snapshotFlow { morph.atRest }.first { it }
             drawn = level
         }
     }
-    LaunchedEffect(open) {
-        if (level == MotionLevel.Off || t.value <= 0f || t.value >= 1f) drawn = level
+    val jumped = remember { IntArray(1) { morph.jumps } }
+    LaunchedEffect(open, level == MotionLevel.Off, morph.jumps) {
         val to = if (open) 1f else 0f
+        if (level == MotionLevel.Off || morph.jumps != jumped[0]) {
+            jumped[0] = morph.jumps
+            morph.finish(open)
+            return@LaunchedEffect
+        }
+        if (morph.atRest) drawn = level
         val lv = drawn
-        val ms = SettingsMotion.revealMs(lv)
+        val ms = SettingsMotion.revealMs(lv, open)
         when {
-            ms <= 0 -> t.snapTo(to)
-            lv == MotionLevel.Calm -> t.animateTo(to, SettingsMotion.spec(ms))
-            else -> t.animateTo(to, smooth(ms))
+            ms <= 0 -> morph.finish(open)
+            lv == MotionLevel.Calm -> {
+                morph.forgetPanel()
+                morph.finish(open, t = false)
+                t.animateTo(to, SettingsMotion.spec(ms))
+            }
+            open -> {
+                morph.reopening(t.value)
+                coroutineScope {
+                    // The corner pill arrives once the shape has nearly filled the screen.
+                    if (!morph.settled) launch {
+                        snapshotFlow { t.value >= Stretch.CORNER_AT }.first { it }
+                        if (morph.cornerAlpha.value <= 0f) morph.cornerScale.snapTo(SettingsMotion.CORNER_FROM_SCALE)
+                        launch { morph.cornerAlpha.animateTo(1f, tween(SettingsMotion.CORNER_FADE_MS, easing = LinearEasing)) }
+                        morph.cornerScale.animateTo(1f, spring(SettingsMotion.BALLOON_DAMPING, SettingsMotion.BALLOON_STIFFNESS))
+                        morph.settled = true
+                    }
+                    t.animateTo(1f, smooth(ms))
+                }
+            }
+            else -> {
+                morph.settled = false
+                // The corner pill leaves first, while the page stays put.
+                if (morph.cornerAlpha.value > 0f) coroutineScope {
+                    launch { morph.cornerScale.animateTo(SettingsMotion.CORNER_LEAVE_SCALE, tween(SettingsMotion.CORNER_LEAVE_MS, easing = LinearEasing)) }
+                    morph.cornerAlpha.animateTo(0f, tween(SettingsMotion.CORNER_LEAVE_MS, easing = LinearEasing))
+                }
+                morph.closing(t.value)
+                t.animateTo(0f, smooth(ms))
+                morph.forgetPanel()
+            }
         }
     }
     // The pill it grows from is the one it opened from, kept while it shrinks back.
     val held = remember { arrayOfNulls<Rect>(1) }
     if (open || held[0] == null) origin()?.let { held[0] = it }
     var host by remember { mutableStateOf(Offset.Zero) }
-    val backAlive by remember { derivedStateOf { t.value > 0f } }
+    val backAlive by remember(morph) { derivedStateOf { t.value > 0f } }
+    // Each opening is its own composition of Settings, as a balloon's is.
+    val opening = remember { IntArray(1) }
+    val closed = remember { BooleanArray(1) }
+    if (!open) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
     // Calm fades both pages, one out then the other in: the theme's own background sits under them, so the window never shows between.
-    val under = LocalWiis.current.background
+    val style = LocalWiis.current
+    val under = style.background
     Box(
         modifier
             .fillMaxSize()
@@ -327,35 +436,143 @@ fun RevealHost(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .drawBehind { if (t.value < 1f) drawRect(Color.Black.copy(alpha = 0.25f * t.value.coerceIn(0f, 1f))) }
+                    .drawBehind {
+                        val v = t.value
+                        if (v < 1f) drawRect(Color.Black.copy(alpha = if (drawn == MotionLevel.Normal) morph.dim(v) else 0.25f * v.coerceIn(0f, 1f)))
+                    }
                     .pointerInput(Unit) { detectTapGestures { } },
             )
+            val shapeAt: Density.(Size, Float) -> Pair<Rect, Float> = { size, v ->
+                val from = held[0]?.translate(-host) ?: fallbackPill(density, size.width)
+                morph.shape(from, size, v, SettingsMotion.PANEL_RADIUS.dp.toPx())
+            }
+            if (drawn == MotionLevel.Normal) StretchGlass(morph, shapeAt)
             Box(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        // Faded without a layer of its own size, which would cut the cards' shadows.
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         val v = t.value.coerceIn(0f, 1f)
                         when (drawn) {
                             // Stays drawn until the close value reaches 0, which stops the one-frame flash when Off lands mid-close.
-                            MotionLevel.Off -> alpha = if (open || t.value > 0f) 1f else 0f
-                            MotionLevel.Calm -> alpha = ((v - CALM_SPLIT) / (1f - CALM_SPLIT)).coerceIn(0f, 1f)
+                            MotionLevel.Off -> { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = if (open || t.value > 0f) 1f else 0f }
+                            // Faded without a layer of its own size, which would cut the cards' shadows.
+                            MotionLevel.Calm -> { compositingStrategy = CompositingStrategy.ModulateAlpha; alpha = ((v - CALM_SPLIT) / (1f - CALM_SPLIT)).coerceIn(0f, 1f) }
                             MotionLevel.Normal -> {
-                                clip = true
-                                shape = RevealShape(held[0]?.translate(-host) ?: fallbackPill(density, size.width), v)
+                                // One grouped layer while it fades: its parts never show through each other.
+                                alpha = Stretch.pageAlpha(v)
+                                if (v < 1f) {
+                                    clip = true
+                                    val (rect, radius) = shapeAt(size, v)
+                                    // Inside the glass's rim while the rim shows.
+                                    val rim = style.spec.glass.borderWidth.coerceAtLeast(0f).dp.toPx() * Stretch.rimAlpha(v)
+                                    shape = RoundedRect(rect.deflate(rim), (radius - rim).coerceAtLeast(0f))
+                                }
                             }
                         }
                     }
                     // Settings going away (or not shown yet) takes no focus.
                     .then(if (open) Modifier else Modifier.focusProperties { canFocus = false }),
             ) {
-                back()
+                key(opening[0]) { back() }
                 // While it shrinks, a layer over it that takes every tap, so nothing in it reacts.
                 if (!open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
             }
+            if (drawn == MotionLevel.Normal) {
+                StretchContents(morph, open, shapeAt)
+                CornerPill(morph, host)
+            }
         }
     }
+}
+
+/** The pill's glass, stretching: opaque (the theme's background under a see-through glass), its rim and shadow going as it fills the screen. */
+@Composable
+private fun StretchGlass(morph: PillMorph, shapeAt: Density.(Size, Float) -> Pair<Rect, Float>) {
+    val style = LocalWiis.current
+    var screen by remember { mutableStateOf(Size.Zero) }
+    val radius = remember { FloatArray(1) }
+    val shape = remember(radius) {
+        object : Shape {
+            override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+                Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius[0])))
+        }
+    }
+    Box(Modifier.fillMaxSize().onSizeChanged { screen = it.toSize() }) {
+        Box(
+            Modifier
+                .layout { measurable, constraints ->
+                    val (rect, r) = shapeAt(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()), morph.t.value)
+                    radius[0] = r
+                    val p = measurable.measure(Constraints.fixed(rect.width.roundToInt().coerceAtLeast(0), rect.height.roundToInt().coerceAtLeast(0)))
+                    layout(constraints.maxWidth, constraints.maxHeight) { p.place(rect.left.roundToInt(), rect.top.roundToInt()) }
+                }
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                    alpha = Stretch.rimAlpha(morph.t.value)
+                }
+                .then(if (style.glassFill.alpha < 1f) Modifier.background(style.background, shape) else Modifier)
+                .glass(style, shape),
+        )
+    }
+}
+
+/** What was in the pill, riding the shape's end edge and fading. None when it grew from the panel, or while the panel is over it. */
+@Composable
+private fun StretchContents(morph: PillMorph, open: Boolean, shapeAt: Density.(Size, Float) -> Pair<Rect, Float>) {
+    val style = LocalWiis.current
+    val pill = morph.home
+    val bounds = pill.bounds ?: return
+    if (!style.spec.header.statusPill) return
+    val shown by remember(morph) { derivedStateOf { Stretch.contentsAlpha(morph.t.value) > 0f } }
+    if (!shown || morph.underPanel != null || (open && morph.fromPanel != null)) return
+    Box(
+        Modifier
+            .layout { measurable, constraints ->
+                val p = measurable.measure(Constraints())
+                val v = morph.t.value
+                val (rect, _) = shapeAt(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()), v)
+                val at = Stretch.contentsAt(rect, Size(bounds.width, bounds.height), v, layoutDirection == LayoutDirection.Rtl)
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    p.placeWithLayer(at.x.roundToInt(), at.y.roundToInt()) {
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                        alpha = Stretch.contentsAlpha(morph.t.value)
+                    }
+                }
+            }
+            .clearAndSetSemantics {}
+            .padding(style.glassEdge),
+    ) { StatusPillContents(pill.online, pill.percent) }
+}
+
+/**
+ * The corner pill arriving over Settings and leaving it: a copy of Settings' header pill on the same
+ * bounds, above the page and outside the shape's clip. Once settled the real one takes over.
+ */
+@Composable
+private fun CornerPill(morph: PillMorph, host: Offset) {
+    if (!morph.headerHidden || morph.underPanel != null) return
+    val pill = morph.settings
+    val bounds = pill.bounds ?: return
+    val shown by remember(morph) { derivedStateOf { morph.cornerAlpha.value > 0f } }
+    if (!shown) return
+    Box(
+        Modifier
+            .layout { measurable, constraints ->
+                val p = measurable.measure(Constraints.fixed(bounds.width.roundToInt(), bounds.height.roundToInt()))
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    p.placeWithLayer((bounds.left - host.x).roundToInt(), (bounds.top - host.y).roundToInt()) {
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                        transformOrigin = TransformOrigin(if (rtl) 0f else 1f, 0.5f)
+                        scaleX = morph.cornerScale.value
+                        scaleY = morph.cornerScale.value
+                        alpha = morph.cornerAlpha.value
+                    }
+                }
+            }
+            .clearAndSetSemantics {},
+        propagateMinConstraints = true,
+    ) { StatusPill(pill.online, pill.percent) }
 }
 
 /** Calm: the share of the fade Home takes to go; Settings comes in over the rest. */
@@ -365,16 +582,10 @@ private const val CALM_SPLIT = 0.45f
 private fun fallbackPill(density: Float, width: Float): Rect =
     Rect(width - 104f * density, 14f * density, width - 8f * density, 50f * density)
 
-/** The rounded rectangle that grows from [pill] (at 0) to the whole screen (at 1); its corner eases from the pill's to none. */
-private class RevealShape(private val pill: Rect, private val t: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val rect = Rect(
-            pill.left * (1f - t), pill.top * (1f - t),
-            pill.right + (size.width - pill.right) * t, pill.bottom + (size.height - pill.bottom) * t,
-        )
-        val r = minOf(pill.width, pill.height) / 2f * (1f - t)
-        return Outline.Rounded(RoundRect(rect, CornerRadius(r)))
-    }
+/** A rounded rectangle at its own place in the layer it clips. */
+private class RoundedRect(private val rect: Rect, private val radius: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rounded(RoundRect(rect, CornerRadius(radius)))
 }
 
 /** Where a page sits among the ones Settings slides between: forward is deeper or to the next card. */
@@ -424,6 +635,8 @@ fun <K> SlideHost(
     forward: Boolean,
     modifier: Modifier = Modifier,
     level: MotionLevel = rememberMotionLevel(),
+    /** How far past its sides a page shows while it moves: to the screen's edge. */
+    bleed: Dp = 16.dp,
     content: @Composable (K) -> Unit,
 ) {
     val dir = rememberUpdatedState(if (forward) 1f else -1f)
@@ -433,7 +646,7 @@ fun <K> SlideHost(
     LaunchedEffect(key) {
         if (ms > 0) { moving = true; delay(ms + 60L); moving = false }
     }
-    Box(modifier.then(if (moving) Modifier.clipLoose(16.dp, 16.dp) else Modifier)) {
+    Box(modifier.then(if (moving) Modifier.clipLoose(bleed, 16.dp) else Modifier)) {
         AnimatedContent(
             targetState = key,
             modifier = Modifier.fillMaxSize(),
@@ -467,7 +680,10 @@ fun <K> FadeHost(key: K, modifier: Modifier = Modifier, level: MotionLevel = rem
         label = "settingsFade",
     ) { k ->
         val leaving = transition.targetState == EnterExitState.PostExit
-        FadingPage(ms, SettingsMotion.ease, if (leaving) Modifier.focusProperties { canFocus = false } else Modifier) { content(k) }
+        // Nothing enters the old page as it goes (its scrolling pane keeps its controls out of reach of canFocus
+        // alone): a press toward the pane meanwhile lands in the new one.
+        val gone by rememberUpdatedState(leaving)
+        FadingPage(ms, SettingsMotion.ease, Modifier.focusProperties { onEnter = { if (gone) cancelFocusChange() } }.focusGroup()) { content(k) }
     }
 }
 

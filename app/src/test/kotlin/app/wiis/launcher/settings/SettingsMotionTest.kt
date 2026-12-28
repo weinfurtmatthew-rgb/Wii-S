@@ -35,13 +35,16 @@ class SettingsMotionPureTest {
     }
 
     @Test fun offIsInstantAndTheOthersAreOrdered() {
-        assertEquals(0, SettingsMotion.revealMs(MotionLevel.Off))
-        assertEquals(220, SettingsMotion.revealMs(MotionLevel.Calm))
-        assertEquals(380, SettingsMotion.revealMs(MotionLevel.Normal))
+        for (opening in listOf(true, false)) {
+            assertEquals(0, SettingsMotion.revealMs(MotionLevel.Off, opening))
+            assertEquals(220, SettingsMotion.revealMs(MotionLevel.Calm, opening))
+        }
+        assertEquals(505, SettingsMotion.revealMs(MotionLevel.Normal, true))
+        assertEquals(475, SettingsMotion.revealMs(MotionLevel.Normal, false))
         assertEquals(0, SettingsMotion.slideMs(MotionLevel.Off))
         assertEquals(0, SettingsMotion.deflateMs(MotionLevel.Off))
         assertEquals(0, SettingsMotion.fadeMs(MotionLevel.Off))
-        assertTrue(SettingsMotion.revealMs(MotionLevel.Calm) < SettingsMotion.revealMs(MotionLevel.Normal))
+        assertTrue(SettingsMotion.revealMs(MotionLevel.Calm, true) < SettingsMotion.revealMs(MotionLevel.Normal, true))
         assertTrue(SettingsMotion.slideMs(MotionLevel.Calm) < SettingsMotion.slideMs(MotionLevel.Normal))
         // Deflating is quicker than the reveal.
         assertTrue(SettingsMotion.deflateMs(MotionLevel.Normal) < SettingsMotion.slideMs(MotionLevel.Normal))

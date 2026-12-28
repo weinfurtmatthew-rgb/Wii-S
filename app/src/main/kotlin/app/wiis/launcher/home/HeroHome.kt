@@ -83,7 +83,14 @@ import app.wiis.launcher.settings.PillAnchor
 import app.wiis.launcher.settings.LocalUnderHomePopup
 import app.wiis.launcher.settings.PillTouchTarget
 import app.wiis.launcher.settings.QuickLink
-import app.wiis.launcher.settings.reportPill
+import app.wiis.launcher.settings.LocalPillMorph
+import app.wiis.launcher.settings.PillMorph
+import app.wiis.launcher.settings.rememberMotionLevel
+import app.wiis.launcher.theme.MotionLevel
+import app.wiis.launcher.ui.StatusPill
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.runtime.snapshotFlow
 import app.wiis.launcher.settings.quick.QuickPanel
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -145,13 +152,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.ConsoleIcon
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.SectionIcon
 import app.wiis.designsystem.UiEvent
-import app.wiis.designsystem.WifiIcon
 import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.bleed
@@ -404,8 +409,12 @@ fun HeroHomeScreen(
     var htmlOpen by remember { mutableStateOf<String?>(null) }
     // Quick settings (hold Start).
     var quick by remember { mutableStateOf(false) }
-    // The status pill on Home (the quick panel balloons out of it) and where the panel opened from.
-    val pill = remember { PillAnchor() }
+    // The pills, the reveal and the panel the pill grows into, and where the panel opened from.
+    val morph = remember { PillMorph(state.settings != null) }
+    val pill = morph.home
+    val level = rememberMotionLevel()
+    // Settings is stretching out of the quick panel: the panel's contents fade over it, inert.
+    var handover by remember { mutableStateOf(false) }
     var quickFrom by remember { mutableStateOf<Rect?>(null) }
     var quickSnap by remember { mutableStateOf(false) }
     // Settings' own focus holder: it takes focus the moment Settings opens (Home has just let go of it), so keys
@@ -417,6 +426,10 @@ fun HeroHomeScreen(
     // The route Settings had when it closed, drawn while it shrinks back into the pill.
     val lastRoute = remember { arrayOfNulls<SettingsRoute>(1) }
     state.settings?.let { lastRoute[0] = it }
+    // Settings opened while the quick panel is closing: the panel goes at once, so only one thing grows out of the pill.
+    val settingsWas = remember { booleanArrayOf(state.settings != null) }
+    if (state.settings != null && !settingsWas[0] && !quick) quickSnap = true
+    settingsWas[0] = state.settings != null
     // One rule: what is drawn on top has the controller and B. Settings (the bottom screen can open it at any time)
     // is drawn over Home's menus, so it closes them; a picker is drawn over everything, so it closes them and the
     // quick panel, which would otherwise keep the controller under it.
@@ -473,11 +486,28 @@ fun HeroHomeScreen(
         if (!popup) content.saveFocusedChild()
         open()
     }
+    // The panel takes the pill: a reveal or corner pill still moving finishes at once.
+    fun openQuick(from: Rect?) {
+        morph.jump()
+        handover = false
+        quickFrom = from
+        quickSnap = false
+        openPopup { quick = true }
+    }
+    // Settings has grown far enough out of the panel (or is closing again): the panel goes.
+    LaunchedEffect(handover) {
+        if (!handover) return@LaunchedEffect
+        // Settings not coming (nothing answered the request): the panel just goes.
+        if (withTimeoutOrNull(PANEL_WAIT_MS) { snapshotFlow { morph.open }.first { it } } == null) morph.forgetPanel()
+        else snapshotFlow { morph.t.value >= PANEL_GONE_AT || !morph.open }.first { it }
+        quickSnap = true; quick = false; handover = false
+    }
     // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.
     val quickAvailable = !quick && !homePopup && state.settings == null
     val quickLink = QuickLink(
-        open = { from -> if (!quick) { feedback.emit(UiEvent.Tab); quickFrom = from; quickSnap = false; openPopup { quick = true } } },
-        isOpen = quick,
+        open = { from -> if (!quick || handover) { feedback.emit(UiEvent.Tab); openQuick(from) } },
+        isOpen = quick && !handover,
+        live = state.settings != null,
     )
 
     var focused by remember { mutableStateOf<Focused>(Focused.None) }
@@ -540,6 +570,7 @@ fun HeroHomeScreen(
     // Keys that went down while the launch sequence ran: their release does nothing either, even after the overlay is gone.
     val lockedDown = remember { HashSet<Long>() }
     CompositionLocalProvider(
+        LocalPillMorph provides morph,
         LocalFocusMemory provides memory,
         LocalUnderSettings provides (state.settings != null),
         LocalVerticalNav provides nav,
@@ -582,7 +613,7 @@ fun HeroHomeScreen(
                     feedback.emit(UiEvent.Back); actions.closeSettings()
                     return@onPreviewKeyEvent true
                 }
-                if (quick) {
+                if (quick && !handover) {
                     // Quick settings keep the buttons; Start closes them (B and Back close them inside).
                     if (e.key == Key.ButtonStart && e.nativeKeyEvent.repeatCount == 0) { feedback.emit(UiEvent.Back); quick = false; startHeld = true }
                     return@onPreviewKeyEvent e.key in listOf(Key.ButtonStart, Key.ButtonSelect, Key.ButtonL1, Key.ButtonR1)
@@ -615,8 +646,7 @@ fun HeroHomeScreen(
                                 delay(spec.motion.holdMs.toLong().coerceAtLeast(200))
                                 startHeld = true
                                 feedback.emit(UiEvent.Tab)
-                                quickFrom = null
-                                quickSnap = false; openPopup { quick = true }
+                                openQuick(null)
                             }
                         }
                         true
@@ -647,8 +677,10 @@ fun HeroHomeScreen(
     ) {
         RevealHost(
             open = state.settings != null,
-            origin = { pill.bounds },
+            origin = { if (spec.header.statusPill) pill.bounds else null },
             modifier = Modifier.fillMaxSize(),
+            level = level,
+            morph = morph,
             front = {
         Box(Modifier.fillMaxSize()) {
         when (spec.colors.backgroundStyle) {
@@ -677,6 +709,7 @@ fun HeroHomeScreen(
                 caption = if (captionInHeader) ({ Caption(focused, state, inHeader = true) }) else null,
                 nameplate = if (nameplate) ({ Nameplate(info, focused, it) }) else null,
                 pill = pill,
+                pillHidden = { morph.homeHidden },
             )
             // Room for the focused card's ring under the nameplate: ring and gap, the card's growth
             // and lift, then 12 dp clear.
@@ -765,7 +798,8 @@ fun HeroHomeScreen(
             },
             back = {
                 // Settings grows out of the status pill over Home; it stays drawn (inert) while it shrinks back into the pill.
-                (state.settings ?: lastRoute[0])?.let { route ->
+                // Closing, its popup goes with it (drawn without one), so it lets go of the controller.
+                (state.settings ?: lastRoute[0]?.copy(popup = null))?.let { route ->
                     CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds, LocalUnderHomePopup provides homePopup) {
                         Box(
                             Modifier
@@ -787,15 +821,29 @@ fun HeroHomeScreen(
                 }
             },
         )
-        // The quick panel balloons out of the status pill and deflates back into it; once closing it is inert.
+        // The quick panel grows out of the status pill and goes back into it (Calm: balloons); once closing it is inert.
         BalloonHost(visible = quick, origin = { quickFrom ?: pill.bounds }, snap = quickSnap) { balloon, closing ->
             QuickPanel(
                 onClose = { feedback.emit(UiEvent.Back); quick = false },
-                // The panel snaps shut (no deflate) so it never fights the reveal growing out of the same pill.
-                onOpenSettings = { route -> quickSnap = true; quick = false; actions.openSettingsAt(route) },
+                // "All settings", Wi-Fi and Bluetooth: Normal stretches Settings out of the panel; otherwise the
+                // panel snaps shut (no deflate) so it never fights the reveal growing out of the same pill.
+                onOpenSettings = { route ->
+                    val panel = morph.panelRect
+                    if (level == MotionLevel.Normal && state.settings == null && panel != null) {
+                        morph.openFrom(panel)
+                        handover = true
+                    } else {
+                        quickSnap = true; quick = false
+                    }
+                    actions.openSettingsAt(route)
+                },
                 progress = balloon.progress,
                 origin = balloon.origin,
-                closing = closing,
+                closing = closing || handover,
+                morph = morph,
+                // The pill on the screen now: Settings' header over Settings, else Home's.
+                pill = if (state.settings != null) morph.settings else if (spec.header.statusPill) pill else null,
+                handover = handover,
             )
             // Over Settings too, a tap on the pill the panel is going back into reopens it.
             if (closing && state.settings != null && state.settings.popup == null && !homePopup) {
@@ -987,6 +1035,7 @@ private fun HeroHeader(
     caption: (@Composable () -> Unit)?,
     nameplate: (@Composable (Modifier) -> Unit)? = null,
     pill: PillAnchor? = null,
+    pillHidden: () -> Boolean = { false },
 ) {
     val style = LocalWiis.current
     val header = style.spec.header
@@ -997,7 +1046,7 @@ private fun HeroHeader(
                     Wordmark(lineHeight = style.spec.type.wordmarkSize.sp)
                 }
             },
-            end = { if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText() },
+            end = { if (header.statusPill) StatusPill(status.online, status.batteryPercent, anchor = pill, hidden = pillHidden) else ClockText() },
             nameplate = { nameplate(Modifier) },
         )
         return
@@ -1018,7 +1067,7 @@ private fun HeroHeader(
             TabsPill(state.section, actions, onFocused)
             Spacer(Modifier.weight(1f))
         }
-        if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText()
+        if (header.statusPill) StatusPill(status.online, status.batteryPercent, anchor = pill, hidden = pillHidden) else ClockText()
     }
 }
 
@@ -1047,25 +1096,13 @@ private fun NameplateRow(start: @Composable () -> Unit, end: @Composable () -> U
     }
 }
 
+/** How far Settings has stretched out of the quick panel when the panel's faded contents are dropped. */
+private const val PANEL_GONE_AT = 0.25f
+/** How long the panel waits for Settings to open before going anyway. */
+private const val PANEL_WAIT_MS = 250L
+
 /** The least room between the nameplate and the wordmark or the status pill. */
 private val NAMEPLATE_CLEAR = 12.dp
-
-@Composable
-private fun StatusPill(status: DeviceStatus, modifier: Modifier = Modifier) {
-    val style = LocalWiis.current
-    val type = style.spec.type
-    val text = style.clock.copy(fontSize = (type.clockSize * 0.8f).roundToInt().sp, color = style.glassText)
-    Row(
-        modifier.glassBox(style, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        WifiIcon(16.dp, style.glassText, connected = status.online)
-        BatteryIcon(18.dp, style.glassText, status.batteryPercent)
-        status.batteryPercent?.let { Text("$it%", style = text, maxLines = 1) }
-        ClockText(text)
-    }
-}
 
 /** Header tabs (nav style "tabs"): a glass pill with L1 and R1 at its ends. */
 @Composable
