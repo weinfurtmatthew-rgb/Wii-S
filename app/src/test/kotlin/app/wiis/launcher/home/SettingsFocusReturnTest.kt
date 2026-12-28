@@ -96,11 +96,14 @@ class SettingsFocusReturnTest {
     }
 
     private var dock by mutableStateOf<DockPicker?>(null)
+    private var dockApps by mutableStateOf(emptyList<AppEntry>())
 
     private fun home(level: MotionLevel) {
         graph.setAppearance("light")
         graph.shared.closeSettings()
         val actions = object : HeroActions by NoActions {
+            // As the view model: an applied request is gone.
+            override fun focusApplied() { asked = null }
             override fun onStart() = if (graph.shared.settings.value == null) graph.shared.openSettings() else graph.shared.closeSettings()
             override fun closeSettings() = graph.shared.closeSettings()
             override fun openSettingsAt(route: SettingsRoute) = graph.shared.openSettings(route)
@@ -119,7 +122,7 @@ class SettingsFocusReturnTest {
                         val state = HomeUiState(
                             section = Section.Games, library = LibraryStatus.Ready, hero = games[0], pinned = games.drop(1),
                             systems = listOf(SystemEntry("gba", "Game Boy Advance", 6)), 
-                        ).copy(settings = r, picker = picker, dockPicker = dock, heroFocus = asked)
+                        ).copy(settings = r, picker = picker, dockPicker = dock, heroFocus = asked, dock = dockApps)
                         Box(Modifier.fillMaxSize()) {
                             HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { route, close ->
                                 SettingsScreen(route, onClose = close, onPickRomFolder = {})
@@ -259,5 +262,80 @@ class SettingsFocusReturnTest {
         check(!focused().contains("Game ") && focused().isNotEmpty()) { "focus ${focused()}" }
         back()
         onSettings("after the choice popup")
+    }
+
+    /** The name field (from the collection picker) is closed by Settings like the menu it came from. */
+    @Test fun nameFieldThenSettings() {
+        home(MotionLevel.Normal)
+        press(Key.ButtonSelect); advance(1_500)
+        press(Key.DirectionDown); advance(300)
+        press(Key.ButtonA); advance(1_500)
+        press(Key.ButtonA); advance(1_500)
+        check(ids("New collection").isNotEmpty()) { "harness: no name field, ${focused()}" }
+        openSettings(SettingsRoute("thor", "storage"))
+        check(ids("New collection").isEmpty()) { "the name field is still up" }
+        onSettings("name field")
+    }
+
+    /** The bottom screen closes Settings with the quick panel still up; B, at once or later: the same tile. */
+    private fun settingsGoneUnderTheQuickPanel(gap: Int) {
+        home(MotionLevel.Normal)
+        press(Key.DirectionDown); advance(400); press(Key.DirectionRight); advance(400)
+        val was = focused()
+        tapPill(); advance(1_000)
+        openSettings(SettingsRoute("thor", "storage"))
+        graph.shared.closeSettings(); compose.waitForIdle(); advance(gap)
+        back()
+        check(focused() == was) { "focus ${focused()}, was $was" }
+    }
+
+    @Test fun settingsClosedUnderTheQuickPanelAtOnce() = settingsGoneUnderTheQuickPanel(40)
+    @Test fun settingsClosedUnderTheQuickPanelSettled() = settingsGoneUnderTheQuickPanel(1_500)
+
+    /** The dock picker closes while Settings is still shrinking: the dock spot it was opened from has the controller. */
+    @Test fun settingsClosedUnderTheDockPicker() {
+        dockApps = listOf(AppEntry("Camera", ComponentName("p", "p.A"), Process.myUserHandle()))
+        asked = HeroFocus(HomeViewModel.dockKey(0), 7L)
+        home(MotionLevel.Normal)
+        val was = focused()
+        check("Game " !in was && was.isNotEmpty()) { "harness: not on the dock: $was" }
+        openDockNow(); openSettings(SettingsRoute("thor", "storage"))
+        graph.shared.closeSettings(); compose.waitForIdle(); advance(40)
+        back()
+        check(dock == null && focused() == was) { "focus ${focused()}, was $was" }
+    }
+
+    /** The picker is drawn on top: it has the controller and B, whatever was up under it. */
+    private fun pickerOnTop(what: String) {
+        openPickerNow()
+        check("Core 1" in focused()) { "$what: the picker on top has no focus: ${focused()}" }
+        back()
+        check(picker == null) { "$what: B did not close the picker" }
+    }
+
+    @Test fun aPickerOverASettingsChoice() {
+        home(MotionLevel.Normal)
+        openSettings(SettingsRoute("thor", "screen").copy(page = null, popup = SettingsPopup.Choice("screen.timeout", null)))
+        pickerOnTop("choice")
+        check(graph.shared.settings.value?.popup is SettingsPopup.Choice && !focused().contains("Game ") && focused().isNotEmpty()) { "focus ${focused()}" }
+        back()
+        check(graph.shared.settings.value?.popup == null) { "B did not close the choice popup under: ${focused()}" }
+        onSettings("after the choice")
+    }
+
+    @Test fun aPickerOverTheQuickPanelOnHome() {
+        home(MotionLevel.Normal)
+        press(Key.DirectionDown); advance(400); press(Key.DirectionRight); advance(400)
+        val was = focused()
+        tapPill(); advance(1_000)
+        pickerOnTop("quick panel")
+        check(ids("All settings").isEmpty() && focused() == was) { "focus ${focused()}, was $was" }
+    }
+
+    @Test fun aPickerOverAHomeMenu() {
+        home(MotionLevel.Normal)
+        press(Key.ButtonSelect); advance(1_500)
+        pickerOnTop("menu")
+        check(ids("Wii-s settings").isEmpty() && focused().contains("Game 1")) { "focus ${focused()}" }
     }
 }

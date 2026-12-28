@@ -194,28 +194,29 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     // The control on the right that opened it: Compose's own restore doesn't reach that deep.
     val controlFocus = remember { ControlFocus() }
     var opener by remember { mutableStateOf<FocusRequester?>(null) }
-    // Back to the control [to], else to what Compose saved. [orPage]: this screen may have opened under what has
-    // closed, with nothing here focused yet: then the page takes it, so the controller is never left on Home.
+    // Plain: whether the page has focus now.
+    val pageHasFocus = remember { BooleanArray(1) }
+    // Back to the control [to], else to what Compose saved. [orPage]: Home is underneath, so with neither (this
+    // screen opened under what has closed) the page takes the controller: it is never left on Home.
     fun refocus(to: FocusRequester?, orPage: Boolean) {
         if (to?.let { runCatching { it.requestFocus(FocusDirection.Enter) }.getOrDefault(false) } == true) return
-        if (!runCatching { main.restoreFocusedChild() }.getOrDefault(false) && orPage) runCatching { main.requestFocus() }
+        if (!runCatching { main.restoreFocusedChild() }.getOrDefault(false) && orPage && !pageHasFocus[0]) runCatching { main.requestFocus() }
     }
     val overlay = route.popup != null || quick?.isOpen == true
-    // Home's popup or quick panel was already up when this screen came: nothing here has had focus.
-    val openedUnder = remember { covered || quick?.isOpen == true }
     LaunchedEffect(overlay) {
         if (overlay) { opener = controlFocus.focused; runCatching { main.saveFocusedChild() }; hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         hadPopup = false
         withFrameNanos { }
-        refocus(opener, orPage = openedUnder)
+        // Only Home gives this screen a quick panel: without one there is nothing underneath.
+        refocus(opener, orPage = quick != null)
     }
     // The same for a popup of Home's over this screen; a popup of Settings' own that is under it takes focus first.
     val popups = remember { FocusRequester() }
     var wasCovered by remember { mutableStateOf(false) }
     var under by remember { mutableStateOf<FocusRequester?>(null) }
     LaunchedEffect(covered) {
-        if (covered) { under = controlFocus.focused; runCatching { main.saveFocusedChild() }; wasCovered = true; return@LaunchedEffect }
+        if (covered) { under = controlFocus.focused ?: opener; runCatching { main.saveFocusedChild() }; wasCovered = true; return@LaunchedEffect }
         if (!wasCovered) return@LaunchedEffect
         wasCovered = false
         withFrameNanos { }
@@ -377,6 +378,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                         .weight(1f)
                         .fillMaxWidth()
                         .focusRequester(main)
+                        .onFocusChanged { pageHasFocus[0] = it.hasFocus }
                         .focusGroup(),
                 ) {
                     val pageKey = PageKey(route.card, route.page)

@@ -420,12 +420,27 @@ fun HeroHomeScreen(
     // The route Settings had when it closed, drawn while it shrinks back into the pill.
     val lastRoute = remember { arrayOfNulls<SettingsRoute>(1) }
     state.settings?.let { lastRoute[0] = it }
-    LaunchedEffect(state.settings != null) { if (state.settings != null) runCatching { settingsFocus.requestFocus() } }
+    // One rule: what is drawn on top has the controller and B. Settings (the bottom screen can open it at any time)
+    // is drawn over Home's menus, so it closes them; a picker is drawn over everything, so it closes them and the
+    // quick panel, which would otherwise keep the controller under it.
+    fun closeMenus() { menu = null; picking = null; naming = null; adding = null; htmlOpen = null }
+    LaunchedEffect(state.settings != null) {
+        if (state.settings == null) return@LaunchedEffect
+        closeMenus()
+        runCatching { settingsFocus.requestFocus() }
+    }
+    // Settings on its way out takes no focus: a popup closing just then gives it to Home.
+    val settingsGone by rememberUpdatedState(state.settings == null)
     // The emulator and dock pickers are popups too, the view model's.
     val picker = state.picker != null || state.dockPicker != null
     // Home's own popups. The bottom screen can open Settings under one that is up.
     val homePopup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || picker
     val popup = homePopup || quick || state.settings != null
+    LaunchedEffect(picker) {
+        if (!picker) return@LaunchedEffect
+        closeMenus()
+        if (quick) { quickSnap = true; quick = false }
+    }
     val content = remember { FocusRequester() }
     // Home takes no focus under a picker (Settings moves focus itself, so only the pickers block it).
     val pickerNow by rememberUpdatedState(picker)
@@ -759,6 +774,7 @@ fun HeroHomeScreen(
                             Modifier
                                 .fillMaxSize()
                                 .focusRequester(settingsFocus)
+                                .blockedUnder { settingsGone }
                                 .onKeyEvent { e ->
                                     val isBack = e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape
                                     if (isBack && state.settings != null) {

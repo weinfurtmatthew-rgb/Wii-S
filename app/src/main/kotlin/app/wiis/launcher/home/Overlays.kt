@@ -86,6 +86,8 @@ internal val LocalPopupClosing = compositionLocalOf { false }
 fun PopupLayer(onDismiss: () -> Unit, width: Dp, title: String, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, padding: Dp = 18.dp, content: @Composable () -> Unit) {
     val style = LocalWiis.current
     val closing = LocalPopupClosing.current
+    // A picker drawn over this popup (one of Settings' own) takes the controller from it.
+    val under = app.wiis.launcher.settings.LocalUnderHomePopup.current
     BackHandler(onBack = onDismiss)
     val level = if (balloon != null) app.wiis.launcher.settings.rememberMotionLevel() else app.wiis.launcher.theme.MotionLevel.Off
     val dim = if (style.glassIsDark) 0.55f else 0.4f
@@ -111,8 +113,8 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, title: String, modifier: Modifi
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onDismiss(); true } else false
                 }
                 // Focus doesn't leave the popup: moving past its edge stays on the last item. One that is
-                // deflating lets go, so focus can return at once to where it was.
-                .focusProperties { onExit = { if (!closing) cancelFocusChange() } }
+                // deflating lets go, so focus can return at once to where it was; so does one with a picker over it.
+                .focusProperties { onExit = { if (!closing && !under) cancelFocusChange() } }
                 .focusGroup()
                 .glassBox(style, RoundedCornerShape(style.spec.shape.dialogRadius.coerceAtMost(28).dp))
                 .padding(padding),
