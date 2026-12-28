@@ -80,7 +80,7 @@ import app.wiis.launcher.settings.RevealHost
 import app.wiis.launcher.settings.smooth
 import app.wiis.launcher.settings.LocalQuickLink
 import app.wiis.launcher.settings.PillAnchor
-import app.wiis.launcher.settings.LocalUnderPicker
+import app.wiis.launcher.settings.LocalUnderHomePopup
 import app.wiis.launcher.settings.PillTouchTarget
 import app.wiis.launcher.settings.QuickLink
 import app.wiis.launcher.settings.reportPill
@@ -423,7 +423,9 @@ fun HeroHomeScreen(
     LaunchedEffect(state.settings != null) { if (state.settings != null) runCatching { settingsFocus.requestFocus() } }
     // The emulator and dock pickers are popups too, the view model's.
     val picker = state.picker != null || state.dockPicker != null
-    val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || picker || state.settings != null
+    // Home's own popups. The bottom screen can open Settings under one that is up.
+    val homePopup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || picker
+    val popup = homePopup || quick || state.settings != null
     val content = remember { FocusRequester() }
     // Home takes no focus under a picker (Settings moves focus itself, so only the pickers block it).
     val pickerNow by rememberUpdatedState(picker)
@@ -460,7 +462,7 @@ fun HeroHomeScreen(
         open()
     }
     // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.
-    val quickAvailable = !quick && menu == null && picking == null && naming == null && adding == null && htmlOpen == null && !picker && state.settings == null
+    val quickAvailable = !quick && !homePopup && state.settings == null
     val quickLink = QuickLink(
         open = { from -> if (!quick) { feedback.emit(UiEvent.Tab); quickFrom = from; quickSnap = false; openPopup { quick = true } } },
         isOpen = quick,
@@ -527,6 +529,7 @@ fun HeroHomeScreen(
     val lockedDown = remember { HashSet<Long>() }
     CompositionLocalProvider(
         LocalFocusMemory provides memory,
+        LocalUnderSettings provides (state.settings != null),
         LocalVerticalNav provides nav,
         // With the 3D sequence the tile lifts into it, so the veil is not shown (Off keeps it).
         LocalLaunching provides state.launching.takeIf { !state.launchAnimated },
@@ -751,7 +754,7 @@ fun HeroHomeScreen(
             back = {
                 // Settings grows out of the status pill over Home; it stays drawn (inert) while it shrinks back into the pill.
                 (state.settings ?: lastRoute[0])?.let { route ->
-                    CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds, LocalUnderPicker provides picker) {
+                    CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds, LocalUnderHomePopup provides homePopup) {
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -782,7 +785,7 @@ fun HeroHomeScreen(
                 closing = closing,
             )
             // Over Settings too, a tap on the pill the panel is going back into reopens it.
-            if (closing && state.settings != null && state.settings.popup == null && !picker) {
+            if (closing && state.settings != null && state.settings.popup == null && !homePopup) {
                 val anchor = remember { PillAnchor() }
                 anchor.bounds = quickFrom ?: pill.bounds
                 PillTouchTarget(anchor, enabled = true) { quickLink.open(quickFrom ?: pill.bounds) }
@@ -2856,7 +2859,10 @@ private fun gameOf(f: Focused): Game? = when (f) {
 internal fun Modifier.focusTarget(key: String, target: HeroFocus?, actions: HeroActions): Modifier {
     val requester = remember { FocusRequester() }
     if (target != null && target.key == key) {
-        LaunchedEffect(target.token) {
+        // Under Settings nothing on Home takes focus; a request made then is kept until Settings has gone.
+        val under = LocalUnderSettings.current
+        LaunchedEffect(target.token, under) {
+            if (under) return@LaunchedEffect
             withFrameNanos { } // wait until laid out
             actions.quietMoves()
             runCatching { requester.requestFocus() }

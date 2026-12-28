@@ -88,6 +88,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.glassEdge
+import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.TileIcon
 import app.wiis.designsystem.WiisTile
 import app.wiis.launcher.home.MenuRow
@@ -182,7 +184,8 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 LaunchedEffect(requesters, density.fontScale, maxWidth, maxHeight) {
                     withFrameNanos { }
                     withFrameNanos { }
-                    if (scroll.maxValue > with(density) { MAX_CARD_OVERFLOW.roundToPx() }) tooTall = true
+                    // The glass's line comes out of the scrolling room (see popupAround); it doesn't make cards a list.
+                    if (scroll.maxValue > with(density) { (MAX_CARD_OVERFLOW + style.glassEdge * 2).roundToPx() }) tooTall = true
                     else {
                         measured = true
                         runCatching { requesters[start].requestFocus() }
@@ -195,7 +198,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 val moved = remember { BooleanArray(1) }
                 // The row of cards scrolls when the popup is capped (the controller's Up and Down move it: the cards are side by side, so focus cannot).
                 Column(
-                    Modifier.then(if (popupCap == Dp.Unspecified) Modifier else Modifier.heightIn(max = (popupCap - 36.dp).coerceAtLeast(0.dp))).onPreviewKeyEvent { e ->
+                    Modifier.then(if (popupCap == Dp.Unspecified) Modifier else Modifier.heightIn(max = (popupCap - popupAround(style)).coerceAtLeast(0.dp))).onPreviewKeyEvent { e ->
                         val down = e.key == Key.DirectionDown
                         if (e.type == KeyEventType.KeyDown && (down || e.key == Key.DirectionUp) && (if (down) scroll.canScrollForward else scroll.canScrollBackward)) {
                             moved[0] = true
@@ -269,7 +272,7 @@ private fun ChoiceList(
     val title = strong(15, FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
     PopupLayer(onDismiss, LIST_WIDTH, choice.title, modifier = modifier, balloon = balloon) {
-        Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - 36.dp).coerceAtLeast(0.dp))) {
+        Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - popupAround(style)).coerceAtLeast(0.dp))) {
             PopupTitle(choice.title, "")
             BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 300.dp)) {
                 // The row less its 14 dp of padding on each side and the 10 dp before the caption; measured in the styles the row draws.
@@ -386,6 +389,8 @@ private val WORD_BREAK = Regex("\\s+|(?<=-)")
 private val LIST_WIDTH = 380.dp
 /** The popup is at least this far from each side of the screen (width), Proposed in DESIGN.md. */
 private val SCREEN_RESERVE = 64.dp
+/** What a popup is taller than its content: 18 dp of padding and its glass's line, on each side. */
+private fun popupAround(style: WiisStyle): Dp = (18.dp + style.glassEdge) * 2
 /** A popup never shrinks below this to clear the hint bar (its card row scrolls instead). */
 private val MIN_POPUP_HEIGHT = 140.dp
 /** Room on every side of the cards inside the scrolling area: the focus ring, the card's growth, lift and bob (Proposed). Only 4 dp of it takes any layout room (see [bleed]). */

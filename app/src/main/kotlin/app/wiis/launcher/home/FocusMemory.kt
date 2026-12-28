@@ -1,6 +1,7 @@
 package app.wiis.launcher.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -18,6 +19,9 @@ internal class FocusMemory {
 }
 
 internal val LocalFocusMemory = staticCompositionLocalOf<FocusMemory?> { null }
+
+/** True while Settings is over Home: see [focusTarget]. */
+internal val LocalUnderSettings = compositionLocalOf { false }
 
 /** Notes this item in [LocalFocusMemory] while focus is in it. Goes before the item's focusable. */
 @Composable

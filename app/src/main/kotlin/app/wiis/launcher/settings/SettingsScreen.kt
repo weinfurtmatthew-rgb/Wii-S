@@ -186,7 +186,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     // The status pill: popups balloon out of it, and tapping it opens the quick panel.
     val pill = remember { PillAnchor() }
     val quick = LocalQuickLink.current
-    val underPicker = LocalUnderPicker.current
+    val covered = LocalUnderHomePopup.current
 
     // Focus goes back to the control that opened a popup (or the quick panel) when it closes.
     val main = remember { FocusRequester() }
@@ -194,13 +194,33 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     // The control on the right that opened it: Compose's own restore doesn't reach that deep.
     val controlFocus = remember { ControlFocus() }
     var opener by remember { mutableStateOf<FocusRequester?>(null) }
+    // Back to the control [to], else to what Compose saved. [orPage]: this screen may have opened under what has
+    // closed, with nothing here focused yet: then the page takes it, so the controller is never left on Home.
+    fun refocus(to: FocusRequester?, orPage: Boolean) {
+        if (to?.let { runCatching { it.requestFocus(FocusDirection.Enter) }.getOrDefault(false) } == true) return
+        if (!runCatching { main.restoreFocusedChild() }.getOrDefault(false) && orPage) runCatching { main.requestFocus() }
+    }
     val overlay = route.popup != null || quick?.isOpen == true
+    // Home's popup or quick panel was already up when this screen came: nothing here has had focus.
+    val openedUnder = remember { covered || quick?.isOpen == true }
     LaunchedEffect(overlay) {
         if (overlay) { opener = controlFocus.focused; runCatching { main.saveFocusedChild() }; hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         hadPopup = false
         withFrameNanos { }
-        if (opener?.let { runCatching { it.requestFocus(FocusDirection.Enter) }.getOrDefault(false) } != true) runCatching { main.restoreFocusedChild() }
+        refocus(opener, orPage = openedUnder)
+    }
+    // The same for a popup of Home's over this screen; a popup of Settings' own that is under it takes focus first.
+    val popups = remember { FocusRequester() }
+    var wasCovered by remember { mutableStateOf(false) }
+    var under by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(covered) {
+        if (covered) { under = controlFocus.focused; runCatching { main.saveFocusedChild() }; wasCovered = true; return@LaunchedEffect }
+        if (!wasCovered) return@LaunchedEffect
+        wasCovered = false
+        withFrameNanos { }
+        if (quick?.isOpen == true) return@LaunchedEffect
+        if (currentRoute.popup != null) runCatching { popups.requestFocus() } else refocus(under, orPage = true)
     }
 
     // The Wi-Fi and Bluetooth pages only list something once Android allows it: the hints say what A does until then.
@@ -337,7 +357,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 Modifier
                     .fillMaxSize()
                     // Behind a popup nothing is there for a screen reader.
-                    .then(if (route.popup != null || quick?.isOpen == true || underPicker) Modifier.clearAndSetSemantics {} else Modifier)
+                    .then(if (route.popup != null || quick?.isOpen == true || covered) Modifier.clearAndSetSemantics {} else Modifier)
                     .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = SETTINGS_FOOT)),
             ) {
                 val justScanned = rememberJustScanned(scanState.updatedAt)
@@ -391,13 +411,15 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 )
             }
             // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
-            if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen && !underPicker) { quick?.open(pill.bounds) }
+            if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen && !covered) { quick?.open(pill.bounds) }
             val lastPopup = remember { arrayOfNulls<SettingsPopup>(1) }
             if (route.popup != null) lastPopup[0] = route.popup
             val lastText = remember { arrayOfNulls<TextEntry>(1) }
             if (text != null) lastText[0] = text
             BalloonHost(visible = route.popup != null, origin = { pill.bounds }) { balloon, closing ->
-                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { val hint = minOf(rowTop.intValue, pillTop.intValue); if (hint == Int.MAX_VALUE) Int.MAX_VALUE else hint - top.intValue }) } }
+                Box(Modifier.fillMaxSize().focusRequester(popups).focusGroup()) {
+                    lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { val hint = minOf(rowTop.intValue, pillTop.intValue); if (hint == Int.MAX_VALUE) Int.MAX_VALUE else hint - top.intValue }) } }
+                }
             }
         }
     }

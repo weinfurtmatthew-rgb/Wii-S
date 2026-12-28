@@ -147,8 +147,11 @@ class PillAnchor {
  */
 val LocalHomePill = compositionLocalOf<Rect?> { null }
 
-/** True while a picker of Home's lies over Settings: nothing under it is offered to a screen reader. */
-val LocalUnderPicker = compositionLocalOf { false }
+/**
+ * True while a popup of Home's (a picker, or a menu that was up when the bottom screen opened Settings) lies over
+ * Settings: nothing under it is offered to a screen reader, and when it goes Settings takes the controller back.
+ */
+val LocalUnderHomePopup = compositionLocalOf { false }
 
 /** Opens the quick panel from the status pill; [isOpen] is whether it shows now. Provided by Home. */
 class QuickLink(val open: (Rect?) -> Unit, val isOpen: Boolean)
