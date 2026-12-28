@@ -32,3 +32,10 @@ Asked by the owner on 2026-12-28. **1.0 is not released until everything here is
 - Release signing: replace the development key committed to the repository with a private one.
 - Android developer verification: check Google's own pages for what applies and when.
 - Terms of every online source used.
+
+## Added by the owner, 2026-12-28
+- **New name: Kobii.** 0.9.2 shows "Kobii" wherever a person reads the name; the internal app id changes once, just before 1.0, so installs keep updating until then. Still to do before 1.0: a proper trademark check (a quick web search found nothing under the exact name; "Koji", another front end, is one letter away, and the owner was told).
+- **Mascot: yes, an original one.** Show a few to choose from.
+- **Trailer style:** like the owner's reference (another front end's announcement, about two minutes): an off-white stage, big bouncy logo letters at the start and end, one-word title cards each followed by a short burst of that feature, handhelds turning in 3D, pieces of the interface lifting off the screen, quick cuts to music, words on screen and no narration, ending on the logo, a tagline and where to get it. Only the style is followed: all art, music and characters are our own, with no other company's games or logos.
+- **Large updates** (a release with a headline feature) get an announcement of about 45 seconds in the same style, opening with a short mock news bulletin from the mascot. The 1.0 trailer has no bulletin. Small fixes get a written note only.
+- **Where to get it and donate:** decided by the business plan at 0.9.9.
