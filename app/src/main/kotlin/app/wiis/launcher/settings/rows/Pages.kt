@@ -340,7 +340,7 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
             val rowHeight = ((maxHeight - ROW_SPACE * (SOUND_EVENTS.size - 1)) / SOUND_EVENTS.size).value.toInt().dp.coerceIn(LEAST_ROW, 52.dp)
             // Room for the arrow under the title, only where the rows (as tall as their words) don't all fit.
             val scrolls = with(density) {
-                val words = titles.maxOf { it.height } + if (rowHeight < 52.dp) 0 else 8.dp.roundToPx()
+                val words = titles.maxOf { it.height } + if (rowHeight < ITEM_HEIGHT) 0 else 4.dp.roundToPx()
                 maxOf(rowHeight.roundToPx(), words) * SOUND_EVENTS.size + ROW_SPACE.roundToPx() * (SOUND_EVENTS.size - 1) > constraints.maxHeight
             }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

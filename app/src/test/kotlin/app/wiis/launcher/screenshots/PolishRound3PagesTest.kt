@@ -602,8 +602,8 @@ class PolishRound3PagesTest {
         val density = compose.density.density
         val row = on("Network 3").single()
         assertTrue("the sixth row ends below the list", row.boundsInRoot.bottom < bottom)
-        // 52 dp rows, 4 dp apart.
-        assertEquals(56f * 5, (row.boundsInRoot.top - on("Home-5G").single().boundsInRoot.top) / density, 4f)
+        // 50 dp rows, 4 dp apart.
+        assertEquals(54f * 5, (row.boundsInRoot.top - on("Home-5G").single().boundsInRoot.top) / density, 4f)
     }
 
     @Test fun `scanning, a refused rescan and an empty list each say so`() {

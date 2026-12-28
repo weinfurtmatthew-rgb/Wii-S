@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -677,8 +678,8 @@ private val SETTINGS_FOOT = 12.dp
 /** Between the header and the page: the titles' tails hang a little below the header, and this keeps them clear. */
 private val HEADER_GAP = 12.dp
 
-/** Above and below the rows of a card's list: little, so all seven rows stay whole under the header's gap and the hint pill. */
-private val CARD_LIST_PAD = 2.dp
+/** Above and below the rows of a card's list: less than at the sides, so seven rows stay whole under the header's gap and the hint pill. */
+private val CARD_LIST_PAD = 6.dp
 
 /** Over the hint bar: its pill stands 4 dp above the bar, so this leaves 8 dp between it and the page. */
 private val HINT_ROOM = 12.dp
@@ -727,6 +728,8 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
                         showing = row.id == rowId && focus.inDetail,
                         modifier = Modifier
                             .focusRequester(focus.row(row.id))
+                            // Right is the pane's first control, not whichever one stands nearest the row.
+                            .focusProperties { right = detail }
                             .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.row != row.id) host.move { r -> r.copy(row = row.id) } },
                     ) { runCatching { detail.requestFocus() } }
                 }

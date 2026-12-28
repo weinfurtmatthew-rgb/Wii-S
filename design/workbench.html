@@ -5441,7 +5441,7 @@ function renderSettingsTop() {
         return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 308 - 2 * theme.glass.borderWidth, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
       }).join("");
       // As in the app: a glass card of whole rows only (7 of 44 px, 4 px apart).
-      const rowsCol = `<div style="${glassCss("border-radius:24px;")}width:324px;height:${H}px;padding:2px 8px;box-sizing:border-box;flex:none;position:relative"><div style="height:332px">${scrollBox(`rows:${card.id}`, rows, 4)}</div></div>`;
+      const rowsCol = `<div style="${glassCss("border-radius:24px;")}width:324px;height:${H}px;padding:6px 8px;box-sizing:border-box;flex:none;position:relative"><div style="height:332px">${scrollBox(`rows:${card.id}`, rows, 4)}</div></div>`;
       const [, row] = stRowOf(r.row);
       body = `<div style="display:flex;gap:16px;height:100%">${rowsCol}${detailTopHtml(stDetail(r.row), row.art, stTint(card.id), `detail:${r.row}`, "ctl:", W - 340, H, c, idx)}</div>`;
     } else {
@@ -5459,8 +5459,8 @@ function renderSettingsTop() {
         body = `<div style="${glassCss("border-radius:24px;")}height:100%;box-sizing:border-box;display:flex;align-items:center;gap:28px;padding:0 48px">${illustration(p.explain.art, 200, 150, c.text, css(stTint(card.id)))}<div style="display:flex;flex-direction:column;gap:16px;max-width:360px"><div style="${txt(15, 500, c.text, "line-height:1.5")}">${esc(p.explain.text)}</div>${btns}</div></div>`;
       } else {
         const listW = p.side ? Math.min(320, Math.round(W * 0.42)) : W;
-        // All ten sounds at once: the rows share the height (30 to 52 dp).
-        if (p.side) { const h = Math.max(30, Math.min(52, Math.floor((H - 4 * (p.items.length - 1)) / p.items.length))); p.items.forEach((it) => (it.h = h)); }
+        // All ten sounds at once: the rows share the height (29 to 52 dp).
+        if (p.side) { const h = Math.max(29, Math.min(52, Math.floor((H - 4 * (p.items.length - 1)) / p.items.length))); p.items.forEach((it) => (it.h = h)); }
         const list = p.items.map((it) => `<div class="st-part">${pageItemTopHtml(it, listW, c, idx, r)}</div>`).join("") || (p.empty ? `<div style="${txt(13, 500, c.muted, "padding:4px")}">${esc(p.empty)}</div>` : "");
         // A note is pinned under the list, which keeps six whole rows above it.
         const noteH = p.note ? 22 : 0, note = p.note ? `<div style="${txt(12, 500, c.muted, `height:${noteH}px;box-sizing:border-box;padding:6px 4px 0;line-height:16px`)}">${esc(p.note)}</div>` : "";
@@ -5482,18 +5482,18 @@ function pageItemTopHtml(it, w, c, idx, r) {
   if (it.kind === "label") return `<div style="display:flex;justify-content:space-between;padding:6px 4px 2px"><span style="${txt(13, 600, c.text)}">${esc(it.text)}</span><span style="${txt(12, 500, c.muted)}">${esc(it.detail || "")}</span></div>`;
   if (it.kind === "note") return `<div style="${txt(12, 500, c.muted, "padding:6px 4px 2px")}">${esc(it.text)}</div>`;
   // The line of an empty list: the controller rests on it (with the ring), and A looks again.
-  if (it.kind === "empty") return `<div style="padding-top:6px">` + stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;${txt(13, 500, c.muted)};z-index:3">${esc(it.text)}</div>` }) + `</div>`;
+  if (it.kind === "empty") return `<div style="padding-top:6px">` + stFocusHtml({ key: `item:${it.k}`, w, h: 50, rad: 16, idx: idx(), inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;${txt(13, 500, c.muted)};z-index:3">${esc(it.text)}</div>` }) + `</div>`;
   if (it.kind === "net") {
     const n = it.net, sub = [n.connected ? (DEV.wifi.internet ? "Connected" : "Connected · no internet") : { open: "Open", personal: "Secured", wpa3: "Secured (WPA3)", enterprise: "Work login" }[n.sec], n.band].join(" · ");
     const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${barsSvg(n.bars, 22, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(n.ssid)}</span><span style="${txt(12, 500, n.connected ? stRowText(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:10px">${n.sec !== "open" ? tileIcon("lock", 18, c.muted) : ""}${n.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
-    return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
+    return stFocusHtml({ key: `item:${it.k}`, w, h: 50, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
   }
   if (it.kind === "dev") {
     const p = it.dev, sub = [{ controller: "Controller", headphones: "Headphones", speaker: "Speaker" }[p.kind], p.connected ? "Connected" : null, p.battery ? `${p.battery}%` : null].filter(Boolean).join(" · ");
     const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${tileIcon(p.kind === "controller" ? "gamepad" : p.kind === "headphones" ? "headphones" : "sound", 20, c.text)}<div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(15, 600, c.text)}">${esc(p.name)}</span><span style="${txt(12, 500, p.connected ? stRowText(stTint("thor")) : c.muted)}">${esc(sub)}</span></div><span style="margin-left:auto">${p.connected ? tileIcon("check", 20, css(stTint("thor")), 2.2) : ""}</span></div>${edgeOverlay(16)}`;
-    return stFocusHtml({ key: `item:${it.k}`, w, h: 52, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
+    return stFocusHtml({ key: `item:${it.k}`, w, h: 50, rad: 16, idx: idx(), inner, fill: glassHex(), fillFocused: glassHex() });
   }
-  // A row on a page: glass, 52 dp; the side detail's row keeps the darker pill while focus is in it.
+  // A row on a page: glass, 50 dp; the side detail's row keeps the darker pill while focus is in it.
   const active = r.pane === "detail" && it.k === r.item;
   const fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(theme.colors.tabActiveText)},0.72)` : c.muted;
   // A value too long for its row gives way to its stand-in.
@@ -5506,7 +5506,7 @@ function pageItemTopHtml(it, w, c, idx, r) {
   if (it.kind === "item" && !r.page.startsWith("events")) right = `<span style="margin-left:auto;display:flex;align-items:center">${right}${tileIcon("chevron", 16, mu, 2)}</span>`;
   if (it.kind === "button") return ctlTopHtml(it, `item:${it.k}`, w, c, false, idx());
   const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 18px;z-index:3">${it.icon ? tileIcon(it.icon, 20, fg) : ""}<span style="${txt(15, 600, fg, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>${active ? "" : edgeOverlay(16)}`;
-  return stFocusHtml({ key: `item:${it.k}`, w, h: it.h || 52, rad: 16, idx: idx(), inner, fill: active ? c.pill : glassHex(), fillFocused: active ? c.pill : glassHex() });
+  return stFocusHtml({ key: `item:${it.k}`, w, h: it.h || 50, rad: 16, idx: idx(), inner, fill: active ? c.pill : glassHex(), fillFocused: active ? c.pill : glassHex() });
 }
 let PV_N = 0;
 /** What an option looks like, small (the app draws the same): the app in light, in dark, or split in half; and what Motion does as still frames. */
