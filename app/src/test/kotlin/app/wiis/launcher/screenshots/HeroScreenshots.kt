@@ -44,6 +44,8 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -2892,4 +2894,142 @@ class HeroScreenshots {
 
     @Test fun newLookPageTitleDrawing() = systemPage("gc", "newlook-title-gc", false)
     @Test fun newLookPageTitleDrawingDark() = systemPage("gc", "newlook-title-gc-dark", true)
+
+    // ---- Tester, review fixes: what a screen reader gets, and pickers that do not grow --------------
+
+    private fun popupNodes() = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("popup")).fetchSemanticsNodes()
+
+    /** Every text or description a screen reader could reach that is not inside a popup. */
+    private fun readableOutsidePopups(): List<String> {
+        val found = mutableListOf<String>()
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+            if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag) == "popup") return
+            if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.PaneTitle) != null) return
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.forEach { found += it.text }
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.forEach { found += it }
+            n.children.forEach(::walk)
+        }
+        // The merged tree, as a screen reader gets it: what clearAndSetSemantics drops is not in it.
+        walk(compose.onRoot().fetchSemanticsNode())
+        return found
+    }
+
+    private fun paneTitles() = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.PaneTitle))
+        .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.PaneTitle] }
+
+    private fun check(wrong: MutableList<String>, name: String, title: String) {
+        val titles = paneTitles()
+        if (titles != listOf(title)) wrong += "$name: pane titles $titles, wanted $title"
+        val outside = readableOutsidePopups()
+        if (outside.isNotEmpty()) wrong += "$name: readable behind the popup: ${outside.take(12)} (${outside.size})"
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun testerEveryHomePopupIsNamedAndHidesWhatIsBehind() {
+        val dock = listOf("Music", "Camera", "Files").map { app(it) }
+        val start = home(focus = HomeViewModel.KEY_HERO).copy(dock = dock)
+        val live = Live(start)
+        render({ live.state }, live, over = {
+            live.state.picker?.let { p -> app.wiis.launcher.home.EmulatorPickerDialog(p, {}, {}) }
+            live.state.dockPicker?.let { p -> DockPickerDialog(p, dock[0], {}, {}) }
+        })
+        val wrong = mutableListOf<String>()
+        assertTrue("the control: Home itself can be read", readableOutsidePopups().contains("Music") || readableOutsidePopups().size > 3)
+        val hero = compose.onNode(isFocused()).fetchSemanticsNode()
+        press(Key.ButtonSelect)
+        val menuTitle = paneTitles().firstOrNull().orEmpty()
+        check(wrong, "Select menu", menuTitle)
+        assertTrue("the menu is named for the game", menuTitle.isNotEmpty() && menuTitle != "Wii-s")
+        compose.onNodeWithText("Add to collection").performClick(); settle()
+        check(wrong, "Add to collection", "Add to collection")
+        compose.onNodeWithText("New collection").performClick(); settle()
+        check(wrong, "Name entry", "New collection")
+        press(Key.ButtonB)
+        assertTrue("name entry closed", popupNodes().isEmpty())
+        assertTrue("Home can be read again once the popup is gone", readableOutsidePopups().size > 3)
+        compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonStart) }
+        repeat(15) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        compose.onNode(isFocused()).performKeyInput { keyUp(Key.ButtonStart) }
+        settle()
+        check(wrong, "Quick settings", "Quick settings")
+        press(Key.ButtonB)
+        live.state = live.state.copy(dockPicker = DockPicker(0, dock)); settle()
+        if (paneTitles() != listOf("App for this spot")) wrong += "Dock picker: pane titles ${paneTitles()}"
+        live.state = live.state.copy(dockPicker = null); settle()
+        val g = lib.first().let { game(it.first, it.second.first().first) }
+        live.state = live.state.copy(picker = app.wiis.launcher.home.EmulatorPicker(g, listOf(app.wiis.launcher.home.EmulatorOption(app.wiis.emulator.EmulatorChoice("e1"), "Emulator 1", true)))); settle()
+        if (paneTitles() != listOf("Play ${g.title} with\u2026")) wrong += "Emulator picker: pane titles ${paneTitles()}"
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /**
+     * Moves through a picker with the D-pad. The ring is drawn with the thing it is round, so a grown row, cell or
+     * Cancel pushes it out: unfocused bounds plus the ring's gap and width (4 dp, 8 px) is where its sides must be.
+     * Pixels, not semantics bounds, which do not include the scale.
+     */
+    private fun noGrowth(wrong: MutableList<String>, name: String, keys: List<Key>) {
+        val seen = mutableSetOf<Int>()
+        fun note(step: Int) {
+            val f = compose.onAllNodes(isFocused()).fetchSemanticsNodes().singleOrNull() ?: run { wrong += "$name step $step: no one focus"; return }
+            seen += f.id
+            val file = File(outDir, "tester-picker-growth.png")
+            compose.onRoot().captureRoboImage(file.path)
+            val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+            val b = f.boundsInRoot
+            fun mint(x: Int, y: Int) = bmp.getPixel(x, y).let { kotlin.math.abs(android.graphics.Color.red(it) - 0x3F) < 24 && kotlin.math.abs(android.graphics.Color.green(it) - 0xD3) < 24 && kotlin.math.abs(android.graphics.Color.blue(it) - 0x9A) < 24 }
+            val y = b.center.y.toInt()
+            val left = (b.left.toInt() - 40..b.left.toInt()).firstOrNull { mint(it, y) }
+            val right = (b.right.toInt() + 39 downTo b.right.toInt()).firstOrNull { mint(it, y) }
+            if (left == null || right == null) wrong += "$name step $step: no ring beside $b"
+            else if (b.left - left > 9.5f || right + 1 - b.right > 9.5f) wrong += "$name step $step: the ring stands ${b.left - left} px left and ${right + 1 - b.right} px right of $b (8 unless grown)"
+        }
+        note(0)
+        keys.forEachIndexed { i, k -> press(k); note(i + 1) }
+        if (seen.size < 4) wrong += "$name: the D-pad reached only ${seen.size} things"
+    }
+
+    private fun emulatorFocus(dark: Boolean) {
+        val g = lib.first().let { game(it.first, it.second.first().first) }
+        val options = (1..3).map { app.wiis.launcher.home.EmulatorOption(app.wiis.emulator.EmulatorChoice("e$it"), "Emulator $it", true) }
+        var picker by mutableStateOf<app.wiis.launcher.home.EmulatorPicker?>(null)
+        render({ home(focus = HomeViewModel.KEY_HERO) }, NoActions, dark, over = {
+            picker?.let { p -> app.wiis.launcher.home.EmulatorPickerDialog(p, {}, {}) }
+        })
+        picker = app.wiis.launcher.home.EmulatorPicker(g, options); settle()
+        val suffix = if (dark) "-dark" else ""
+        compose.onRoot().captureRoboImage(File(outDir, "tester-picker-emulator-row$suffix.png").path)
+        val wrong = mutableListOf<String>()
+        noGrowth(wrong, "emulator picker", listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionUp))
+        press(Key.DirectionDown)
+        compose.onRoot().captureRoboImage(File(outDir, "tester-picker-emulator-cancel$suffix.png").path)
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun testerEmulatorPickerDoesNotGrowOnFocus() = emulatorFocus(false)
+    @Test fun testerEmulatorPickerDoesNotGrowOnFocusDark() = emulatorFocus(true)
+
+    private fun dockFocus(dark: Boolean) {
+        val many = (1..8).map { AppEntry("App $it", android.content.ComponentName("sample.app$it", "sample.Main"), android.os.Process.myUserHandle()) }
+        var picker by mutableStateOf<DockPicker?>(null)
+        render({ home(focus = HomeViewModel.KEY_HERO) }, NoActions, dark, over = {
+            picker?.let { p -> DockPickerDialog(p, many[0], {}, {}) }
+        })
+        picker = DockPicker(0, many); settle()
+        val suffix = if (dark) "-dark" else ""
+        compose.onRoot().captureRoboImage(File(outDir, "tester-picker-dock-cell$suffix.png").path)
+        val box = popupNodes().single().boundsInRoot
+        val cells = compose.onAllNodes(androidx.compose.ui.test.isFocusable() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("popup")))
+            .fetchSemanticsNodes().map { it.boundsInRoot }
+        val cancel = compose.onNodeWithText("Cancel").fetchSemanticsNode().boundsInRoot
+        assertEquals("cells start 18 dp in", box.left + 36f, cells.minOf { it.left }, 2f)
+        assertEquals("cells end 18 dp in", box.right - 36f, cells.maxOf { it.right }, 2f)
+        assertEquals("Cancel ends where they end", box.right - 36f, cancel.right, 2f)
+        val wrong = mutableListOf<String>()
+        noGrowth(wrong, "dock picker", listOf(Key.DirectionRight, Key.DirectionRight, Key.DirectionDown, Key.DirectionLeft, Key.DirectionDown, Key.DirectionDown))
+        compose.onRoot().captureRoboImage(File(outDir, "tester-picker-dock-end$suffix.png").path)
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun testerDockPickerDoesNotGrowOnFocus() = dockFocus(false)
+    @Test fun testerDockPickerDoesNotGrowOnFocusDark() = dockFocus(true)
 }
