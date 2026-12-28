@@ -678,8 +678,9 @@ private val SETTINGS_FOOT = 12.dp
 /** Between the header and the page: the titles' tails hang a little below the header, and this keeps them clear. */
 private val HEADER_GAP = 12.dp
 
-/** Above and below the rows of a card's list: less than at the sides, so seven rows stay whole under the header's gap and the hint pill. */
+/** Above and below the rows of a card's list: less than at the sides, so seven rows stay whole under the header's gap and the hint pill; less again at larger text. */
 private val CARD_LIST_PAD = 6.dp
+private val CARD_LIST_PAD_LARGE = 3.dp
 
 /** Over the hint bar: its pill stands 4 dp above the bar, so this leaves 8 dp between it and the page. */
 private val HINT_ROOM = 12.dp
@@ -710,7 +711,7 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
                 .width(324.dp)
                 .fillMaxHeight()
                 .glassBox(LocalWiis.current, RoundedCornerShape(24.dp))
-                .padding(horizontal = 8.dp, vertical = CARD_LIST_PAD),
+                .padding(horizontal = 8.dp, vertical = if (LocalDensity.current.fontScale > 1f) CARD_LIST_PAD_LARGE else CARD_LIST_PAD),
         ) {
             // A name on two lines makes its row taller, so the rows are not counted: each shows whole or not at all.
             WholeCardsColumn(
