@@ -2878,8 +2878,8 @@ function clearOn(hex, surface, min = 3) {
   for (let l = lightnessOf(hex), c = hex; l > 0 && l < 1; l += step, c = atLightness(hex, l)) if (contrastOf(c, surface) >= min) return c;
   return step < 0 ? "#000000" : "#ffffff";
 }
-/** The corner tab's colour under its white drawing: the console's own, or, in light mode where white is under 3:1 on it, the same hue deepened until it is not. */
-function tabFill(color) { return lum(theme.glass.fill) < 0.3 ? color : clearOn(color, "#ffffff"); }
+/** The corner tab's colour under its white drawing, light and dark: the console's own, or, where white is under 3:1 on it, the same hue deepened until it is not. */
+function tabFill(color) { return clearOn(color, "#ffffff"); }
 let gradSeq = 0;
 function consoleGlyph(sys, size, color, sw = 2, gradient = null) {
   const big = size >= 28 && CONSOLE_DETAIL[sys];

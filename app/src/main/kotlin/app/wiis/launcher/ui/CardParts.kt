@@ -101,7 +101,7 @@ internal fun BoxScope.ConsoleMark(systemId: String) {
         "tab" -> {
             val box = consoleTab(style)
             Box(
-                Modifier.align(Alignment.TopStart).size(box.dp).background(tabFill(color, style.glassFill), RoundedCornerShape(bottomEnd = (box * 0.42f).dp)),
+                Modifier.align(Alignment.TopStart).size(box.dp).background(tabFill(color), RoundedCornerShape(bottomEnd = (box * 0.42f).dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 ConsoleGlyph(systemId, (box * 0.64f).roundToInt().dp, Color.White, strokeUnits = 2.4f)

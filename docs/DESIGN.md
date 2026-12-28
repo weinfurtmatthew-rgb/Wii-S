@@ -591,7 +591,7 @@ From the review of every screen for anything that looks generated or unfinished.
 | Detail | Value | Status |
 |---|---|---|
 | Console drawings | One original line drawing for each of the 18 consoles, on a 24-unit grid. From 28 dp up (Home's tiles, the bottom screen): outline 1.6, details 1.05 (screens, D-pads, sticks, buttons). Smaller (the corner tabs): a simple version, line 2.4. Was four shared shapes for eleven consoles | **Your answer** (a drawing for each, then "not recognisable" for DS, 3DS, both Game Boys, PSP, Switch, N64, Wii and Wii U, which were redrawn; the other nine got the same line weights); the second set is **Approved** by the user 2026-12-22, as shown |
-| Console drawings: colours, light mode | On Home tiles the drawing uses the console colour lowered in lightness until 3:1 on the tile, 18% darker at the other end of the gradient; in the corner tabs a dark drawing (#23212D) where white is under 3:1 (DS, Game Boy, N64, Wii, Wii U, PlayStation, Xbox 360); in a console page's title the same 3:1 rule. Tiles, edges and tabs keep their colours; dark mode is unchanged | **Approved** by the user 2026-12-22, as shown (tiles, tabs, and dark mode unchanged); the page title at 3:1 in light mode is **Lead's choice** 2026-12-23. The dark corner-tab drawing is **superseded** (your answer 2026-12-28, "0.9.1: white drawings on the corner tabs") |
+| Console drawings: colours, light mode | On Home tiles the drawing uses the console colour lowered in lightness until 3:1 on the tile, 18% darker at the other end of the gradient; in the corner tabs a dark drawing (#23212D) where white is under 3:1 (DS, Game Boy, N64, Wii, Wii U, PlayStation, Xbox 360); in a console page's title the same 3:1 rule. Tiles, edges and tabs keep their colours; dark mode is unchanged | **Approved** by the user 2026-12-22, as shown (tiles, tabs, and dark mode unchanged); the page title at 3:1 in light mode is **Lead's choice** 2026-12-23. The dark corner-tab drawing, and dark mode's unchanged tab colours, are **superseded** (your answers 2026-12-28, "0.9.1: white drawings on the corner tabs") |
 | Menu sounds with your own files | "10 sounds" with nothing beside it once any sound is your own | **Your answer** |
 | Look for new games, none found | "22 games, nothing new" until the page is left | **Your answer** |
 | Stats: lead | The total in 36 sp bold with "Played in total", its trend line beside it (44 dp tall), never under the words; replaces the four equal boxes | **Your answer** (one lead); the values are **Approved** by the user 2026-12-22, as shown |
@@ -900,11 +900,11 @@ Behaviour with no visual value: a detail pane returns to its top when focus is b
 
 ### 0.9.1: white drawings on the corner tabs (2026-12-28)
 
-"Console icons are white, never dark." Asked how, you answered: white drawing, and on the seven tabs where white was faint only, a slightly deeper shade of the console's colour (same hue, deepened until white has 3:1, as the Home tiles do). This supersedes the dark ink (#23212D) part of "Console drawings: colours, light mode". Card edges and every other colour are unchanged, and so is dark mode. The answer is yours; the exact shades are **Proposed**.
+"Console icons are white, never dark." Asked how, you answered: white drawing, and on the seven tabs where white was faint only, a slightly deeper shade of the console's colour (same hue, deepened until white has 3:1, as the Home tiles do). This supersedes the dark ink (#23212D) part of "Console drawings: colours, light mode". Asked then about dark mode, where the same seven were faint, you answered: deepen both. So the shades below are the same in light and dark mode. Card edges and every other colour are unchanged. The answers are yours; the exact shades are **Proposed**.
 
-| Light mode corner tab | Console colour | Tab colour | White on it | Status |
+| Corner tab, light and dark | Console colour | Tab colour | White on it | Status |
 |---|---|---|---|---|
-| Drawing on every tab | - | white | 3:1 or more | **Your answer** 2026-12-28 |
+| Drawing on every tab | - | white | 3:1 or more, both modes | **Your answer** 2026-12-28 |
 | DS | #3FA7F5 | #229AF3 | 3.0:1 (was 2.6) | **Proposed** |
 | Game Boy | #9CB83A | #859D31 | 3.1:1 (was 2.3) | **Proposed** |
 | N64 | #2FB86B | #2BA862 | 3.1:1 (was 2.6) | **Proposed** |

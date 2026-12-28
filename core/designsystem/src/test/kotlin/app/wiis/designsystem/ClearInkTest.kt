@@ -39,7 +39,7 @@ class ClearInkTest {
     @Test fun `light mode colours match the workbench`() {
         for ((id, inks) in workbench) {
             val c = spec.systemColor(id)
-            assertEquals(id, inks.tab?.let(::color) ?: c, tabFill(c, glass))
+            assertEquals(id, inks.tab?.let(::color) ?: c, tabFill(c))
             assertEquals(id, color(inks.title), clearOn(mix(c, androidx.compose.ui.graphics.Color.Black, 0.15f), glass))
         }
     }
@@ -76,9 +76,9 @@ class ClearInkTest {
         assertTrue("no drawing needed it", lightened > 0)
     }
 
-    @Test fun `a white drawing is 3 to 1 on every light mode tab, and no tab is deepened further than it needs`() {
+    @Test fun `a white drawing is 3 to 1 on every tab, and no tab is deepened further than it needs`() {
         for ((id, inks) in workbench) {
-            val fill = tabFill(spec.systemColor(id), glass)
+            val fill = tabFill(spec.systemColor(id))
             val ratio = contrastOf(androidx.compose.ui.graphics.Color.White, fill)
             assertTrue("$id $ratio", ratio >= 3.0)
             if (inks.tab != null) assertTrue("$id is deeper than it needs: $ratio", ratio < 3.2)
@@ -86,9 +86,12 @@ class ClearInkTest {
         assertEquals(setOf("nds", "gb", "n64", "wii", "wiiu", "psx", "xbox360"), workbench.filterValues { it.tab != null }.keys)
     }
 
-    @Test fun `dark glass keeps the console's own tab colour`() {
+    @Test fun `dark mode's tabs take the same deeper colours, white 3 to 1 on each`() {
         val dark = spec.resolve(true)
-        val fill = dark.glass.fill.toColorOr(androidx.compose.ui.graphics.Color.White)
-        for (id in workbench.keys) assertEquals(id, dark.systemColor(id), tabFill(dark.systemColor(id), fill))
+        for ((id, inks) in workbench) {
+            val fill = tabFill(dark.systemColor(id))
+            assertTrue(id, contrastOf(androidx.compose.ui.graphics.Color.White, fill) >= 3.0)
+            assertEquals(id, inks.tab?.let(::color) ?: dark.systemColor(id), fill)
+        }
     }
 }
