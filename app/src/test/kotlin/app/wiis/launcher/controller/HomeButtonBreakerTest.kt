@@ -80,6 +80,6 @@ class HomeButtonBreakerTest {
         env.pressMode = true
         assertTrue(down())
         env.usable = false
-        assertFalse("a new press was consumed while Wii-S Home is in front", down())
+        assertFalse("a new press was consumed while Wii-s Home is in front", down())
     }
 }

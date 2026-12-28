@@ -110,8 +110,6 @@ data class HomeUiState(
     val pinned: List<Game> = emptyList(),
     val systems: List<SystemEntry> = emptyList(),
     val allPreview: List<String> = emptyList(),
-    /** Per system id ("all" included): the game whose art fills its XMB icon. */
-    val systemSamples: Map<String, Game> = emptyMap(),
     val view: HomeView = HomeView.Home,
     val viewGames: List<Game> = emptyList(),
     val heroFocus: HeroFocus? = null,
@@ -428,7 +426,6 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
             pinned = Pins.resolve(graph.pins.value, games),
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, recent, systems),
-            systemSamples = HomeModel.systemSamples(games, { graph.playtime.lastPlayed(it.stableKey) }, graph.art::hasArt, hero),
             view = if (stillThere) view else HomeView.Home,
             viewGames = if (stillThere && view is HomeView.InSystem) HomeModel.gamesFor(view.systemId, games) else s.viewGames,
         ).withCollectionView()
@@ -698,7 +695,7 @@ class HomeViewModel(private val graph: AppGraph) : ViewModel() {
                     }
                 }.onFailure { e ->
                     local.update { it.copy(library = if (games.isEmpty()) LibraryStatus.NoFolder else LibraryStatus.Ready) }
-                    showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-S › Games folder.", error = true)
+                    showMessage("Scan failed: ${e.message}. Pick the ROM folder again in Settings › Wii-s › Games folder.", error = true)
                 }
             } finally {
                 scanning = false

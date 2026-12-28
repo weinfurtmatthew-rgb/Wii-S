@@ -18,10 +18,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -46,10 +43,7 @@ import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.settings.controls.LocalSystemControls
 import app.wiis.launcher.theme.MotionLevel
-import app.wiis.system.controls.Access
-import app.wiis.system.controls.BatteryHealth
 import app.wiis.system.controls.DeviceInfo
-import app.wiis.system.controls.PowerState
 import app.wiis.system.controls.PreviewSystemControls
 import app.wiis.system.controls.SystemControls
 import app.wiis.system.controls.WifiConnection
@@ -273,7 +267,7 @@ class PolishTesterSettingsTest {
     }
 
     @Test fun `19 about, blank maker and blank patch date`() = about("blank", DeviceInfo(android = "13", sdk = 33)) {
-        has("on this Thor"); has("Wii-S 0.8.8"); gone("Security patch", "Chip", "Memory"); has("Android")
+        has("on this Thor"); has("Wii-s 0.9.0"); gone("Security patch", "Chip", "Memory"); has("Android")
     }
     @Test fun `19 about, a patch date that is not a date`() = about("badpatch", DeviceInfo(manufacturer = "AYN", model = "Thor", android = "13", securityPatch = "unknown")) {
         has("on AYN Thor"); has("Security patch"); has("unknown")
@@ -348,10 +342,10 @@ class PolishTesterSettingsTest {
 
     // ---- 25: an old theme file ---------------------------------------------------------------
 
-    @Test fun `25 an imported Draft 4 theme with statColors reads Wii-S`() {
+    @Test fun `25 an imported Draft 4 theme with statColors reads Wii-s`() {
         importTheme("Draft 4", ""","companion":{"statColors":["#2F86F6","#1FA968","#8A5CF6","#F28C28"]}""")
         open("wiis", "theme")
-        has("Wii-S"); has("imported")
+        has("Wii-s"); has("imported")
         assertEquals(0, count("Draft 4", substring = true))
         shot("theme-draft4-imported")
         goTo("wiis", "clock")

@@ -146,7 +146,7 @@ class SettingsFeelBreakerTest {
         home(MotionLevel.Normal)
         pressRoot(Key.ButtonStart)
         advance(800)
-        val settingsTexts = listOf("My Thor", "Wii-S", "Accounts & help")
+        val settingsTexts = listOf("My Thor", "Wii-s", "Accounts & help")
         val leaks = mutableListOf<String>()
         for (k in listOf(Key.DirectionRight, Key.DirectionLeft, Key.DirectionUp, Key.DirectionDown)) {
             repeat(5) {

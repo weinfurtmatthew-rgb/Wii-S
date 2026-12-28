@@ -40,7 +40,7 @@ object CrashLog {
         val version = version(context)
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         return buildString {
-            appendLine("Wii-S $version on ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("Wii-s $version on ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine(time + (thread?.let { ", thread \"${it.name}\"" } ?: ""))
             appendLine()
             append(trace)
@@ -55,7 +55,7 @@ object CrashLog {
         val f = file(context)
         if (!f.exists()) return null
         val text = runCatching { f.readText() }.getOrNull()
-        if (text == null || !text.startsWith("Wii-S ${version(context)} ")) {
+        if (text == null || !text.startsWith("Wii-s ${version(context)} ")) {
             f.delete()
             return null
         }
@@ -103,7 +103,7 @@ object CrashLog {
 
     /** Saves the report as a text file in Downloads, so it can be attached anywhere. Returns its name. */
     fun saveToDownloads(context: Context, report: String): String {
-        val name = "Wii-S crash report ${SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date())}.txt"
+        val name = "Wii-s crash report ${SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(Date())}.txt"
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.MIME_TYPE, "text/plain")

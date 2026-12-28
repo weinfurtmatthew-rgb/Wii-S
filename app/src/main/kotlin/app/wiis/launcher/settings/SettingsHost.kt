@@ -1,8 +1,6 @@
 package app.wiis.launcher.settings
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.platform.LocalContext
 import app.wiis.launcher.AppGraph
 import app.wiis.launcher.graph
 import app.wiis.system.controls.SystemControls

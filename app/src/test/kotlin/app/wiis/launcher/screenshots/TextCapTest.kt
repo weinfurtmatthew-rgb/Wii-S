@@ -99,6 +99,8 @@ class TextCapTest {
                     a.setContent {
                         WiisRoot {
                             DockPickerDialog(DockPicker(0, emptyList()), current = null, onPick = {}, onDismiss = {})
+                            // A window of its own, as a dialog is (Wii-S's pickers are drawn on the screen).
+                            androidx.compose.material3.AlertDialog(onDismissRequest = {}, confirmButton = { Text("In a dialog") })
                             Popup { Text("In a popup") }
                         }
                     }
@@ -135,7 +137,7 @@ class TextCapTest {
             ActivityScenario.launch(HomeActivity::class.java).use { s -> run(1000); s.onActivity { a: Activity -> found = words(a.window.decorView) } }
             found
         }
-        assertTrue(drawn.getValue(1.3f).any { it.first == "Start Wii-S" })
+        assertTrue(drawn.getValue(1.3f).any { it.first == "Start Wii-s" })
         assertTrue("1.3x is still larger than 1x", drawn.getValue(1.3f) != drawn.getValue(1f))
         assertEquals(drawn.getValue(1.3f), drawn.getValue(1.5f))
         assertEquals(drawn.getValue(1.3f), drawn.getValue(2f))

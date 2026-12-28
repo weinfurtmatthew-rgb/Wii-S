@@ -46,7 +46,6 @@ import app.wiis.launcher.ui.LocalImageSource
 import app.wiis.system.AppEntry
 import app.wiis.system.DeviceStatus
 import app.wiis.system.controls.PreviewSystemControls
-import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
@@ -57,7 +56,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * Breaker, round 2, fourth pass (f286564) at the Thor's own top-screen width (833 × 468 dp): the Jump back in
@@ -103,7 +101,6 @@ class BreakerR2Break4Test {
             pinned = pinned,
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, pinned, systems),
-            systemSamples = HomeModel.systemSamples(library, { 0L }, { false }, hero),
             heroFocus = null,
             dock = emptyList<AppEntry>(),
         )

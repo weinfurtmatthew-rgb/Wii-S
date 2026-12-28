@@ -49,9 +49,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.em
@@ -70,7 +67,9 @@ class PagePane {
 
 /** The room round a page's rows for the focus ring (the ring is 3 dp, 1 dp out). */
 private val RING_ROOM = 6.dp
-private val ITEM_HEIGHT = 52.dp
+/** A row's least height and its padding above and below: little enough that the full-width lists keep their rows. */
+internal val ITEM_HEIGHT = 50.dp
+private val ITEM_PAD = 2.dp
 
 /** A page's list: whole rows only, 4 dp apart, with room for the focus ring that takes no layout room. */
 @Composable
@@ -79,7 +78,7 @@ internal fun RowList(modifier: Modifier = Modifier, arrows: Color? = null, conte
 
 /** Between a page's rows, and the least a row is where a list is tightened to fit the screen. */
 internal val ROW_SPACE = 4.dp
-internal val LEAST_ROW = 30.dp
+internal val LEAST_ROW = 29.dp
 
 /**
  * One row of a level-3 page: glass, [leading] (an icon or signal bars), the title with a grey (or
@@ -124,7 +123,7 @@ fun PageItem(
         elevated = false,
         modifier = LocalItemFocus.current(id).focusRequester(own).then(modifier).fillMaxWidth().heightIn(min = height),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 18.dp, vertical = if (height < ITEM_HEIGHT) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 18.dp, vertical = if (height < ITEM_HEIGHT) 0.dp else ITEM_PAD), verticalAlignment = Alignment.CenterVertically) {
             if (leading != null) { leading(); Spacer(Modifier.width(12.dp)) }
             Column(if (value == null) Modifier.weight(1f) else Modifier) {
                 Text(title, style = strong(15).copy(color = fg))

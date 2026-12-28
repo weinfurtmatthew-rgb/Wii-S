@@ -143,6 +143,37 @@ class SettingsMotionScreenshots {
         check(route()?.card == "thor") { "A: ${route()}" }
     }
 
+    /** Breaker, the new look (plan check 8): the panes keep their shadows while the page slides. */
+    @Test fun breakerShadowsThroughAPageSlide() {
+        open(SettingsRoute(), MotionLevel.Normal)
+        press(Key.ButtonA)
+        advance(160); shot("breaker-slide-mid")
+        advance(300); shot("breaker-slide-done")
+        // 6 dp under a pane (they end at y = 430 dp), where its shadow is.
+        fun under(name: String): Int {
+            val bmp = android.graphics.BitmapFactory.decodeFile(File(outDir, "$name.png").path)
+            return android.graphics.Color.red(bmp.getPixel(750, 862))
+        }
+        val rest = under("breaker-slide-done")
+        val moving = under("breaker-slide-mid")
+        check(moving - rest <= 12) { "under a pane the screen is $rest at rest and $moving mid-slide: its shadow is cut off while it slides" }
+    }
+
+    /** Breaker, the new look: the theme Wii-S shipped as "Draft 3", imported. Its hints must stay readable. */
+    @Test fun breakerImportedDraft3SettingsHintsAreReadable() {
+        val file = File(ApplicationProvider.getApplicationContext<WiisApplication>().cacheDir, "draft3.json")
+        file.writeText(javaClass.classLoader!!.getResource("breaker-draft3-theme.json")!!.readText())
+        graph.themes.import(android.net.Uri.fromFile(file)).getOrThrow()
+        open(SettingsRoute(), MotionLevel.Off)
+        shot("breaker-draft3-settings")
+        val hint = File(outDir, "breaker-draft3-settings-hint.png")
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Open"), useUnmergedTree = true)[0].captureRoboImage(hint.path)
+        val bmp = android.graphics.BitmapFactory.decodeFile(hint.path)
+        val all = (0 until bmp.width).flatMap { x -> (0 until bmp.height).map { y -> android.graphics.Color.luminance(bmp.getPixel(x, y)).toDouble() } }
+        val ratio = (all.max() + 0.05) / (all.min() + 0.05)
+        check(ratio >= 4.5) { "the hint 'Open' is ${"%.2f".format(ratio)}:1 against its own pill" }
+    }
+
     /** B goes back: the mirror, from the left. */
     @Test fun slideBack() {
         open(SettingsRoute("thor", "wifi", page = "networks"), MotionLevel.Normal)

@@ -1,5 +1,12 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.focusGroup
+import app.wiis.launcher.settings.FadingPage
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.SizeTransform
 import app.wiis.launcher.settings.instantItem
 import app.wiis.launcher.settings.instantViewport
 import app.wiis.launcher.settings.rememberInstantViewport
@@ -11,8 +18,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -79,6 +84,7 @@ import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ClockText
 import app.wiis.launcher.ui.GameTile
 import app.wiis.launcher.ui.HintBar
+import app.wiis.launcher.ui.Wordmark
 import app.wiis.launcher.ui.MessageBar
 import app.wiis.system.AppEntry
 
@@ -120,10 +126,28 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
         if (!inSettings) settingsShown = false
     }
 
+    // The emulator picker gives focus back to the very tile it was opened from.
+    val picking by rememberUpdatedState(state.picker != null)
+    val memory = remember { FocusMemory() }
+    var saved by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(picking) {
+        if (picking) {
+            saved = memory.last
+        } else saved?.let { back ->
+            saved = null
+            withFrameNanos { }
+            runCatching { back.requestFocus() }
+        }
+    }
+
     val pad = style.spec.spacing.screenPadding.dp
     Box(Modifier.fillMaxSize().wiisBackground(style)) {
+        CompositionLocalProvider(LocalFocusMemory provides memory) {
         Column(
             Modifier
+                .blockedUnder { picking }
+                .then(if (picking) Modifier.clearAndSetSemantics {} else Modifier)
+                .focusGroup()
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .padding(horizontal = pad, vertical = (pad.value * 0.6f).dp)
@@ -148,7 +172,8 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
             Spacer(Modifier.height(style.spec.spacing.headerGap.dp))
             SectionContent(state, vm, onPickFolder = onPickFolder, modifier = Modifier.weight(1f))
             state.message?.let { MessageBar(it, Modifier.padding(top = 10.dp)) }
-            if (!inSettings) HintBar(hintsFor(state.section), Modifier.padding(top = 10.dp))
+            if (!inSettings) HintBar(hintsFor(state.section), Modifier.padding(top = 10.dp), pill = true)
+        }
         }
     }
 
@@ -170,22 +195,25 @@ private fun SectionContent(state: HomeUiState, vm: HomeViewModel, onPickFolder: 
         transitionSpec = {
             val ms = motion.tabTransitionMs.coerceIn(0, 2_000)
             val forward = targetState.ordinal > initialState.ordinal
-            when {
-                motion.reduceMotion || motion.tabTransition == "none" || ms == 0 ->
-                    ContentTransform(EnterTransition.None, ExitTransition.None)
-                motion.tabTransition == "fade" -> fadeIn(tween(ms)) togetherWith fadeOut(tween(ms))
-                else -> (slideInHorizontally(tween(ms)) { w -> if (forward) w / 6 else -w / 6 } + fadeIn(tween(ms))) togetherWith
-                    (slideOutHorizontally(tween(ms)) { w -> if (forward) -w / 6 else w / 6 } + fadeOut(tween(ms)))
+            // The fade is FadingPage's, below.
+            if (motion.reduceMotion || motion.tabTransition == "none" || motion.tabTransition == "fade" || ms == 0) {
+                ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+            } else {
+                (slideInHorizontally(tween(ms)) { w -> if (forward) w / 6 else -w / 6 } togetherWith
+                    slideOutHorizontally(tween(ms)) { w -> if (forward) -w / 6 else w / 6 }) using SizeTransform(clip = false)
             }
         },
         label = "section",
     ) { section ->
+        val ms = if (motion.reduceMotion || motion.tabTransition == "none") 0 else motion.tabTransitionMs.coerceIn(0, 2_000)
+        FadingPage(ms, FastOutSlowInEasing) {
         when (section) {
             Section.Games -> GamesPane(state, vm, onPickFolder)
             Section.Apps -> AppsPane(state.apps, vm)
             Section.Collections -> state.settings?.let { route ->
                 SettingsScreen(route, onClose = { vm.selectSection(Section.Games) }, onPickRomFolder = onPickFolder, embedded = true)
             }
+        }
         }
     }
 }
@@ -199,7 +227,7 @@ private fun Header(current: Section, onSelect: (Section) -> Unit) {
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (header.showWordmark) {
-            Text(header.wordmark, style = style.wordmark)
+            Wordmark()
             Spacer(Modifier.width(14.dp))
         }
         Section.entries.forEachIndexed { i, section ->
@@ -334,7 +362,7 @@ private fun GamesShelves(state: HomeUiState, vm: HomeViewModel) {
                         contentPadding = PaddingValues(horizontal = roomH.dp, vertical = roomV.dp),
                     ) {
                         itemsIndexed(shelf.games, key = { _, g -> g.uri }, contentType = { _, _ -> "game" }) { index, game ->
-                            Box(Modifier.instantItem(rowViewport, rowState, anchorSpec, horizontal = true)) {
+                            Box(Modifier.instantItem(rowViewport, rowState, anchorSpec, horizontal = true).remembersFocus()) {
                                 GameTile(
                                     game = game,
                                     inRecent = shelf.id == HomeViewModel.RECENT_ID,
@@ -352,7 +380,7 @@ private fun GamesShelves(state: HomeUiState, vm: HomeViewModel) {
             }
         }
         item(key = "rescan", contentType = "action") {
-            ActionTile("Rescan library", onClick = vm::rescan, modifier = Modifier.instantItem(columnViewport, columnState).padding(start = roomH.dp))
+            ActionTile("Rescan library", onClick = vm::rescan, onGlass = false, modifier = Modifier.instantItem(columnViewport, columnState).padding(start = roomH.dp))
         }
     }
 }
@@ -389,7 +417,7 @@ private fun GamesGrid(state: HomeUiState, vm: HomeViewModel) {
         state.shelves.forEach { shelf ->
             item(key = "h:${shelf.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { ShelfTitle(shelf) }
             items(shelf.games, key = { "${shelf.id}:${it.uri}" }, contentType = { "game" }) { game ->
-                Box(Modifier.instantItem(viewport, gridState)) {
+                Box(Modifier.instantItem(viewport, gridState).remembersFocus()) {
                     GameTile(
                         game = game,
                         inRecent = shelf.id == HomeViewModel.RECENT_ID,

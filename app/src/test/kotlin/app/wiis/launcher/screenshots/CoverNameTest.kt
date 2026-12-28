@@ -10,17 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -35,9 +27,6 @@ import app.wiis.designsystem.WiisTheme
 import app.wiis.designsystem.wiisBackground
 import app.wiis.emulator.Game
 import app.wiis.launcher.settings.LocalSettingsMotion
-import app.wiis.launcher.settings.controls.LocalSettingsHost
-import app.wiis.launcher.settings.controls.LocalSystemControls
-import app.wiis.launcher.settings.controls.PreviewSettingsHost
 import app.wiis.launcher.theme.MotionLevel
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.ImageSource
@@ -54,9 +43,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
-import androidx.compose.foundation.layout.size
 import app.wiis.system.AppEntry
-import app.wiis.system.controls.PreviewSystemControls
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After

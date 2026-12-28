@@ -38,6 +38,7 @@ The tester and breaker ran on a lighter model from 2026-12-23 to 2026-12-24. You
 | 0.8.6 | about 30 | about 28 | 52% |
 | 0.8.7 (Continue playing) | counts not comparable: one feature | 5 breaker, 2 tester, 7 audit, 9 review | - |
 | 0.8.8 (round 3) | about 15 | about 40 | about 27%, see below |
+| 0.9.0 (the new look) | about 30 | about 20 | about 60%, a rough count |
 
 2026-12-24: 0.8.6 came out at about 52% (a rough count), below the 54% line, so the tester and breaker are back on their earlier model.
 

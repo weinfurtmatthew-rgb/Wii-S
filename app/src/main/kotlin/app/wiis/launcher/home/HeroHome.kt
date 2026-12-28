@@ -1,5 +1,14 @@
 package app.wiis.launcher.home
 
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import app.wiis.designsystem.drawFocusEdge
+import app.wiis.designsystem.toColorOr
+import app.wiis.designsystem.solidTileColor
+import app.wiis.designsystem.colouredFace
+import app.wiis.designsystem.ConsoleSolidGlyph
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.TextMeasurer
 import app.wiis.launcher.ui.coverNameSize
@@ -30,7 +39,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -55,13 +63,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import app.wiis.designsystem.titleInk
-import app.wiis.designsystem.ConsoleGlyph
 import app.wiis.launcher.ui.DotsBackground
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.focusGroup
@@ -77,6 +80,7 @@ import app.wiis.launcher.settings.RevealHost
 import app.wiis.launcher.settings.smooth
 import app.wiis.launcher.settings.LocalQuickLink
 import app.wiis.launcher.settings.PillAnchor
+import app.wiis.launcher.settings.LocalUnderHomePopup
 import app.wiis.launcher.settings.PillTouchTarget
 import app.wiis.launcher.settings.QuickLink
 import app.wiis.launcher.settings.reportPill
@@ -114,25 +118,23 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -145,7 +147,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.ConsoleIcon
-import app.wiis.designsystem.tileInk
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.SectionIcon
@@ -171,11 +172,14 @@ import app.wiis.launcher.ui.BgSubject
 import app.wiis.launcher.ui.ClockText
 import app.wiis.launcher.ui.Hint
 import app.wiis.launcher.ui.HintBar
-import app.wiis.launcher.ui.rememberArt
+import app.wiis.launcher.ui.HINT_PILL_END
+import app.wiis.launcher.ui.HINT_PILL_START
+import app.wiis.launcher.ui.Wordmark
 import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.CoverMosaic
 import app.wiis.launcher.ui.SystemRing
+import app.wiis.launcher.settings.FadingPage
 import app.wiis.launcher.launch.LaunchSide
 import app.wiis.launcher.launch.LaunchStage
 import app.wiis.launcher.launch.LocalLaunchHidden
@@ -192,11 +196,9 @@ import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.runtime.Stable
@@ -415,19 +417,56 @@ fun HeroHomeScreen(
     // The route Settings had when it closed, drawn while it shrinks back into the pill.
     val lastRoute = remember { arrayOfNulls<SettingsRoute>(1) }
     state.settings?.let { lastRoute[0] = it }
-    LaunchedEffect(state.settings != null) { if (state.settings != null) runCatching { settingsFocus.requestFocus() } }
-    val popup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || quick || state.settings != null
+    // One rule: what is drawn on top has the controller and B. Settings (the bottom screen can open it at any time)
+    // is drawn over Home's menus, so it closes them; a picker is drawn over everything, so it closes them and the
+    // quick panel, which would otherwise keep the controller under it.
+    fun closeMenus() { menu = null; picking = null; naming = null; adding = null; htmlOpen = null }
+    LaunchedEffect(state.settings != null) {
+        if (state.settings == null) return@LaunchedEffect
+        closeMenus()
+        runCatching { settingsFocus.requestFocus() }
+    }
+    // Settings on its way out takes no focus: a popup closing just then gives it to Home.
+    val settingsGone by rememberUpdatedState(state.settings == null)
+    // The emulator and dock pickers are popups too, the view model's.
+    val picker = state.picker != null || state.dockPicker != null
+    // Home's own popups. The bottom screen can open Settings under one that is up.
+    val homePopup = menu != null || picking != null || naming != null || adding != null || htmlOpen != null || picker
+    val popup = homePopup || quick || state.settings != null
+    LaunchedEffect(picker) {
+        if (!picker) return@LaunchedEffect
+        closeMenus()
+        if (quick) { quickSnap = true; quick = false }
+    }
     val content = remember { FocusRequester() }
+    // Home takes no focus under a picker (Settings moves focus itself, so only the pickers block it).
+    val pickerNow by rememberUpdatedState(picker)
     // Focus goes back where it was when the last popup closes (Compose puts it on the first item
     // when the popup's own focus goes away), unless what closed the popup moves focus itself: a tile
     // just added, the neighbour of one just removed, the next collection after one hidden.
     var focusMoves by remember { mutableStateOf(false) }
     var hadPopup by remember { mutableStateOf(false) }
+    val memory = remember { FocusMemory() }
+    // The item that had focus when the popup opened. Noted as the popup is first composed, however it
+    // was opened (the view model opens pickers and Settings too): nothing has taken focus off Home yet.
+    val saved = remember { arrayOfNulls<FocusRequester>(1) }
+    val popupWas = remember { BooleanArray(1) }
+    if (popup && !popupWas[0] && !hadPopup) saved[0] = memory.last
+    popupWas[0] = popup
+    // A picker opens without openPopup: Compose's saved child, for an item the memory does not know.
+    LaunchedEffect(picker) {
+        if (picker && !hadPopup) content.saveFocusedChild()
+    }
     LaunchedEffect(popup) {
         if (popup) { hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         withFrameNanos { }
+        hadPopup = false
+        val back = saved[0]
+        saved[0] = null
         if (focusMoves) { focusMoves = false; return@LaunchedEffect }
+        // Gone from the screen meanwhile: Compose's own saved child, and failing that the first item.
+        if (back != null && runCatching { back.requestFocus() }.getOrDefault(false) != false) return@LaunchedEffect
         if (!content.restoreFocusedChild()) runCatching { content.requestFocus() }
     }
     fun openPopup(open: () -> Unit) {
@@ -435,7 +474,7 @@ fun HeroHomeScreen(
         open()
     }
     // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.
-    val quickAvailable = !quick && menu == null && picking == null && naming == null && adding == null && htmlOpen == null && state.settings == null
+    val quickAvailable = !quick && !homePopup && state.settings == null
     val quickLink = QuickLink(
         open = { from -> if (!quick) { feedback.emit(UiEvent.Tab); quickFrom = from; quickSnap = false; openPopup { quick = true } } },
         isOpen = quick,
@@ -501,6 +540,8 @@ fun HeroHomeScreen(
     // Keys that went down while the launch sequence ran: their release does nothing either, even after the overlay is gone.
     val lockedDown = remember { HashSet<Long>() }
     CompositionLocalProvider(
+        LocalFocusMemory provides memory,
+        LocalUnderSettings provides (state.settings != null),
         LocalVerticalNav provides nav,
         // With the 3D sequence the tile lifts into it, so the veil is not shown (Off keeps it).
         LocalLaunching provides state.launching.takeIf { !state.launchAnimated },
@@ -622,6 +663,9 @@ fun HeroHomeScreen(
                 .safeDrawingPadding()
                 .padding(start = pad.dp, end = pad.dp, top = topPad.dp, bottom = (if (dockNav) 10 else topPad).dp)
                 .focusRequester(content)
+                .blockedUnder { pickerNow }
+                // Behind a popup nothing is there for a screen reader (Settings is a page, not a popup).
+                .then(if (popup && state.settings == null) Modifier.clearAndSetSemantics {} else Modifier)
                 .focusGroup(),
         ) {
             HeroHeader(
@@ -722,11 +766,12 @@ fun HeroHomeScreen(
             back = {
                 // Settings grows out of the status pill over Home; it stays drawn (inert) while it shrinks back into the pill.
                 (state.settings ?: lastRoute[0])?.let { route ->
-                    CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds) {
+                    CompositionLocalProvider(LocalQuickLink provides quickLink, LocalHomePill provides pill.bounds, LocalUnderHomePopup provides homePopup) {
                         Box(
                             Modifier
                                 .fillMaxSize()
                                 .focusRequester(settingsFocus)
+                                .blockedUnder { settingsGone }
                                 .onKeyEvent { e ->
                                     val isBack = e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape
                                     if (isBack && state.settings != null) {
@@ -742,8 +787,6 @@ fun HeroHomeScreen(
                 }
             },
         )
-        // Tapping the status pill opens the quick panel, like holding Start.
-        PillTouchTarget(pill, enabled = quickAvailable) { quickLink.open(pill.bounds) }
         // The quick panel balloons out of the status pill and deflates back into it; once closing it is inert.
         BalloonHost(visible = quick, origin = { quickFrom ?: pill.bounds }, snap = quickSnap) { balloon, closing ->
             QuickPanel(
@@ -754,7 +797,16 @@ fun HeroHomeScreen(
                 origin = balloon.origin,
                 closing = closing,
             )
+            // Over Settings too, a tap on the pill the panel is going back into reopens it.
+            if (closing && state.settings != null && state.settings.popup == null && !homePopup) {
+                val anchor = remember { PillAnchor() }
+                anchor.bounds = quickFrom ?: pill.bounds
+                PillTouchTarget(anchor, enabled = true) { quickLink.open(quickFrom ?: pill.bounds) }
+            }
         }
+        // Tapping the status pill opens the quick panel, like holding Start. Over the panel, so that
+        // while it deflates into the pill a tap there still reopens it.
+        PillTouchTarget(pill, enabled = quickAvailable) { quickLink.open(pill.bounds) }
         // The 3D launch layer: parked at 1x1 (nothing is composed with Launch animation Off), over everything while a sequence runs.
         LaunchStage(LaunchSide.Top, onViewLost = actions::onLaunchViewLost)
     }
@@ -776,7 +828,7 @@ private fun menuTitle(f: Focused, state: HomeUiState): Pair<String, String> {
         is Focused.AppTile -> f.app.label to "App"
         is Focused.Tile -> f.title.ifEmpty { tileKindName(f.tile) } to "Below Home"
         is Focused.Cell -> "Empty space" to "Below Home"
-        else -> "Wii-S" to ""
+        else -> "Wii-s" to ""
     }
 }
 
@@ -844,31 +896,44 @@ internal fun menuFor(
             else -> Unit
         }
     }
-    return items + MenuEntry("Wii-S settings", "settings", "Start", lineAbove = items.isNotEmpty()) { close(); actions.openSettings(null) }
+    return items + MenuEntry("Wii-s settings", "settings", "Start", lineAbove = items.isNotEmpty()) { close(); actions.openSettings(null) }
 }
 
 /**
- * The dock with the button hints after it. The dock's left edge lines up with the content above
- * and never moves, whatever the hints say; the hints follow its right edge. A hint that doesn't
- * fit is left out whole, along with the ones after it.
+ * The dock with the button hints after it, the hints in a raised pill of the dock's height. The dock's left edge
+ * lines up with the content above and never moves, whatever the hints say; the pill follows its right edge and hugs
+ * the hints it holds, and may end [HINT_PILL_EDGE] from the screen's edge. A hint that doesn't fit is left out whole,
+ * along with the ones after it; with none there is no pill.
  *
  * On an [openGame] the A hint reads "Continue", which is longer than "Play": the gaps close up when that
  * lets another hint in, and X (pin) gives way to "Select Menu", which holds "Start over".
  */
 @Composable
 private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, openGame: Boolean, dock: @Composable () -> Unit) {
-    val shown = if (LocalWiis.current.spec.hints.show) hints else emptyList()
-    Layout({ dock(); shown.forEach { (button, label) -> Hint(button, label) } }, modifier) { measurables, constraints ->
+    val style = LocalWiis.current
+    val shown = if (style.spec.hints.show) hints else emptyList()
+    val spill = (style.spec.spacing.screenPadding.dp - HINT_PILL_EDGE).coerceAtLeast(0.dp)
+    Layout(
+        {
+            dock()
+            Box(Modifier.glassBox(style, CircleShape))
+            shown.forEach { (button, label) -> Hint(button, label, ink = style.glassText) }
+        },
+        modifier,
+    ) { measurables, constraints ->
         val dockP = measurables[0].measure(constraints.copy(minWidth = 0))
         val width = constraints.maxWidth
-        val all = measurables.drop(1).mapIndexed { i, m -> shown[i].first to m.measure(Constraints()) }
+        val all = measurables.drop(2).mapIndexed { i, m -> shown[i].first to m.measure(Constraints()) }
+        val before = HINT_PILL_START.roundToPx()
+        val after = HINT_PILL_END.roundToPx()
+        val end = width + spill.roundToPx()
 
         // The hints that fit, in order, each with where it starts.
         fun fit(list: List<Pair<String, Placeable>>, dockGap: Dp, gap: Dp): List<Pair<String, Pair<Placeable, Int>>> {
-            var x = dockP.width + dockGap.roundToPx()
+            var x = dockP.width + dockGap.roundToPx() + before
             return buildList {
                 for ((button, p) in list) {
-                    if (x + p.width > width) break
+                    if (x + p.width + after > end) break
                     add(button to (p to x))
                     x += p.width + gap.roundToPx()
                 }
@@ -886,20 +951,29 @@ private fun DockRow(hints: List<Pair<String, String>>, modifier: Modifier, openG
         }
         val placed = fitted.map { it.second }
         val height = maxOf(dockP.height, placed.maxOfOrNull { it.first.height } ?: 0)
+        val pill = placed.takeIf { it.isNotEmpty() }?.let {
+            val from = it.first().second - before
+            val to = it.last().second + it.last().first.width + after
+            from to measurables[1].measure(Constraints.fixed(to - from, height))
+        }
         layout(width, height) {
             dockP.place(0, (height - dockP.height) / 2)
+            pill?.let { (x, p) -> p.place(x, 0) }
             placed.forEach { (p, px) -> p.place(px, (height - p.height) / 2) }
         }
     }
 }
 
-/** Between the dock and its first hint, and between hints. */
-private val DOCK_HINTS_GAP = 18.dp
+/** Between the dock and the hint pill, and between hints. */
+private val DOCK_HINTS_GAP = 14.dp
 private val HINTS_GAP = 14.dp
 
 /** The same, closed up to fit an open game's hints. */
-private val TIGHT_DOCK_HINTS_GAP = 10.dp
+private val TIGHT_DOCK_HINTS_GAP = 6.dp
 private val TIGHT_HINTS_GAP = 8.dp
+
+/** The least the hint pill keeps clear of the screen's edge. */
+private val HINT_PILL_EDGE = 12.dp
 
 // ---- Header ---------------------------------------------------------------------------------
 
@@ -920,7 +994,7 @@ private fun HeroHeader(
         NameplateRow(
             start = {
                 if (header.showWordmark) {
-                    Text(header.wordmark, style = style.wordmark, maxLines = 1, softWrap = false, modifier = Modifier.lineBox(style.spec.type.wordmarkSize.sp))
+                    Wordmark(lineHeight = style.spec.type.wordmarkSize.sp)
                 }
             },
             end = { if (header.statusPill) StatusPill(status, Modifier.reportPill(pill)) else ClockText() },
@@ -930,7 +1004,7 @@ private fun HeroHeader(
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (header.showWordmark) {
-            Text(header.wordmark, style = style.wordmark, maxLines = 1, softWrap = false, modifier = Modifier.lineBox(style.spec.type.wordmarkSize.sp))
+            Wordmark(lineHeight = style.spec.type.wordmarkSize.sp)
         }
         val afterWordmark = if (header.showWordmark) 14 + 10 else 0
         if (dockNav) {
@@ -1031,6 +1105,9 @@ private fun TabsPill(current: Section, actions: HeroActions, onFocused: (Focused
 
 private data class CaptionInfo(val label: String, val title: String, val meta: String, val color: Color, val hints: List<Pair<String, String>>)
 
+/** The line between a nameplate's title and its second line, as the dock's divider. */
+private val NAMEPLATE_DIVIDER = 16.dp
+
 /** The smallest a name too long for the pill is set, in sp. */
 private const val NAMEPLATE_MIN_SIZE = 12f
 
@@ -1060,7 +1137,8 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
             val room = constraints.maxWidth
             fun width(text: String, textStyle: TextStyle) = measurer.measure(text, textStyle, softWrap = false, maxLines = 1).size.width
             val name = oneSpaced(info.title)
-            val withSub = sub.isNotEmpty() && width(name, titleStyle) + with(LocalDensity.current) { 10.dp.roundToPx() } + width(sub, subStyle) <= room
+            // The second line has its divider before it: 10 dp, the line, 10 dp.
+            val withSub = sub.isNotEmpty() && width(name, titleStyle) + with(LocalDensity.current) { 21.dp.roundToPx() } + width(sub, subStyle) <= room
             val title = if (withSub) name else wholeWords(name) { width(it, titleStyle) <= room }
             // Down to a size that can still be read; below that the text's own "…" cuts it.
             val floor = minOf(NAMEPLATE_MIN_SIZE, titleStyle.fontSize.value)
@@ -1079,7 +1157,10 @@ private fun Nameplate(info: CaptionInfo, focused: Focused, modifier: Modifier) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier).width(titleWidth).alignByBaseline().lineBox((ty.tileTitleSize * 1.2f).sp),
                 )
-                if (withSub) Text(sub, style = subStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+                if (withSub) {
+                    Box(Modifier.size(1.dp, NAMEPLATE_DIVIDER).align(Alignment.CenterVertically).background(style.glassText.copy(alpha = 0.18f)))
+                    Text(sub, style = subStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+                }
             }
         }
     }
@@ -1264,14 +1345,16 @@ private fun HeroBody(
             // As in the workbench: the new page slides in 16% and fades up; the old one goes at once.
             val enter = when {
                 motion.reduceMotion || motion.tabTransition == "none" || ms == 0 -> EnterTransition.None
-                motion.tabTransition == "fade" -> fadeIn(tween(ms, easing = CssEaseOut))
-                else -> slideInHorizontally(tween(ms, easing = CssEaseOut)) { w -> ((if (forward) 0.16f else -0.16f) * w).roundToInt() } +
-                    fadeIn(tween(ms, easing = CssEaseOut))
+                motion.tabTransition == "fade" -> EnterTransition.None
+                else -> slideInHorizontally(tween(ms, easing = CssEaseOut)) { w -> ((if (forward) 0.16f else -0.16f) * w).roundToInt() }
             }
             (enter togetherWith fadeOut(tween(0))) using SizeTransform(clip = false)
         },
         label = "heroBody",
     ) { key ->
+        // The new page's fade is done here: fadeIn draws into a layer of its own size, which cuts the cards' shadows.
+        val ms = if (motion.reduceMotion || motion.tabTransition == "none") 0 else motion.tabTransitionMs.coerceIn(0, 2_000)
+        FadingPage(ms, CssEaseOut, out = false) {
         when (key.section) {
             Section.Games -> when (val view = key.view) {
                 is HomeView.InSystem -> SystemGames(view.systemId, state, actions, onFocused)
@@ -1286,6 +1369,7 @@ private fun HeroBody(
                 is HomeView.InSystem -> SystemGames(view.systemId, state, actions, onFocused)
                 else -> CollectionsHome(state, actions, onFocused)
             }
+        }
         }
     }
 }
@@ -1465,6 +1549,7 @@ private fun HeroCard(
         clickSound = null, // the launch reports Launch or Error once the outcome is known
         shape = shape,
         ringRadius = radius.dp,
+        art = true,
         hidden = LocalLaunchHidden.current == game.stableKey,
         modifier = Modifier
             .size(width, height)
@@ -1486,7 +1571,7 @@ private fun HeroCard(
                     .align(Alignment.BottomStart)
                     .padding(10.dp)
                     .fillMaxWidth()
-                    .glassBox(style, RoundedCornerShape(max(8, radius - 8).dp))
+                    .glassBox(style, RoundedCornerShape(max(8, radius - 8).dp), raised = false)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             )
             // The console-colour edge steps aside for the focus ring: one ring at a time.
@@ -1587,10 +1672,10 @@ private fun PromptChip(prompt: String) {
 // ---- Systems grid ---------------------------------------------------------------------------
 
 @OptIn(ExperimentalFoundationApi::class)
-private class EdgeSpec(private val leadPx: Float) : BringIntoViewSpec {
+private class EdgeSpec(private val leadPx: Float, private val trailPx: Float = leadPx) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         val before = offset - leadPx
-        val after = offset + size - (containerSize - leadPx)
+        val after = offset + size - (containerSize - trailPx)
         return when {
             before < 0f -> before
             after > 0f -> after
@@ -1628,7 +1713,12 @@ private fun SystemsGrid(
     val tilePx = with(density) { cellH.roundToPx() }
     val pitch = tilePx + with(density) { gap.roundToPx() }
     val windowPx = rows * pitch - (pitch - tilePx)
-    val spec = remember(roomPx) { EdgeSpec(roomPx) }
+    // A focused tile's shadow reaches further down than the focus room: the area goes on below for it.
+    val under = if (style.spec.shape.shadow == "soft") (style.spec.gloss.shadowFocus * 2f).dp else 0.dp
+    val underPx = with(density) { under.toPx() }
+    val spec = remember(roomPx, underPx) { EdgeSpec(roomPx, roomPx + underPx) }
+    val systemRows = state.systems.chunked(cols)
+    val rowCount = systemRows.size
     val scroll = rememberScrollState()
     var inside by remember { mutableStateOf(false) }
     fun shown(row: Int): Boolean {
@@ -1639,14 +1729,38 @@ private fun SystemsGrid(
         Column(
             Modifier
                 .size(width, height)
-                .bleed(room, room)
+                .bleed(room, room, below = under)
                 .onFocusChanged { inside = it.hasFocus }
+                // A press that starts outside the grid's window (in the room around it for growth and shadows, where rows
+                // that aren't drawn lie) reaches no console: its down is taken here, before any tile sees it. The grid's
+                // scrolling looks at taken downs too, so a drag from there still scrolls.
+                .pointerInput(room, under) {
+                    awaitPointerEventScope {
+                        // Every finger that comes down, not only the first of a gesture.
+                        while (true) {
+                            val edge = room.roundToPx()
+                            val foot = edge + under.roundToPx()
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { down ->
+                                val outside = down.position.x < edge || down.position.x >= size.width - edge ||
+                                    down.position.y < edge || down.position.y >= size.height - foot
+                                if (outside && down.changedToDownIgnoreConsumed()) down.consume()
+                            }
+                        }
+                    }
+                }
+                // The room below is for shadows only. While a row lies across the window's foot (mid-scroll, or where a drag
+                // left it), nothing is drawn there: that row would run into the pinned row.
+                .drawWithContent {
+                    val across = (0 until rowCount).any { shown(it) && it * pitch + tilePx > scroll.value + windowPx + 1 }
+                    if (!across) drawContent()
+                    else clipRect(-size.width, -size.height, size.width * 2, size.height - underPx) { this@drawWithContent.drawContent() }
+                }
                 .verticalScroll(scroll)
                 .instantWhenOff(scroll, spec)
-                .padding(room),
+                .padding(start = room, end = room, top = room, bottom = room + under),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
-            state.systems.chunked(cols).forEachIndexed { i, row ->
+            systemRows.forEachIndexed { i, row ->
                 val targeted = row.any { HomeViewModel.sysKey(it.id) == state.heroFocus?.key }
                 val enabled = { inside || targeted || shown(i) }
                 Row(
@@ -1657,7 +1771,7 @@ private fun SystemsGrid(
                         // From outside the grid only the rows it shows take focus, so Up from the
                         // pinned row or the dock never lands on a row out of sight.
                         val spot = Modifier.navSpot(HomeViewModel.sysKey(entry.id), "systems", enabled, page = 0) { i to c }
-                        SystemTile(entry, state.allPreview, state.systemSamples[entry.id], cellW, cellH, state.heroFocus, actions, onFocused, spot)
+                        SystemTile(entry, state.allPreview, cellW, cellH, state.heroFocus, actions, onFocused, spot)
                     }
                 }
             }
@@ -1669,7 +1783,6 @@ private fun SystemsGrid(
 private fun SystemTile(
     entry: SystemEntry,
     allPreview: List<String>,
-    sample: Game?,
     w: Dp,
     h: Dp,
     target: HeroFocus?,
@@ -1685,7 +1798,7 @@ private fun SystemTile(
     val shape = RoundedCornerShape(g.radius.dp)
     val tint = st.tint.coerceIn(0f, 1f)
     if (st.style == "xmb") {
-        XmbTile(entry, sample, w, h, target, actions, onFocused, modifier)
+        XmbTile(entry, w, h, target, actions, onFocused, modifier)
         return
     }
     WiisTile(
@@ -1738,65 +1851,37 @@ private fun SystemTile(
     }
 }
 
-/** Desaturate and lift contrast 1.25×, like the workbench's `grayscale(1) contrast(1.25)` for faded art. */
-private val FadedArt = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            0.266f, 0.894f, 0.09f, 0f, -32f,
-            0.266f, 0.894f, 0.09f, 0f, -32f,
-            0.266f, 0.894f, 0.09f, 0f, -32f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    ),
-)
-
 /**
- * XMB icon (as iiSU calls them): the system's own art, zoomed into its middle (past titles and
- * logos), desaturated and faint, a wash of the console colour, one bold drawing with a gradient,
- * and a gradient edge. No text: the nameplate names the focused system.
+ * XMB icon (as iiSU calls them): a solid tile in the console's colour (deepened until white reads on it) with one bold
+ * white drawing; All games is cream with dark books. No text: the nameplate names the focused system.
  */
 @Composable
-private fun XmbTile(entry: SystemEntry, sample: Game?, w: Dp, h: Dp, target: HeroFocus?, actions: HeroActions, onFocused: (Focused) -> Unit, modifier: Modifier = Modifier) {
+private fun XmbTile(entry: SystemEntry, w: Dp, h: Dp, target: HeroFocus?, actions: HeroActions, onFocused: (Focused) -> Unit, modifier: Modifier = Modifier) {
     val style = LocalWiis.current
-    val g = style.spec.glass
-    val color = systemTint(entry.id, style)
-    val shape = RoundedCornerShape(g.radius.dp)
-    val tint = style.spec.systemTile.tint.coerceIn(0f, 1f)
-    val px = with(LocalDensity.current) { maxOf(w, h).roundToPx() }
-    val glyphColors = if (style.glassIsDark) listOf(mix(color, Color.White, 0.45f), mix(color, Color.White, 0.08f))
-    else tileInk(color, style.glassFill, tint)
+    val gloss = style.spec.gloss
+    val radius = style.spec.glass.radius.dp
+    val shape = RoundedCornerShape(radius)
+    val all = entry.id == HomeModel.ALL
+    val color = remember(style, entry.id) {
+        if (all) gloss.allTile.toColorOr(style.tile)
+        else solidTileColor(style.systemColor(entry.id), gloss.tileDeepenColor.toColorOr(Color.Black), gloss.tileDeepen)
+    }
+    val ink = if (all) gloss.allInk.toColorOr(style.text) else Color.White
     WiisTile(
         onClick = { actions.openSystem(entry.id) },
         shape = shape,
-        fill = style.glassFill,
-        fillFocused = style.glassFill,
-        ringRadius = g.radius.dp,
+        fill = color,
+        fillFocused = color,
+        ringRadius = radius,
+        // Its own colour in its shadow, mostly the shadow's own under the cream tile.
+        shadowColor = mix(color, style.shadowColor, if (all) 0.7f else 0.35f),
         modifier = modifier
             .size(w, h)
             .focusTarget(HomeViewModel.sysKey(entry.id), target, actions)
             .onFocusChanged { if (it.isFocused) onFocused(Focused.System(entry)) },
     ) {
-        Box(Modifier.fillMaxSize()) {
-            rememberArt(sample, px)?.let { art ->
-                Image(
-                    art.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = FadedArt,
-                    modifier = Modifier.matchParentSize().graphicsLayer {
-                        scaleX = 2.2f
-                        scaleY = 2.2f
-                        transformOrigin = TransformOrigin(0.5f, 0.58f)
-                        alpha = 0.16f + 0.2f * tint
-                    },
-                )
-            }
-            Box(Modifier.matchParentSize().drawBehind { drawRect(cssLinearGradient(135f, size, listOf(color.copy(alpha = 0.26f * tint), color.copy(alpha = 0.08f * tint)))) })
-            ConsoleGlyph(
-                entry.id, (minOf(w.value, h.value) * 0.56f).roundToInt().dp, color,
-                Modifier.align(Alignment.Center), strokeUnits = 2.1f, brush = Brush.linearGradient(glyphColors),
-            )
-            Box(Modifier.matchParentSize().border(2.dp, Brush.linearGradient(listOf(mix(color, Color.White, 0.35f), mix(color, Color.Black, 0.1f))), shape))
+        Box(Modifier.fillMaxSize().colouredFace(style, shape, color, all)) {
+            ConsoleSolidGlyph(entry.id, (minOf(w.value, h.value) * 0.6f).roundToInt().dp, ink, color, Modifier.align(Alignment.Center).offset(y = (-1.5).dp))
         }
     }
 }
@@ -1946,6 +2031,7 @@ private fun ArtTile(game: Game, size: Int, key: String, target: HeroFocus?, acti
         clickSound = null,
         shape = shape,
         ringRadius = radius.dp,
+        art = true,
         hidden = LocalLaunchHidden.current == game.stableKey,
         modifier = modifier
             .size(size.dp)
@@ -1974,7 +2060,7 @@ private fun SystemGames(systemId: String, state: HomeUiState, actions: HeroActio
         Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ButtonBadge("B")
             if (systemId != HomeModel.ALL) {
-                Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(32.dp).glass(style, CircleShape, raised = false), contentAlignment = Alignment.Center) {
                     ConsoleIcon(systemId, 20.dp, titleInk(style.systemColor(systemId), style.glassFill))
                 }
             }
@@ -2004,7 +2090,7 @@ private fun CollectionGames(id: String, state: HomeUiState, actions: HeroActions
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             ButtonBadge("B")
-            Box(Modifier.size(32.dp).glass(style, CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp).glass(style, CircleShape, raised = false), contentAlignment = Alignment.Center) {
                 SectionIcon("collections", 20.dp, style.glassText)
             }
             Text(
@@ -2185,6 +2271,7 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, count: Float, b
         fill = style.glassFill,
         fillFocused = style.glassFill,
         ringRadius = radius.dp,
+        art = true,
         modifier = modifier
             .size(w, h)
             .focusTarget(key, target, actions)
@@ -2211,9 +2298,6 @@ private fun CollectionCard(entry: CollectionEntry, w: Dp, h: Dp, count: Float, b
                     }
                 }
             }
-        }
-        Box(Modifier.fillMaxSize()) {
-            if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
         }
     }
 }
@@ -2244,6 +2328,7 @@ private fun GlassApps(apps: List<AppEntry>, actions: HeroActions, onFocused: (Fo
             fillFocused = style.glassFill,
             ringRadius = spec.glass.radius.dp,
             modifier = whole
+                .remembersFocus()
                 .size(136.dp, 120.dp)
                 .then(if (app == apps.first()) Modifier.focusRequester(first) else Modifier)
                 .onFocusChanged { if (it.isFocused) onFocused(Focused.AppTile(app)) },
@@ -2563,10 +2648,13 @@ private class Glider(private val scope: CoroutineScope) {
         drawRoundRect(color.copy(alpha = color.alpha * a), Offset(left.value, top.value), Size(right.value - left.value, h), CornerRadius(h / 2f))
     }
 
-    /** The focus ring: [width] thick, [gap] clear of the target, following its corner. */
-    fun DrawScope.drawRing(color: Color, width: Float, gap: Float) {
+    /** The focus ring: [width] thick, [gap] clear of the target, following its corner, with [line] inside it. */
+    fun DrawScope.drawRing(color: Color, width: Float, gap: Float, line: Color?, lineWidth: Float) {
         val a = alpha.value
         if (!placed || a <= 0f) return
+        line?.let {
+            drawFocusEdge(it, a, Offset(left.value, top.value), Size(right.value - left.value, bottom.value - top.value), corner.value, gap, width, lineWidth)
+        }
         val out = gap + width / 2f
         val r = corner.value + out
         drawRoundRect(
@@ -2622,14 +2710,17 @@ private fun NavDock(state: HomeUiState, actions: HeroActions, onFocused: (Focuse
 
     val pillColor = style.tabActiveFill
     val ringColor = style.focusRing
+    val ringLine = style.focusEdge
+    val ringLineWidth = with(density) { style.spec.shape.focusEdgeWidth.dp.toPx() }
     Row(
         Modifier
-            .graphicsLayer { translationY = rise.value * riseBy; alpha = 1f - rise.value }
+            // Faded draw by draw, not through an offscreen layer, which would cut the dock's shadow at its edges.
+            .graphicsLayer { translationY = rise.value * riseBy; alpha = 1f - rise.value; compositingStrategy = CompositingStrategy.ModulateAlpha }
             .glassBox(style, CircleShape)
             .onPlaced { dock[0] = it; items.keys.forEach(::measure) }
             .drawBehind {
                 with(pill) { draw(pillColor) }
-                with(highlight) { drawRing(ringColor, ringWidth, ringGap) }
+                with(highlight) { drawRing(ringColor, ringWidth, ringGap, ringLine, ringLineWidth) }
             }
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2781,12 +2872,15 @@ private fun gameOf(f: Focused): Game? = when (f) {
 internal fun Modifier.focusTarget(key: String, target: HeroFocus?, actions: HeroActions): Modifier {
     val requester = remember { FocusRequester() }
     if (target != null && target.key == key) {
-        LaunchedEffect(target.token) {
+        // Under Settings nothing on Home takes focus; a request made then is kept until Settings has gone.
+        val under = LocalUnderSettings.current
+        LaunchedEffect(target.token, under) {
+            if (under) return@LaunchedEffect
             withFrameNanos { } // wait until laid out
             actions.quietMoves()
             runCatching { requester.requestFocus() }
             actions.focusApplied()
         }
     }
-    return focusRequester(requester)
+    return remembersFocus(requester)
 }

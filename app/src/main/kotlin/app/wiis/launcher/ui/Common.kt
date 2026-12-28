@@ -1,5 +1,20 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import app.wiis.designsystem.shownWordmark
+import app.wiis.designsystem.lineBox
+import app.wiis.designsystem.glassBox
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.drawWithCache
 import android.graphics.Bitmap
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.Image
@@ -140,9 +155,77 @@ fun rememberClockForms(): List<String> {
     return listOf("${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(now))}  $time", "${regionalDate("MMMd", now)}  $time", time)
 }
 
-/** Controller legend, styled by the theme's hint tokens. */
+/**
+ * The wordmark with the blue curve under it. [lineHeight] is the box it takes (the header keeps its height; the larger
+ * letters and the curve just spill out of it). [under]: what it stands on when that isn't the theme's background.
+ */
 @Composable
-fun HintBar(hints: List<Pair<String, String>>, modifier: Modifier = Modifier, fill: Boolean = true, gap: Dp = 18.dp) {
+fun Wordmark(modifier: Modifier = Modifier, lineHeight: TextUnit = TextUnit.Unspecified, under: Color? = null) {
+    val style = LocalWiis.current
+    var baseline by remember { mutableFloatStateOf(0f) }
+    val box = if (lineHeight.isSpecified) modifier.lineBox(lineHeight) else modifier
+    Text(
+        style.spec.header.shownWordmark,
+        style = style.logo.copy(color = style.logoColor(under ?: style.background)),
+        maxLines = 1,
+        softWrap = false,
+        onTextLayout = { baseline = it.firstBaseline },
+        modifier = box.drawWithCache {
+            val top = baseline + CURVE_BELOW.toPx()
+            val curve = Path().apply {
+                moveTo(size.width * CURVE_FROM, top)
+                quadraticTo(size.width * (CURVE_FROM + CURVE_TO) / 2, top + CURVE_DIP.toPx() * 2, size.width * CURVE_TO, top)
+            }
+            val line = Stroke(CURVE_WIDTH.toPx(), cap = StrokeCap.Round)
+            onDrawBehind { drawPath(curve, style.logoCurve, style = line) }
+        },
+    )
+}
+
+// The curve: its ends this far under the baseline and this far across the word, dipping by CURVE_DIP in the middle.
+private val CURVE_BELOW = 5.dp
+private val CURVE_DIP = 3.dp
+private val CURVE_WIDTH = 3.dp
+private const val CURVE_FROM = 0.095f
+private const val CURVE_TO = 0.765f
+
+/** How far the hint pill runs past its hints: before the first badge, after the last word, and above and below. */
+val HINT_PILL_START = 6.dp
+val HINT_PILL_END = 10.dp
+private val HINT_PILL_OVER = 4.dp
+/** The raised pill itself, for a test to find. */
+const val HINT_PILL_TAG = "hintPill"
+
+/**
+ * A raised pill behind a row of hints that takes no room up or down: [HINT_PILL_OVER] taller than the row each way,
+ * with the start and end room the row keeps.
+ */
+@Composable
+private fun PilledRow(modifier: Modifier, onPillTop: (Float) -> Unit, content: @Composable () -> Unit) {
+    val style = LocalWiis.current
+    Box(modifier) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .layout { measurable, constraints ->
+                    val over = HINT_PILL_OVER.roundToPx()
+                    val pill = measurable.measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight + 2 * over))
+                    layout(constraints.maxWidth, constraints.maxHeight) { pill.place(0, -over) }
+                }
+                .onGloballyPositioned { onPillTop(it.positionInRoot().y) }
+                .testTag(HINT_PILL_TAG)
+                .glassBox(style, CircleShape),
+        )
+        Box(Modifier.padding(start = HINT_PILL_START, end = HINT_PILL_END)) { content() }
+    }
+}
+
+/**
+ * Controller legend, styled by the theme's hint tokens; [pill]: in a raised pill that hugs the hints, and
+ * [onPillTop] says where its top is on the screen (it can stand above the row).
+ */
+@Composable
+fun HintBar(hints: List<Pair<String, String>>, modifier: Modifier = Modifier, fill: Boolean = true, gap: Dp = 18.dp, pill: Boolean = false, onPillTop: (Float) -> Unit = {}) {
     val style = LocalWiis.current
     val tokens = style.spec.hints
     if (!tokens.show || hints.isEmpty()) return
@@ -151,8 +234,18 @@ fun HintBar(hints: List<Pair<String, String>>, modifier: Modifier = Modifier, fi
         "center" -> Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
         else -> Arrangement.spacedBy(gap, Alignment.End)
     }
+    if (!pill) {
+        Row(if (fill) modifier.fillMaxWidth() else modifier, horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically) {
+            hints.forEach { (button, label) -> Hint(button, label) }
+        }
+        return
+    }
     Row(if (fill) modifier.fillMaxWidth() else modifier, horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically) {
-        hints.forEach { (button, label) -> Hint(button, label) }
+        PilledRow(Modifier, onPillTop) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                hints.forEach { (button, label) -> Hint(button, label, ink = style.glassText) }
+            }
+        }
     }
 }
 
@@ -165,13 +258,13 @@ internal fun Modifier.atLeastAsWideAsTall(): Modifier = layout { measurable, con
 
 /** One button hint: the badge, then what it does. */
 @Composable
-fun Hint(button: String, label: String, modifier: Modifier = Modifier) {
+fun Hint(button: String, label: String, modifier: Modifier = Modifier, ink: Color = Color.Unspecified) {
     val style = LocalWiis.current
     val tokens = style.spec.hints
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         val shape = when {
             tokens.badgeShape == "square" -> RoundedCornerShape(3.dp)
-            tokens.badgeShape == "rounded" || button.length > 1 -> RoundedCornerShape(7.dp)
+            tokens.badgeShape == "rounded" -> RoundedCornerShape(7.dp)
             else -> CircleShape
         }
         Box(
@@ -186,7 +279,8 @@ fun Hint(button: String, label: String, modifier: Modifier = Modifier) {
             Text(button, style = style.label.copy(color = style.hintBadgeText), maxLines = 1, softWrap = false)
         }
         Spacer(Modifier.width(6.dp))
-        Text(label, style = style.label, maxLines = 1, softWrap = false)
+        // In a pill the words are on glass, not on the background: [ink] is then the glass's text colour.
+        Text(label, style = if (ink == Color.Unspecified) style.label else style.label.copy(color = ink), maxLines = 1, softWrap = false)
     }
 }
 
@@ -203,23 +297,27 @@ fun MessageBar(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A text button for menus and settings: a tile with a label. */
+/**
+ * A text button for menus and settings: a tile with a label. [onGlass]: it sits on a popup's glass, so on dark glass it
+ * is the see-through wash with the glass's text; elsewhere (and on light glass) the theme's tile with the page's text.
+ */
 @Composable
-fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, emphasized: Boolean = false, centered: Boolean = false) {
+fun ActionTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, emphasized: Boolean = false, centered: Boolean = false, onGlass: Boolean = true, grow: Boolean = !centered) {
     val style = LocalWiis.current
+    val washed = onGlass && style.glassIsDark
     WiisTile(
         onClick = onClick,
         modifier = modifier,
         shape = style.cardShape,
-        fill = if (emphasized) style.accent else style.tile,
-        fillFocused = if (emphasized) style.accent else style.tileFocused,
+        fill = if (emphasized) style.accent else if (washed) style.plainFill else style.tile,
+        fillFocused = if (emphasized) style.accent else if (washed) style.plainFillFocused else style.tileFocused,
         elevated = false,
-        grow = !centered,
+        grow = grow,
     ) {
         val text: @Composable () -> Unit = {
             Text(
                 label,
-                style = style.body.copy(color = if (emphasized) style.tabActiveText else style.text),
+                style = style.body.copy(color = if (emphasized) style.tabActiveText else if (washed) style.glassText else style.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),

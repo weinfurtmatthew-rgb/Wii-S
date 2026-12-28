@@ -2,7 +2,6 @@ package app.wiis.launcher.home
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -259,7 +258,7 @@ private fun HtmlWidgetLive(ref: String, interactive: Boolean, onClose: () -> Uni
     val graph = context.graph
     val tree = graph.widgetsFolder
     if (tree == null) {
-        WidgetNote("Choose your widgets folder in Wii-S settings → Widgets.", modifier)
+        WidgetNote("Choose your widgets folder in Wii-s settings → Widgets.", modifier)
         return
     }
     val folder = remember(tree) { WidgetFolder(context.contentResolver, tree) }

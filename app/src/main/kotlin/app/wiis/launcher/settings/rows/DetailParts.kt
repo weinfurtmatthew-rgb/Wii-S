@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,7 +74,8 @@ fun DetailPane(
     Box(modifier.glassBox(style, RoundedCornerShape(if (touch) 20.dp else 24.dp)).clip(RoundedCornerShape(if (touch) 20.dp else 24.dp))) {
         Column(
             // Taller than the pane: it scrolls (a finger below, focus moving down on top) and fades out at the bottom.
-            Modifier.fillMaxSize().scrollFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(pad),
+            // Less above and below than beside on top: the page gave its height to the header's gap and the hint pill.
+            Modifier.fillMaxSize().scrollFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(horizontal = pad, vertical = if (touch) pad else 12.dp),
             verticalArrangement = Arrangement.spacedBy(DetailSizes.gap()),
         ) {
             // The drawing only shows once it has been drawn (missing ones would all look alike).

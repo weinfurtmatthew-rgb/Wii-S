@@ -1,6 +1,5 @@
 package app.wiis.designsystem
 
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -41,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -85,6 +85,12 @@ fun WiisTile(
     onLongClick: (() -> Unit)? = null,
     /** True while something else draws this tile (the launch sequence's 3D card): the tile stays composed and focused but draws nothing. */
     hidden: Boolean = false,
+    /** The shadow's colour when not the theme's (a coloured tile tints its own). */
+    shadowColor: Color? = null,
+    /** True for a tile whose face is art: it gets the raised shadow only, no lip or highlight over the art. */
+    art: Boolean = false,
+    /** State marks (the arranging dashes, a card's colour outline): drawn over the content and its lip. */
+    marks: (@Composable BoxScope.(focused: Boolean) -> Unit)? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val style = LocalWiis.current
@@ -105,11 +111,13 @@ fun WiisTile(
     LaunchedEffect(focused) { if (focused) feedback.emit(UiEvent.Move) }
 
     val reduce = motion.reduceMotion
-    val focusProgress by animateFloatAsState(
+    val focusState = animateFloatAsState(
         targetValue = if (focused) 1f else 0f,
         animationSpec = if (reduce) tween(120) else spring(motion.damping.coerceIn(0.05f, 2f), motion.stiffness.coerceIn(10f, 20_000f)),
         label = "focus",
     )
+    val focusProgress by focusState
+    val shadowProgress = remember { { focusState.value } }
     val pressProgress by animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
         animationSpec = if (reduce) tween(60) else spring(1f, 1_500f),
@@ -128,10 +136,11 @@ fun WiisTile(
     }
 
     val ringWidth = spec.shape.focusRingWidth.dp
-    val ringGap = spec.shape.focusRingGap.dp
     val themeRadius = spec.shape.tileRadius.dp
     val baseFill = fill ?: style.tile
     val focusFill = fillFocused ?: style.tileFocused
+    // A tile of glass is a raised card: shaded, with the lip and light inside its edge.
+    val glassCard = elevated && baseFill == style.glassFill && focusFill == style.glassFill
 
     Box(
         modifier
@@ -199,21 +208,13 @@ fun WiisTile(
             .drawWithContent {
                 drawContent()
                 if (ring && ringWidth.value > 0f && focusProgress > 0.01f) {
-                    val outset = ringGap.toPx() + ringWidth.toPx() / 2
                     // The ring follows the tile's own corners (a circle, a rounded square), unless told a radius.
                     val corner = ringRadius?.toPx() ?: when (val o = tileShape.createOutline(size, layoutDirection, this)) {
                         is Outline.Rounded -> o.roundRect.topLeftCornerRadius.x
                         is Outline.Rectangle -> 0f
                         else -> themeRadius.toPx()
                     }
-                    val r = corner + outset
-                    drawRoundRect(
-                        color = style.focusRing.copy(alpha = style.focusRing.alpha * focusProgress.coerceIn(0f, 1f)),
-                        topLeft = Offset(-outset, -outset),
-                        size = Size(size.width + outset * 2, size.height + outset * 2),
-                        cornerRadius = CornerRadius(r, r),
-                        style = Stroke(ringWidth.toPx()),
-                    )
+                    drawFocusRing(style, corner, focusProgress)
                 }
             },
         // A fixed-size tile (caller sets width/height) hands its size to the content; a free-sized
@@ -242,29 +243,58 @@ fun WiisTile(
         Box(
             Modifier
                 .matchParentSize()
-                .then(
-                    if (elevated && spec.shape.shadow == "soft") {
-                        Modifier.softShadow(tileShape, style.shadowColor) { focusProgress }
-                    } else {
-                        Modifier
-                    },
-                )
+                .then(if (elevated) Modifier.raisedShadow(style, tileShape, shadowColor ?: style.shadowColor, shadowProgress) else Modifier)
                 .clip(tileShape)
-                .background(lerp(baseFill, focusFill, focusProgress.coerceIn(0f, 1f)))
+                .then(
+                    if (glassCard) Modifier.background(style.glassShade)
+                    else Modifier.background(lerp(baseFill, focusFill, focusProgress.coerceIn(0f, 1f))),
+                )
                 .then(
                     if (spec.shape.tileBorderWidth > 0) Modifier.border(spec.shape.tileBorderWidth.dp, style.tileBorder, tileShape) else Modifier,
                 ),
         )
-        Box(Modifier.clip(tileShape)) { content(focused) }
+        Box(Modifier.clip(tileShape).then(if (glassCard && !art) Modifier.glassBevel(style, tileShape) else Modifier)) { content(focused) }
+        if (marks != null) Box(Modifier.matchParentSize().clip(tileShape)) { marks(focused) }
     }
 }
 
 /**
- * The workbench's tile shadow, `0 (e/2)dp (1.6e)dp` in [color] at half strength, where e grows
- * from 3 to 12 with focus. Drawn only outside the tile's outline (like a CSS box-shadow), so it
- * never darkens a see-through glass tile from underneath, which an elevation shadow would.
+ * The focus ring round what is drawn here, whose corner is [corner] px: the theme's gap clear of it,
+ * with the line inside it on light cards. Everything that takes focus wears this one.
  */
-fun Modifier.softShadow(shape: Shape, color: Color, progress: () -> Float): Modifier = drawBehind {
-    val e = 3f + 9f * progress().coerceIn(0f, 1f)
-    drawBoxShadow(shape, (e * 0.5f).dp.toPx(), (e * 1.6f).dp.toPx(), color.copy(alpha = color.alpha * 0.5f))
+fun DrawScope.drawFocusRing(style: WiisStyle, corner: Float, alpha: Float = 1f) {
+    val shape = style.spec.shape
+    val width = shape.focusRingWidth.dp.toPx()
+    val gap = shape.focusRingGap.dp.toPx()
+    if (width <= 0f) return
+    style.focusEdge?.let { drawFocusEdge(it, alpha, Offset.Zero, size, corner, gap, width, shape.focusEdgeWidth.dp.toPx()) }
+    val outset = gap + width / 2
+    val r = corner + outset
+    drawRoundRect(
+        color = style.focusRing.copy(alpha = style.focusRing.alpha * alpha.coerceIn(0f, 1f)),
+        topLeft = Offset(-outset, -outset),
+        size = Size(size.width + outset * 2, size.height + outset * 2),
+        cornerRadius = CornerRadius(r, r),
+        style = Stroke(width),
+    )
+}
+
+/**
+ * The thin line inside the focus ring, drawn before the ring round the target at [topLeft] with
+ * [corner]: it lies against the ring's inner side in the [gap] ([edge] wide, never over the target)
+ * and runs half a dp under the ring, so no seam shows. Nothing without a gap, a ring or a width.
+ */
+fun DrawScope.drawFocusEdge(color: Color, alpha: Float, topLeft: Offset, size: Size, corner: Float, gap: Float, ringWidth: Float, edge: Float) {
+    if (gap <= 0f || ringWidth <= 0f || edge <= 0f) return
+    val inner = (gap - edge).coerceAtLeast(0f)
+    val outer = gap + minOf(0.5.dp.toPx(), ringWidth)
+    val out = (inner + outer) / 2
+    val r = corner + inner + 0.5.dp.toPx()
+    drawRoundRect(
+        color = color.copy(alpha = color.alpha * alpha.coerceIn(0f, 1f)),
+        topLeft = Offset(topLeft.x - out, topLeft.y - out),
+        size = Size(size.width + out * 2, size.height + out * 2),
+        cornerRadius = CornerRadius(r, r),
+        style = Stroke(outer - inner),
+    )
 }

@@ -1,5 +1,7 @@
 package app.wiis.launcher.settings
 
+import app.wiis.launcher.home.popupFieldRing
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -7,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +24,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
-import app.wiis.launcher.settings.rows.bottomFade
+import app.wiis.launcher.ui.WholeCardsColumn
 import app.wiis.launcher.settings.rows.scrollFade
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -87,11 +87,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wiis.designsystem.LocalWiis
+import app.wiis.designsystem.glassEdge
+import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.TileIcon
 import app.wiis.designsystem.WiisTile
 import app.wiis.launcher.home.MenuRow
+import app.wiis.launcher.home.LocalPopupClosing
 import app.wiis.launcher.home.PopupLayer
 import app.wiis.launcher.home.PopupTitle
+import app.wiis.launcher.home.PopupFieldShape
+import app.wiis.launcher.home.popupFieldColors
 import app.wiis.launcher.settings.controls.SettingSwitch
 import app.wiis.launcher.settings.controls.SettingButton
 import app.wiis.launcher.settings.controls.SettingFact
@@ -120,17 +125,13 @@ fun SettingsPopupView(
     hintTop: () -> Int = { Int.MAX_VALUE },
 ) {
     Box(Modifier.fillMaxSize().then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier)) {
-        when (popup) {
-            is SettingsPopup.Choice -> {
-                // Opened again while still deflating, the popup starts fresh: at the row's end, with the current card focused.
-                val opening = remember { IntArray(1) }
-                val closed = remember { BooleanArray(1) }
-                if (closing) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
-                key(opening[0]) { ChoicePopup(popup.id, onDismiss, balloon, hintTop) }
+        CompositionLocalProvider(LocalPopupClosing provides closing) {
+            when (popup) {
+                is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss, balloon, hintTop)
+                is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
+                is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
+                is SettingsPopup.Info -> InfoPopup(popup.id, onDismiss, balloon)
             }
-            is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
-            is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
-            is SettingsPopup.Info -> InfoPopup(popup.id, onDismiss, balloon)
         }
     }
 }
@@ -167,26 +168,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             // A word wider than its card would break in the middle: such a popup is shown as the list instead. 44 dp of padding around
             // the cards, 12 dp between them and 12 dp inside each side of a card.
             val fits = wordsFit(choice.options, (popupWidth - 44.dp - 12.dp * (n - 1)) / n - 24.dp)
-            // Centred, so the popup's bottom is at (height + popup height) / 2; it stops 8 dp short of the hint bar. [hintTop] and
-            // the layer are in the same space (the Settings screen's own), so a screen under a header works out the same.
-            val layerHeight = constraints.maxHeight
-            val hint = hintTop()
-            var popupCap = Dp.Unspecified
-            var liftPx = 0
-            if (hint < layerHeight) {
-                val limit = hint - with(density) { 8.dp.roundToPx() }
-                val floor = with(density) { MIN_POPUP_HEIGHT.roundToPx() }
-                val clear = 2 * limit - layerHeight
-                if (clear >= floor) popupCap = with(density) { clear.toDp() }
-                else {
-                    // The floor applies only when there is room above the bar: the popup is then lifted off the centre so it still ends clear of the bar.
-                    // With less room than that, the bar wins and the popup is as tall as the room.
-                    val h = minOf(floor, limit).coerceAtLeast(0)
-                    popupCap = with(density) { h.toDp() }
-                    liftPx = ((layerHeight + h) / 2 - limit).coerceAtLeast(0)
-                }
-            }
-            val lifted = if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier
+            val (popupCap, lifted) = hintBarCap(hintTop(), constraints.maxHeight)
             // Cards that would open scrolled to their end with their titles out of sight are shown as the list instead. That is only known
             // once the cards are laid out, so it is decided before any of them asks for focus (which is what scrolls the row).
             var tooTall by remember(id, density.fontScale, maxWidth, maxHeight) { mutableStateOf(false) }
@@ -196,12 +178,13 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
             if (!fits || tooTall) {
                 RequestFocusAfterFrame(requesters[start])
                 ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
-            } else PopupLayer(onDismiss, popupWidth, modifier = lifted.alpha(if (measured) 1f else 0f), balloon = balloon) {
+            } else PopupLayer(onDismiss, popupWidth, choice.title, modifier = lifted.alpha(if (measured) 1f else 0f), balloon = balloon) {
                 // Measured again whenever what reset the decision changes (the window's size can, while the popup is open).
                 LaunchedEffect(requesters, density.fontScale, maxWidth, maxHeight) {
                     withFrameNanos { }
                     withFrameNanos { }
-                    if (scroll.maxValue > with(density) { MAX_CARD_OVERFLOW.roundToPx() }) tooTall = true
+                    // The glass's line comes out of the scrolling room (see popupAround); it doesn't make cards a list.
+                    if (scroll.maxValue > with(density) { (MAX_CARD_OVERFLOW + style.glassEdge * 2).roundToPx() }) tooTall = true
                     else {
                         measured = true
                         runCatching { requesters[start].requestFocus() }
@@ -214,7 +197,7 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 val moved = remember { BooleanArray(1) }
                 // The row of cards scrolls when the popup is capped (the controller's Up and Down move it: the cards are side by side, so focus cannot).
                 Column(
-                    Modifier.then(if (popupCap == Dp.Unspecified) Modifier else Modifier.heightIn(max = (popupCap - 36.dp).coerceAtLeast(0.dp))).onPreviewKeyEvent { e ->
+                    Modifier.then(if (popupCap == Dp.Unspecified) Modifier else Modifier.heightIn(max = (popupCap - popupAround(style)).coerceAtLeast(0.dp))).onPreviewKeyEvent { e ->
                         val down = e.key == Key.DirectionDown
                         if (e.type == KeyEventType.KeyDown && (down || e.key == Key.DirectionUp) && (if (down) scroll.canScrollForward else scroll.canScrollBackward)) {
                             moved[0] = true
@@ -238,10 +221,30 @@ private fun ChoicePopup(id: String, onDismiss: () -> Unit, balloon: Balloon?, hi
                 }
             }
         }
-    } else {
+    } else BoxWithConstraints(Modifier.fillMaxSize()) {
+        val (popupCap, lifted) = hintBarCap(hintTop(), constraints.maxHeight)
         RequestFocusAfterFrame(requesters[start])
-        ChoiceList(choice, requesters, pick, onDismiss, balloon)
+        ChoiceList(choice, requesters, pick, onDismiss, balloon, lifted, popupCap)
     }
+}
+
+/**
+ * How tall a centred popup may be so that it stops 8 dp short of the hint bar, and what lifts it when that is less
+ * than the least a popup is. [hint] (where the bar starts) and [layerHeight] are px in the Settings screen's own space.
+ */
+@Composable
+private fun hintBarCap(hint: Int, layerHeight: Int): Pair<Dp, Modifier> {
+    if (hint >= layerHeight) return Dp.Unspecified to Modifier
+    val density = LocalDensity.current
+    val limit = hint - with(density) { 8.dp.roundToPx() }
+    val floor = with(density) { MIN_POPUP_HEIGHT.roundToPx() }
+    val clear = 2 * limit - layerHeight
+    if (clear >= floor) return with(density) { clear.toDp() } to Modifier
+    // The floor applies only when there is room above the bar: the popup is then lifted off the centre so it still ends clear of the bar.
+    // With less room than that, the bar wins and the popup is as tall as the room.
+    val h = minOf(floor, limit).coerceAtLeast(0)
+    val liftPx = ((layerHeight + h) / 2 - limit).coerceAtLeast(0)
+    return with(density) { h.toDp() } to if (liftPx > 0) Modifier.offset { IntOffset(0, -liftPx) } else Modifier
 }
 
 /** True when every word of every card's title and caption is no wider than [width] at the current font scale, so none breaks in the middle. */
@@ -267,16 +270,17 @@ private fun ChoiceList(
     val style = LocalWiis.current
     val title = strong(15, FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
-    PopupLayer(onDismiss, LIST_WIDTH, modifier = modifier, balloon = balloon) {
-        Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - 36.dp).coerceAtLeast(0.dp))) {
+    PopupLayer(onDismiss, LIST_WIDTH, choice.title, modifier = modifier, balloon = balloon) {
+        Column(if (maxHeight == Dp.Unspecified) Modifier else Modifier.heightIn(max = (maxHeight - popupAround(style)).coerceAtLeast(0.dp))) {
             PopupTitle(choice.title, "")
-            val scroll = rememberScrollState()
-            BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 300.dp).bottomFade(scroll)) {
+            BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 300.dp)) {
                 // The row less its 14 dp of padding on each side and the 10 dp before the caption; measured in the styles the row draws.
                 val room = with(LocalDensity.current) { (maxWidth - 38.dp).toPx() }
                 fun captionFits(o: ChoiceOption) = measurer.measure(o.title, title, softWrap = false, maxLines = 1).size.width +
                     measurer.measure(o.line, style.label.copy(color = style.glassTextMuted), softWrap = false, maxLines = 1).size.width <= room
-                Column(Modifier.verticalScroll(scroll).instantWhenOff(scroll), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Whole rows only, never one cut by the popup's foot; arrows mark what is hidden.
+                // At the popup's least height it keeps that height, and the band it may leave.
+                WholeCardsColumn(spacing = 4.dp, padding = 0.dp, arrows = style.glassTextMuted, trim = maxHeight == Dp.Unspecified || maxHeight > MIN_POPUP_HEIGHT) {
                     choice.options.forEachIndexed { i, o ->
                         MenuRow(
                             o.title, null, Modifier.focusRequester(requesters[i]),
@@ -384,6 +388,8 @@ private val WORD_BREAK = Regex("\\s+|(?<=-)")
 private val LIST_WIDTH = 380.dp
 /** The popup is at least this far from each side of the screen (width), Proposed in DESIGN.md. */
 private val SCREEN_RESERVE = 64.dp
+/** What a popup is taller than its content: 18 dp of padding and its glass's line, on each side. */
+private fun popupAround(style: WiisStyle): Dp = (18.dp + style.glassEdge) * 2
 /** A popup never shrinks below this to clear the hint bar (its card row scrolls instead). */
 private val MIN_POPUP_HEIGHT = 140.dp
 /** Room on every side of the cards inside the scrolling area: the focus ring, the card's growth, lift and bob (Proposed). Only 4 dp of it takes any layout room (see [bleed]). */
@@ -406,7 +412,7 @@ private fun ConfirmPopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
     val confirm = rememberConfirm(id) ?: return
     val cancel = remember { FocusRequester() }
     RequestFocusAfterFrame(cancel)
-    PopupLayer(onDismiss, 440.dp, balloon = balloon) {
+    PopupLayer(onDismiss, 440.dp, confirm.title, balloon = balloon) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PopupTitle(confirm.title, "")
             if (confirm.line.isNotEmpty()) Text(confirm.line, style = muted(14), modifier = Modifier.padding(horizontal = 6.dp))
@@ -430,7 +436,7 @@ private fun InfoPopup(id: String, onDismiss: () -> Unit, balloon: Balloon?) {
     val info = rememberInfo(id) ?: return
     val first = remember { FocusRequester() }
     RequestFocusAfterFrame(first)
-    PopupLayer(onDismiss, 440.dp, balloon = balloon) {
+    PopupLayer(onDismiss, 440.dp, info.title, balloon = balloon) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PopupTitle(info.title, "")
             Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)) {
@@ -458,7 +464,7 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
     val e = entry ?: kept ?: return
     val field = remember { FocusRequester() }
     RequestFocusAfterFrame(field)
-    PopupLayer(onDismiss, 460.dp, balloon = balloon) {
+    PopupLayer(onDismiss, 460.dp, e.label, balloon = balloon) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PopupTitle(e.label, "")
             OutlinedTextField(
@@ -469,11 +475,9 @@ private fun TextPopup(onDismiss: () -> Unit, balloon: Balloon?, kept: TextEntry?
                 visualTransformation = if (e.masked) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = if (e.masked) KeyboardType.Password else KeyboardType.Text, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { shared.editText { it.copy(done = true) } }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = style.glassText, unfocusedTextColor = style.glassText,
-                    focusedBorderColor = style.glassText, unfocusedBorderColor = style.glassTextMuted, cursorColor = style.glassText,
-                ),
-                modifier = Modifier.fillMaxWidth().focusRequester(field),
+                shape = PopupFieldShape,
+                colors = popupFieldColors(style),
+                modifier = Modifier.fillMaxWidth().popupFieldRing().focusRequester(field),
             )
             if (e.secret) {
                 SettingSwitch("Show", !e.masked, onChange = { show -> shared.editText { it.copy(masked = !show) } })

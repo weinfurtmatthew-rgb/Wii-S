@@ -1,5 +1,8 @@
 package app.wiis.launcher.settings.quick
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import app.wiis.designsystem.lineBox
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
@@ -40,7 +43,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -51,7 +53,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -75,7 +76,6 @@ import app.wiis.launcher.settings.controls.rememberSystemControls
 import app.wiis.launcher.ui.rememberClockText
 import app.wiis.system.controls.AndroidScreen
 import kotlinx.coroutines.delay
-import java.util.Date
 import kotlin.math.roundToInt
 
 /** The panel's width and its gap to the screen's edges (docs: 320 dp, full height minus 16 dp). */
@@ -157,9 +157,13 @@ fun QuickPanel(
                 .onPreviewKeyEvent { e ->
                     if (!closing && e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onClose(); true } else false
                 }
-                // Focus never leaves the panel.
-                .focusProperties { onExit = { cancelFocusChange() } }
+                // Focus never leaves the panel while it is open; closing, it lets go to whoever had it before.
+                .focusProperties { onExit = { if (!closing) cancelFocusChange() } }
                 .focusGroup()
+                .semantics {
+                    paneTitle = "Quick settings"
+                    isTraversalGroup = true
+                }
                 .glassBox(style, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) { detectTapGestures { } }
                 // With large text the rows are taller than the panel: a cut one fades rather than showing a sliver.

@@ -328,7 +328,7 @@ class LaunchSmokeTest {
             s.onActivity { a ->
                 draw(a, save = "crash-top")
                 val text = (a.window.decorView as android.view.ViewGroup).allText()
-                org.junit.Assert.assertTrue(text, "Wii-S stopped" in text && "Sample failure for the test" in text)
+                org.junit.Assert.assertTrue(text, "Wii-s stopped" in text && "Sample failure for the test" in text)
             }
         }
         ActivityScenario.launch<CompanionActivity>(Intent(app, CompanionActivity::class.java)).use { s ->
@@ -368,19 +368,19 @@ class LaunchSmokeTest {
 
     private fun checkButtons(a: android.app.Activity, button: (String) -> android.widget.Button) {
         val d = a.resources.displayMetrics.density
-        listOf("Start Wii-S", "Start with the top screen only", "Share", "Copy", "Save").forEach {
+        listOf("Start Wii-s", "Start with the top screen only", "Share", "Copy", "Save").forEach {
             val b = button(it)
             org.junit.Assert.assertTrue("$it is ${b.height / d} dp tall", b.height >= 44 * d - 1)
             org.junit.Assert.assertTrue("$it is cut", b.layout != null && b.layout.height <= b.height && (0 until b.layout.lineCount).none { l -> b.layout.getEllipsisCount(l) > 0 })
         }
     }
 
-    @Test fun `the error screen starts on Start Wii-S and the D-pad reaches everything`() = errorScreen("r2-crash") { a, button ->
+    @Test fun `the error screen starts on Start Wii-s and the D-pad reaches everything`() = errorScreen("r2-crash") { a, button ->
         checkButtons(a, button)
-        val start = button("Start Wii-S")
+        val start = button("Start Wii-s")
         val topOnly = button("Start with the top screen only")
         val share = button("Share")
-        org.junit.Assert.assertTrue("focus is on Start Wii-S", start.isFocused)
+        org.junit.Assert.assertTrue("focus is on Start Wii-s", start.isFocused)
         org.junit.Assert.assertSame(topOnly, start.focusSearch(android.view.View.FOCUS_DOWN))
         org.junit.Assert.assertSame(start, topOnly.focusSearch(android.view.View.FOCUS_UP))
         org.junit.Assert.assertSame(share, start.focusSearch(android.view.View.FOCUS_RIGHT))
@@ -424,8 +424,8 @@ class LaunchSmokeTest {
 
     private fun starts(intents: List<android.content.Intent>) = intents.any { it.component?.packageName == app.packageName && it.flags and android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK != 0 }
 
-    @Test fun `A on Start Wii-S starts the app and leaves the bottom screen on`() = errorScreen("r2-crash-a") { a, button ->
-        org.junit.Assert.assertTrue("A did not start the app", starts(press(a, button("Start Wii-S"), byController = true)))
+    @Test fun `A on Start Wii-s starts the app and leaves the bottom screen on`() = errorScreen("r2-crash-a") { a, button ->
+        org.junit.Assert.assertTrue("A did not start the app", starts(press(a, button("Start Wii-s"), byController = true)))
         org.junit.Assert.assertNull("the report was kept", CrashLog.pending(app))
         org.junit.Assert.assertFalse(CrashLog.bottomScreenPaused(app))
     }
@@ -484,12 +484,12 @@ class LaunchSmokeTest {
     // ---- Tester, round 2: the error screen's controller path, Copy, selection and large text -----
 
     /** Up from Copy and Save reaches the report; Left from the report reaches Start Wii-S. */
-    @Test fun `tester the report is reached from Copy and Save, and Left from it reaches Start Wii-S`() = errorScreen("r2-crash-nav") { _, button ->
+    @Test fun `tester the report is reached from Copy and Save, and Left from it reaches Start Wii-s`() = errorScreen("r2-crash-nav") { _, button ->
         val report = button("Share").focusSearch(android.view.View.FOCUS_UP)
         org.junit.Assert.assertTrue("Up from Share is the report: ${report?.javaClass}", report is android.widget.ScrollView)
         org.junit.Assert.assertSame("Up from Copy", report, button("Copy").focusSearch(android.view.View.FOCUS_UP))
         org.junit.Assert.assertSame("Up from Save", report, button("Save").focusSearch(android.view.View.FOCUS_UP))
-        org.junit.Assert.assertSame("Left from the report", button("Start Wii-S"), report!!.focusSearch(android.view.View.FOCUS_LEFT))
+        org.junit.Assert.assertSame("Left from the report", button("Start Wii-s"), report!!.focusSearch(android.view.View.FOCUS_LEFT))
     }
 
     /** Copy puts the whole report on the clipboard, not just what is on screen. */
@@ -506,16 +506,16 @@ class LaunchSmokeTest {
     }
 
     /** At 1.3x the focused Start Wii-S is drawn whole on the screen when the error screen opens. */
-    @Test fun `tester Start Wii-S is wholly on screen at 13x when the screen opens`() = errorScreen("r2-crash-13x-start", fontScale = 1.3f) { _, button ->
-        val start = button("Start Wii-S")
+    @Test fun `tester Start Wii-s is wholly on screen at 13x when the screen opens`() = errorScreen("r2-crash-13x-start", fontScale = 1.3f) { _, button ->
+        val start = button("Start Wii-s")
         val shown = android.graphics.Rect()
-        org.junit.Assert.assertTrue("Start Wii-S has no place on the screen", start.getGlobalVisibleRect(shown))
-        org.junit.Assert.assertEquals("Start Wii-S is cut: ${shown.height()} of ${start.height} px visible", start.height, shown.height())
+        org.junit.Assert.assertTrue("Start Wii-s has no place on the screen", start.getGlobalVisibleRect(shown))
+        org.junit.Assert.assertEquals("Start Wii-s is cut: ${shown.height()} of ${start.height} px visible", start.height, shown.height())
     }
 
     /** And its focus ring with it: 4 dp round the button inside the column that scrolls, none of it clipped. */
-    @Test fun `the ring round Start Wii-S is whole at 13x when the screen opens`() = errorScreen("r2-crash-13x-ring", fontScale = 1.3f) { a, button ->
-        val start = button("Start Wii-S")
+    @Test fun `the ring round Start Wii-s is whole at 13x when the screen opens`() = errorScreen("r2-crash-13x-ring", fontScale = 1.3f) { a, button ->
+        val start = button("Start Wii-s")
         val bmp = android.graphics.Bitmap.createBitmap(a.window.decorView.width, a.window.decorView.height, android.graphics.Bitmap.Config.ARGB_8888)
         a.window.decorView.draw(android.graphics.Canvas(bmp))
         val at = android.graphics.Rect()
@@ -530,12 +530,12 @@ class LaunchSmokeTest {
     }
 
     @Test fun `a report from an older version is dropped after an update`() {
-        File(app.filesDir, "last-crash.txt").writeText("Wii-S 0.4.1-i4 on AYN AYN Thor, Android 13 (API 33)\n\njava.lang.ExceptionInInitializerError")
+        File(app.filesDir, "last-crash.txt").writeText("Wii-s 0.4.1-i4 on AYN AYN Thor, Android 13 (API 33)\n\njava.lang.ExceptionInInitializerError")
         org.junit.Assert.assertNull(CrashLog.pending(app))
         org.junit.Assert.assertFalse(File(app.filesDir, "last-crash.txt").exists())
         ActivityScenario.launch(HomeActivity::class.java).use { s ->
             run(1500)
-            s.onActivity { a -> org.junit.Assert.assertFalse("Wii-S stopped" in (a.window.decorView as android.view.ViewGroup).allText()) }
+            s.onActivity { a -> org.junit.Assert.assertFalse("Wii-s stopped" in (a.window.decorView as android.view.ViewGroup).allText()) }
         }
     }
 

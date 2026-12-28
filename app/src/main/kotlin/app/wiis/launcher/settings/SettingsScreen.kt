@@ -35,13 +35,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -118,7 +120,6 @@ import app.wiis.system.controls.ScanBlock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -185,6 +186,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     // The status pill: popups balloon out of it, and tapping it opens the quick panel.
     val pill = remember { PillAnchor() }
     val quick = LocalQuickLink.current
+    val covered = LocalUnderHomePopup.current
 
     // Focus goes back to the control that opened a popup (or the quick panel) when it closes.
     val main = remember { FocusRequester() }
@@ -192,13 +194,34 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
     // The control on the right that opened it: Compose's own restore doesn't reach that deep.
     val controlFocus = remember { ControlFocus() }
     var opener by remember { mutableStateOf<FocusRequester?>(null) }
+    // Plain: whether the page has focus now.
+    val pageHasFocus = remember { BooleanArray(1) }
+    // Back to the control [to], else to what Compose saved. [orPage]: Home is underneath, so with neither (this
+    // screen opened under what has closed) the page takes the controller: it is never left on Home.
+    fun refocus(to: FocusRequester?, orPage: Boolean) {
+        if (to?.let { runCatching { it.requestFocus(FocusDirection.Enter) }.getOrDefault(false) } == true) return
+        if (!runCatching { main.restoreFocusedChild() }.getOrDefault(false) && orPage && !pageHasFocus[0]) runCatching { main.requestFocus() }
+    }
     val overlay = route.popup != null || quick?.isOpen == true
     LaunchedEffect(overlay) {
         if (overlay) { opener = controlFocus.focused; runCatching { main.saveFocusedChild() }; hadPopup = true; return@LaunchedEffect }
         if (!hadPopup) return@LaunchedEffect
         hadPopup = false
         withFrameNanos { }
-        if (opener?.let { runCatching { it.requestFocus(FocusDirection.Enter) }.getOrDefault(false) } != true) runCatching { main.restoreFocusedChild() }
+        // Only Home gives this screen a quick panel: without one there is nothing underneath.
+        refocus(opener, orPage = quick != null)
+    }
+    // The same for a popup of Home's over this screen; a popup of Settings' own that is under it takes focus first.
+    val popups = remember { FocusRequester() }
+    var wasCovered by remember { mutableStateOf(false) }
+    var under by remember { mutableStateOf<FocusRequester?>(null) }
+    LaunchedEffect(covered) {
+        if (covered) { under = controlFocus.focused ?: opener; runCatching { main.saveFocusedChild() }; wasCovered = true; return@LaunchedEffect }
+        if (!wasCovered) return@LaunchedEffect
+        wasCovered = false
+        withFrameNanos { }
+        if (quick?.isOpen == true) return@LaunchedEffect
+        if (currentRoute.popup != null) runCatching { popups.requestFocus() } else refocus(under, orPage = true)
     }
 
     // The Wi-Fi and Bluetooth pages only list something once Android allows it: the hints say what A does until then.
@@ -325,7 +348,8 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
             }
             val pad = style.spec.spacing.screenPadding
-            val hintTop = remember { mutableIntStateOf(Int.MAX_VALUE) }
+            val rowTop = remember { mutableIntStateOf(Int.MAX_VALUE) }
+            val pillTop = remember { mutableIntStateOf(Int.MAX_VALUE) }
             // The header's pill sits where Home's pill is (the header is 44 dp tall, 14 dp down, so its pill's centre is 36 dp down).
             val homePill = LocalHomePill.current
             val safeTop = WindowInsets.safeDrawing.getTop(density)
@@ -333,7 +357,9 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
             Column(
                 Modifier
                     .fillMaxSize()
-                    .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = 6.dp)),
+                    // Behind a popup nothing is there for a screen reader.
+                    .then(if (route.popup != null || quick?.isOpen == true || covered) Modifier.clearAndSetSemantics {} else Modifier)
+                    .then(if (embedded) Modifier else Modifier.safeDrawingPadding().padding(start = pad.dp, end = pad.dp, top = (14.dp + lineUp).coerceAtLeast(0.dp), bottom = SETTINGS_FOOT)),
             ) {
                 val justScanned = rememberJustScanned(scanState.updatedAt)
                 val note = when {
@@ -345,12 +371,13 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
                 SettingsHeader(route, note, showStatus = !embedded, pill = pill)
                 // Larger text runs further below the header's 44 dp (where Home's pill is, so that stays): the page starts lower.
-                Spacer(Modifier.height(12.dp + 44.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)))
+                Spacer(Modifier.height(HEADER_GAP + 44.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)))
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .focusRequester(main)
+                        .onFocusChanged { pageHasFocus[0] = it.hasFocus }
                         .focusGroup(),
                 ) {
                     val pageKey = PageKey(route.card, route.page)
@@ -376,19 +403,24 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 }
                 HintBar(
                     hintsFor(route, networksState, devicesState, graph.settingsSession.inPane.collectAsStateWithLifecycle().value),
-                    Modifier.heightIn(min = 32.dp).padding(top = 6.dp)
-                        // Where the bar starts: a choice popup stops above it.
-                        .onGloballyPositioned { hintTop.intValue = it.positionInRoot().y.toInt() },
+                    // The room above keeps the pill 8 dp clear of what is over it; the pill stays put.
+                    Modifier.heightIn(min = 26.dp + HINT_ROOM).padding(top = HINT_ROOM)
+                        // Where the bar starts, or its pill when that stands higher: a choice popup stops above it.
+                        .onGloballyPositioned { rowTop.intValue = it.positionInRoot().y.toInt() },
+                    pill = true,
+                    onPillTop = { pillTop.intValue = it.toInt() },
                 )
             }
             // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
-            if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen) { quick?.open(pill.bounds) }
+            if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen && !covered) { quick?.open(pill.bounds) }
             val lastPopup = remember { arrayOfNulls<SettingsPopup>(1) }
             if (route.popup != null) lastPopup[0] = route.popup
             val lastText = remember { arrayOfNulls<TextEntry>(1) }
             if (text != null) lastText[0] = text
             BalloonHost(visible = route.popup != null, origin = { pill.bounds }) { balloon, closing ->
-                lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { if (hintTop.intValue == Int.MAX_VALUE) Int.MAX_VALUE else hintTop.intValue - top.intValue }) } }
+                Box(Modifier.fillMaxSize().focusRequester(popups).focusGroup()) {
+                    lastPopup[0]?.let { p -> key(p) { SettingsPopupView(p, { back() }, balloon, closing, text ?: lastText[0], hintTop = { val hint = minOf(rowTop.intValue, pillTop.intValue); if (hint == Int.MAX_VALUE) Int.MAX_VALUE else hint - top.intValue }) } }
+                }
             }
         }
     }
@@ -592,6 +624,8 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
         ringRadius = radius,
         clickSound = null,
         modifier = modifier,
+        // The card's colour edge, at its own width (shape.cardEdgeWidth), over the rim and lip; the focused card shows only the one ring.
+        marks = { focused -> Box(Modifier.fillMaxSize().border(style.spec.shape.cardEdgeWidth.dp, if (focused) Color.Transparent else colour, shape)) },
     ) { focused ->
         // The focused card grows and lifts; its text is moved back by what that does to it, so the
         // titles stay on one line across the three cards.
@@ -600,8 +634,7 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
         val textCentre = height.value / 2f - 20f - LANDING_TEXT_HEIGHT / 2f
         val hold = (motion.focusLift - textCentre * grow) * p
         Column(
-            // The card's colour edge, at the focus ring's width; the focused card shows only the one ring.
-            Modifier.fillMaxSize().border(style.spec.shape.cardEdgeWidth.dp, if (focused) Color.Transparent else colour, shape).padding(20.dp),
+            Modifier.fillMaxSize().padding(20.dp),
             horizontalAlignment = Alignment.Start,
         ) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -639,6 +672,21 @@ private fun RowIcons(card: SettingsCard, colour: Color, modifier: Modifier = Mod
 
 // ---- A card's page ----------------------------------------------------------------------------
 
+/** Under the hint bar: its pill (4 dp past the bar) stands 10 dp off the screen's foot, as Home's does. */
+private val SETTINGS_FOOT = 12.dp
+
+/** Between the header and the page: the titles' tails hang a little below the header, and this keeps them clear. */
+private val HEADER_GAP = 12.dp
+
+/** Above and below the rows of a card's list: less than at the sides, so seven rows stay whole under the header's gap and the hint pill; less again at larger text. */
+private val CARD_LIST_PAD = 6.dp
+private val CARD_LIST_PAD_LARGE = 3.dp
+/** Under this height (dp) a card's pane is too short for Right (Left when mirrored) to find its way from the Sound row by itself. */
+private val SHORT_SCREEN = 400.dp
+
+/** Over the hint bar: its pill stands 4 dp above the bar, so this leaves 8 dp between it and the page. */
+private val HINT_ROOM = 12.dp
+
 private val ROW_HEIGHT = 44.dp
 // A settings row's padding, icon and the space after it: drawn and measured with these.
 private val ROW_SIDE = 12.dp
@@ -653,6 +701,10 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
     val values = rememberSettingsValues()
     val detail = remember { FocusRequester() }
     val rowId = route.row?.takeIf { id -> card.rows.any { it.id == id } } ?: card.rows.first().id
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val shortScreen = windowHeight < SHORT_SCREEN
+    // Mirrored, the pane is on the left: Left goes to it, and Right from a row goes nowhere.
+    val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     LaunchedEffect(Unit) { withFrameNanos { }; focus.focusRow(rowId) }
     LaunchedEffect(route.row, route.by) {
         if (route.by == SettingsScreenSide.Bottom && route.popup == null) focus.focusRow(route.row)
@@ -665,7 +717,7 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
                 .width(324.dp)
                 .fillMaxHeight()
                 .glassBox(LocalWiis.current, RoundedCornerShape(24.dp))
-                .padding(8.dp),
+                .padding(horizontal = 8.dp, vertical = if (LocalDensity.current.fontScale > 1f) CARD_LIST_PAD_LARGE else CARD_LIST_PAD),
         ) {
             // A name on two lines makes its row taller, so the rows are not counted: each shows whole or not at all.
             WholeCardsColumn(
@@ -683,6 +735,9 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
                         showing = row.id == rowId && focus.inDetail,
                         modifier = Modifier
                             .focusRequester(focus.row(row.id))
+                            // On a short screen the volume slider stands above the Sound row, and the press toward the pane would pass it
+                            // by for the button below: it goes to the slider, the pane's first control (never dimmed).
+                            .then(if (row.id == "sound" && shortScreen) Modifier.focusProperties { if (mirrored) left = detail else right = detail } else Modifier)
                             .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.row != row.id) host.move { r -> r.copy(row = row.id) } },
                     ) { runCatching { detail.requestFocus() } }
                 }

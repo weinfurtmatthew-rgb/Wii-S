@@ -76,9 +76,9 @@ class TesterRound2CrashReachTest {
     }
 
     @Test fun `at large text Start with the top screen only is reached by Down and then wholly on screen`() = errorScreen(1.3f) { _, button ->
-        val start = button("Start Wii-S")
+        val start = button("Start Wii-s")
         val topOnly = button("Start with the top screen only")
-        assertTrue("focus is on Start Wii-S", start.isFocused)
+        assertTrue("focus is on Start Wii-s", start.isFocused)
         val next = move(start, View.FOCUS_DOWN)
         assertTrue("Down from Start went to ${next.javaClass.simpleName}", next === topOnly)
         assertTrue("Start with the top screen only is cut off at 1.3x: its rectangle is not on screen", topOnly.wholly())
@@ -86,7 +86,7 @@ class TesterRound2CrashReachTest {
 
     /** Down to the second button, Right to Share, Right to Copy and Save, Left back to Start: each is wholly on screen when it has focus. */
     @Test fun `at large text every button is reached by the D-pad and wholly on screen when focused`() = errorScreen(1.3f) { _, button ->
-        val start = button("Start Wii-S")
+        val start = button("Start Wii-s")
         val topOnly = button("Start with the top screen only")
         val share = button("Share")
         val copy = button("Copy")
@@ -110,7 +110,7 @@ class TesterRound2CrashReachTest {
 
     @Config(qualifiers = "w686dp-h386dp-land-night-xhdpi")
     @Test fun `at 686 x 386 every button is wholly on screen`() = errorScreen(1f) { _, button ->
-        for (label in listOf("Start Wii-S", "Start with the top screen only", "Share", "Copy", "Save")) {
+        for (label in listOf("Start Wii-s", "Start with the top screen only", "Share", "Copy", "Save")) {
             assertTrue("$label is not wholly on screen at 686 x 386", button(label).wholly())
         }
     }

@@ -1,7 +1,5 @@
 package app.wiis.launcher.screenshots
 
-import android.content.pm.ActivityInfo
-import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,7 +66,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -343,9 +340,9 @@ class PolishTesterMoreLineTest {
     @get:Rule val compose = createComposeRule()
     private val graph get() = ApplicationProvider.getApplicationContext<WiisApplication>().graph
 
-    @Test fun `the report names 0_8_7`() {
+    @Test fun `the report names the version`() {
         val report = app.wiis.launcher.settings.rows.buildReport(ApplicationProvider.getApplicationContext(), graph)
-        assertTrue(report.lines().take(6).joinToString(), "Launcher 0.8.8" in report)
+        assertTrue(report.lines().take(6).joinToString(), "Launcher 0.9.0" in report)
     }
 
     private fun moreLine(scale: Float) {

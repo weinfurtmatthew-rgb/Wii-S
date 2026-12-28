@@ -11,6 +11,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
@@ -64,8 +66,35 @@ class WiisStyle(val spec: ThemeSpec, val fonts: WiisFonts) {
     val glassText = g.text.toColorOr(Color(0xFF1E1B27))
     val glassTextMuted = g.textMuted.toColorOr(glassText.copy(alpha = 0.7f))
     val glassShape = RoundedCornerShape(g.radius.dp)
+    private val gloss = spec.gloss
+    private fun shaded(with: String, by: Float, alpha: Float = glassFill.alpha) =
+        mix(glassFill, with.toColorOr(glassFill).copy(alpha = alpha), by.coerceIn(0f, 1f))
+    /** A raised surface's glass, top to bottom. */
+    val glassShade = Brush.verticalGradient(listOf(shaded(gloss.shadeTopColor, gloss.shadeTop), shaded(gloss.shadeBottomColor, gloss.shadeBottom)))
+    /** The lip along the bottom of a raised surface and the line of light inside its top. */
+    val glassLip = shaded(gloss.lipColor, gloss.lipMix)
+    val glassLight = gloss.highlightColor.toColorOr(Color.White).copy(alpha = gloss.highlight.coerceIn(0f, 1f))
+    /**
+     * The wordmark's colour over [under]: the accent, or where a theme leaves that under 3:1 (a light-text theme that
+     * sets no accent), the glass text colour, the text colour, or else white or black.
+     */
+    fun logoColor(under: Color): Color = listOf(accent, glassText, text).firstOrNull { contrastOf(it, under) >= 3.0 }
+        ?: if (contrastOf(Color.White, under) > contrastOf(Color.Black, under)) Color.White else Color.Black
+    /** The curve under the wordmark. */
+    val logoCurve = gloss.curve.toColorOr(Color(0xFF7FB2F5))
     /** True when the glass is dark (dark mode): drawings on it are lightened to stay readable. */
     val glassIsDark = glassFill.luminance() < 0.3f
+    /** The line inside the focus ring, where the cards are light: null on dark ones (mint is clear enough there). */
+    val focusEdge: Color? = if (glassIsDark) null else c.focusEdge.toColorOr(text)
+    /**
+     * A plain control on a card (a row, a chip, a button that is not the main one), at rest and pressed or focused. Dark:
+     * a see-through wash of the card's text colour, as the tile colour is lost on a navy card. Light: the tile colours.
+     */
+    val plainFill = if (glassIsDark) glassText.copy(alpha = 0.09f) else tile
+    val plainFillFocused = if (glassIsDark) glassText.copy(alpha = 0.12f) else tileFocused
+
+    /** [color] as small text on a flat row (the glass fill): darkened or lightened (the same hue) to 4.5:1 on it. */
+    fun textOnRow(color: Color): Color = clearOn(color.copy(alpha = 1f), glassFill.compositeOver(background), 4.5)
 
     fun systemColor(systemId: String): Color = spec.systemColor(systemId)
 
@@ -79,6 +108,7 @@ class WiisStyle(val spec: ThemeSpec, val fonts: WiisFonts) {
 
     private val t = spec.type
     val wordmark = TextStyle(fontFamily = fonts.display, fontWeight = FontWeight(t.wordmarkWeight.w()), fontSize = t.wordmarkSize.sp, color = accent)
+    val logo = wordmark.copy(fontSize = t.logoSize.coerceIn(8, 96).sp)
     val tab = TextStyle(fontFamily = fonts.display, fontWeight = FontWeight(t.tabWeight.w()), fontSize = t.tabSize.sp)
     val shelfTitle = TextStyle(
         fontFamily = fonts.display,

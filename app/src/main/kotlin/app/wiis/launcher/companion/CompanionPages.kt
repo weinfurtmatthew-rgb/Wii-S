@@ -1,5 +1,8 @@
 package app.wiis.launcher.companion
 
+import androidx.compose.foundation.layout.PaddingValues
+import app.wiis.designsystem.raisedShadow
+import app.wiis.designsystem.bleed
 import app.wiis.emulator.ACHIEVEMENTS_FAILED
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -8,7 +11,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import app.wiis.launcher.ui.CoverMosaic
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -148,7 +150,7 @@ fun CompanionPager(
 ) {
     val style = LocalWiis.current
     val tabs = style.spec.companion.pageStyle != "dots" && pages.size > 1
-    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = PAGE_SIDE, end = PAGE_SIDE, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (tabs || showClock) {
             BoxWithConstraints {
                 // The clock gives way to the tabs: the longest form that leaves every tab a finger's width.
@@ -163,7 +165,12 @@ fun CompanionPager(
                 }
             }
         }
-        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth(), pageSpacing = 24.dp, beyondViewportPageCount = 1) { i ->
+        HorizontalPager(
+            state = pagerState,
+            // Wider than the pages by the screen's side padding, so a card's shadow isn't cut at the page's edge.
+            modifier = Modifier.weight(1f).fillMaxWidth().bleed(PAGE_SIDE, 0.dp),
+            contentPadding = PaddingValues(horizontal = PAGE_SIDE),
+            pageSpacing = 24.dp, beyondViewportPageCount = 1) { i ->
             Box(Modifier.fillMaxSize()) { page(pages[i]) }
         }
         if (!tabs && pages.size > 1) PageDots(pages, pagerState)
@@ -179,7 +186,7 @@ fun CompanionPager(
 private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Modifier) {
     val style = LocalWiis.current
     val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(12.dp)
+    val shape = CircleShape
     val text = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
@@ -205,10 +212,11 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
                     else -> Modifier.weight(1f)
                 }
                 Row(
-                    width.height(44.dp).clip(shape)
+                    width.height(44.dp).raisedShadow(style, shape).clip(shape)
                         // The whole 44 dp takes the tap: the glass look keeps its own line's width clear inside it.
                         .clickable { scope.launch { state.animateScrollToPage(i) } }
-                        .then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
+                        // The open tab has its fill and the shadow, no lip.
+                        .then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape, drop = false))
                         .semantics { if (!label) contentDescription = p.label }
                         .padding(horizontal = TAB_PAD),
                     horizontalArrangement = Arrangement.spacedBy(TAB_ICON_GAP, Alignment.CenterHorizontally),
@@ -223,6 +231,7 @@ private fun PageTabs(pages: List<CompanionPage>, state: PagerState, modifier: Mo
 }
 
 private val TOUCH = 44.dp
+private val PAGE_SIDE = 16.dp
 private val SIDE_WIDTH = 150.dp
 private val TAB_GAP = 6.dp
 private val CLOCK_GAP = 16.dp
@@ -291,7 +300,7 @@ fun CollectionDetailsPage(name: String, games: List<Game>, played: Int) {
     val shape = RoundedCornerShape(style.spec.shape.cardRadius.dp)
     val px = with(LocalDensity.current) { 200.dp.roundToPx() }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        CoverMosaic(games, px, Modifier.fillMaxHeight().width(200.dp).clip(shape).glassBox(style, shape))
+        CoverMosaic(games, px, Modifier.fillMaxHeight().width(200.dp).raisedShadow(style, shape).clip(shape).background(style.glassFill))
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
             Text(name, style = style.heading, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Fact("Games", "${games.size}", style)
@@ -509,7 +518,10 @@ private fun PlayChart(week: Week, history: History, color: Color, range: String,
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 CardTitle("Play time", Modifier.align(Alignment.CenterVertically))
                 Row(
-                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).glassBox(style, RoundedCornerShape(10.dp)).clickable(onClick = onRange).onGloballyPositioned { onButtonPlaced(it.boundsInRoot()) }.padding(start = 12.dp, end = 8.dp),
+                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
+                        // Light: the glass rim is white on a white card, so the chip gets the achievement chip's thin line.
+                        .then(if (style.glassIsDark) Modifier else Modifier.border(1.dp, style.glassText.copy(alpha = 0.1f), RoundedCornerShape(10.dp)))
+                        .glassBox(style, RoundedCornerShape(10.dp), raised = false).clickable(onClick = onRange).onGloballyPositioned { onButtonPlaced(it.boundsInRoot()) }.padding(start = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
@@ -532,7 +544,8 @@ private fun RangeMenu(range: String, anchor: Rect, onPick: (String) -> Unit, onC
         content = {
             Column(
                 Modifier.width(IntrinsicSize.Max).widthIn(min = 150.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(style.glassFill.copy(alpha = 1f)).glassBox(style, RoundedCornerShape(12.dp))
+                    .background(style.glassFill.copy(alpha = 1f), RoundedCornerShape(12.dp)).glassBox(style, RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .verticalScroll(rememberScrollState()).padding(4.dp),
             ) {
                 RANGES.forEach { (key, label) ->
@@ -644,7 +657,7 @@ private fun RecentSessions(recent: List<Played>, color: Color, modifier: Modifie
     val style = LocalWiis.current
     WholeRowsColumn(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), spacing = 11.dp) {
         CardTitle(title)
-        if (recent.isEmpty()) Text("Sessions are counted from Wii-S 0.4.0 on.", style = style.label.copy(color = style.glassTextMuted))
+        if (recent.isEmpty()) Text("Sessions are counted from Wii-s 0.4.0 on.", style = style.label.copy(color = style.glassTextMuted))
         val max = recent.maxOfOrNull { it.millis }?.coerceAtLeast(1) ?: 1
         recent.forEach { s ->
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1207,7 +1220,7 @@ private fun FilterChips(options: List<Triple<String, String, PageIcon>>, current
             val on = key == current
             val fg = if (on) style.tabActiveText else style.glassTextMuted
             Row(
-                Modifier.height(44.dp).clip(shape).then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape))
+                Modifier.height(44.dp).raisedShadow(style, shape).clip(shape).then(if (on) Modifier.background(style.tabActiveFill) else Modifier.glassBox(style, shape, drop = false))
                     .clickable { onPick(key) }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

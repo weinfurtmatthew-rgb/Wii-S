@@ -1,12 +1,8 @@
 package app.wiis.launcher.screenshots
 
-import android.app.Activity
 import android.app.Application
 import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
@@ -115,7 +111,7 @@ class TextCapScalesTest {
             RuntimeEnvironment.setFontScale(scale)
             ActivityScenario.launch(HomeActivity::class.java).use { s ->
                 run(1000)
-                s.onActivity { a -> a.setContent { WiisRoot { WidgetNote("Choose your widgets folder in Wii-S settings", Modifier.size(220.dp, 120.dp)) } } }
+                s.onActivity { a -> a.setContent { WiisRoot { WidgetNote("Choose your widgets folder in Wii-s settings", Modifier.size(220.dp, 120.dp)) } } }
                 run(1000)
                 texts().filter { it.first.startsWith("Choose") }
             }

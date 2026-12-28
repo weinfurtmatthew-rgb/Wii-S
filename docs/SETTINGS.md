@@ -40,7 +40,7 @@ The owner's answers (2026-12-14):
 | Card | Title | Grey list (on the card) | Rows (level 2) |
 |---|---|---|---|
 | `thor` | My Thor | Wi-Fi; Bluetooth; Controllers… | Wi-Fi, Bluetooth, Controllers, Screen, Sound, Battery, Storage, Date & time |
-| `wiis` | Wii-S | Theme; Clock & hints; Menu sounds… | Theme, Clock hints & motion, Menu sounds, Box art, Widgets, Games folder, Bottom screen, Home app |
+| `wiis` | Wii-s | Theme; Clock & hints; Menu sounds… | Theme, Clock hints & motion, Menu sounds, Box art, Widgets, Games folder, Bottom screen, Home app |
 | `help` | Accounts & help | RetroAchievements; Report a problem… | RetroAchievements, Report a problem, About, Android settings |
 
 **Level 2: a card's page.**
@@ -57,24 +57,24 @@ The owner's answers (2026-12-14):
 | Bluetooth | "On · 2 connected", "Off" | Paired devices (kind icon, connected, battery). Buttons: **Pair a device** (page), **Turn on** (Android's dialog) or **Turn off…** (Android's Bluetooth screen) | `devices`: rows like the Wi-Fi ones (kind icon, name, kind · Connected · battery; a connected one in the card's colour with a tick). Paired, then "Found nearby" while searching (12 s; Y searches again). A on a found one → pair (Android confirms). A on a paired one → popup with its facts and **Connect, disconnect or forget in Android**. With nothing found, the line that says so takes focus and A searches again |
 | Controllers | "Thor + 1" | Connected controllers (built in, Bluetooth; battery). **Test buttons and sticks** (page); A on a controller rumbles it ("This one") | `test`: a drawing of the Thor's controls; buttons light up when pressed, sticks and triggers move. Hold B for 1 s to leave (B is shown, not used). **AYN controller settings…** when installed. Under these, the **Home button** section (see "Controller Home button") |
 | Screen | "62%" | Brightness slider (Left/Right 5%, hold to repeat). Auto-brightness switch. "Screen off after" choice: 30 s, 1, 2, 5, 10, 30 min. Without "Modify system settings": an explainer and **Allow** (Android's page for Wii-S). A note that the bottom screen's own brightness is in AYN's menu (the AYN button) | — |
-| Sound | "60%" | Media volume slider. **More volume…** (Android's volume panel). A note that Menu sounds are in Wii-S › Menu sounds | — |
+| Sound | "60%" | Media volume slider. **More volume…** (Android's volume panel). A note that Menu sounds are in Wii-s › Menu sounds | — |
 | Battery | "76% · Charging" | Large percent bar, charging and its source, temperature, health, "Full in about 40 min". **Battery saver…** and **Performance & fan…** (AYN's settings when installed) | — |
-| Storage | "301 GB free" | A bar per volume (internal, SD card): used and free. Wii-S's own data: box art and remote image cache sizes. **Clear box art** (confirm, then they're fetched again as needed). **Manage storage…** (Android) | — |
-| Date & time | "9:41 · 24-hour" | A large clock and the date, time zone. Wii-S clock: Follow Android, 12-hour, 24-hour (choice). **Date, time & time zone…** (Android) | — |
+| Storage | "301 GB free" | A bar per volume (internal, SD card): used and free. Wii-s data: box art and remote image cache sizes. **Clear box art** (confirm, then they're fetched again as needed). **Manage storage…** (Android) | — |
+| Date & time | "9:41 · 24-hour" | A large clock and the date, time zone. Wii-s clock: Follow Android, 12-hour, 24-hour (choice). **Date, time & time zone…** (Android) | — |
 | Theme | theme name · Light/Dark | Appearance: As the theme says, Follow Android, Light, Dark (choice popup with 4 option cards). The pane names the theme (built in or imported) and its font. **Import a theme file…**. **Use the built-in theme** (confirm; only with an imported theme) | — |
 | Clock, hints & motion | "Hints on · Motion Normal" (adds " · Launch Short" or " · Launch Off" when changed) | Button hints (switch), Motion (choice: Off, Calm, Normal), Launch animation (choice: On, Short, Off; separate from Motion; Short skips the unboxing; Android's "remove animations" forces Off), Show the date (switch). These override the theme on this device (stored in prefs; the theme stays as is) | — |
 | Menu sounds | On/Off | A switch (it overrides a theme that has sounds off). **Choose sounds** (page) | `events` ("Menu sounds"): the ten events in a list, all on one screen, each with "The theme's" or your file's name ("Your file" where the name is too long), and a pane beside it for the highlighted one. A plays it (in the pane the hint says "A OK"); Right goes into the pane, on **Play**; **Use my file…**; **Use the theme's sound** (only with your own file). Left or B goes back to the list |
 | Box art | "On · 3 sources" | Switch (off now also hides art already fetched). **Fetch missing art now**. "Last problem: …" after a fetch that failed. **Sources** (page) | `sources` ("Box art sources", tried in this order): 1 art folder (the folder's name, "Folder set" where it is too long; popup: Choose a folder…; Remove, with confirm), 2 libretro (switch), 3 SteamGridDB (popup: Add your key or Change key → Text popup masked "Save and test"; Remove key, with confirm; Get a key) |
 | Widgets | folder name or "No folder" | Leads with the number of your own widgets. **Choose a folder…**, **Remove folder** (confirm). How your own widgets and Android widgets work, in two short lines | — |
 | Games folder | folder name | The ROM folder, games and systems found ("Not scanned yet" when the saved library belongs to another folder; the page reloads whenever the library is saved). A note when the last scan couldn't read some folders (it names them; a quiet scan like that keeps the old list; one you ask for replaces the list for the folders it read in full, but a folder it couldn't finish reading, or that was cut off by an error or the file limit, keeps the games it already had, with their pins and collections, until a clean scan of it says they are gone; Settings then says "N games kept from folders that couldn't be read" with a **Drop them** button that removes them from the library (their pins and collection entries stay saved but hidden, and come back if a later scan finds the games). Which folder a game was in is read from its document id, so a provider whose ids don't name their folders keeps nothing), else the "very big" note. **Change folder…**, **Look for new games** (rescan) | — |
-| Bottom screen | "On" / "Off" | Switch: Show the bottom screen (also undoes the crash screen's "Start with the top screen only"). Drawn by: Wii-S or A separate app (choice). **Re-place it** (A separate app only) | — |
-| Home app | "Wii-S" or "Another app" | Whether Wii-S is Android's home app. **Make Wii-S the home app** (Android's role dialog) | — |
+| Bottom screen | "On" / "Off" | Switch: Show the bottom screen (also undoes the crash screen's "Start with the top screen only"). Drawn by: Wii-s or A separate app (choice). **Re-place it** (A separate app only) | — |
+| Home app | "Wii-s" or "Another app" | Whether Wii-s is Android's home app. **Make Wii-s the home app** (Android's role dialog) | — |
 | RetroAchievements | username or "Not signed in" | Signed in: user and points, **Sign out** (confirm). Not signed in: **Sign in** → Text popups Username, then Web API key (masked), "Save and test". **Get your key** (browser) | — |
 | Report a problem | — | What the report includes. **Create the report** (page) | `report`: the report on a card (Up/Down scroll it), with **Share** and **Save to Downloads** as two equal buttons under it; what a save did is said between them |
-| About | "Wii-S 0.7.0" | Leads with "Wii-S x.y.z, on <maker model>"; lists Android, security patch (a long date), chip and memory. **System update…** (when the device has one) | — |
+| About | "Wii-s 0.7.0" | Leads with "Wii-s x.y.z, on <maker model>"; lists Android, security patch (a long date), chip and memory. **System update…** (when the device has one) | — |
 | Android settings | — | "Everything else is in Android's settings." **Open Android settings** | — |
 
-**What each pane leads with** (Production polish, round 1): a big value on every page that has one. Screen and Sound: the percentage (the slider then has no number of its own). Theme: its name, "built in" or "imported". Menu sounds: "10 sounds", with "from the theme" until one is your own. Box art: "20 of 22, games have art". Widgets: "2 widgets, of your own". Games folder: "22 games, on 6 consoles" ("nothing new" after a look that found none, until the page is left). Bottom screen: "Showing" or "Not showing". Home app: "Wii-S, is the home app" or "Another app". Android settings has none. A caption drops under its value when both don't fit on one line. Every row has its own drawing, and the battery has a bolt only while charging. Dates follow the device's region.
+**What each pane leads with** (Production polish, round 1): a big value on every page that has one. Screen and Sound: the percentage (the slider then has no number of its own). Theme: its name, "built in" or "imported". Menu sounds: "10 sounds", with "from the theme" until one is your own. Box art: "20 of 22, games have art". Widgets: "2 widgets, of your own". Games folder: "22 games, on 6 consoles" ("nothing new" after a look that found none, until the page is left). Bottom screen: "Showing" or "Not showing". Home app: "Wii-s, is the home app" or "Another app". Android settings has none. A caption drops under its value when both don't fit on one line. Every row has its own drawing, and the battery has a bolt only while charging. Dates follow the device's region.
 
 ## Top screen: looks
 
@@ -101,7 +101,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
   - The focused row has the dock's light highlight.
   - The row whose detail is showing keeps a darker pill (`tabActiveFill`) while focus is in the detail pane.
   - The list scrolls with whole rows.
-- Detail pane: the rest of the width, a glass card, radius 24, padding 20. It contains, in order:
+- Detail pane: the rest of the width, a glass card, radius 24, padding 20 at the sides and 12 above and below. It contains, in order:
   1. the row's drawing (about 96 × 72 dp, right-aligned at the top, in the card's colour, optional);
   2. no heading (the row on the left already names the pane); status panes (Wi-Fi, Bluetooth, Controllers, Screen, Sound, Battery, Time, RetroAchievements) lead with one big value (32 sp bold, 26 on the bottom screen) and a small caption: Wi-Fi the network's name with signal bars, Battery "76%", and so on; Storage leads with its bars;
   3. a line of explanation (muted) only when it says something the row's name and the controls do not: a permission, a caveat, where something is. A sentence that only restates the title is cut;
@@ -111,7 +111,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 **Pages (level 3)**
 - Same header and footer.
 - A full-width list (or list and detail).
-- Rows 52 dp, glass.
+- Rows 50 dp, glass.
 
 **Popups**
 - Glass over the dimmed screen (`PopupLayer` look).
@@ -268,7 +268,7 @@ Revised 2026-12-16 (the owner's words: "Instead of flipping, find a better anima
 - **Cross-fade, not a slide:** the detail pane changing as focus moves between rows.
 - **The status pill is a button:** tapping it on Home or in Settings' header opens the quick panel (same as holding Start). Its touch area is at least 44 dp tall, it has the label "Quick settings", and it is never reachable with the controller (the controller holds Start).
 
-**The Motion setting** (Wii-S › Clock, hints & motion):
+**The Motion setting** (Wii-s › Clock, hints & motion):
 
 | Choice | What happens |
 |---|---|
@@ -286,7 +286,7 @@ Revised 2026-12-16 (the owner's words: "Instead of flipping, find a better anima
 
 ## Controller Home button (2026-12-22)
 
-A section at the bottom of the Controllers detail pane (not a row of its own). A controller's Home or Guide button (`KEYCODE_BUTTON_MODE`) goes to Wii-S Home on the top screen from a game or app, through the "Wii-S Home button" accessibility service (`controller/HomeButtonService.kt`; the rules are in `HomeButtonLogic.kt`).
+A section at the bottom of the Controllers detail pane (not a row of its own). A controller's Home or Guide button (`KEYCODE_BUTTON_MODE`) goes to Wii-s Home on the top screen from a game or app, through the "Wii-s Home button" accessibility service (`controller/HomeButtonService.kt`; the rules are in `HomeButtonLogic.kt`).
 
 | State | Big value and caption | Below it |
 |---|---|---|
@@ -302,4 +302,4 @@ A section at the bottom of the Controllers detail pane (not a row of its own). A
 
 ## Card colours (2026-12-16)
 
-My Thor, Wii-S and Accounts & help each own one of the theme's system colours (`SettingsCard.colour`; Proposed in DESIGN.md › Settings feel (2026-12-16)). The colour is used for the backdrop glow (`BgSubject.OfColour`; the focused card's colour on the landing page, the card's own inside it), the card's drawing, the landing card's edge and icon strip, the open-row marker, and the on side of switches and sliders (`LocalCardColour`, `cardAccent()`). The focus ring stays the one mint ring; hint badges and focused text keep their colours; text contrast stays at least 4.5:1 and controls and focus at least 3:1 (`CardColourTest` checks the colours against both themes' glass).
+My Thor, Wii-s and Accounts & help each own one of the theme's system colours (`SettingsCard.colour`; Proposed in DESIGN.md › Settings feel (2026-12-16)). The colour is used for the backdrop glow (`BgSubject.OfColour`; the focused card's colour on the landing page, the card's own inside it), the card's drawing, the landing card's edge and icon strip, the open-row marker, and the on side of switches and sliders (`LocalCardColour`, `cardAccent()`). The focus ring stays the one mint ring; hint badges and focused text keep their colours; text contrast stays at least 4.5:1 and controls and focus at least 3:1 (`CardColourTest` checks the colours against both themes' glass).

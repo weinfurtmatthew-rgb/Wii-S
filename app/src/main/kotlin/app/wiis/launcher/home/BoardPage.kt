@@ -92,7 +92,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
@@ -342,6 +341,8 @@ private fun BoardTileView(
         }
     }
     val hold: (() -> Unit)? = if (edit == null) ({ feedback.emit(UiEvent.Select); actions.boardPickUp(t.id, sticky = true) }) else null
+    // A game or collection tile is art: no rim or lip over it.
+    val art = r.missing == null && t.kind in ART_KINDS
     WiisTile(
         onClick = { open() },
         onSecondary = when {
@@ -357,6 +358,9 @@ private fun BoardTileView(
         fillFocused = style.glassFill,
         ringRadius = radius.dp,
         hidden = plays && r.game != null && LocalLaunchHidden.current == r.game.stableKey,
+        art = art,
+        // Arranging: every tile shows it can move, over its face and lip.
+        marks = if (edit?.sticky == true && !carried) ({ Box(Modifier.fillMaxSize().dashed(style.glassText.copy(alpha = 0.45f), radius.toFloat())) }) else null,
         modifier = Modifier
             .boardPlace(g.x(p.col), g.y(p.row), w, h, moveMs)
             .navSpot(key, "board", page = 1, within = within)
@@ -398,14 +402,13 @@ private fun BoardTileView(
                 }
             }
             if (t.kind in PLAY_KINDS) r.game?.let { LaunchVeil(it, withTitle = p.w > 1) }
-            // Arranging: every tile shows it can move.
-            if (edit?.sticky == true && !carried) Box(Modifier.matchParentSize().dashed(style.glassText.copy(alpha = 0.45f), radius.toFloat()))
-            if (spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
+            if (!art && spec.glass.borderWidth > 0f) Box(Modifier.matchParentSize().border(spec.glass.borderWidth.dp, style.glassBorder, shape))
         }
     }
 }
 
 private val PLAY_KINDS = setOf(Board.GAME, Board.RANDOM, Board.LAST_PLAYED)
+private val ART_KINDS = PLAY_KINDS + Board.COLLECTION
 
 /** A widget while its page isn't showing: its icon and name. */
 @Composable
@@ -607,7 +610,7 @@ private fun GameFace(game: Game, px: Int, p: PlacedTile, label: String?, shape: 
             ConsoleMark(game.systemId)
             if (p.h > 1) {
                 Column(
-                    Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().glassBox(style, RoundedCornerShape(max(8, style.spec.glass.radius - 8).dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().glassBox(style, RoundedCornerShape(max(8, style.spec.glass.radius - 8).dp), raised = false).padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     // "Last played · Played 3 h" says it twice: with a playtime the label drops.
                     val meta = listOfNotNull(label.takeIf { played <= 0 || it != "Last played" }, if (played > 0) "Played ${formatPlaytime(played)}" else null).joinToString(" · ")
@@ -933,7 +936,7 @@ private fun AchievementsFace(state: RecentUnlocks, p: PlacedTile) {
                         }
                     } else {
                         WholeText("Sign in to RetroAchievements", titleStyle(style, 14), maxLines = 2)
-                        WholeText("Press A to set it up in Wii-S settings.", muted, maxLines = 2)
+                        WholeText("Press A to set it up in Wii-s settings.", muted, maxLines = 2)
                     }
                 }
                 is RecentUnlocks.Failed -> FirstWhole(state.message, ACHIEVEMENTS_FAILED, muted, maxLines = if (big) 4 else 2)
@@ -1073,7 +1076,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
             AddEntry(Board.RANDOM, "", "Random game", "Y for another", icon = { TileIcon("dice", 22.dp, style.glassText) }),
         )
         "html" -> if (!state.widgetsFolderSet) {
-            listOf(AddEntry(SETTINGS_ENTRY, "widgets", "Choose your widgets folder", "Wii-S settings", icon = { TileIcon("settings", 22.dp, style.glassText) }))
+            listOf(AddEntry(SETTINGS_ENTRY, "widgets", "Choose your widgets folder", "Wii-s settings", icon = { TileIcon("settings", 22.dp, style.glassText) }))
         } else {
             state.htmlWidgets.map { w -> AddEntry(Board.HTML, w.ref, w.name, w.ref.substringBeforeLast('/', "").ifEmpty { "HTML" }, icon = { TileIcon("code", 22.dp, style.glassText) }) }
         }
@@ -1094,7 +1097,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
             else -> TileIcon(CATEGORY_ICONS.getValue(id), CATEGORY_ICON, style.glassText)
         }
     }
-    PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp, modifier = Modifier.padding(vertical = 12.dp)) {
+    PopupLayer(onDismiss = { if (category != null) { last = category; category = null } else onDismiss() }, width = 440.dp, title = category?.let { c -> categories.first { it.first == c }.second } ?: "Add a tile", modifier = Modifier.padding(vertical = 12.dp)) {
         Column {
             val open = category
             if (open == null) {

@@ -112,7 +112,7 @@ internal fun BoxScope.ConsoleMark(systemId: String) {
                 .align(Alignment.TopEnd)
                 .padding(top = 6.dp, end = 6.dp)
                 .size((tile.consoleIconSize + 8).dp)
-                .glass(style, CircleShape),
+                .glass(style, CircleShape, raised = false),
             contentAlignment = Alignment.Center,
         ) {
             ConsoleIcon(systemId, tile.consoleIconSize.dp, mix(color, Color.Black, 0.15f))

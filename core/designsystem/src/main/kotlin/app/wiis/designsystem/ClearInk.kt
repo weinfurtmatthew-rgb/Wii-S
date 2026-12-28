@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 
 /*
  * Keeping a console's drawing clear on light mode's pale surfaces, as design/workbench.html does it
- * (contrastOf, atLightness, clearOn, tileInk, tabInk): the same hue and saturation at a lower
+ * (contrastOf, atLightness, clearOn, tabInk): the same hue and saturation at a lower
  * lightness, so a darker console colour stays vivid instead of turning grey. Worked on 8-bit
  * channels so both give the same colours. Dark mode is unchanged.
  */
@@ -75,24 +75,31 @@ fun clearOn(color: Color, surface: Color, min: Double = 3.0): Color {
     return if (step < 0) Color.Black else Color.White
 }
 
-/**
- * The drawing's two gradient colours on a light Home tile: clear on the glass with middling-grey
- * art and the colour wash (the theme's [tint]) over it, the second 18% darker.
- */
-fun tileInk(color: Color, glassFill: Color, tint: Float): List<Color> {
-    val art = mix8(glassFill.copy(alpha = 1f), Color(0xFF808080), 0.16 + 0.2 * tint)
-    val first = clearOn(color, mix8(art, color, 0.2 * tint))
-    return listOf(first, mix8(first, Color.Black, 0.18))
-}
-
 private val DARK_INK = Color(0xFF23212D)
 
 /** The corner tab's drawing: white, or a dark ink where white is too faint on that console's colour (light mode only). */
 fun tabInk(color: Color, glassFill: Color): Color =
     if (glassFill.luminance() < 0.3f || contrastOf(Color.White, color) >= 3.0) Color.White else DARK_INK
 
-/** The drawing beside a console page's title: its colour a little darker, and in light mode then made 3:1 on the glass. */
+/** The drawing beside a console page's title: its colour a little darker, then 3:1 on the glass (lightened on dark cards). */
 fun titleInk(color: Color, glassFill: Color): Color {
-    val ink = mix(color, Color.Black, 0.15f)
-    return if (glassFill.luminance() < 0.3f) ink else clearOn(ink, glassFill.copy(alpha = 1f))
+    return clearOn(mix(color, Color.Black, 0.15f), glassFill.copy(alpha = 1f))
 }
+
+/**
+ * A solid console tile's colour: [color] with [under] mixed in by [amount] (dark mode dims it), then deepened, keeping
+ * its hue, until a white drawing has [min] contrast on the middle of the tile, where the sheen adds 5% white.
+ */
+fun solidTileColor(color: Color, under: Color, amount: Float, min: Double = 3.0): Color {
+    val base = mix8(color, under, amount.toDouble())
+    var c = base
+    var l = lightnessOf(c)
+    while (l > 0.1 && contrastOf(Color.White, mix8(c, Color.White, TILE_MIDDLE_SHEEN)) < min) {
+        c = atLightness(base, l)
+        l -= 0.01
+    }
+    return c
+}
+
+/** How much white the sheen puts over a coloured tile's centre. */
+const val TILE_MIDDLE_SHEEN = 0.05

@@ -71,7 +71,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -93,14 +92,14 @@ import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.graph
 import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ClockText
-import app.wiis.launcher.ui.GameArt
 import app.wiis.launcher.ui.HintBar
+import app.wiis.launcher.ui.Wordmark
 import app.wiis.launcher.ui.SystemBadge
 import app.wiis.launcher.ui.WiisRoot
 import app.wiis.launcher.ui.formatLastPlayed
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
-import app.wiis.designsystem.softShadow
+import app.wiis.designsystem.raisedShadow
 import app.wiis.launcher.ui.ConsoleMark
 import app.wiis.launcher.ui.Cover
 import app.wiis.launcher.ui.SystemRing
@@ -265,7 +264,7 @@ private fun NothingHighlighted(focus: Focus, style: app.wiis.designsystem.WiisSt
                             Text(f.app.label, style = style.heading)
                         }
                         else -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(style.spec.header.wordmark, style = style.wordmark)
+                            Wordmark(under = if (style.spec.companion.background == "color") style.companionBackground else null)
                             Text("Highlight a game on the top screen to see it here.", style = style.label)
                         }
                     }
@@ -433,7 +432,7 @@ private fun PlayAndPin(game: Game) {
                 if (launchable) {
                     app.wiis.launcher.settings.controls.SettingButton(if (game.stableKey in open) "Continue" else "Play", onClick = { graph.shared.requestLaunch(game) }, modifier = Modifier.widthIn(min = half), primary = true, fullWidth = false)
                 }
-                app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false, outlined = true)
+                app.wiis.launcher.settings.controls.SettingButton(if (pinned) "Unpin" else "Pin", onClick = { graph.shared.requestTogglePin(game) }, modifier = Modifier.weight(1f), fullWidth = false, raised = true)
             }
         }
     }
@@ -453,7 +452,7 @@ private fun CoverPanel(game: Game, style: WiisStyle, modifier: Modifier) {
     val shape = RoundedCornerShape(style.spec.shape.tileRadius.dp)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val frame = if (ratio > maxWidth / maxHeight) Modifier.fillMaxWidth().aspectRatio(ratio) else Modifier.fillMaxHeight().aspectRatio(ratio)
-        Box(frame.softShadow(shape, style.shadowColor) { 0f }.clip(shape)) {
+        Box(frame.raisedShadow(style, shape).clip(shape)) {
             Cover(game, px, color, titleSize = style.spec.type.tileTitleSize, marked = true)
             SystemRing(color, shape)
             ConsoleMark(game.systemId)

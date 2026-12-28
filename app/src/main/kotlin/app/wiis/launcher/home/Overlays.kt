@@ -1,5 +1,10 @@
 package app.wiis.launcher.home
 
+import app.wiis.designsystem.drawFocusRing
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.liveRegion
@@ -59,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.SectionIcon
 import app.wiis.launcher.ui.CoverName
@@ -69,13 +75,19 @@ import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
 import app.wiis.launcher.ui.ActionTile
 
+/** True for a popup that is on its way out (Settings' balloons): it no longer holds on to focus. */
+internal val LocalPopupClosing = compositionLocalOf { false }
+
 /**
  * A popup over the dimmed top screen: the Select menu, the settings, small pickers. Focus stays
  * inside it until it closes (B, or [onDismiss] from the caller); the first item takes focus.
  */
 @Composable
-fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, padding: Dp = 18.dp, content: @Composable () -> Unit) {
+fun PopupLayer(onDismiss: () -> Unit, width: Dp, title: String, modifier: Modifier = Modifier, balloon: app.wiis.launcher.settings.Balloon? = null, padding: Dp = 18.dp, content: @Composable () -> Unit) {
     val style = LocalWiis.current
+    val closing = LocalPopupClosing.current
+    // A picker drawn over this popup (one of Settings' own) takes the controller from it.
+    val under = app.wiis.launcher.settings.LocalUnderHomePopup.current
     BackHandler(onBack = onDismiss)
     val level = if (balloon != null) app.wiis.launcher.settings.rememberMotionLevel() else app.wiis.launcher.theme.MotionLevel.Off
     val dim = if (style.glassIsDark) 0.55f else 0.4f
@@ -90,13 +102,19 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, modifier: Modifier = Modifier, 
             modifier
                 .then(if (balloon != null) Modifier.balloonLayer(balloon.progress, balloon.origin, level) else Modifier)
                 .testTag("popup")
+                // A screen reader says what has opened, and goes through it as one group.
+                .semantics {
+                    paneTitle = title
+                    isTraversalGroup = true
+                }
                 .width(width)
                 // B closes it here, before Android turns B into Back (and in tests, which have no Back).
                 .onPreviewKeyEvent { e ->
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onDismiss(); true } else false
                 }
-                // Focus doesn't leave the popup: moving past its edge stays on the last item.
-                .focusProperties { onExit = { cancelFocusChange() } }
+                // Focus doesn't leave the popup: moving past its edge stays on the last item. One that is
+                // deflating lets go, so focus can return at once to where it was; so does one with a picker over it.
+                .focusProperties { onExit = { if (!closing && !under) cancelFocusChange() } }
                 .focusGroup()
                 .glassBox(style, RoundedCornerShape(style.spec.shape.dialogRadius.coerceAtMost(28).dp))
                 .padding(padding),
@@ -150,7 +168,7 @@ fun QuickMenu(title: String, subtitle: String, entries: List<MenuEntry>, onDismi
         val tight = usual > constraints.maxHeight - (MENU_MARGIN * 2).roundToPx()
         val gap = if (tight) 2.dp else 4.dp
         val menu = subcompose("menu") {
-            PopupLayer(onDismiss, MENU_WIDTH, Modifier.padding(vertical = if (tight) 6.dp else MENU_MARGIN), padding = if (tight) 12.dp else MENU_PADDING) {
+            PopupLayer(onDismiss, MENU_WIDTH, title, Modifier.padding(vertical = if (tight) 6.dp else MENU_MARGIN), padding = if (tight) 12.dp else MENU_PADDING) {
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     PopupTitle(title, subtitle, below = if (tight) 6.dp else 10.dp)
                     // Where even that is too tall, it keeps its title and scrolls its lines, whole ones only, with arrows.
@@ -195,6 +213,28 @@ private fun MenuLine(entry: MenuEntry, tight: Boolean, asking: Boolean, modifier
             },
             onClick = onClick,
         )
+    }
+}
+
+/** A popup's text field, shaped as the keyboard screen's: rounded, filled, and no line round it but the focus ring's. */
+private val POPUP_FIELD_CORNER = 14.dp
+val PopupFieldShape = RoundedCornerShape(POPUP_FIELD_CORNER)
+
+@Composable
+fun popupFieldColors(style: WiisStyle) = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = style.glassText, unfocusedTextColor = style.glassText, cursorColor = style.glassText,
+    focusedContainerColor = style.plainFill, unfocusedContainerColor = style.plainFill,
+    focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
+)
+
+/** Round a popup's text field while it has focus: the same ring everything else wears. */
+@Composable
+fun Modifier.popupFieldRing(): Modifier {
+    val style = LocalWiis.current
+    var focused by remember { mutableStateOf(false) }
+    return onFocusChanged { focused = it.hasFocus }.drawWithContent {
+        drawContent()
+        if (focused) drawFocusRing(style, POPUP_FIELD_CORNER.toPx())
     }
 }
 
@@ -275,7 +315,7 @@ fun CollectionPicker(gameTitle: String, collections: List<CollectionEntry>, onPi
     val style = LocalWiis.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    PopupLayer(onDismiss, 400.dp, Modifier.padding(vertical = MENU_MARGIN)) {
+    PopupLayer(onDismiss, 400.dp, "Add to collection", Modifier.padding(vertical = MENU_MARGIN)) {
         Column {
             PopupTitle("Add to collection", gameTitle)
             // Whole rows only, as tall as the screen allows; arrows mark what is hidden.
@@ -302,7 +342,7 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
     var name by remember { mutableStateOf(initial) }
     val field = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { field.requestFocus() } }
-    PopupLayer(onDismiss, 420.dp) {
+    PopupLayer(onDismiss, 420.dp, title) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PopupTitle(title, "")
             OutlinedTextField(
@@ -312,11 +352,9 @@ fun NameEntry(title: String, initial: String, onSave: (String) -> Unit, onDismis
                 textStyle = style.body.copy(color = style.glassText),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onSave(name) }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = style.glassText, unfocusedTextColor = style.glassText,
-                    focusedBorderColor = style.glassText, unfocusedBorderColor = style.glassTextMuted, cursorColor = style.glassText,
-                ),
-                modifier = Modifier.fillMaxWidth().focusRequester(field),
+                shape = PopupFieldShape,
+                colors = popupFieldColors(style),
+                modifier = Modifier.fillMaxWidth().popupFieldRing().focusRequester(field),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionTile("Save", onClick = { onSave(name) }, emphasized = true)
@@ -355,7 +393,7 @@ private fun HintBadgeOnly(button: String) {
             // At least 22 dp, growing with the text as the other hint badges do.
             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
             .atLeastAsWideAsTall()
-            .background(style.hintColor(button), if (button.length == 1) CircleShape else RoundedCornerShape(7.dp))
+            .background(style.hintColor(button), CircleShape)
             .padding(horizontal = if (button.length == 1) 3.dp else 7.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {

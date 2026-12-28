@@ -100,7 +100,7 @@ Open design questions from this iteration are in `docs/DESIGN.md` (marked "Propo
 
 | Piece | State in 0.4.1-i4 |
 |---|---|
-| Crash report | Any uncaught error is written to `files/last-crash.txt`. The next start shows it on the top screen (plain Android views, nothing from the theme) with Start Wii-S, "Start with the top screen only", and the report card (Share, Copy, Save); the bottom screen points to it |
+| Crash report | Any uncaught error is written to `files/last-crash.txt`. The next start shows it on the top screen (plain Android views, nothing from the theme) with Start Wii-s, "Start with the top screen only", and the report card (Share, Copy, Save); the bottom screen points to it |
 | Start with the top screen only | Starts without the bottom screen until a newer version is installed, in case the bottom screen is what fails |
 | Readable reports | Release builds keep class names and line numbers (`-dontobfuscate`), about 0.3 MB larger |
 | Start-up tests | `LaunchSmokeTest` opens the real top and bottom screens (opt-in with the screenshot tests): empty and full libraries, a controller walk through every section, every bottom page by swipe, every saved theme in both modes, four screen densities, and the crash report |

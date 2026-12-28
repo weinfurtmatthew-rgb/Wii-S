@@ -1,5 +1,7 @@
 package app.wiis.launcher.settings
 
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
@@ -24,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,6 +51,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -143,6 +147,12 @@ class PillAnchor {
  */
 val LocalHomePill = compositionLocalOf<Rect?> { null }
 
+/**
+ * True while a popup of Home's (a picker, or a menu that was up when the bottom screen opened Settings) lies over
+ * Settings: nothing under it is offered to a screen reader, and when it goes Settings takes the controller back.
+ */
+val LocalUnderHomePopup = compositionLocalOf { false }
+
 /** Opens the quick panel from the status pill; [isOpen] is whether it shows now. Provided by Home. */
 class QuickLink(val open: (Rect?) -> Unit, val isOpen: Boolean)
 
@@ -188,6 +198,8 @@ fun Modifier.balloonLayer(progress: () -> Float, origin: Rect?, level: MotionLev
     return this
         .onGloballyPositioned { c -> own = Rect(c.positionInRoot(), androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat())) }
         .graphicsLayer {
+            // As in [slideLayer]: a fading popup keeps its shadow.
+            compositingStrategy = CompositingStrategy.ModulateAlpha
             val me = own
             val p = progress()
             if (me == null || me.width <= 0f || me.height <= 0f) { alpha = 0f; return@graphicsLayer }
@@ -210,7 +222,8 @@ fun Modifier.balloonLayer(progress: () -> Float, origin: Rect?, level: MotionLev
 /**
  * Shows [content] while [visible] and while it deflates away. [content] gets the [Balloon] (how far
  * it has inflated, and the pill it grows from) and whether it is on its way out (inert then: it
- * takes no focus and no keys). Never blocks: [visible] going true again turns it round at once.
+ * takes no focus and no keys). Never blocks: [visible] going true again turns it round at once,
+ * with [content] composed afresh so it takes focus again (it let go while closing).
  * [origin] is read while visible, so the balloon keeps the pill it opened from while it deflates.
  * [snap] closes it at once instead of deflating (when something else grows out of the same pill).
  */
@@ -235,7 +248,11 @@ fun BalloonHost(
     val held = remember { arrayOfNulls<Rect>(1) }
     if (visible) held[0] = origin()
     val alive by remember { derivedStateOf { p.value > 0f } }
-    if (visible || (alive && !snap)) content(Balloon({ p.value }, held[0]), !visible)
+    // Each opening is its own composition: what asks for focus once asks again when turned round.
+    val opening = remember { IntArray(1) }
+    val closed = remember { BooleanArray(1) }
+    if (!visible) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
+    if (visible || (alive && !snap)) key(opening[0]) { content(Balloon({ p.value }, held[0]), !visible) }
 }
 
 /**
@@ -303,7 +320,7 @@ fun RevealHost(
                 // Home is the leaving page while Settings opens: no focus.
                 .then(if (open) Modifier.focusProperties { canFocus = false } else Modifier)
                 // Calm: Home fades out first and Settings fades in after, so the two never show as text on text.
-                .then(if (drawn == MotionLevel.Calm) Modifier.graphicsLayer { alpha = 1f - (t.value / CALM_SPLIT).coerceIn(0f, 1f) } else Modifier),
+                .then(if (drawn == MotionLevel.Calm) Modifier.graphicsLayer { alpha = 1f - (t.value / CALM_SPLIT).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha } else Modifier),
         ) { front() }
         if (open || backAlive) {
             // What is under the reveal: dimmed, and it takes no taps (the reveal is only part of the screen at first).
@@ -317,6 +334,8 @@ fun RevealHost(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
+                        // Faded without a layer of its own size, which would cut the cards' shadows.
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         val v = t.value.coerceIn(0f, 1f)
                         when (drawn) {
                             // Stays drawn until the close value reaches 0, which stops the one-frame flash when Off lands mid-close.
@@ -381,6 +400,8 @@ fun isForward(from: PageKey, to: PageKey, cards: List<String>): Boolean = when {
  */
 fun Modifier.slideLayer(p: () -> Float, level: MotionLevel): Modifier =
     if (level == MotionLevel.Off) this else graphicsLayer {
+        // Faded without a layer of its own size, which would cut the cards' shadows.
+        compositingStrategy = CompositingStrategy.ModulateAlpha
         val v = p().coerceIn(-1f, 1f)
         val u = kotlin.math.abs(v)
         if (level == MotionLevel.Calm) {
@@ -412,7 +433,7 @@ fun <K> SlideHost(
     LaunchedEffect(key) {
         if (ms > 0) { moving = true; delay(ms + 60L); moving = false }
     }
-    Box(modifier.then(if (moving) Modifier.clipLoose(16.dp, 6.dp) else Modifier)) {
+    Box(modifier.then(if (moving) Modifier.clipLoose(16.dp, 16.dp) else Modifier)) {
         AnimatedContent(
             targetState = key,
             modifier = Modifier.fillMaxSize(),
@@ -441,20 +462,28 @@ fun <K> FadeHost(key: K, modifier: Modifier = Modifier, level: MotionLevel = rem
     AnimatedContent(
         targetState = key,
         modifier = modifier,
-        transitionSpec = {
-            if (ms <= 0) ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
-            else ContentTransform(
-                androidx.compose.animation.fadeIn(tween(ms, easing = SettingsMotion.ease)),
-                androidx.compose.animation.fadeOut(tween(ms, easing = SettingsMotion.ease)),
-                sizeTransform = null,
-            )
-        },
+        transitionSpec = { ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null) },
         contentAlignment = Alignment.TopStart,
         label = "settingsFade",
     ) { k ->
         val leaving = transition.targetState == EnterExitState.PostExit
-        Box(Modifier.fillMaxSize().then(if (leaving) Modifier.focusProperties { canFocus = false } else Modifier)) { content(k) }
+        FadingPage(ms, SettingsMotion.ease, if (leaving) Modifier.focusProperties { canFocus = false } else Modifier) { content(k) }
     }
+}
+
+/**
+ * A page of an AnimatedContent that fades over [ms] by its own drawing, filling the area. AnimatedContent's fadeIn and
+ * fadeOut draw into a layer of the page's size, which cuts the raised shadows at its edge. [out] false: the old page
+ * goes at once.
+ */
+@Composable
+fun AnimatedVisibilityScope.FadingPage(ms: Int, easing: Easing, modifier: Modifier = Modifier, out: Boolean = true, content: @Composable () -> Unit) {
+    val shown = transition.animateFloat(
+        transitionSpec = { if (ms > 0 && (out || targetState == EnterExitState.Visible)) tween(ms, easing = easing) else snap() },
+        label = "pageFade",
+    ) { if (it == EnterExitState.Visible) 1f else 0f }
+    val faded = Modifier.fillMaxSize().graphicsLayer { alpha = shown.value; compositingStrategy = CompositingStrategy.ModulateAlpha }
+    Box(faded.then(modifier), propagateMinConstraints = true) { content() }
 }
 
 /** Clips to the bounds plus a margin, so a focus ring or a card that grows at the edge is not cut while a page moves. */

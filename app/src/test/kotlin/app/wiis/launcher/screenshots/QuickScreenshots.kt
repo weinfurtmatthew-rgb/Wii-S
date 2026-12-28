@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -97,6 +96,7 @@ import app.wiis.system.controls.PreviewSystemControls
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -346,6 +346,20 @@ class QuickScreenshots {
         name?.let(::shot)
     }
 
+    /** The new look, acceptance check 6: the Quick page's card shadows spill past the page's sides, not cut at its edge. */
+    @Config(qualifiers = BOTTOM)
+    @Test fun `quick page card shadows are not cut at the sides`() {
+        bottomPage(null, dark = false)
+        val file = File.createTempFile("quick", ".png")
+        compose.onRoot().captureRoboImage(file.path)
+        val shot = android.graphics.BitmapFactory.decodeFile(file.path)
+        val y = compose.onNodeWithText("Wi-Fi").fetchSemanticsNode().boundsInRoot.center.y.toInt()
+        // The cards start 16 dp (32 px) in; just outside, the background is darkened by their shadow.
+        val beside = android.graphics.Color.red(shot.getPixel(29, y))
+        val away = android.graphics.Color.red(shot.getPixel(6, y))
+        assertTrue("no shadow beside the Wi-Fi card: $beside against $away further out", away - beside >= 4)
+    }
+
     // ---- The keyboard -------------------------------------------------------------------------
 
     @Config(qualifiers = BOTTOM)
@@ -494,7 +508,6 @@ class QuickScreenshots {
             pinned = recent.take(6),
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, recent, systems),
-            systemSamples = HomeModel.systemSamples(library, { order[it.title] ?: 0L }, { true }, hero),
             heroFocus = HeroFocus(HomeViewModel.KEY_HERO, 1L),
             dock = listOf("Browser", "Video", "Store", "Music", "Files").map(::app),
         )

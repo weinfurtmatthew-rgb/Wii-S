@@ -153,7 +153,7 @@ class PolishRound3PagesTest {
     private fun assertClean(name: String, popup: Boolean = false) {
         // The report is a long scrolling text of its own, as tall as it is.
         // Not a stand-in that wasn't used, nor the sliver of a row hidden just past the list's edge.
-        val shown = texts(popup).filter { it.layoutInfo.isPlaced && it.boundsInRoot.height >= it.size.height / 2 && it.text().isNotEmpty() && !it.text().startsWith("Wii-S report") }
+        val shown = texts(popup).filter { it.layoutInfo.isPlaced && it.boundsInRoot.height >= it.size.height / 2 && it.text().isNotEmpty() && !it.text().startsWith("Wii-s report") }
         for (n in shown) {
             val l = n.layoutResult()
             val cut = (0 until l.lineCount).any { l.isLineEllipsized(it) || l.getLineRight(it) - l.getLineLeft(it) > l.size.width + 3f } ||
@@ -346,7 +346,7 @@ class PolishRound3PagesTest {
     }
 
     @Test fun `making a new report takes away where the last one was saved`() {
-        graph.settingsSession.report.value = "Wii-S report"
+        graph.settingsSession.report.value = "Wii-s report"
         graph.settingsSession.say("report", "Saved to Downloads.")
         show(SettingsRoute("help", "report"))
         press(Key.DirectionRight)
@@ -387,7 +387,7 @@ class PolishRound3PagesTest {
         graph.artFolder = Uri.parse("content://x/tree/primary%3Aaverylongfoldernamewithoutanyspaceswhatsoeveratallforthebreakertofind")
         graph.steamGridKey = "secret-key-123"
         show(sources, scale = scale)
-        assertEquals("Settings › Wii-S › Box art · Tried in this order", on("Settings › Wii-S › Box art · Tried in this order").single().text())
+        assertEquals("Settings › Wii-s › Box art · Tried in this order", on("Settings › Wii-s › Box art · Tried in this order").single().text())
         bothThemes("sources", scale)
         press(Key.ButtonA)
         bothThemes("sources-folder-popup", scale, popup = true)
@@ -503,7 +503,7 @@ class PolishRound3PagesTest {
     @Test @Config(qualifiers = "w480dp-h360dp-land-xhdpi")
     fun `the breadcrumb's note is left out where the line has no room for it`() {
         show(sources, scale = 1.3f)
-        assertEquals(1, on("Settings › Wii-S › Box art").size)
+        assertEquals(1, on("Settings › Wii-s › Box art").size)
     }
 
     @Test fun `the bottom screen's Back over a keyboard closes it and stays on the page`() {
@@ -602,8 +602,8 @@ class PolishRound3PagesTest {
         val density = compose.density.density
         val row = on("Network 3").single()
         assertTrue("the sixth row ends below the list", row.boundsInRoot.bottom < bottom)
-        // 52 dp rows, 4 dp apart.
-        assertEquals(56f * 5, (row.boundsInRoot.top - on("Home-5G").single().boundsInRoot.top) / density, 4f)
+        // 50 dp rows, 4 dp apart.
+        assertEquals(54f * 5, (row.boundsInRoot.top - on("Home-5G").single().boundsInRoot.top) / density, 4f)
     }
 
     @Test fun `scanning, a refused rescan and an empty list each say so`() {
@@ -670,7 +670,7 @@ class PolishRound3PagesTest {
     private fun reportAt(scale: Float) {
         graph.settingsSession.report.value = null
         show(report, scale = scale)
-        graph.settingsSession.report.value = "Wii-S report\n" + (1..80).joinToString("\n") { "line $it" }
+        graph.settingsSession.report.value = "Wii-s report\n" + (1..80).joinToString("\n") { "line $it" }
         settle()
         assertEquals("Share", focused())
         fun button() = compose.onNode(isFocused()).fetchSemanticsNode().size

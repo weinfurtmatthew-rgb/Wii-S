@@ -1,6 +1,17 @@
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 package app.wiis.launcher.screenshots
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import app.wiis.launcher.home.DockPickerDialog
+import app.wiis.launcher.home.DockPicker
+import androidx.compose.runtime.Composable
+import org.junit.Assert.assertTrue
+import app.wiis.emulator.EmulatorChoice
+import app.wiis.launcher.home.EmulatorOption
+import app.wiis.launcher.home.EmulatorPicker
+import app.wiis.launcher.home.EmulatorPickerDialog
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
@@ -27,12 +38,13 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -241,6 +253,14 @@ class HeroScreenshots {
     private fun withBoard(focus: String?) = home(focus = focus).copy(collections = sampleCollections, board = sampleBoard, games = library.sortedBy { it.title })
 
     @Test fun boardPage() = shoot("top-24-board", withBoard(boardKey(Board.CLOCK)))
+
+    /**
+     * With no art at all (the covers above are stand-ins that paint their own band and title): the app's own
+     * cards, where the Jump back in card draws no title under its caption and no tile has a band at its top.
+     */
+    @Test fun newLookNoArtHome() = shoot("newlook-noart-home", home(focus = HomeViewModel.KEY_HERO).also { ratios.clear() })
+
+    @Test fun newLookNoArtBoard() = shoot("newlook-noart-board", withBoard(boardKey(Board.CLOCK)).also { ratios.clear() })
 
     /** The clock's date at both sizes in German at the largest text: the short form if the long one doesn't fit, never cut. */
     @Test fun clockDateNeverCutInGermanAtLargestText() {
@@ -777,7 +797,6 @@ class HeroScreenshots {
             pinned = pinned ?: recent,
             systems = systems,
             allPreview = HomeModel.allTilePreview(hero, recent, systems),
-            systemSamples = HomeModel.systemSamples(library, { played[it.title] ?: 0L }, { ratios[it.uri] != null }, hero),
             heroFocus = focus?.let { HeroFocus(it, 1L) },
             dock = listOf("Browser", "Video", "Store", "Music", "Files").map(::app),
         )
@@ -825,7 +844,7 @@ class HeroScreenshots {
         val ids = spec.systemColors.keys.toList() - "recent"
         val entries = ids.map { SystemEntry(it, names[it] ?: it, 3) }
         val games = ids.map { game(it, "Sample $it") }
-        val live = Live(home(focus = HomeViewModel.sysKey(ids.first())).copy(systems = entries, systemSamples = ids.zip(games).toMap()))
+        val live = Live(home(focus = HomeViewModel.sysKey(ids.first())).copy(systems = entries))
         render({ live.state }, live, dark)
         compose.onRoot().captureRoboImage(File(outDir, "polish-home-consoles-$tag-0.png").path)
         // Walk down the grid a page at a time, so that all eighteen are drawn in one of the frames.
@@ -839,7 +858,212 @@ class HeroScreenshots {
     @Test fun polishAllConsolesLight() = allConsoles(false, "light")
     @Test fun polishAllConsolesDark() = allConsoles(true, "dark")
 
-    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec) {
+    // ---- The new look: Home at large text, and with the hints off ------------------------------------
+
+    private fun newLook(name: String, dark: Boolean, fontScale: Float = 1f, look: ThemeSpec = spec) {
+        org.robolectric.RuntimeEnvironment.setFontScale(fontScale)
+        try {
+            render({ home(focus = HomeViewModel.sysKey("nds")) }, NoActions, dark, look = look)
+            compose.onRoot().captureRoboImage(File(outDir, "$name.png").path)
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    @Test fun newLookHomeAt13x() = newLook("newlook-home-13x", false, 1.3f)
+    @Test fun newLookHomeDarkAt13x() = newLook("newlook-home-13x-dark", true, 1.3f)
+
+    @Test fun newLookHintsOffHasNoPill() {
+        newLook("newlook-home-nohints", false, look = spec.copy(hints = spec.hints.copy(show = false)))
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Open"), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    // ---- Breaker, the new look -----------------------------------------------------------------------
+
+    /** A theme for a dark background (light text on it) with white glass, as the drafts before Draft 4 were. */
+    private val lightTextTheme = ThemeSpec.parse(
+        """{"schema":3,"name":"Mine",
+        "colors":{"backgroundStyle":"solid","background":"#15141E","text":"#FFFFFF","textMuted":"#D9D4E6","hintBadge":"#1E1B27","hintBadgeText":"#FFFFFF"},
+        "glass":{"fill":"#FFFFFF","opacity":0.82,"text":"#1E1B27","textMuted":"#5E5870"}}""",
+    )
+
+    /** The hint words now sit on the glass pill; they must still be readable there (they were, on the background). */
+    @Test fun breakerImportedThemeHintsAreReadableInTheirPill() {
+        render({ home(focus = HomeViewModel.sysKey("nds")) }, NoActions, look = lightTextTheme)
+        compose.onRoot().captureRoboImage(File(outDir, "breaker-lighttext-home.png").path)
+        val node = compose.onAllNodes(androidx.compose.ui.test.hasText("Open"), useUnmergedTree = true)[0]
+        val file = File(outDir, "breaker-lighttext-hint.png")
+        node.captureRoboImage(file.path)
+        val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+        var lo = 1.0
+        var hi = 0.0
+        for (x in 0 until bmp.width) for (y in 0 until bmp.height) {
+            val l = android.graphics.Color.luminance(bmp.getPixel(x, y)).toDouble()
+            lo = min(lo, l); hi = max(hi, l)
+        }
+        val ratio = (hi + 0.05) / (lo + 0.05)
+        check(ratio >= 4.5) { "the hint 'Open' is ${"%.2f".format(ratio)}:1 against its own pill" }
+    }
+
+    /** Plan check 6: a focused console tile's shadow on flat white must fade out, not stop at a line. */
+    @Test fun breakerSystemTileShadowIsNotCutByTheGrid() {
+        val flat = spec.copy(colors = spec.colors.copy(backgroundStyle = "solid", background = "#FFFFFF"))
+        render({ home(focus = HomeViewModel.sysKey("nds")) }, NoActions, look = flat)
+        val file = File(outDir, "breaker-clip-home.png")
+        compose.onRoot().captureRoboImage(file.path)
+        val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+        // Under the middle of the focused tile (bottom row, third column), from past its ring to just above the pinned row.
+        val x = 1458
+        val column = (586..608).map { y -> y to android.graphics.Color.red(bmp.getPixel(x, y)) }
+        println("SHADOW column at x=$x: $column")
+        val step = column.zipWithNext().maxBy { (a, b) -> abs(b.second - a.second) }
+        check(abs(step.second.second - step.first.second) <= 4) { "the shadow stops at y=${step.second.first}: ${step.first.second} -> ${step.second.second}" }
+    }
+
+    /** Plan check 8: mid-way through a section change the cards keep their shadows. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerShadowsThroughASectionChange() {
+        val live = Live(collectionsHome(null).copy(section = Section.Games, heroFocus = HeroFocus(HomeViewModel.KEY_HERO, 1L)))
+        render({ live.state }, live)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.ButtonR1) }
+        var t = 0L
+        for (at in listOf(16L, 48L, 96L, 144L, 200L, 260L, 320L, 400L)) {
+            compose.mainClock.advanceTimeBy(at - t); t = at
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage(File(outDir, "breaker-section-$at.png").path)
+        }
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "breaker-section-end.png").path)
+        // How much darker the screen is just left of the second row's first card than 12 dp further out.
+        fun shadowAt(name: String, cardLeft: Int): Int {
+            val bmp = android.graphics.BitmapFactory.decodeFile(File(outDir, name).path)
+            return android.graphics.Color.red(bmp.getPixel(cardLeft - 24, 580)) - android.graphics.Color.red(bmp.getPixel(cardLeft - 2, 580))
+        }
+        val rest = shadowAt("breaker-section-end.png", 56)
+        // 96 ms in, the page is still 38 dp to the right of where it lands, so the card's edge is at x = 132.
+        val moving = shadowAt("breaker-section-96.png", 132)
+        check(rest >= 10) { "no shadow at rest to compare with: $rest" }
+        check(moving >= rest / 3) { "the card's side shadow is $rest levels at rest and $moving while the page fades in" }
+    }
+
+    /** Breaker 2: the grid's longer clip must not let a scrolling row of consoles run into the pinned row. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerScrollingConsolesStayOutOfThePinnedRow() {
+        val live = Live(home(focus = HomeViewModel.sysKey("nds")))
+        render({ live.state }, live)
+        fun frame(name: String): android.graphics.Bitmap {
+            val file = File(outDir, "$name.png")
+            compose.onRoot().captureRoboImage(file.path)
+            return android.graphics.BitmapFactory.decodeFile(file.path)
+        }
+        val rest = frame("breaker2-scroll-rest")
+        // Points in the gaps between pinned tiles, under each console column, 14 dp into the pinned row.
+        val points = listOf(950 to 640, 1178 to 640, 1406 to 640)
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+        var worst = 0
+        var at = ""
+        var t = 0
+        for (ms in listOf(16, 32, 48, 64, 80, 96, 128, 160, 200)) {
+            compose.mainClock.advanceTimeBy((ms - t).toLong()); t = ms
+            compose.waitForIdle()
+            val now = frame("breaker2-scroll-$ms")
+            for ((x, y) in points) {
+                val a = rest.getPixel(x, y)
+                val b = now.getPixel(x, y)
+                val d = maxOf(
+                    abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)),
+                    abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)),
+                    abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b)),
+                )
+                if (d > worst) { worst = d; at = "$ms ms at $x,$y: #%06X was #%06X".format(b and 0xFFFFFF, a and 0xFFFFFF) }
+            }
+        }
+        check(worst <= 40) { "a console tile is drawn in the pinned row while the grid scrolls ($at)" }
+    }
+
+    /** Breaker 2: while a page fades in, a solid console drawing stays solid: its fill and line must not add up into a frame. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerSolidDrawingsStaySolidWhileFading() {
+        val live = Live(home(focus = null).copy(section = Section.Apps))
+        render({ live.state }, live)
+        live.selectSection(Section.Games)
+        // How much the colour varies inside the first book of All games, on a row through its middle.
+        fun unevenness(name: String): Int {
+            val file = File(outDir, "$name.png")
+            compose.onRoot().captureRoboImage(file.path)
+            val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+            fun red(x: Int) = android.graphics.Color.red(bmp.getPixel(x, 250))
+            val from = if (name.endsWith("rest")) 830 else 640
+            val tile = red(from)
+            val start = (from until from + 120).first { tile - red(it) > 25 }
+            val end = (start until from + 140).first { tile - red(it) <= 25 }
+            // The first book only, clear of its soft edge.
+            val inside = (start + 1 until start + 20).map(::red)
+            println("BOOK $name x=$start..$end: $inside")
+            return inside.max() - inside.min()
+        }
+        compose.mainClock.advanceTimeBy(64)
+        compose.waitForIdle()
+        val fading = unevenness("breaker2-book-fading")
+        settle()
+        val rest = unevenness("breaker2-book-rest")
+        check(rest <= 6) { "the book is not flat at rest: $rest" }
+        check(fading <= 12) { "the solid book varies by $fading levels inside while the page fades (flat at rest: $rest)" }
+    }
+
+    private fun gridScroll(): Float = compose.onNode(
+        androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange),
+    ).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].value()
+
+    private fun manyConsoles(): HomeUiState {
+        val base = home(focus = null)
+        return base.copy(systems = base.systems + (1..8).map { SystemEntry("extra$it", "Extra $it", 1) })
+    }
+
+    /** Breaker 3: one finger drag goes on scrolling after the row it started on has left the window. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerTouchDragKeepsScrollingPastItsFirstRow() {
+        render({ manyConsoles() }, NoActions)
+        val grid = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+        val box = grid.fetchSemanticsNode().boundsInRoot
+        // Down on a console of the first row, then up by far more than the grid is tall.
+        val start = androidx.compose.ui.geometry.Offset(box.left + box.width / 6f, box.top + box.height * 0.2f)
+        compose.onRoot().performTouchInput { down(start) }
+        for (k in 1..60) {
+            compose.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(start.x, start.y - k * 10f), delayMillis = 16) }
+            compose.mainClock.advanceTimeBy(16)
+            compose.waitForIdle()
+            if (k % 5 == 0) println("DRAG finger=${k * 10}px grid=${gridScroll()}")
+        }
+        compose.onRoot().performTouchInput { up() }
+        settle()
+        val moved = gridScroll()
+        println("DRAG end grid=$moved box=$box")
+        check(moved >= 450f) { "the finger moved 600 px but the consoles stopped at $moved px" }
+    }
+
+    /** Breaker 3: with the six consoles of the sample library, one drag reaches the last row and leaves it in place. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun breakerTouchDragReachesTheLastRowOfTheSampleLibrary() {
+        render({ home(focus = null) }, NoActions)
+        val box = compose.onNode(
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange),
+        ).fetchSemanticsNode().boundsInRoot
+        val end = compose.onNode(
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange),
+        ).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange].maxValue()
+        val start = androidx.compose.ui.geometry.Offset(box.left + box.width / 6f, box.top + box.height * 0.2f)
+        compose.onRoot().performTouchInput { down(start) }
+        for (k in 1..60) {
+            compose.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(start.x, start.y - k * 10f), delayMillis = 16) }
+            compose.mainClock.advanceTimeBy(16)
+            compose.waitForIdle()
+        }
+        compose.onRoot().performTouchInput { up() }
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "breaker3-drag-stuck.png").path)
+        check(gridScroll() == end) { "the finger moved 600 px but the consoles stopped at ${gridScroll()} of $end px, between two rows" }
+    }
+
+    private fun render(state: () -> HomeUiState, actions: HeroActions, dark: Boolean = false, motionOff: Boolean = false, look: ThemeSpec = spec, over: @Composable () -> Unit = {}) {
         val theme = look.resolve(dark)
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -857,6 +1081,8 @@ class HeroScreenshots {
                         app.wiis.launcher.settings.LocalSettingsMotion provides if (motionOff) app.wiis.launcher.theme.MotionLevel.Off else null,
                     ) {
                         HeroHomeScreen(state(), DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { _, _ -> }
+                        // What HeroHomeRoute draws over the screen.
+                        over()
                     }
                 }
             }
@@ -1119,7 +1345,7 @@ class HeroScreenshots {
             val d = compose.density.density
             fun box(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
             // 12 dp clear, and the pill's own 20 dp of padding inside that.
-            val left = (plate.boundsInRoot.left - box("Wii-S").right) / d
+            val left = (plate.boundsInRoot.left - box("Wii-s").right) / d
             val right = (box("76%").left - plate.boundsInRoot.right) / d
             check(left >= 32f && right >= 32f) { "too close: $left dp and $right dp" }
         } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
@@ -1328,7 +1554,7 @@ class HeroScreenshots {
             check(has("Below Home")) { "no subtitle" }
             menuShot("${name}random-${scale}x-${if (dark) "dark" else "light"}")
             val lines = menuLines()
-            check(lines.size == 9 && lines.last().startsWith("Wii-S settings")) { "$lines" }
+            check(lines.size == 9 && lines.last().startsWith("Wii-s settings")) { "$lines" }
             menuShot("${name}random-end-${scale}x-${if (dark) "dark" else "light"}")
         } finally {
             org.robolectric.RuntimeEnvironment.setFontScale(1f)
@@ -1345,7 +1571,7 @@ class HeroScreenshots {
     @Test fun aShortMenuIsOnlyAsTallAsItsLines() {
         openMenu(home(focus = HomeViewModel.sysKey("nds")), 1f)
         val popup = compose.onNode(androidx.compose.ui.test.hasTestTag("popup")).fetchSemanticsNode().size.height / compose.density.density
-        check(popup < 220f) { "Open and Wii-S settings in a $popup dp popup" }
+        check(popup < 220f) { "Open and Wii-s settings in a $popup dp popup" }
         menuShot("console-1x-light")
     }
 
@@ -1465,8 +1691,11 @@ class HeroScreenshots {
             categories += name
             press(Key.ButtonA)
             check(inPopup("Add a tile") && !inPopup("Below Home") && !inPopup("B to go back")) { "inside '$name' the subtitle is not 'Add a tile'" }
+            // A screen reader hears the kind's name, the title shown.
+            check(paneTitles().singleOrNull()?.let { name.startsWith(it) } == true) { "inside '$name' the pane is named ${paneTitles()}" }
             press(Key.ButtonB)
             check(inPopup("Below Home")) { "B did not go back to the kinds from '$name'" }
+            check(paneTitles() == listOf("Add a tile")) { "on the kinds the pane is named ${paneTitles()}" }
             press(Key.DirectionDown)
         }
         check(categories.size >= 4) { "only saw $categories" }
@@ -2429,4 +2658,380 @@ class HeroScreenshots {
     @Test fun t7Cards1xDark() = t7Collection(1f, true)
     @Test fun t7Cards13x() = t7Collection(1.3f, false)
     @Test fun t7Cards13xDark() = t7Collection(1.3f, true)
+
+    // ---- The new look, the reviewer's first pass: art, state marks and the picker popups ---------------
+
+    private fun pixels(name: String): Bitmap {
+        val file = File(outDir, "$name.png")
+        compose.onRoot().captureRoboImage(file.path)
+        return android.graphics.BitmapFactory.decodeFile(file.path)
+    }
+
+    /** A clock (focused), a clock at rest and a game, one place each. */
+    private fun threeTiles(edit: BoardEdit?): HomeUiState {
+        val tiles = listOf(BoardTile(1, Board.CLOCK, "", "1x1"), BoardTile(2, Board.CLOCK, "", "1x1"), BoardTile(3, Board.GAME, game("gc", "Coral Drift").uri, "1x1"))
+        return withBoard(HomeViewModel.boardKey(1)).copy(board = sampleBoard.copy(tiles = Board.normalize(tiles, 6, 3), edit = edit))
+    }
+
+    /** The bounds of the board tile [places] to the right of the focused one. */
+    private fun tileBeside(places: Int): androidx.compose.ui.geometry.Rect {
+        val first = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        val all = compose.onAllNodes(androidx.compose.ui.test.isFocusable()).fetchSemanticsNodes().map { it.boundsInRoot }
+        return all.filter { kotlin.math.abs(it.center.y - first.center.y) < 20f && it.left > first.right - 20f }.sortedBy { it.left }[places - 1]
+    }
+
+    /** The pixels [depth] px inside each side of [r], along its middle third: top, bottom, left, right. */
+    private fun sides(shot: Bitmap, r: androidx.compose.ui.geometry.Rect, depth: Int): List<List<Int>> {
+        val xs = (r.left + r.width / 3).toInt()..(r.right - r.width / 3).toInt()
+        val ys = (r.top + r.height / 3).toInt()..(r.bottom - r.height / 3).toInt()
+        val left = kotlin.math.round(r.left).toInt(); val top = kotlin.math.round(r.top).toInt()
+        val right = kotlin.math.round(r.right).toInt(); val bottom = kotlin.math.round(r.bottom).toInt()
+        return listOf(
+            xs.map { shot.getPixel(it, top + depth) }, xs.map { shot.getPixel(it, bottom - 1 - depth) },
+            ys.map { shot.getPixel(left + depth, it) }, ys.map { shot.getPixel(right - 1 - depth, it) },
+        )
+    }
+
+    private fun near(pixel: Int, colour: Int) = kotlin.math.abs(android.graphics.Color.red(pixel) - android.graphics.Color.red(colour)) <= 6 &&
+        kotlin.math.abs(android.graphics.Color.green(pixel) - android.graphics.Color.green(colour)) <= 6 &&
+        kotlin.math.abs(android.graphics.Color.blue(pixel) - android.graphics.Color.blue(colour)) <= 6
+
+    private fun gameOutlineIsWhole(dark: Boolean) {
+        render({ threeTiles(null) }, NoActions, dark)
+        val shot = pixels("newlook-board-art-outline${if (dark) "-dark" else ""}")
+        val theme = spec.resolve(dark)
+        val colour = android.graphics.Color.parseColor(theme.systemColors.getValue("gc"))
+        val r = tileBeside(2)
+        // 2 dp at 2x: all four of its pixel rows, on all four sides, the lip and the rim nowhere over it.
+        for (depth in 0..3) sides(shot, r, depth).forEachIndexed { side, line ->
+            val wrong = line.count { !near(it, colour) }
+            assertTrue("side $side, $depth px in: $wrong of ${line.size} are not the console's colour (${Integer.toHexString(line.first())})", wrong == 0)
+        }
+    }
+
+    @Test fun newLookGameTileOutlineIsOverNothing() = gameOutlineIsWhole(false)
+    @Test fun newLookGameTileOutlineIsOverNothingDark() = gameOutlineIsWhole(true)
+
+    private fun dashesAreOverTheLip(dark: Boolean) {
+        render({ threeTiles(BoardEdit(sticky = true)) }, NoActions, dark)
+        val shot = pixels("newlook-board-arranging-lip${if (dark) "-dark" else ""}")
+        // 3 px in is inside the 2 dp lip at the foot: the dashed line shows there on every side, as dashes and gaps.
+        sides(shot, tileBeside(1), 3).forEachIndexed { side, line ->
+            val reds = line.map { android.graphics.Color.red(it) }
+            assertTrue("side $side shows no dashes: ${reds.min()}..${reds.max()}", reds.max() - reds.min() >= 40)
+        }
+    }
+
+    @Test fun newLookArrangingDashesShowOnEverySide() = dashesAreOverTheLip(false)
+    @Test fun newLookArrangingDashesShowOnEverySideDark() = dashesAreOverTheLip(true)
+
+    /** Y on a game: the emulator picker takes focus, B closes it, and focus is back on the game. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun newLookEmulatorPickerGivesFocusBack() {
+        var state by mutableStateOf(home(focus = HomeViewModel.KEY_HERO))
+        var dismissed = 0
+        val options = listOf(EmulatorOption(EmulatorChoice("one"), "First emulator", true), EmulatorOption(EmulatorChoice("two"), "Second emulator", true))
+        render({ state }, NoActions) {
+            state.picker?.let { p -> EmulatorPickerDialog(p, {}, { dismissed++; state = state.copy(picker = null) }) }
+        }
+        val before = compose.onNode(isFocused()).fetchSemanticsNode().id
+        state = state.copy(heroFocus = null, picker = EmulatorPicker(game("gc", "Coral Drift"), options))
+        settle()
+        compose.onRoot().captureRoboImage(File(outDir, "newlook-picker-over-home.png").path)
+        assertTrue("the first emulator has focus", focusedWords() == "First emulator")
+        press(Key.ButtonB)
+        assertTrue("B closed it", dismissed == 1 && state.picker == null)
+        assertTrue("focus is back on the game", compose.onNode(isFocused()).fetchSemanticsNode().id == before)
+    }
+
+    /** Select on a game, then B: the menu closes and focus is on the same game, not another of its list. */
+    private fun menuGivesFocusBack(start: HomeUiState) {
+        render({ start }, NoActions)
+        val before = compose.onNode(isFocused()).fetchSemanticsNode().id
+        press(Key.ButtonSelect)
+        compose.onNode(androidx.compose.ui.test.hasTestTag("popup")).assertExists()
+        press(Key.ButtonB)
+        assertTrue("focus is back on the game", compose.onNode(isFocused()).fetchSemanticsNode().id == before)
+    }
+
+    @Test fun newLookSelectMenuGivesFocusBackToAPinnedGame() {
+        val pinned = lib.first().second.take(5).map { game(lib.first().first, it.first) }
+        menuGivesFocusBack(home(focus = HomeViewModel.pinKey(pinned[3]), pinned = pinned))
+    }
+
+    @Test fun newLookSelectMenuGivesFocusBackToAGameInTheGrid() {
+        val games = lib.flatMap { (system, all) -> all.map { game(system, it.first) } }.take(12)
+        menuGivesFocusBack(home(focus = HomeViewModel.gridKey(games[7])).copy(view = app.wiis.launcher.home.HomeView.InSystem("gba"), viewGames = games))
+    }
+
+    // ---- Tester: the dock picker on the real Home -----------------------------------------------------
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun dockPickerOnHome(current: Int, close: Key) {
+        val many = (1..30).map { AppEntry("App $it", android.content.ComponentName("sample.app$it", "sample.Main"), android.os.Process.myUserHandle()) }
+        var state by mutableStateOf(home(focus = HomeViewModel.dockKey(0)).copy(dock = listOf(many[current])))
+        var chosen: String? = null
+        render({ state }, NoActions) {
+            state.dockPicker?.let { p ->
+                DockPickerDialog(p, state.dock.getOrNull(p.slot), { chosen = it.label; state = state.copy(dockPicker = null) }, { state = state.copy(dockPicker = null) })
+            }
+        }
+        fun where() = compose.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString { n ->
+            "\"" + n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text } +
+                "\" " + n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() + " at " + n.boundsInRoot
+        }
+        val spot = where()
+        state = state.copy(dockPicker = DockPicker(0, many))
+        settle()
+        val inPopup = compose.onAllNodes(isFocused() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("popup"))).fetchSemanticsNodes().size
+        compose.onRoot().captureRoboImage(File(outDir, "tester-dock-picker-home-$current.png").path)
+        assertTrue("focus is in the picker (current app is number ${current + 1}); focus is ${where()}", inPopup == 1)
+        press(close)
+        assertTrue("the picker closed", state.dockPicker == null)
+        compose.onRoot().captureRoboImage(File(outDir, "tester-dock-picker-after-$current.png").path)
+        assertTrue("focus was $spot; after closing it is ${where()}", where() == spot)
+    }
+
+    @Test fun testerDockPickerGivesFocusBackAfterB() = dockPickerOnHome(0, Key.ButtonB)
+    @Test fun testerDockPickerGivesFocusBackAfterPicking() = dockPickerOnHome(0, Key.ButtonA)
+    @Test fun testerDockPickerHasFocusWhenTheAppIsFarDown() = dockPickerOnHome(27, Key.ButtonB)
+
+    // ---- Tester: every popup gives focus back to the very item, from each kind of item ----------------
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun testerEveryPopupGivesFocusBackFromEveryKindOfItem() = focusBackMatrix(false)
+
+    /** The same with motion off, where the quick panel goes at once. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun testerEveryPopupGivesFocusBackWithMotionOff() = focusBackMatrix(true)
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun focusBackMatrix(motionOff: Boolean) {
+        val pinned = lib.first().second.take(5).map { game(lib.first().first, it.first) }
+        val games = lib.flatMap { (system, all) -> all.map { game(system, it.first) } }.take(12)
+        val dock = listOf("Music", "Camera", "Files").map { app(it) }
+        val starts = linkedMapOf(
+            "hero" to home(focus = HomeViewModel.KEY_HERO),
+            "system" to home(focus = HomeViewModel.sysKey("nds")),
+            "pinned" to home(focus = HomeViewModel.pinKey(pinned[3]), pinned = pinned),
+            "dock app 2" to home(focus = HomeViewModel.dockKey(2)).copy(dock = dock),
+            "nav" to home(focus = HomeViewModel.navKey(Section.Apps)),
+            "collection" to collectionsHome(HomeViewModel.colKey(sampleCollections[1].id)),
+            "game in a system" to home(focus = HomeViewModel.gridKey(games[7])).copy(view = app.wiis.launcher.home.HomeView.InSystem("gba"), viewGames = games),
+            "board clock" to withBoard(boardKey(Board.CLOCK)),
+            "board random" to withBoard(boardKey(Board.RANDOM)),
+            "board app" to withBoard(boardKey(Board.APP, app("Music").key)),
+        )
+        val live = Live(starts.getValue("hero"))
+        render({ live.state }, live, motionOff = motionOff)
+        fun at() = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id to it.boundsInRoot }
+        fun popups() = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("popup")).fetchSemanticsNodes().size
+        val wrong = mutableListOf<String>()
+        var token = 900L
+        for ((name, start) in starts) {
+            live.state = start.copy(heroFocus = start.heroFocus?.let { HeroFocus(it.key, token++) })
+            settle()
+            val before = at()
+            if (before.size != 1) { wrong += "$name: ${before.size} focused at the start"; continue }
+            press(Key.ButtonSelect)
+            // Select on a tab opens Settings, not a menu.
+            if (name == "nav") press(Key.ButtonB) else if (popups() == 0) wrong += "$name: Select opened no menu" else {
+                press(Key.ButtonB); settle()
+                if (popups() != 0) wrong += "$name: B left the menu open"
+                if (at() != before) wrong += "$name after the Select menu: $before now ${at()}"
+            }
+            live.state = start.copy(heroFocus = start.heroFocus?.let { HeroFocus(it.key, token++) })
+            settle()
+            val again = at()
+            compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonStart) }
+            repeat(15) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+            compose.onNode(isFocused()).performKeyInput { keyUp(Key.ButtonStart) }
+            settle()
+            val opened = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id } != again.map { it.first }
+            if (!opened) wrong += "$name: holding Start opened nothing" else {
+                press(Key.ButtonB); settle()
+                if (at() != again) wrong += "$name after the quick panel: $again now ${at()}"
+            }
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    // ---- Every animated close gives focus back: Settings shrinking into the pill, with motion on ------
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun settingsGiveFocusBack(motionOff: Boolean) {
+        val pinned = lib.first().second.take(5).map { game(lib.first().first, it.first) }
+        val live = Live(home(focus = HomeViewModel.pinKey(pinned[3]), pinned = pinned))
+        render({ live.state }, live, motionOff = motionOff)
+        fun at() = compose.onAllNodes(isFocused()).fetchSemanticsNodes().map { it.id to it.boundsInRoot }
+        val before = at()
+        // Opened as the bottom screen does it: the view model's route appears, no key on the top screen.
+        live.state = live.state.copy(settings = app.wiis.launcher.settings.SettingsRoute())
+        settle()
+        live.state = live.state.copy(settings = null)
+        settle()
+        assertTrue("$before, now ${at()}", at() == before)
+    }
+
+    @Test fun newLookSettingsFromTheBottomScreenGiveFocusBack() = settingsGiveFocusBack(false)
+    @Test fun newLookSettingsFromTheBottomScreenGiveFocusBackWithMotionOff() = settingsGiveFocusBack(true)
+
+    // ---- The ring's line along the dock, and the console drawing beside a page's title ------------
+
+    private fun dockRing(name: String, dark: Boolean): Int {
+        render({ home(focus = HomeViewModel.dockKey(0)) }, NoActions, dark)
+        val bounds = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+        val file = File(outDir, "$name.png")
+        compose.onRoot().captureRoboImage(file.path)
+        return android.graphics.BitmapFactory.decodeFile(file.path).getPixel(bounds.left.toInt() - 1, bounds.center.y.toInt())
+    }
+
+    @Test fun newLookDockRingHasItsLine() = assertEquals(0xFF23212D.toInt(), dockRing("newlook-ring-dock", false))
+    @Test fun newLookDockRingDarkHasNoLine() = assertNotEquals(0xFF23212D.toInt(), dockRing("newlook-ring-dock-dark", true))
+
+    private fun systemPage(id: String, name: String, dark: Boolean) {
+        val games = lib.first().second.map { game(lib.first().first, it.first) }
+        shoot(name, home(focus = HomeViewModel.gridKey(games.first())).copy(view = HomeView.InSystem(id), viewGames = games), dark)
+    }
+
+    @Test fun newLookPageTitleDrawing() = systemPage("gc", "newlook-title-gc", false)
+    @Test fun newLookPageTitleDrawingDark() = systemPage("gc", "newlook-title-gc-dark", true)
+
+    // ---- Tester, review fixes: what a screen reader gets, and pickers that do not grow --------------
+
+    private fun popupNodes() = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("popup")).fetchSemanticsNodes()
+
+    /** Every text or description a screen reader could reach that is not inside a popup. */
+    private fun readableOutsidePopups(): List<String> {
+        val found = mutableListOf<String>()
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+            if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag) == "popup") return
+            if (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.PaneTitle) != null) return
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.forEach { found += it.text }
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.forEach { found += it }
+            n.children.forEach(::walk)
+        }
+        // The merged tree, as a screen reader gets it: what clearAndSetSemantics drops is not in it.
+        walk(compose.onRoot().fetchSemanticsNode())
+        return found
+    }
+
+    private fun paneTitles() = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.PaneTitle))
+        .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.PaneTitle] }
+
+    private fun check(wrong: MutableList<String>, name: String, title: String) {
+        val titles = paneTitles()
+        if (titles != listOf(title)) wrong += "$name: pane titles $titles, wanted $title"
+        val outside = readableOutsidePopups()
+        if (outside.isNotEmpty()) wrong += "$name: readable behind the popup: ${outside.take(12)} (${outside.size})"
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun testerEveryHomePopupIsNamedAndHidesWhatIsBehind() {
+        val dock = listOf("Music", "Camera", "Files").map { app(it) }
+        val start = home(focus = HomeViewModel.KEY_HERO).copy(dock = dock)
+        val live = Live(start)
+        render({ live.state }, live, over = {
+            live.state.picker?.let { p -> app.wiis.launcher.home.EmulatorPickerDialog(p, {}, {}) }
+            live.state.dockPicker?.let { p -> DockPickerDialog(p, dock[0], {}, {}) }
+        })
+        val wrong = mutableListOf<String>()
+        assertTrue("the control: Home itself can be read", readableOutsidePopups().contains("Music") || readableOutsidePopups().size > 3)
+        val hero = compose.onNode(isFocused()).fetchSemanticsNode()
+        press(Key.ButtonSelect)
+        val menuTitle = paneTitles().firstOrNull().orEmpty()
+        check(wrong, "Select menu", menuTitle)
+        assertTrue("the menu is named for the game", menuTitle.isNotEmpty() && menuTitle != "Wii-s")
+        compose.onNodeWithText("Add to collection").performClick(); settle()
+        check(wrong, "Add to collection", "Add to collection")
+        compose.onNodeWithText("New collection").performClick(); settle()
+        check(wrong, "Name entry", "New collection")
+        press(Key.ButtonB)
+        assertTrue("name entry closed", popupNodes().isEmpty())
+        assertTrue("Home can be read again once the popup is gone", readableOutsidePopups().size > 3)
+        compose.onNode(isFocused()).performKeyInput { keyDown(Key.ButtonStart) }
+        repeat(15) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
+        compose.onNode(isFocused()).performKeyInput { keyUp(Key.ButtonStart) }
+        settle()
+        check(wrong, "Quick settings", "Quick settings")
+        press(Key.ButtonB)
+        live.state = live.state.copy(dockPicker = DockPicker(0, dock)); settle()
+        if (paneTitles() != listOf("App for this spot")) wrong += "Dock picker: pane titles ${paneTitles()}"
+        live.state = live.state.copy(dockPicker = null); settle()
+        val g = lib.first().let { game(it.first, it.second.first().first) }
+        live.state = live.state.copy(picker = app.wiis.launcher.home.EmulatorPicker(g, listOf(app.wiis.launcher.home.EmulatorOption(app.wiis.emulator.EmulatorChoice("e1"), "Emulator 1", true)))); settle()
+        if (paneTitles() != listOf("Play ${g.title} with\u2026")) wrong += "Emulator picker: pane titles ${paneTitles()}"
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /**
+     * Moves through a picker with the D-pad. The ring is drawn with the thing it is round, so a grown row, cell or
+     * Cancel pushes it out: unfocused bounds plus the ring's gap and width (4 dp, 8 px) is where its sides must be.
+     * Pixels, not semantics bounds, which do not include the scale.
+     */
+    private fun noGrowth(wrong: MutableList<String>, name: String, keys: List<Key>) {
+        val seen = mutableSetOf<Int>()
+        fun note(step: Int) {
+            val f = compose.onAllNodes(isFocused()).fetchSemanticsNodes().singleOrNull() ?: run { wrong += "$name step $step: no one focus"; return }
+            seen += f.id
+            val file = File(outDir, "tester-picker-growth.png")
+            compose.onRoot().captureRoboImage(file.path)
+            val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+            val b = f.boundsInRoot
+            fun mint(x: Int, y: Int) = bmp.getPixel(x, y).let { kotlin.math.abs(android.graphics.Color.red(it) - 0x3F) < 24 && kotlin.math.abs(android.graphics.Color.green(it) - 0xD3) < 24 && kotlin.math.abs(android.graphics.Color.blue(it) - 0x9A) < 24 }
+            val y = b.center.y.toInt()
+            val left = (b.left.toInt() - 40..b.left.toInt()).firstOrNull { mint(it, y) }
+            val right = (b.right.toInt() + 39 downTo b.right.toInt()).firstOrNull { mint(it, y) }
+            if (left == null || right == null) wrong += "$name step $step: no ring beside $b"
+            else if (b.left - left > 9.5f || right + 1 - b.right > 9.5f) wrong += "$name step $step: the ring stands ${b.left - left} px left and ${right + 1 - b.right} px right of $b (8 unless grown)"
+        }
+        note(0)
+        keys.forEachIndexed { i, k -> press(k); note(i + 1) }
+        if (seen.size < 4) wrong += "$name: the D-pad reached only ${seen.size} things"
+    }
+
+    private fun emulatorFocus(dark: Boolean) {
+        val g = lib.first().let { game(it.first, it.second.first().first) }
+        val options = (1..3).map { app.wiis.launcher.home.EmulatorOption(app.wiis.emulator.EmulatorChoice("e$it"), "Emulator $it", true) }
+        var picker by mutableStateOf<app.wiis.launcher.home.EmulatorPicker?>(null)
+        render({ home(focus = HomeViewModel.KEY_HERO) }, NoActions, dark, over = {
+            picker?.let { p -> app.wiis.launcher.home.EmulatorPickerDialog(p, {}, {}) }
+        })
+        picker = app.wiis.launcher.home.EmulatorPicker(g, options); settle()
+        val suffix = if (dark) "-dark" else ""
+        compose.onRoot().captureRoboImage(File(outDir, "tester-picker-emulator-row$suffix.png").path)
+        val wrong = mutableListOf<String>()
+        noGrowth(wrong, "emulator picker", listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionUp))
+        press(Key.DirectionDown)
+        compose.onRoot().captureRoboImage(File(outDir, "tester-picker-emulator-cancel$suffix.png").path)
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun testerEmulatorPickerDoesNotGrowOnFocus() = emulatorFocus(false)
+    @Test fun testerEmulatorPickerDoesNotGrowOnFocusDark() = emulatorFocus(true)
+
+    private fun dockFocus(dark: Boolean) {
+        val many = (1..8).map { AppEntry("App $it", android.content.ComponentName("sample.app$it", "sample.Main"), android.os.Process.myUserHandle()) }
+        var picker by mutableStateOf<DockPicker?>(null)
+        render({ home(focus = HomeViewModel.KEY_HERO) }, NoActions, dark, over = {
+            picker?.let { p -> DockPickerDialog(p, many[0], {}, {}) }
+        })
+        picker = DockPicker(0, many); settle()
+        val suffix = if (dark) "-dark" else ""
+        compose.onRoot().captureRoboImage(File(outDir, "tester-picker-dock-cell$suffix.png").path)
+        val box = popupNodes().single().boundsInRoot
+        val cells = compose.onAllNodes(androidx.compose.ui.test.isFocusable() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("popup")))
+            .fetchSemanticsNodes().map { it.boundsInRoot }
+        val cancel = compose.onNodeWithText("Cancel").fetchSemanticsNode().boundsInRoot
+        assertEquals("cells start 18 dp in", box.left + 36f, cells.minOf { it.left }, 2f)
+        assertEquals("cells end 18 dp in", box.right - 36f, cells.maxOf { it.right }, 2f)
+        assertEquals("Cancel ends where they end", box.right - 36f, cancel.right, 2f)
+        val wrong = mutableListOf<String>()
+        noGrowth(wrong, "dock picker", listOf(Key.DirectionRight, Key.DirectionRight, Key.DirectionDown, Key.DirectionLeft, Key.DirectionDown, Key.DirectionDown))
+        compose.onRoot().captureRoboImage(File(outDir, "tester-picker-dock-end$suffix.png").path)
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test fun testerDockPickerDoesNotGrowOnFocus() = dockFocus(false)
+    @Test fun testerDockPickerDoesNotGrowOnFocusDark() = dockFocus(true)
 }

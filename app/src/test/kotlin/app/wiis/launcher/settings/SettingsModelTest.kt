@@ -104,7 +104,7 @@ class SettingsValuesTest {
         assertEquals("Roms", rowValue("games", base.copy(romFolder = "Roms")))
         assertEquals("Off", rowValue("bottom", base.copy(bottomShown = false)))
         assertEquals("Signed out", rowValue("ra", base))
-        assertEquals("Wii-S 0.7.0", rowValue("about", base.copy(version = "0.7.0")))
+        assertEquals("Wii-s 0.7.0", rowValue("about", base.copy(version = "0.7.0")))
         assertNull(rowValue("report", base))
         assertNull(rowValue("android", base))
     }

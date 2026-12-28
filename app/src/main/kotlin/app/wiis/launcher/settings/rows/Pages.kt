@@ -4,8 +4,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -132,7 +130,7 @@ private fun networkFacts(n: WifiNetwork, internet: Boolean): String = listOfNotN
 ).joinToString(" · ")
 
 private const val NO_PERMISSION =
-    "To list networks and scan, Android needs two things from Wii-S: “Nearby devices” and your precise location. Android asks in two dialogs. Wii-S uses them only to show this list."
+    "To list networks and scan, Android needs two things from Wii-s: “Nearby devices” and your precise location. Android asks in two dialogs. Wii-s uses them only to show this list."
 
 @Composable
 private fun NetworksPage(modifier: Modifier) {
@@ -189,7 +187,7 @@ private fun NetworksPage(modifier: Modifier) {
                             onClick = { pickNetwork(host, n) },
                             modifier = if (n.ssid == route?.item) Modifier.bringIntoViewRequester(highlighted) else Modifier,
                             subtitle = networkFacts(n, wifi.connection?.internet != false),
-                            subtitleColor = if (n.connected) cardAccent() else null,
+                            subtitleColor = if (n.connected) style.textOnRow(cardAccent()) else null,
                             leading = { SignalBars(n.bars, style.glassText, size = 22.dp) },
                             trailing = {
                                 if (n.security != WifiSecurity.Open) { Spacer(Modifier.width(10.dp)); TileIcon("lock", 18.dp, style.glassTextMuted) }
@@ -244,7 +242,7 @@ private fun DevicesPage(modifier: Modifier) {
             SmallButton("turnOn", "Turn on", primary = true) { host.command(SettingsCommand.TurnOnBluetooth) }
         }
         !connectAllowed -> ExplainerCard(
-            "Allow Wii-S to see devices",
+            "Allow Wii-s to see devices",
             "Android shows Bluetooth devices only to apps allowed \"Nearby devices\".",
         ) {
             if (refusals >= 2) SmallButton("appSettings", "Open app settings", primary = true) { host.android(AndroidScreen.AppDetails) }
@@ -270,7 +268,7 @@ private fun DevicesPage(modifier: Modifier) {
                         "paired:${d.address}", d.name,
                         onClick = { host.popup(SettingsPopup.Confirm("bluetooth.device:${d.address}")) },
                         subtitle = state,
-                        subtitleColor = if (d.connected) cardAccent() else null,
+                        subtitleColor = if (d.connected) LocalWiis.current.textOnRow(cardAccent()) else null,
                         leading = { RowIcon(kindIcon(d.kind)) },
                         trailing = if (d.connected) ({ ConnectedTick() }) else null,
                     )
@@ -340,7 +338,7 @@ private fun EventsPage(pane: PagePane, modifier: Modifier) {
             val rowHeight = ((maxHeight - ROW_SPACE * (SOUND_EVENTS.size - 1)) / SOUND_EVENTS.size).value.toInt().dp.coerceIn(LEAST_ROW, 52.dp)
             // Room for the arrow under the title, only where the rows (as tall as their words) don't all fit.
             val scrolls = with(density) {
-                val words = titles.maxOf { it.height } + if (rowHeight < 52.dp) 0 else 8.dp.roundToPx()
+                val words = titles.maxOf { it.height } + if (rowHeight < ITEM_HEIGHT) 0 else 4.dp.roundToPx()
                 maxOf(rowHeight.roundToPx(), words) * SOUND_EVENTS.size + ROW_SPACE.roundToPx() * (SOUND_EVENTS.size - 1) > constraints.maxHeight
             }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -471,7 +469,7 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
                 fontSize = 12.sp,
                 lineHeight = 1.55.em,
                 color = style.glassText,
-                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(horizontal = 20.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp),
             )
         }
         messages["report"]?.let { Text(it, style = muted(12), modifier = Modifier.padding(horizontal = 4.dp)) }

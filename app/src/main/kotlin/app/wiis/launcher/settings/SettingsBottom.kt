@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -82,8 +81,9 @@ fun SettingsBottom(route: SettingsRoute) {
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .glassBox(style, shape)
+                // The colour edge first, so it is drawn over the card's rim.
                 .border(style.spec.shape.cardEdgeWidth.dp, colour, shape)
+                .glassBox(style, shape)
                 .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -193,7 +193,8 @@ private fun BottomButton(label: String, onClick: () -> Unit, fill: Color, color:
         fillFocused = fill,
         ring = false,
         grow = false,
-        elevated = false,
+        // The glass one is a raised pill; the dark one stays flat.
+        elevated = fill == LocalWiis.current.glassFill,
         modifier = modifier.fillMaxHeight(),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
