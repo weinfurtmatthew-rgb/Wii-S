@@ -101,7 +101,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
   - The focused row has the dock's light highlight.
   - The row whose detail is showing keeps a darker pill (`tabActiveFill`) while focus is in the detail pane.
   - The list scrolls with whole rows.
-- Detail pane: the rest of the width, a glass card, radius 24, padding 20. It contains, in order:
+- Detail pane: the rest of the width, a glass card, radius 24, padding 20 at the sides and 12 above and below. It contains, in order:
   1. the row's drawing (about 96 × 72 dp, right-aligned at the top, in the card's colour, optional);
   2. no heading (the row on the left already names the pane); status panes (Wi-Fi, Bluetooth, Controllers, Screen, Sound, Battery, Time, RetroAchievements) lead with one big value (32 sp bold, 26 on the bottom screen) and a small caption: Wi-Fi the network's name with signal bars, Battery "76%", and so on; Storage leads with its bars;
   3. a line of explanation (muted) only when it says something the row's name and the controls do not: a permission, a caveat, where something is. A sentence that only restates the title is cut;

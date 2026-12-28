@@ -1,12 +1,8 @@
 package app.wiis.launcher.screenshots
 
-import android.app.Activity
 import android.app.Application
 import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions

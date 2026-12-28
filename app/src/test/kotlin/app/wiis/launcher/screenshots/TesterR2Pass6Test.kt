@@ -29,7 +29,6 @@ import app.wiis.emulator.Game
 import app.wiis.launcher.home.MenuEntry
 import app.wiis.launcher.home.MenuRow
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.semantics.SemanticsNode
 import app.wiis.launcher.home.QuickMenu
 import app.wiis.launcher.settings.LocalSettingsMotion
 import app.wiis.launcher.theme.MotionLevel

@@ -23,8 +23,6 @@ import java.io.File
 import app.wiis.launcher.home.CollectionEntry
 import app.wiis.launcher.home.CollectionPicker
 import org.junit.Assert.assertEquals
-import androidx.compose.ui.test.onRoot
-import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction

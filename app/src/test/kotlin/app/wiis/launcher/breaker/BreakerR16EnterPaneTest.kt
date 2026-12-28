@@ -44,7 +44,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** Right from a card's row into its pane, and back. */
 @OptIn(ExperimentalTestApi::class)
@@ -54,7 +53,6 @@ import java.io.File
 class BreakerR16EnterPaneTest {
     @get:Rule val compose = createComposeRule()
     private val graph: AppGraph get() = ApplicationProvider.getApplicationContext<WiisApplication>().graph
-    private val out = File(System.getProperty("wiis.screenshots.dir") ?: "build/screenshots").apply { mkdirs() }
 
     @After fun reset() { RuntimeEnvironment.setFontScale(1f); graph.shared.closeSettings() }
 
@@ -89,7 +87,7 @@ class BreakerR16EnterPaneTest {
         compose.waitForIdle()
     }
 
-    private fun show(scale: Float, controls: SystemControls = PreviewSystemControls(), motion: MotionLevel = MotionLevel.Off, rtl: Boolean = false) {
+    private fun show(scale: Float, controls: SystemControls = PreviewSystemControls(), rtl: Boolean = false) {
         RuntimeEnvironment.setFontScale(scale)
         graph.setAppearance("light")
         graph.shared.openSettings(SettingsRoute("thor", "wifi"))
@@ -101,7 +99,7 @@ class BreakerR16EnterPaneTest {
             if (ready) {
                 val spec by graph.themes.spec.collectAsState()
                 WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
-                    CompositionLocalProvider(LocalSystemControls provides controls, LocalSettingsMotion provides motion,
+                    CompositionLocalProvider(LocalSystemControls provides controls, LocalSettingsMotion provides MotionLevel.Off,
                         LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         val r by graph.shared.settings.collectAsState()
                         r?.let { SettingsScreen(it, onClose = { graph.shared.closeSettings() }, onPickRomFolder = {}) }

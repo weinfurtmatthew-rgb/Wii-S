@@ -2198,7 +2198,7 @@ function hintsHtml(list) {
 /** The error screen (CrashScreen.kt draws it with plain Android views, so it works when Wii-s doesn't). */
 function crashHtml() {
   const f = "font-family:Roboto,system-ui,sans-serif", pill = (label, primary, h = 48, w = "100%") => `<div style="${f};height:${h}px;width:${w};min-width:0;box-sizing:border-box;border-radius:${h / 2}px;display:flex;align-items:center;justify-content:center;font-size:${h > 40 ? 16 : 14}px;font-weight:600;${primary ? "background:#F4F2FA;color:#23212D" : "background:#34323F;color:#F4F2FA"};flex:${h > 40 ? "none" : "1"}${label === "Start Wii-s" ? ";outline:3px solid #3FD39A;outline-offset:1px" : ""}">${label}</div>`;
-  const log = `Wii-s 0.8.8 on AYN Thor, Android 13\n2026-12-24 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
+  const log = `Wii-s 0.9.0 on AYN Thor, Android 13\n2026-12-24 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
   return `<div class="mock" style="background:#17151F;color:#F4F2FA;${f};padding:32px;box-sizing:border-box;display:flex;gap:28px;width:833px;height:468px"><div style="flex:1;display:flex;flex-direction:column"><div style="font-size:32px;font-weight:700;line-height:1.15">Wii-s stopped</div><div style="font-size:16px;line-height:1.5;color:#B9B6C6;margin-top:10px">Something went wrong last time. Start it again, and share the report if it keeps happening.</div><div style="flex:1"></div>${pill("Start Wii-s", true, 56)}<div style="height:12px"></div>${pill("Start with the top screen only")}<div style="font-size:13px;line-height:1.4;color:#B9B6C6;margin-top:10px;text-align:center">Leaves the bottom screen off until the next update.</div></div><div style="width:${Math.min(400, Math.floor(833 * 0.45))}px;flex:none;background:#211F2B;border-radius:24px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600;padding:0 4px">Report</div><pre style="flex:1;min-height:0;margin:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);font:12px/1.55 monospace;color:#B9B6C6;white-space:pre-wrap;padding:0 4px">${log}</pre><div style="display:flex;gap:8px">${pill("Share", false, 40)}${pill("Copy", false, 40)}${pill("Save", false, 40)}</div></div></div>`;
 }
 function renderTopInner() {
@@ -4817,7 +4817,7 @@ function stValue(id) {
     case "bottom": return PREF.bottom ? "On" : "Off";
     case "homeapp": return PREF.homeApp ? "Wii-s" : "Another app";
     case "ra": return PREF.ra ? PREF.ra.user : "Signed out";
-    case "about": return "Wii-s 0.8.8";
+    case "about": return "Wii-s 0.9.0";
     default: return "";
   }
 }
@@ -4965,7 +4965,7 @@ function stDetail(id) {
       return { title: "Report a problem", text: "It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys. Nothing is sent until you share it.",
         controls: [Btn("create", "Create the report", () => { mock.stReportSaid = null; stOpenPage("report"); })] };
     case "about":
-      return { title: "About", lead: { value: "Wii-s 0.8.8", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
+      return { title: "About", lead: { value: "Wii-s 0.9.0", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
         controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
     case "android":
       return { title: "Android settings", text: "Language, accounts, apps, security and the rest.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
@@ -5014,7 +5014,7 @@ function stPage(page) {
   return { title: page, items: [] };
 }
 function stSgdbKey() { stText("sources.sgdb.key", "SteamGridDB API key", true, "Save and test", () => { PREF.sgdb = "saved"; stNote("Key works: saved"); }); }
-const REPORT = `Wii-s 0.8.8 report · ${new Date().toISOString().slice(0, 10)}
+const REPORT = `Wii-s 0.9.0 report · ${new Date().toISOString().slice(0, 10)}
 Device: AYN Thor · Android 13 (SDK 33)
 Build: Thor_13.0_20251020 · patch 2025-09-05
 Chip: Snapdragon 8 Gen 2 · 16 GB

@@ -46,7 +46,6 @@ import app.wiis.launcher.screenshots.settingsFonts
 import app.wiis.emulator.Game
 import app.wiis.emulator.LibrarySnapshot
 import app.wiis.emulator.RomScanner
-import app.wiis.launcher.Session
 import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.graph
 import app.wiis.launcher.settings.LocalSettingsMotion

@@ -18,10 +18,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -46,10 +43,7 @@ import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.settings.controls.LocalSystemControls
 import app.wiis.launcher.theme.MotionLevel
-import app.wiis.system.controls.Access
-import app.wiis.system.controls.BatteryHealth
 import app.wiis.system.controls.DeviceInfo
-import app.wiis.system.controls.PowerState
 import app.wiis.system.controls.PreviewSystemControls
 import app.wiis.system.controls.SystemControls
 import app.wiis.system.controls.WifiConnection

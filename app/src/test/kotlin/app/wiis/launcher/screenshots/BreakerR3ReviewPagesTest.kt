@@ -21,16 +21,13 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
-import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.wiis.designsystem.UiFeedback
 import app.wiis.designsystem.WiisTheme
-import app.wiis.emulator.art.SteamGridDb
 import app.wiis.launcher.AppGraph
 import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.settings.LocalSettingsMotion

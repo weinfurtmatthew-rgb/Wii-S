@@ -31,7 +31,6 @@ import app.wiis.launcher.settings.LocalSettingsMotion
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.settings.SettingsScreenSide
-import app.wiis.launcher.settings.SettingsTree
 import app.wiis.launcher.settings.controls.LocalSystemControls
 import app.wiis.launcher.theme.MotionLevel
 import app.wiis.system.controls.PreviewSystemControls
@@ -70,33 +69,6 @@ class BreakerR15PaneTest {
             b.width <= 0f || b.height <= 0f -> "out"
             b.height < n.size.height - 0.6f || b.width < n.size.width - 0.6f -> "CUT ${b.height.toInt()}/${n.size.height}"
             else -> "full"
-        }
-    }
-
-    /** Room between the node and the edges of the nearest scrolling ancestor, in px (top, bottom). */
-    private fun margins(n: SemanticsNode): String {
-        var p = n.parent
-        while (p != null && p.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) == null) p = p.parent
-        if (p == null) return "noscroll"
-        val b = n.boundsInRoot; val c = p.boundsInRoot
-        return "m=${(b.top - c.top).toInt()},${(c.bottom - b.bottom).toInt()}"
-    }
-
-    private fun dump(tag: String, name: String) {
-        val all = compose.onAllNodes(SemanticsMatcher("all") { true }).fetchSemanticsNodes()
-        all.filter { it.config.getOrNull(SemanticsActions.OnClick) != null || it.config.getOrNull(SemanticsProperties.Text) != null }
-            .forEach { println("BR15|$tag|$name|rest|${words(it)}|${full(it)}|y=${it.boundsInRoot.top.toInt()}..${it.boundsInRoot.bottom.toInt()}") }
-    }
-
-    private fun press(tag: String, name: String, key: Key) {
-        val at = compose.onAllNodes(isFocused())
-        if (at.fetchSemanticsNodes().isEmpty()) { println("BR15|$tag|$name|walk|NOTHING FOCUSED"); return }
-        at[0].performKeyInput { pressKey(key) }
-        settle(6)
-        val f = compose.onAllNodes(isFocused()).fetchSemanticsNodes().firstOrNull()
-        if (f == null) println("BR15|$tag|$name|walk|${key}|none") else {
-            val b = f.boundsInRoot
-            println("BR15|$tag|$name|walk|${words(f)}|${full(f)}|y=${b.top.toInt()}..${b.bottom.toInt()} x=${b.left.toInt()}..${b.right.toInt()}|${margins(f)}")
         }
     }
 
