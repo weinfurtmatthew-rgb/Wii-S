@@ -2037,7 +2037,7 @@ function refreshStatus() {
   }
   $("#progressText").textContent = `${done} of ${ALL_ITEMS.length} approved` + (changed ? ` · ${changed} changed` : "");
   $("#meterFill").style.width = `${(100 * done) / ALL_ITEMS.length}%`;
-  $("#themeNameLine").textContent = theme.name;
+  $("#themeNameLine").textContent = themeTitle();
   if (document.activeElement !== $("#jsonBox")) $("#jsonBox").value = JSON.stringify(theme, null, 2);
 }
 function syncControl(path) {
@@ -2241,7 +2241,7 @@ function renderTopInner() {
     const chips = ["Theme", "Sounds", "Box art", "Report"].map((name, i) => focusableHtml({ w: 0, h: 0, rad: t.shape.cardRadius, idx: idx++, data: `data-sys="${i}"`, elevated: false, fill: i === 0 ? t.colors.accent : t.colors.tile, fillFocused: i === 0 ? t.colors.accent : t.colors.tileFocused, inner: `<span style="display:block;padding:11px 18px;font-weight:500;color:${css(i === 0 ? t.colors.tabActiveText : t.colors.text)}">${name}</span>` })).join("");
     body = `<div style="padding:6px 8px;display:flex;flex-direction:column;gap:14px"><div style="display:flex;gap:10px">${chips}</div>
       <div style="background:${css(t.colors.surface)};border-radius:${t.shape.cardRadius}px;padding:18px"><div style="font-family:${fontStack(t.type.displayFont)};font-size:${t.type.tabSize}px;font-weight:${t.type.tabWeight}">Theme</div>
-      <div style="margin-top:8px">Active: ${esc(t.name)} (imported)</div><div style="${labelStyle()}margin-top:6px">Fonts: ${esc(t.type.displayFont)} · ${esc(t.type.bodyFont)}</div></div></div>`;
+      <div style="margin-top:8px">Active: ${esc(themeTitle())} (imported)</div><div style="${labelStyle()}margin-top:6px">Fonts: ${esc(t.type.displayFont)} · ${esc(t.type.bodyFont)}</div></div></div>`;
   }
   const hints = mock.section === "games" ? [["A", "Play"], ["Y", "Emulator"], ["L1/R1", "Tabs"], ["Select", "Apps"], ["Start", "System"]]
     : mock.section === "apps" ? [["A", "Open"], ["B", "Games"], ["L1/R1", "Tabs"], ["Select", "Games"], ["Start", "System"]] : [["A", "Select"], ["B", "Games"], ["L1/R1", "Tabs"]];

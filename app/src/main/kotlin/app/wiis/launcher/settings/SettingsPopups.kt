@@ -125,13 +125,7 @@ fun SettingsPopupView(
     Box(Modifier.fillMaxSize().then(if (closing) Modifier.focusProperties { canFocus = false } else Modifier)) {
         CompositionLocalProvider(LocalPopupClosing provides closing) {
             when (popup) {
-                is SettingsPopup.Choice -> {
-                    // Opened again while still deflating, the popup starts fresh: at the row's end, with the current card focused.
-                    val opening = remember { IntArray(1) }
-                    val closed = remember { BooleanArray(1) }
-                    if (closing) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
-                    key(opening[0]) { ChoicePopup(popup.id, onDismiss, balloon, hintTop) }
-                }
+                is SettingsPopup.Choice -> ChoicePopup(popup.id, onDismiss, balloon, hintTop)
                 is SettingsPopup.Confirm -> ConfirmPopup(popup.id, onDismiss, balloon)
                 is SettingsPopup.Text -> TextPopup(onDismiss, balloon, entry)
                 is SettingsPopup.Info -> InfoPopup(popup.id, onDismiss, balloon)

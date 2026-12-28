@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -215,7 +216,8 @@ fun Modifier.balloonLayer(progress: () -> Float, origin: Rect?, level: MotionLev
 /**
  * Shows [content] while [visible] and while it deflates away. [content] gets the [Balloon] (how far
  * it has inflated, and the pill it grows from) and whether it is on its way out (inert then: it
- * takes no focus and no keys). Never blocks: [visible] going true again turns it round at once.
+ * takes no focus and no keys). Never blocks: [visible] going true again turns it round at once,
+ * with [content] composed afresh so it takes focus again (it let go while closing).
  * [origin] is read while visible, so the balloon keeps the pill it opened from while it deflates.
  * [snap] closes it at once instead of deflating (when something else grows out of the same pill).
  */
@@ -240,7 +242,11 @@ fun BalloonHost(
     val held = remember { arrayOfNulls<Rect>(1) }
     if (visible) held[0] = origin()
     val alive by remember { derivedStateOf { p.value > 0f } }
-    if (visible || (alive && !snap)) content(Balloon({ p.value }, held[0]), !visible)
+    // Each opening is its own composition: what asks for focus once asks again when turned round.
+    val opening = remember { IntArray(1) }
+    val closed = remember { BooleanArray(1) }
+    if (!visible) closed[0] = true else if (closed[0]) { closed[0] = false; opening[0]++ }
+    if (visible || (alive && !snap)) key(opening[0]) { content(Balloon({ p.value }, held[0]), !visible) }
 }
 
 /**

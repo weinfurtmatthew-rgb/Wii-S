@@ -768,8 +768,6 @@ fun HeroHomeScreen(
                 }
             },
         )
-        // Tapping the status pill opens the quick panel, like holding Start.
-        PillTouchTarget(pill, enabled = quickAvailable) { quickLink.open(pill.bounds) }
         // The quick panel balloons out of the status pill and deflates back into it; once closing it is inert.
         BalloonHost(visible = quick, origin = { quickFrom ?: pill.bounds }, snap = quickSnap) { balloon, closing ->
             QuickPanel(
@@ -780,7 +778,16 @@ fun HeroHomeScreen(
                 origin = balloon.origin,
                 closing = closing,
             )
+            // Over Settings too, a tap on the pill the panel is going back into reopens it.
+            if (closing && state.settings != null && state.settings.popup == null) {
+                val anchor = remember { PillAnchor() }
+                anchor.bounds = quickFrom ?: pill.bounds
+                PillTouchTarget(anchor, enabled = true) { quickLink.open(quickFrom ?: pill.bounds) }
+            }
         }
+        // Tapping the status pill opens the quick panel, like holding Start. Over the panel, so that
+        // while it deflates into the pill a tap there still reopens it.
+        PillTouchTarget(pill, enabled = quickAvailable) { quickLink.open(pill.bounds) }
         // The 3D launch layer: parked at 1x1 (nothing is composed with Launch animation Off), over everything while a sequence runs.
         LaunchStage(LaunchSide.Top, onViewLost = actions::onLaunchViewLost)
     }
