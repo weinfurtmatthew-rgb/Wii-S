@@ -170,7 +170,9 @@ class SettingsScreenshots {
             val gBottom = bottomOf(210, 252)
             check(sBottom > 0 && gBottom > 0) { "$name: no title ink found" }
             println("TITLE $name sBottom=$sBottom gBottom=$gBottom")
-            check(sBottom in 95..101) { "$name: the title moved (S ends at $sBottom px, 2x; 6 dp above the header's middle, 98)" }
+            check(sBottom in 107..113) { "$name: the title moved (S ends at $sBottom px, 2x; centred on the status pill, 110)" }
+            // The page starts 70 dp down (14 + 44 + 12): the title's tail stays 8 dp clear of it.
+            check(gBottom <= 124) { "$name: the g ends at $gBottom px (2x), less than 8 dp above the page" }
             check(gBottom - sBottom >= 8) { "$name: the g reaches only ${gBottom - sBottom}px (2x) below the baseline; its tail is clipped" }
         }
     }

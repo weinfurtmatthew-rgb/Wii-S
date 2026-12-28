@@ -471,7 +471,7 @@ private fun ReportPage(scroll: ScrollState, modifier: Modifier) {
                 fontSize = 12.sp,
                 lineHeight = 1.55.em,
                 color = style.glassText,
-                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(horizontal = 20.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxSize().bottomFade(scroll).verticalScroll(scroll).instantWhenOff(scroll).padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 16.dp),
             )
         }
         messages["report"]?.let { Text(it, style = muted(12), modifier = Modifier.padding(horizontal = 4.dp)) }

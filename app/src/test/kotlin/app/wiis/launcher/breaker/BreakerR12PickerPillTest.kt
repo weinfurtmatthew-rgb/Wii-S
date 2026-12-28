@@ -8,8 +8,6 @@ import app.wiis.launcher.home.EmulatorPickerDialog
 import app.wiis.launcher.home.EmulatorPicker
 import app.wiis.launcher.home.EmulatorOption
 import app.wiis.emulator.EmulatorChoice
-import android.view.accessibility.AccessibilityNodeInfo
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.Modifier
@@ -33,9 +31,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.test.core.app.ApplicationProvider

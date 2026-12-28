@@ -158,7 +158,8 @@ fun WholeCardsColumn(modifier: Modifier = Modifier, spacing: Dp = 12.dp, padding
     var most by remember { mutableIntStateOf(Int.MAX_VALUE) }
     BoxWithConstraints(if (arrows == null) modifier else modifier.moreArrows(arrows, cards::marks)) {
         val room = constraints.maxHeight
-        cards.viewport = minOf(room, most)
+        // Trimmed, the layout says how tall the viewport is: writing it here too would be a write after the read.
+        if (!trim) cards.viewport = room
         CompositionLocalProvider(LocalBringIntoViewSpec provides cards) {
             Layout(
                 content = { CompositionLocalProvider(LocalBringIntoViewSpec provides inner, LocalWholeCards provides cards) { content() } },

@@ -1692,8 +1692,11 @@ class HeroScreenshots {
             categories += name
             press(Key.ButtonA)
             check(inPopup("Add a tile") && !inPopup("Below Home") && !inPopup("B to go back")) { "inside '$name' the subtitle is not 'Add a tile'" }
+            // A screen reader hears the kind's name, the title shown.
+            check(paneTitles().singleOrNull()?.let { name.startsWith(it) } == true) { "inside '$name' the pane is named ${paneTitles()}" }
             press(Key.ButtonB)
             check(inPopup("Below Home")) { "B did not go back to the kinds from '$name'" }
+            check(paneTitles() == listOf("Add a tile")) { "on the kinds the pane is named ${paneTitles()}" }
             press(Key.DirectionDown)
         }
         check(categories.size >= 4) { "only saw $categories" }

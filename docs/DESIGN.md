@@ -860,7 +860,7 @@ Relayed by the lead; the ring and the drawings were picked from the mock sheet d
 
 | Detail | Light | Dark | Status |
 |---|---|---|---|
-| Settings' page under the header | as tall as before the hint pill: the 12 dp gap under the header goes (6 dp stays in an older layout's Settings section), and the header's titles stand 6 dp higher so they stay clear of the page. The status pill stays where Home's is | same | **Lead's choice** 2026-12-28 |
+| Settings' page under the header | the titles are centred on the status pill and the page starts 12 dp under the header, as before the hint pill (at least 8 dp clear of the titles' tails). The page is 12 dp shorter for the pill, taken from the panes' inner padding: 2 dp above and below a card's rows (was 8), 12 dp above and below the top screen's detail pane (was 20), 6 dp above the report's text (was 16). Rows that were whole stay whole | same | **Lead's choice** 2026-12-28 |
 | Name and password fields with focus | the same ring as everywhere: 3 dp mint, 1 dp clear, with the line inside it | 3 dp mint, 1 dp clear | **Lead's choice** 2026-12-28 |
 | Picker rows, cells and Cancel | no growth on focus (the ring would cover the row above); the ring only | same | **Lead's choice** 2026-12-28 |
 | Picker popup edges | rows and cells 18 dp from the popup's edges, Cancel ending where they end (the ring's room lies over the popup's padding) | same | **Lead's choice** 2026-12-28 |

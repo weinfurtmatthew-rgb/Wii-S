@@ -75,7 +75,7 @@ Pictures needed, light and dark:
 - A close-up of each question's options.
 
 ### Change 2: app, only after approval, only the chosen options
-All under ``. Paths below are those of the merged main.
+All paths are from the repository root.
 - **Theme:** `core/designsystem/src/main/kotlin/app/wiis/designsystem/ThemeSpec.kt`
   - Add `GlossTokens` and `DarkTokens.gloss`.
   - Handle them in `resolve` (116) and `upgraded` (109).

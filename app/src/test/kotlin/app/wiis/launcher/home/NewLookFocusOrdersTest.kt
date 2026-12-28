@@ -44,7 +44,6 @@ import app.wiis.launcher.WiisApplication
 import app.wiis.launcher.screenshots.NoActions
 import app.wiis.launcher.screenshots.settingsFonts
 import app.wiis.launcher.settings.LocalSettingsMotion
-import app.wiis.launcher.settings.SettingsPopup
 import app.wiis.launcher.settings.SettingsRoute
 import app.wiis.launcher.settings.SettingsScreen
 import app.wiis.launcher.settings.controls.LocalSystemControls

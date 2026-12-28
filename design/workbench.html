@@ -5411,12 +5411,12 @@ function detailTopHtml(det, art, tint, scrollId, keyPrefix, w, h, c, idx) {
   const textHtml = det.text ? `<div style="${txt(13, 500, c.muted, "line-height:1.45;overflow-wrap:anywhere")}">${esc(det.text)}</div>` : "";
   const head = lead || textHtml || title || art ? `<div style="display:flex;gap:14px;align-items:flex-start"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:4px">${title}${lead}${textHtml}</div>${art ? `<div style="flex:none;margin:-4px -4px 0 0">${illustration(art, 96, 72, css(tint), c.text)}</div>` : ""}</div>` : "";
   const parts = [head, det.facts && det.facts.length ? factsHtml(det.facts, c) : "", det.extra || "", ...ctls, det.note ? `<div style="${txt(12, 500, c.muted)}">${esc(det.note)}</div>` : ""].filter(Boolean).map((x) => `<div class="st-part">${x}</div>`).join("");
-  return `<div style="${glassCss("border-radius:24px;")}width:${w}px;height:${h}px;padding:20px;box-sizing:border-box;flex:none;position:relative">${scrollBox(scrollId, parts, 12)}</div>`;
+  return `<div style="${glassCss("border-radius:24px;")}width:${w}px;height:${h}px;padding:12px 20px;box-sizing:border-box;flex:none;position:relative">${scrollBox(scrollId, parts, 12)}</div>`;
 }
 /** A clipped column that scrolls to keep the focused control whole (see stScrollTo). */
 const scrollBox = (id, inner, gap) => `<div class="st-scroll" data-scroll="${id}" style="position:relative;height:calc(100% + 12px);margin:-6px;overflow:hidden"><div class="st-inner" style="display:flex;flex-direction:column;gap:${gap}px;padding:6px;transition:transform .22s cubic-bezier(.2,.7,.2,1)">${inner}</div></div>`;
 function renderSettingsTop() {
-  const t = theme, r = mock.settings, c = stc(), pad = t.spacing.screenPadding, W = 833 - 2 * pad, H = 360;
+  const t = theme, r = mock.settings, c = stc(), pad = t.spacing.screenPadding, W = 833 - 2 * pad, H = 344;
   let n = 0; const idx = () => n++;
   let crumb = "", title = "Settings", body = "", hints = [["A", "OK"], ["B", "Close"]];
   if (!r.card) {
@@ -5441,7 +5441,7 @@ function renderSettingsTop() {
         return `<div class="st-part">${stFocusHtml({ key: `row:${row.id}`, w: 308 - 2 * theme.glass.borderWidth, h: 44, rad: 14, idx: idx(), inner, ring: false, fill: active ? c.pill : "#00000000", fillFocused: active ? c.pill : c.hl })}</div>`;
       }).join("");
       // As in the app: a glass card of whole rows only (7 of 44 px, 4 px apart).
-      const rowsCol = `<div style="${glassCss("border-radius:24px;")}width:324px;height:${H}px;padding:8px;box-sizing:border-box;flex:none;position:relative"><div style="height:332px">${scrollBox(`rows:${card.id}`, rows, 4)}</div></div>`;
+      const rowsCol = `<div style="${glassCss("border-radius:24px;")}width:324px;height:${H}px;padding:2px 8px;box-sizing:border-box;flex:none;position:relative"><div style="height:332px">${scrollBox(`rows:${card.id}`, rows, 4)}</div></div>`;
       const [, row] = stRowOf(r.row);
       body = `<div style="display:flex;gap:16px;height:100%">${rowsCol}${detailTopHtml(stDetail(r.row), row.art, stTint(card.id), `detail:${r.row}`, "ctl:", W - 340, H, c, idx)}</div>`;
     } else {
@@ -5453,7 +5453,7 @@ function renderSettingsTop() {
       } else if (p.report) {
         const btns = p.items.map((b, i) => ctlTopHtml(b, `item:${b.k}`, (W - 12) / 2, c, i === 0, idx())).join("");
         const said = mock.stReportSaid ? `<div style="${txt(12, 500, c.muted, "padding:0 4px")}">${esc(mock.stReportSaid)}</div>` : "";
-        body = `<div style="display:flex;flex-direction:column;gap:12px;height:100%"><div id="stReport" style="${glassCss("border-radius:24px;")}flex:1;min-height:0;overflow:hidden;padding:16px 20px;box-sizing:border-box"><pre style="margin:0;font:12px/1.55 var(--mono, monospace);color:${c.text};white-space:pre-wrap;transform:translateY(${-(mock.stScroll.report || 0)}px);transition:transform .2s">${esc(REPORT)}</pre></div>${said}<div style="display:flex;gap:12px;flex:none">${btns}</div></div>`;
+        body = `<div style="display:flex;flex-direction:column;gap:12px;height:100%"><div id="stReport" style="${glassCss("border-radius:24px;")}flex:1;min-height:0;overflow:hidden;padding:6px 20px 16px;box-sizing:border-box"><pre style="margin:0;font:12px/1.55 var(--mono, monospace);color:${c.text};white-space:pre-wrap;transform:translateY(${-(mock.stScroll.report || 0)}px);transition:transform .2s">${esc(REPORT)}</pre></div>${said}<div style="display:flex;gap:12px;flex:none">${btns}</div></div>`;
       } else if (p.explain) {
         const btns = p.items.map((b, i) => ctlTopHtml(b, `item:${b.k}`, 300, c, i === 0, idx())).join("");
         body = `<div style="${glassCss("border-radius:24px;")}height:100%;box-sizing:border-box;display:flex;align-items:center;gap:28px;padding:0 48px">${illustration(p.explain.art, 200, 150, c.text, css(stTint(card.id)))}<div style="display:flex;flex-direction:column;gap:16px;max-width:360px"><div style="${txt(15, 500, c.text, "line-height:1.5")}">${esc(p.explain.text)}</div>${btns}</div></div>`;
@@ -5469,12 +5469,12 @@ function renderSettingsTop() {
       }
     }
   }
-  const header = `<div style="display:flex;align-items:center;height:44px;flex:none;gap:12px"><div style="display:flex;flex-direction:column;min-width:0;transform:translateY(-6px)"><span style="${txt(12, 500, css(t.colors.textMuted), "white-space:nowrap")}">${crumb}</span><span style="font-family:${c.display};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap">${esc(title)}</span></div><span style="margin-left:auto">${statusPillHtml()}</span></div>`;
+  const header = `<div style="display:flex;align-items:center;height:44px;flex:none;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="${txt(12, 500, css(t.colors.textMuted), "white-space:nowrap")}">${crumb}</span><span style="font-family:${c.display};font-weight:${t.type.wordmarkWeight};font-size:${Math.round(t.type.wordmarkSize * 0.9)}px;line-height:1.15;color:${css(t.colors.text)};white-space:nowrap">${esc(title)}</span></div><span style="margin-left:auto">${statusPillHtml()}</span></div>`;
   const footer = `<div class="st-foot" style="height:42px;flex:none;display:flex;align-items:flex-end;justify-content:flex-end">${hintsHtml(hints)}</div>`;
   const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
   const bgSub = { kind: "system", id: stCard(r.card || r.row || "thor").colour };
   const bgLayer = ["art", "artLight", "dots"].includes(t.colors.backgroundStyle) ? `<div class="bg-layer">${artBgHtml(bgSub, 833, 468)}</div>` : `<div class="bg-layer" style="${backgroundCss(false)}"></div>`;
-  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 10px">${header}<div style="position:relative;flex:1;min-height:0">${slideTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
+  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 10px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${slideTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
   detailFade(r.card && !r.page ? r.row : null);
   chRowSettle();
 }
