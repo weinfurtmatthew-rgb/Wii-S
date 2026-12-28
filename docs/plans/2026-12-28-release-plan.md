@@ -18,10 +18,16 @@ Asked by the owner on 2026-12-28. **1.0 is not released until everything here is
   missing emulator or BIOS; backup and restore; video previews and a screensaver. Also asked for deep research into
   anything else, including online features (dist/reports, not in git).
 - Extras for 1.0: PC and streamed games; sharing themes. Not picked: kid mode, manuals (both came up again in the research).
+- From the research report, also for 1.0: update notice with a download button; remember the emulator per game and
+  console; first-run guide; accessibility (A/B swap, screen-reader labels); play diary and year in review;
+  RetroAchievements friends and Achievement of the Week; import from ES-DE. Not picked: manual reader.
+- Trailer: 2 to 3 minutes, a full feature showcase, no narration; animation only, with 3D models of the Thor,
+  other consoles and a TV.
 - Price: free, with donations.
 - Name: a new name before 1.0. Wii-s stays until then.
 
 ## To settle before 1.0
+- TV mode: the trailer shows a TV, so it needs the owner's TV test and the remaining TV phases.
 - New name: original suggestions, trademark check, owner picks. Then the app id and every visible string.
 - Release signing: replace the development key committed to the repository with a private one.
 - Android developer verification: check Google's own pages for what applies and when.
