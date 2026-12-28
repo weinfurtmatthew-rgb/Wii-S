@@ -56,6 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -681,6 +684,8 @@ private val HEADER_GAP = 12.dp
 /** Above and below the rows of a card's list: less than at the sides, so seven rows stay whole under the header's gap and the hint pill; less again at larger text. */
 private val CARD_LIST_PAD = 6.dp
 private val CARD_LIST_PAD_LARGE = 3.dp
+/** Under this height (dp) a card's pane is too short for Right to find its way from the Sound row by itself. */
+private const val SHORT_SCREEN = 400
 
 /** Over the hint bar: its pill stands 4 dp above the bar, so this leaves 8 dp between it and the page. */
 private val HINT_ROOM = 12.dp
@@ -699,6 +704,8 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
     val values = rememberSettingsValues()
     val detail = remember { FocusRequester() }
     val rowId = route.row?.takeIf { id -> card.rows.any { it.id == id } } ?: card.rows.first().id
+    // Only left to right: mirrored, the pane is on the other side and Right from a row goes nowhere.
+    val shortScreen = LocalConfiguration.current.screenHeightDp < SHORT_SCREEN && LocalLayoutDirection.current == LayoutDirection.Ltr
     LaunchedEffect(Unit) { withFrameNanos { }; focus.focusRow(rowId) }
     LaunchedEffect(route.row, route.by) {
         if (route.by == SettingsScreenSide.Bottom && route.popup == null) focus.focusRow(route.row)
@@ -729,8 +736,9 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
                         showing = row.id == rowId && focus.inDetail,
                         modifier = Modifier
                             .focusRequester(focus.row(row.id))
-                            // Right is the pane's first control, not whichever one stands nearest the row.
-                            .focusProperties { right = detail }
+                            // On a short screen the volume slider stands above the Sound row, and Right would pass it
+                            // by for the button below: it goes to the slider, the pane's first control (never dimmed).
+                            .then(if (row.id == "sound" && shortScreen) Modifier.focusProperties { right = detail } else Modifier)
                             .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.row != row.id) host.move { r -> r.copy(row = row.id) } },
                     ) { runCatching { detail.requestFocus() } }
                 }

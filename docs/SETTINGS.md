@@ -130,7 +130,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 - D-pad: moves.
 - A: confirm.
 - B: one step back (`SettingsRoute.back()`); on the landing page it closes Settings. In the detail pane, B goes back to the row.
-- Right from a row, or A on a row with controls: into the detail pane, on its first control. Left in the detail pane goes back to the row, except on sliders, where Left changes the value.
+- Right from a row, or A on a row with controls: into the detail pane. Left in the detail pane goes back to the row, except on sliders, where Left changes the value.
 - Start: closes Settings from anywhere.
 - L1/R1: previous and next card while inside a card (wrapping).
 - Y: page actions (scan).

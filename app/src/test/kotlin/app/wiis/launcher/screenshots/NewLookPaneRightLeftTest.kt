@@ -47,9 +47,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Right from every card row lands on the pane's first control and Left
- * comes back to that very row. A slider keeps Left for its value; B comes back from it. After the pane has been used to its foot, Right
- * still goes into the pane, on a control drawn whole (not always the first: the pane stays scrolled).
+ * Right from every card row with controls goes into its pane, on a control drawn whole, and Left comes back to that
+ * very row. A slider keeps Left for its value; B comes back from it. The same after the pane has been used to its foot.
  */
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -108,13 +107,11 @@ class NewLookPaneRightLeftTest {
             press(Key.DirectionRight)
             val first = focused()
             log.appendLine("$name ${words(at)} | Right -> ${words(first)} | pane has ${pane.size}")
-            if (pane.isEmpty()) {
-                if (first?.id != rowId) wrong += "$name: no control in the pane, Right went to ${words(first)}"
-                continue
-            }
-            if (first?.id != pane.first().id) wrong += "$name: Right went to ${words(first)}, the first control is ${words(pane.first())}"
-            if (first == null) continue
-            if (first.boundsInRoot.height < first.size.height - 1.5f) wrong += "$name: the first control is cut: ${first.boundsInRoot.height} of ${first.size.height}"
+            // A pane with nothing to press is left to the focus search.
+            if (pane.isEmpty()) continue
+            // Which of the pane's controls is the focus search's choice, as on 0.8.8.
+            if (first == null || pane.none { it.id == first.id }) { wrong += "$name: Right did not enter the pane: ${words(first)}"; continue }
+            if (first.boundsInRoot.height < first.size.height - 1.5f) wrong += "$name: the control Right lands on is cut: ${first.boundsInRoot.height} of ${first.size.height}"
             if (slider(first)) press(Key.ButtonB) else press(Key.DirectionLeft)
             if (focused()?.id != rowId) { wrong += "$name: ${if (slider(first)) "B" else "Left"} came back to ${words(focused())}"; continue }
             // Again, after going to the foot of the pane.
