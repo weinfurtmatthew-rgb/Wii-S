@@ -342,7 +342,7 @@ class PolishTesterMoreLineTest {
 
     @Test fun `the report names the version`() {
         val report = app.wiis.launcher.settings.rows.buildReport(ApplicationProvider.getApplicationContext(), graph)
-        assertTrue(report.lines().take(6).joinToString(), "Launcher 0.9.0" in report)
+        assertTrue(report.lines().take(6).joinToString(), "Launcher 0.9.1" in report)
     }
 
     private fun moreLine(scale: Float) {

@@ -648,7 +648,7 @@ I will not start Milestone 0 until you answer these.
 | Wi-Fi, Bluetooth, controllers, screen, sound, battery, storage, time | Built; needs a check on the Thor |
 | Quick panel (hold Start) and bottom Quick page | Built |
 | Bottom screen while Settings is open: the card, large (drawing, colour, title, button hints, Back and Done), and the bottom keyboard | Built; replaces the touch twin |
-| Settings animations: popups and the quick panel balloon out of the status pill, Settings grows out of the same pill over Home (it no longer flips), pages slide; Motion setting Off, Calm, Normal (workbench mirrors it) | Built; values are proposals (DESIGN.md, Settings motion) |
+| Settings animations: popups balloon out of the status pill, the pill grows into the quick panel and stretches into Settings (0.9.1, Motion Normal), pages slide; Motion setting Off, Calm, Normal (workbench mirrors it) | Built; values are proposals (DESIGN.md, Settings motion) |
 | Library and art safety, safer launching | Built |
 | Launch animation (3D cartridge on both screens, OpenGL ES, sounds, Settings › Clock, hints & motion; round 2) | Built; needs a check on the Thor (GL on the Presentation window, frame times) |
 | Play and Pin on the bottom screen | Built |

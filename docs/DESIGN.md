@@ -273,11 +273,11 @@ Your answers (first round): the flip style was "slide and flip" and the panels f
 | Motion setting | Wii-s › Clock, hints & motion › Motion: Off, Calm, Normal (replaces the Reduce motion switch). The old switch's stored value still works: on becomes Calm, off becomes Normal. Not chosen yet: Off when Android's "remove animations" is on, else Calm when the theme says reduce motion, else Normal | Proposed |
 | Off | Nothing animates in Settings, the quick panel or popups; every change is instant. The rest of Wii-S treats Off and Calm as "reduce motion" | Proposed |
 | Calm | No 3D, no overshoot. Balloon: fades in over 220 ms while scaling from 85% (from the pill), out in 160 ms. Settings over Home: a 220 ms fade (revised 2026-12-16). Pages: 24 dp slide with a fade, 220 ms. Row detail fade 120 ms | Proposed (new) |
-| Normal | Balloon in about 0.55 s (spring), out 220 ms; Settings reveal 380 ms (revised 2026-12-16); page slide 360 ms; row detail cross-fade 160 ms | Proposed (new) |
+| Normal | Balloon in about 0.55 s (spring), out 220 ms; Settings reveal 380 ms (revised 2026-12-16; superseded by "0.9.1: the pill morph"); page slide 360 ms; row detail cross-fade 160 ms | Proposed (new) |
 | Easing | The Android standard ease (fast out, slow in) for the slide and the fades; the balloon's own curves are below | Proposed (reuses the ease the app already has) |
 | Balloon origin | The centre of the status pill (Home's header, or Settings' header for things opened in Settings), as a transform origin relative to the panel's own bounds; with no pill, the screen's top right corner | Proposed (new) |
-| Balloon in | Scale 0 to 1 on a spring (damping 0.6, stiffness 200: overshoots about 9.5% to 1.095, settles in about 0.55 s); fades in over the first quarter; the dim fades in with it | Proposed (new) |
-| Balloon out | Scale back to 0 in 220 ms (fast-out-linear-in, no overshoot); stays opaque until the last quarter; the dim fades out with it | Proposed (new) |
+| Balloon in | Scale 0 to 1 on a spring (damping 0.6, stiffness 200: overshoots about 9.5% to 1.095, settles in about 0.55 s); fades in over the first quarter; the dim fades in with it. For the quick panel at Motion Normal this is superseded by "0.9.1: the pill morph" (popups unchanged) | Proposed (new) |
+| Balloon out | Scale back to 0 in 220 ms (fast-out-linear-in, no overshoot); stays opaque until the last quarter; the dim fades out with it. For the quick panel at Motion Normal this is superseded by "0.9.1: the pill morph" (popups unchanged) | Proposed (new) |
 | Home flip | The whole top screen turns about its vertical axis: 0 to 90 degrees on Home, then -90 to 0 on Settings (never mirrored), 640 ms, standard ease; closing runs it backwards. It shrinks by up to 22% at edge-on so the near edge stays on the glass. Camera distance 28 times the screen density (about as strong as the old page flip) | **Superseded** by Settings reveal (2026-12-16) |
 | Page slide | The new page slides in a full width of the page area from the right (forward) or the left (back) while the old one leaves the other way; both fade to 40% on the way; 360 ms. The page area is clipped (16 dp of slack at the sides, 6 dp above and below) only while it moves. Back mirrors it | Proposed (new) |
 | Row detail | Moving between rows is a quick cross-fade, never a slide | Proposed |
@@ -295,7 +295,7 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 
 | Detail | Value | Status |
 |---|---|---|
-| Settings reveal | Settings is laid out at full size and revealed through a rounded rectangle that grows from the status pill's bounds to the whole screen; its corner eases from the pill's (half its height) to none. Normal: 380 ms on `smooth()` (the critically damped spring Home's dock already uses, no overshoot). Calm: a 220 ms fade of Settings over Home. Off: instant. Closing shrinks it back into the pill. Retargets at once from where it is. Changing Motion mid-reveal: Off takes effect at once (the reveal snaps to where it is heading); Calm and Normal changes wait until the reveal is settled (fully open or closed), and reversing mid-motion keeps the level being drawn. | Proposed |
+| Settings reveal | **The Normal part is superseded by "0.9.1: the pill morph"; Calm and Off stand.** Settings is laid out at full size and revealed through a rounded rectangle that grows from the status pill's bounds to the whole screen; its corner eases from the pill's (half its height) to none. Normal: 380 ms on `smooth()` (the critically damped spring Home's dock already uses, no overshoot). Calm: a 220 ms fade of Settings over Home. Off: instant. Closing shrinks it back into the pill. Retargets at once from where it is. Changing Motion mid-reveal: Off takes effect at once (the reveal snaps to where it is heading); Calm and Normal changes wait until the reveal is settled (fully open or closed), and reversing mid-motion keeps the level being drawn. | Proposed |
 | Reveal dim | Home stays under it, dimmed up to 25% (the quick panel's existing dim) | Proposed (reuses the existing 25%) |
 | Reveal and the quick panel | Opening Settings from the quick panel snaps the panel shut instead of deflating it, so the two never fight or double-dim | Proposed |
 | Header pill | Settings' header pill is placed exactly on Home's status pill (same bounds), so the reveal ends on it without a jump | Proposed |
@@ -866,3 +866,34 @@ Relayed by the lead; the ring and the drawings were picked from the mock sheet d
 | Picker popup edges | rows and cells 18 dp from the popup's edges, Cancel ending where they end (the ring's room lies over the popup's padding) | same | **Lead's choice** 2026-12-28 |
 | Choice popup as a list | only as tall as the whole rows that fit: no blank band | same | **Lead's choice** 2026-12-28 |
 | Popups for a screen reader | named by their title, gone through as one group, and what is behind them is hidden | same | **Lead's choice** 2026-12-28 |
+
+### 0.9.1: the pill morph (2026-12-28)
+
+At Motion Normal the status pill becomes the quick panel, and stretches into Settings (the owner picked "Pill becomes panel" and example B, with the Wi-Fi icon not moving). Calm and Off are as before, and so is a theme with no status pill. p is the growth (0 the pill, 1 open). Light and dark are the same. Nothing here is approved yet.
+
+| Detail | Value | Status |
+|---|---|---|
+| Settings stretch, opening | critically damped spring, `smooth(505 ms)` | **Proposed** |
+| Settings shrink, closing | `smooth(475 ms)` | **Proposed** |
+| Stretching shape | from the pill's bounds to the screen; corner radius `min(width, height) / 2 x (1 - p^3)` | **Proposed** |
+| Its surface | the pill's glass (fill, rim, raised shadow), opaque; rim and shadow fade out over p 0.85 to 1 | **Proposed** (existing tokens, new use) |
+| Pill contents inside it | gone over p 0 to 0.25; at the shape's end edge, centred, moving to the top | **Proposed** |
+| Settings page | fades in over p 0.30 to 0.85, clipped inside the rim | **Proposed** |
+| Corner pill arriving (Settings' own) | at p 0.93; alpha 0 to 1 in 80 ms; scale 1.7 to 1 on the balloon spring (0.6 / 200) | **Proposed** |
+| Corner pill leaving | scale to 1.5 and fade, 120 ms, the page still; then the shrink starts | **Proposed** |
+| From the quick panel ("All settings", Wi-Fi, Bluetooth) | stretches from the panel's rectangle (radius 24 dp), 505 ms; the panel's contents fade out over p 0 to 0.25, nothing flies; closing shrinks into the pill | **Proposed** |
+| Quick morph timing | balloon spring in, 220 ms deflate out | **Proposed** (existing values, new use) |
+| Quick panel's glass | pill bounds to panel bounds, radius from the pill's to 24 dp, with the spring's overshoot | **Proposed** |
+| Panel contents | fade over p 0.55 to 0.98, rising 8 dp over p 0.55 to 1 | **Proposed** |
+| Time and battery | text 13 to 28 sp (time) and 13 to 14 sp (percentage), icon 18 to 22 dp; scaled layers, anchored by left edge and baseline; the travel never overshoots (`min(p, 1)`) | **Proposed** |
+| Travel: battery icon and percentage | down over `min(p / 0.25, 1)`, across over p | **Proposed** |
+| Travel: time | across over `(p - 0.15) / 0.85` (held to 0..1), down and size over p | **Proposed** |
+| Pill style to header style | pill text alpha 1 to 0 over p 0.45 to 0.65, header text 0 to 1 over p 0.35 to 0.55 | **Proposed** |
+| Wi-Fi icon | fades over p 0 to 0.25 where it is; the panel's Wi-Fi row keeps its own | **Proposed** |
+| Date in the pill | fades over p 0 to 0.15 where it is | **Proposed** |
+| When they fly | only with the panel unscrolled and the header's date beside the battery; else the header's time and battery fade with the contents and the pill's copies fade over p 0 to 0.25 without moving | **Proposed** |
+| No battery percentage | only the icon flies; the header's "-" fades with the contents | **Proposed** |
+| Dim behind the panel | 25% | **Proposed** (unchanged) |
+| Page slide edge inside Settings | pages are clipped at the screen's edge, not 16 dp past the page | **Proposed** |
+
+Behaviour with no visual value: a detail pane returns to its top when focus is back on the row list.
