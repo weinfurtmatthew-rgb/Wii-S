@@ -53,7 +53,7 @@ class BreakerNewLookSurfaceTest {
 
     /**
      * A theme that turns its shadow off with a clear shadow colour (#00000000) got none before the new look
-     * (softShadow used the colour's own alpha). raisedShadow overwrites that alpha.
+     * and must still get none: raisedShadow keeps the colour's own alpha.
      */
     @Test fun aClearShadowColourDrawsNoShadow() {
         val base = ThemeSpec()

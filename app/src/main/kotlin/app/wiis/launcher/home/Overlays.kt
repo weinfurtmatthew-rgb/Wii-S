@@ -393,7 +393,7 @@ private fun HintBadgeOnly(button: String) {
             // At least 22 dp, growing with the text as the other hint badges do.
             .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
             .atLeastAsWideAsTall()
-            .background(style.hintColor(button), if (button.length == 1) CircleShape else RoundedCornerShape(7.dp))
+            .background(style.hintColor(button), CircleShape)
             .padding(horizontal = if (button.length == 1) 3.dp else 7.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {

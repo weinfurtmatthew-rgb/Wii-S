@@ -624,7 +624,7 @@ private fun LandingCard(card: SettingsCard, width: Dp, height: Dp, modifier: Mod
         ringRadius = radius,
         clickSound = null,
         modifier = modifier,
-        // The card's colour edge, at the focus ring's width, over the rim and lip; the focused card shows only the one ring.
+        // The card's colour edge, at its own width (shape.cardEdgeWidth), over the rim and lip; the focused card shows only the one ring.
         marks = { focused -> Box(Modifier.fillMaxSize().border(style.spec.shape.cardEdgeWidth.dp, if (focused) Color.Transparent else colour, shape)) },
     ) { focused ->
         // The focused card grows and lifts; its text is moved back by what that does to it, so the

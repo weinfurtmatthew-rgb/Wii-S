@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -128,6 +132,31 @@ class TesterR2Pass6Test {
     @Test fun menuBadgeRoundAt1x() = menuBadgeRound(1f, "1x")
     @Test fun menuBadgeRoundAt13x() = menuBadgeRound(1.3f, "1.3x")
     @Test fun menuBadgeRoundAt13xDark() = menuBadgeRound(1.3f, "13x-dark", dark = true)
+
+    /** The badge with a word ("Start") is fully round too: its colour stops where a half circle's corner does, at all four corners. */
+    private fun startBadgeFullyRound(scale: Float, tag: String, dark: Boolean = false) {
+        RuntimeEnvironment.setFontScale(scale)
+        render(dark = dark) { QuickMenu("Echo Run", "Nintendo DS", listOf(MenuEntry("Pin", "pin", "X") {}, MenuEntry("Wii-s settings", "settings", "Start") {}), {}) }
+        val file = File(outDir, "newlook-start-badge-$tag.png")
+        compose.onRoot().captureRoboImage(file.path)
+        val picture = android.graphics.BitmapFactory.decodeFile(file.path)
+        val word = compose.onAllNodes(hasText("Start"), useUnmergedTree = true).fetchSemanticsNodes().single { it.layoutInfo.isPlaced }
+        // The coordinates are of what is inside the badge's padding, the size is the whole badge's: the same centre.
+        val info = word.layoutInfo.parentInfo!!
+        val middle = info.coordinates.boundsInRoot().center
+        val b = Rect(Offset(middle.x - info.width / 2f, middle.y - info.height / 2f), Size(info.width.toFloat(), info.height.toFloat()))
+        // From a corner, along its diagonal: a half circle's edge is at 0.146 of the height; 7 dp corners' was at 0.093.
+        fun at(part: Float) = listOf(b.left + part * b.height, b.right - part * b.height).flatMap { x ->
+            listOf(b.top + part * b.height, b.bottom - part * b.height).map { y -> picture.getPixel(x.toInt(), y.toInt()) }
+        }
+        val badge = picture.getPixel((b.left + 0.2f * b.height).toInt(), b.center.y.toInt())
+        assertTrue("$tag: the badge's colour is not inside its corners: ${at(0.22f)}, not $badge", at(0.22f).all { it == badge })
+        assertTrue("$tag: a corner is still filled where a half circle is not", at(0.115f).none { it == badge })
+    }
+
+    @Test fun startBadgeFullyRoundAt1x() = startBadgeFullyRound(1f, "1x")
+    @Test fun startBadgeFullyRoundAt13x() = startBadgeFullyRound(1.3f, "1.3x")
+    @Test fun startBadgeFullyRoundDark() = startBadgeFullyRound(1f, "1x-dark", dark = true)
 
     private fun placedWith(text: String) = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
         .filter { n -> n.layoutInfo.isPlaced && n.config[SemanticsProperties.Text].any { it.text == text } }

@@ -3853,7 +3853,7 @@ function menuWords(label, short, w) {
 }
 function popupRowHtml(idx, data, label, button, w, selected, detail, icon, menu, h = 44) {
   const t = theme, text = String(t.glass.text).replace("#", "").slice(-6);
-  const badge = button ? `<i style="margin-left:auto;flex:none;${menu ? "margin-right:0;" : ""}font-style:normal;height:22px;min-width:22px;padding:0 7px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:${button.length === 1 ? 11 : 7}px;background:${css(t.colors.hintBadge)};${labelStyle()}color:${css(t.colors.hintBadgeText)}">${esc(button)}</i>` : "";
+  const badge = button ? `<i style="margin-left:auto;flex:none;${menu ? "margin-right:0;" : ""}font-style:normal;height:22px;min-width:22px;padding:0 7px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;border-radius:11px;background:${css(t.colors.hintBadge)};${labelStyle()}color:${css(t.colors.hintBadgeText)}">${esc(button)}</i>` : "";
   const more = detail ? `<span style="margin-left:auto;padding-left:10px;${labelStyle()};color:${css(t.glass.textMuted)};white-space:nowrap">${esc(detail)}</span>` : "";
   const lead = icon ? `<span style="display:inline-flex;margin-right:10px">${icon}</span>` : "";
   const inner = `<div style="position:absolute;inset:0;display:flex;align-items:center;padding:0 14px;font-family:${fontStack(t.type.bodyFont)};font-weight:${selected ? 700 : 600};font-size:15px;color:${css(t.glass.text)};z-index:3">${lead}<span style="${menu ? "min-width:0;margin-right:10px;line-height:1.25" : "white-space:nowrap;overflow:hidden;text-overflow:ellipsis"}">${esc(label)}</span>${more}${badge}</div>`;

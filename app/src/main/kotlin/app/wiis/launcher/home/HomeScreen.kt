@@ -195,7 +195,7 @@ private fun SectionContent(state: HomeUiState, vm: HomeViewModel, onPickFolder: 
         transitionSpec = {
             val ms = motion.tabTransitionMs.coerceIn(0, 2_000)
             val forward = targetState.ordinal > initialState.ordinal
-            // The fade is shadowKeepingFade's, below.
+            // The fade is FadingPage's, below.
             if (motion.reduceMotion || motion.tabTransition == "none" || motion.tabTransition == "fade" || ms == 0) {
                 ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
             } else {

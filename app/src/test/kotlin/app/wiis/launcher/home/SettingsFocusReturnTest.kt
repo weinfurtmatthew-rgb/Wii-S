@@ -121,7 +121,7 @@ class SettingsFocusReturnTest {
                         val r by graph.shared.settings.collectAsState()
                         val state = HomeUiState(
                             section = Section.Games, library = LibraryStatus.Ready, hero = games[0], pinned = games.drop(1),
-                            systems = listOf(SystemEntry("gba", "Game Boy Advance", 6)), 
+                            systems = listOf(SystemEntry("gba", "Game Boy Advance", 6)),
                         ).copy(settings = r, picker = picker, dockPicker = dock, heroFocus = asked, dock = dockApps)
                         Box(Modifier.fillMaxSize()) {
                             HeroHomeScreen(state, DeviceStatus(batteryPercent = 76, online = true, wifi = true), actions) { route, close ->
