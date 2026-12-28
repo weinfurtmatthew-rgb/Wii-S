@@ -25,6 +25,8 @@ import app.wiis.designsystem.WiisTheme
 import app.wiis.emulator.EmulatorChoice
 import app.wiis.emulator.Game
 import app.wiis.launcher.WiisApplication
+import app.wiis.launcher.home.DockPicker
+import app.wiis.launcher.home.DockPickerDialog
 import app.wiis.launcher.home.EmulatorOption
 import app.wiis.launcher.home.EmulatorPicker
 import app.wiis.launcher.home.EmulatorPickerDialog
@@ -61,7 +63,7 @@ class NewLookScreenReaderTest {
         given(popup, settingsOpen = true).filter { it in listOf("Music", "Camera", "Files", "Jump back in") }
 
     /** Everything Android's screen reader is given. [over] is drawn over Home, as the route draws the pickers. */
-    private fun given(popup: SettingsPopup?, settingsOpen: Boolean, picker: EmulatorPicker? = null): List<String> {
+    private fun given(popup: SettingsPopup?, settingsOpen: Boolean, picker: EmulatorPicker? = null, dockPicker: DockPicker? = null): List<String> {
         val manager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
         shadowOf(manager).setEnabled(true)
         shadowOf(manager).setTouchExplorationEnabled(true)
@@ -76,10 +78,11 @@ class NewLookScreenReaderTest {
             val route by graph.shared.settings.collectAsState()
             WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
                 HeroHomeScreen(
-                    HomeUiState(library = LibraryStatus.Ready, dock = dock, settings = route, picker = picker),
+                    HomeUiState(library = LibraryStatus.Ready, dock = dock, settings = route, picker = picker, dockPicker = dockPicker),
                     DeviceStatus(batteryPercent = 76, online = true, wifi = true), NoHero,
                 ) { r, close -> SettingsScreen(r, onClose = close, onPickRomFolder = {}) }
                 picker?.let { EmulatorPickerDialog(it, {}, {}) }
+                dockPicker?.let { DockPickerDialog(it, null, {}, {}) }
             }
         }
         repeat(40) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() }
@@ -114,6 +117,26 @@ class NewLookScreenReaderTest {
     @Test fun aSettingsPopupOverHomeHidesHomesDock() {
         val given = dockShownToAScreenReader(SettingsPopup.Confirm("storage.clearArt"))
         assertTrue("Home behind the popup is given to the screen reader: $given", given.isEmpty())
+    }
+
+    private val pickerGame = Game("sample:gba/a", "sample", "a", "Star Courier", "a.rom", "gba", 1)
+    private val emulator = EmulatorPicker(pickerGame, listOf(EmulatorOption(EmulatorChoice("e1"), "Emulator 1", true)))
+    private val emulatorOnly = setOf("Play Star Courier with\u2026", "Emulator 1", "Cancel")
+
+    @Test fun aDockPickerHidesEverythingBehindIt() {
+        val apps = listOf(AppEntry("Alpha", ComponentName("sample.alpha", "sample.Main"), Process.myUserHandle()))
+        val words = given(null, settingsOpen = false, dockPicker = DockPicker(0, apps))
+        assertTrue("given: $words", words.toSet() == setOf("App for this spot", "Alpha", "Cancel"))
+    }
+
+    @Test fun aPickerOverSettingsHidesEverythingBehindIt() {
+        val words = given(null, settingsOpen = true, picker = emulator)
+        assertTrue("given: $words", words.toSet() == emulatorOnly)
+    }
+
+    @Test fun aPickerOverASettingsPopupHidesEverythingBehindIt() {
+        val words = given(SettingsPopup.Confirm("storage.clearArt"), settingsOpen = true, picker = emulator)
+        assertTrue("given: $words", words.toSet() == emulatorOnly)
     }
 
     private object NoHero : HeroActions by NoHeroActionsProxy
