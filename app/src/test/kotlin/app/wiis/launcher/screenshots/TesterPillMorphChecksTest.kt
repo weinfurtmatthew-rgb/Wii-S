@@ -615,7 +615,8 @@ class TesterPillMorphChecksTest {
         println("LATCH B at $gap ms, time's left edge: $left")
         val steps = left.zipWithNext { a, b -> b - a }
         check(steps.all { it in 0..45 }) { "the time jumps as the panel closes from $gap ms: $left" }
-        check(left.first() == 1038 && left.last() > 1100) { "not from the header: $left" }
+        // Where the header's text starts, give or take the empty edge of the hour's first digit (a 3 starts a pixel after a 2).
+        check(left.first() in 1034..1050 && left.last() > 1100) { "not from the header: $left" }
     }
 
     @Test fun latchBAt288() = bAfterArrival(288)
