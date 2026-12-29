@@ -273,13 +273,13 @@ Your answers (first round): the flip style was "slide and flip" and the panels f
 | Motion setting | Wii-s › Clock, hints & motion › Motion: Off, Calm, Normal (replaces the Reduce motion switch). The old switch's stored value still works: on becomes Calm, off becomes Normal. Not chosen yet: Off when Android's "remove animations" is on, else Calm when the theme says reduce motion, else Normal | Proposed |
 | Off | Nothing animates in Settings, the quick panel or popups; every change is instant. The rest of Wii-S treats Off and Calm as "reduce motion" | Proposed |
 | Calm | No 3D, no overshoot. Balloon: fades in over 220 ms while scaling from 85% (from the pill), out in 160 ms. Settings over Home: a 220 ms fade (revised 2026-12-16). Pages: 24 dp slide with a fade, 220 ms. Row detail fade 120 ms | Proposed (new) |
-| Normal | Balloon in about 0.55 s (spring), out 220 ms; Settings reveal 380 ms (revised 2026-12-16); page slide 360 ms; row detail cross-fade 160 ms | Proposed (new) |
+| Normal | Balloon in about 0.55 s (spring), out 220 ms; Settings reveal 380 ms (revised 2026-12-16; superseded by "0.9.1: the pill morph"); page slide 360 ms; row detail cross-fade 160 ms | Proposed (new) |
 | Easing | The Android standard ease (fast out, slow in) for the slide and the fades; the balloon's own curves are below | Proposed (reuses the ease the app already has) |
 | Balloon origin | The centre of the status pill (Home's header, or Settings' header for things opened in Settings), as a transform origin relative to the panel's own bounds; with no pill, the screen's top right corner | Proposed (new) |
-| Balloon in | Scale 0 to 1 on a spring (damping 0.6, stiffness 200: overshoots about 9.5% to 1.095, settles in about 0.55 s); fades in over the first quarter; the dim fades in with it | Proposed (new) |
-| Balloon out | Scale back to 0 in 220 ms (fast-out-linear-in, no overshoot); stays opaque until the last quarter; the dim fades out with it | Proposed (new) |
+| Balloon in | Scale 0 to 1 on a spring (damping 0.6, stiffness 200: overshoots about 9.5% to 1.095, settles in about 0.55 s); fades in over the first quarter; the dim fades in with it. For the quick panel at Motion Normal this is superseded by "0.9.1: the pill morph" (popups unchanged) | Proposed (new) |
+| Balloon out | Scale back to 0 in 220 ms (fast-out-linear-in, no overshoot); stays opaque until the last quarter; the dim fades out with it. For the quick panel at Motion Normal this is superseded by "0.9.1: the pill morph" (popups unchanged) | Proposed (new) |
 | Home flip | The whole top screen turns about its vertical axis: 0 to 90 degrees on Home, then -90 to 0 on Settings (never mirrored), 640 ms, standard ease; closing runs it backwards. It shrinks by up to 22% at edge-on so the near edge stays on the glass. Camera distance 28 times the screen density (about as strong as the old page flip) | **Superseded** by Settings reveal (2026-12-16) |
-| Page slide | The new page slides in a full width of the page area from the right (forward) or the left (back) while the old one leaves the other way; both fade to 40% on the way; 360 ms. The page area is clipped (16 dp of slack at the sides, 6 dp above and below) only while it moves. Back mirrors it | Proposed (new) |
+| Page slide | **The 16 dp of slack at the sides is superseded by "0.9.1: the pill morph's" page slide edge (the screen's edge).** The new page slides in a full width of the page area from the right (forward) or the left (back) while the old one leaves the other way; both fade to 40% on the way; 360 ms. The page area is clipped (16 dp of slack at the sides, 6 dp above and below) only while it moves. Back mirrors it | Proposed (new) |
 | Row detail | Moving between rows is a quick cross-fade, never a slide | Proposed |
 | Status pill button | The pill on Home and in Settings' header opens the quick panel on tap; at least 44 dp tall touch area, label "Quick settings", not reachable with the controller | Proposed (new) |
 | Closing never blocks | A deflating popup or panel, and Settings while it shrinks back into the pill, takes no focus, keys or taps; B pressed again steps back at once | Proposed |
@@ -295,9 +295,9 @@ You asked: "Let's look at settings again, it feels too ai generated. Instead of 
 
 | Detail | Value | Status |
 |---|---|---|
-| Settings reveal | Settings is laid out at full size and revealed through a rounded rectangle that grows from the status pill's bounds to the whole screen; its corner eases from the pill's (half its height) to none. Normal: 380 ms on `smooth()` (the critically damped spring Home's dock already uses, no overshoot). Calm: a 220 ms fade of Settings over Home. Off: instant. Closing shrinks it back into the pill. Retargets at once from where it is. Changing Motion mid-reveal: Off takes effect at once (the reveal snaps to where it is heading); Calm and Normal changes wait until the reveal is settled (fully open or closed), and reversing mid-motion keeps the level being drawn. | Proposed |
+| Settings reveal | **The Normal part is superseded by "0.9.1: the pill morph"; Calm and Off stand.** Settings is laid out at full size and revealed through a rounded rectangle that grows from the status pill's bounds to the whole screen; its corner eases from the pill's (half its height) to none. Normal: 380 ms on `smooth()` (the critically damped spring Home's dock already uses, no overshoot). Calm: a 220 ms fade of Settings over Home. Off: instant. Closing shrinks it back into the pill. Retargets at once from where it is. Changing Motion mid-reveal: Off takes effect at once (the reveal snaps to where it is heading); Calm and Normal changes wait until the reveal is settled (fully open or closed), and reversing mid-motion keeps the level being drawn. | Proposed |
 | Reveal dim | Home stays under it, dimmed up to 25% (the quick panel's existing dim) | Proposed (reuses the existing 25%) |
-| Reveal and the quick panel | Opening Settings from the quick panel snaps the panel shut instead of deflating it, so the two never fight or double-dim | Proposed |
+| Reveal and the quick panel | **At Motion Normal superseded by "0.9.1: the pill morph" (the stretch grows from the panel).** Opening Settings from the quick panel snaps the panel shut instead of deflating it, so the two never fight or double-dim | Proposed |
 | Header pill | Settings' header pill is placed exactly on Home's status pill (same bounds), so the reveal ends on it without a jump | Proposed |
 | Card colour: My Thor | `systemColors.recent`, #008CB4 (teal). The device itself; cool and calm. Contrast: 3.9:1 on light glass, 4.0:1 on dark glass | Proposed |
 | Card colour: Wii-s | `systemColors.snes`, #8C6CF0 (violet). The launcher's own look; the most distinct from the other two. Contrast: 3.8:1 on light glass, 4.1:1 on dark glass | Proposed |
@@ -591,7 +591,7 @@ From the review of every screen for anything that looks generated or unfinished.
 | Detail | Value | Status |
 |---|---|---|
 | Console drawings | One original line drawing for each of the 18 consoles, on a 24-unit grid. From 28 dp up (Home's tiles, the bottom screen): outline 1.6, details 1.05 (screens, D-pads, sticks, buttons). Smaller (the corner tabs): a simple version, line 2.4. Was four shared shapes for eleven consoles | **Your answer** (a drawing for each, then "not recognisable" for DS, 3DS, both Game Boys, PSP, Switch, N64, Wii and Wii U, which were redrawn; the other nine got the same line weights); the second set is **Approved** by the user 2026-12-22, as shown |
-| Console drawings: colours, light mode | On Home tiles the drawing uses the console colour lowered in lightness until 3:1 on the tile, 18% darker at the other end of the gradient; in the corner tabs a dark drawing (#23212D) where white is under 3:1 (DS, Game Boy, N64, Wii, Wii U, PlayStation, Xbox 360); in a console page's title the same 3:1 rule. Tiles, edges and tabs keep their colours; dark mode is unchanged | **Approved** by the user 2026-12-22, as shown (tiles, tabs, and dark mode unchanged); the page title at 3:1 in light mode is **Lead's choice** 2026-12-23 |
+| Console drawings: colours, light mode | On Home tiles the drawing uses the console colour lowered in lightness until 3:1 on the tile, 18% darker at the other end of the gradient; in the corner tabs a dark drawing (#23212D) where white is under 3:1 (DS, Game Boy, N64, Wii, Wii U, PlayStation, Xbox 360); in a console page's title the same 3:1 rule. Tiles, edges and tabs keep their colours; dark mode is unchanged | **Approved** by the user 2026-12-22, as shown (tiles, tabs, and dark mode unchanged); the page title at 3:1 in light mode is **Lead's choice** 2026-12-23. The dark corner-tab drawing, and dark mode's unchanged tab colours, are **superseded** (your answers 2026-12-28, "0.9.1: white drawings on the corner tabs") |
 | Menu sounds with your own files | "10 sounds" with nothing beside it once any sound is your own | **Your answer** |
 | Look for new games, none found | "22 games, nothing new" until the page is left | **Your answer** |
 | Stats: lead | The total in 36 sp bold with "Played in total", its trend line beside it (44 dp tall), never under the words; replaces the four equal boxes | **Your answer** (one lead); the values are **Approved** by the user 2026-12-22, as shown |
@@ -866,3 +866,53 @@ Relayed by the lead; the ring and the drawings were picked from the mock sheet d
 | Picker popup edges | rows and cells 18 dp from the popup's edges, Cancel ending where they end (the ring's room lies over the popup's padding) | same | **Lead's choice** 2026-12-28 |
 | Choice popup as a list | only as tall as the whole rows that fit: no blank band | same | **Lead's choice** 2026-12-28 |
 | Popups for a screen reader | named by their title, gone through as one group, and what is behind them is hidden | same | **Lead's choice** 2026-12-28 |
+
+### 0.9.1: the pill morph (2026-12-28)
+
+At Motion Normal the status pill becomes the quick panel, and stretches into Settings (the owner picked "Pill becomes panel" and example B, with the Wi-Fi icon not moving). Calm and Off are as before, and so is a theme with no status pill. p is the growth (0 the pill, 1 open). Light and dark are the same. Nothing here is approved yet.
+
+| Detail | Value | Status |
+|---|---|---|
+| Settings stretch, opening | critically damped spring, `smooth(505 ms)` | **Proposed** |
+| Settings shrink, closing | `smooth(475 ms)` | **Proposed** |
+| Stretching shape | from the pill's bounds to the screen; corner radius `min(width, height) / 2 x (1 - p^3)` | **Proposed** |
+| Its surface | the pill's glass (fill, rim, raised shadow), opaque; rim and shadow fade out over p 0.85 to 1 | **Proposed** (existing tokens, new use) |
+| Pill contents inside it | gone over p 0 to 0.25; at the shape's end edge, centred, moving to the top. Closing back from the panel they keep to the top and show only as much as the shape has left the panel's | **Proposed** |
+| Settings page | fades in over p 0.30 to 0.85, clipped inside the rim | **Proposed** |
+| Corner pill arriving (Settings' own) | at p 0.93; alpha 0 to 1 in 80 ms; scale 1.7 to 1 on the balloon spring (0.6 / 200), about the pill's end edge (the right; mirrored, the left) at half its height | **Proposed** |
+| Corner pill leaving | scale to 1.5 and fade, 120 ms, the page still; then the shrink starts | **Proposed** |
+| From the quick panel ("All settings", Wi-Fi, Bluetooth) | stretches from the panel's rectangle (radius 24 dp), 505 ms; the panel's contents fade out over p 0 to 0.25, nothing flies; closing shrinks into the pill | **Proposed** |
+| Quick morph timing | balloon spring in, 220 ms deflate out | **Proposed** (existing values, new use) |
+| Quick panel's glass | pill bounds to panel bounds, radius from the pill's to 24 dp, with the spring's overshoot | **Proposed** |
+| Panel contents | fade over p 0.55 to 0.98, rising 8 dp over p 0.55 to 1 | **Proposed** |
+| Time and battery | text 13 to 28 sp (time) and 13 to 14 sp (percentage), icon 18 to 22 dp; scaled layers, anchored by left edge and baseline; the travel never overshoots (`min(p, 1)`) | **Proposed** |
+| Travel: battery icon and percentage | down over `min(p / 0.2, 1)`, across over `(p - 0.1) / 0.45` held to 0..1 (not at once, so with the date shown the percentage does not run into it early; across before the panel's date shows, so it never crosses it) | **Proposed**, Lead's choice 2026-12-29 |
+| Travel: time | across over `(p - 0.15) / 0.85` (held to 0..1), down and size over p | **Proposed** |
+| Pill style to header style | time and percentage swap at p 0.5, no cross-fade: the pill's style below it, the header's from it | **Proposed**, Lead's choice 2026-12-29 |
+| Width across the swap | both styles of the time (and of the percentage) are drawn to one width: the pill's and the header's natural widths blended over p, at the growth's size | **Proposed** |
+| Arrival | once the growth reaches p 1 the time and battery stay on their places; only the glass follows the spring | **Proposed** |
+| Wi-Fi icon | fades over p 0 to 0.25 where it is; the panel's Wi-Fi row keeps its own | **Proposed** |
+| Date in the pill | fades over p 0 to 0.15 where it is | **Proposed** |
+| When they fly | only with the panel unscrolled and the header's date beside the battery; else the header's time and battery fade with the contents and the pill's copies fade over p 0 to 0.25 without moving | **Proposed** |
+| No battery percentage | only the icon flies; the header's "-" fades with the contents | **Proposed** |
+| Dim behind the panel | 25% | **Proposed** (unchanged) |
+| Page slide edge inside Settings | pages are clipped at the screen's edge, not 16 dp past the page | **Proposed** |
+
+Behaviour with no visual value: a detail pane returns to its top when focus is back on the row list.
+
+### 0.9.1: white drawings on the corner tabs (2026-12-28)
+
+"Console icons are white, never dark." Asked how, you answered: white drawing, and on the seven tabs where white was faint only, a slightly deeper shade of the console's colour (same hue, deepened until white has 3:1, as the Home tiles do). This supersedes the dark ink (#23212D) part of "Console drawings: colours, light mode". Asked then about dark mode, where the same seven were faint, you answered: deepen both. So the shades below are the same in light and dark mode. Card edges and every other colour are unchanged. The answers are yours; the exact shades are **Proposed**.
+
+| Corner tab, light and dark | Console colour | Tab colour | White on it | Status |
+|---|---|---|---|---|
+| Drawing on every tab | - | white | 3:1 or more, both modes | **Your answer** 2026-12-28 |
+| DS | #3FA7F5 | #229AF3 | 3.0:1 (was 2.6) | **Proposed** |
+| Game Boy | #9CB83A | #859D31 | 3.1:1 (was 2.3) | **Proposed** |
+| N64 | #2FB86B | #2BA862 | 3.1:1 (was 2.6) | **Proposed** |
+| Wii | #56C6F2 | #119FD7 | 3.0:1 (was 2.0) | **Proposed** |
+| Wii U | #22A6C8 | #219FBF | 3.1:1 (was 2.9) | **Proposed** |
+| PlayStation | #B4B8C6 | #8E94A9 | 3.0:1 (was 2.0) | **Proposed** |
+| Xbox 360 | #7BC043 | #67A337 | 3.1:1 (was 2.2) | **Proposed** |
+
+A console colour an imported theme sets is deepened by the same rule.

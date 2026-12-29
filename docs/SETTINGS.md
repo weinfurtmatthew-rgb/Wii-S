@@ -29,6 +29,7 @@ The owner's answers (2026-12-14):
 | Quick panel (top) | `QuickPanel(onClose, onOpenSettings)` (settings/quick/QuickPanel.kt). HeroHome already opens it when Start is held for `motion.holdMs`; a short press opens Settings when Start is let go |
 | Bottom hints | `SettingsBottom(route)` (settings/SettingsBottom.kt). CompanionScreen shows it instead of everything else while `shared.settings != null` (the keyboard instead while a text popup is open) |
 | Motion | `SettingsMotion.kt`: `MotionLevel` (Off, Calm, Normal), `LocalSettingsMotion` (tests override it), `RevealHost` (Settings growing out of the pill), `smooth()`, `LocalHomePill`, `SlideHost`, `FadeHost`, `BalloonHost`, `balloonLayer`, `PillTouchTarget` (the status pill's button), `LocalQuickLink` |
+| The pill morph (Normal) | `PillMorph.kt` (the values as pure functions, and what Home, Settings and the panel share), `quick/QuickMorph.kt` (the growing glass and the travelling copies), `ui/StatusPill.kt` (the one status pill) |
 | Bottom keyboard | `BottomKeyboard(entry)` (settings/keyboard/BottomKeyboard.kt). CompanionScreen shows it while `shared.text != null` |
 | Bottom Quick page | `QuickPage()` (settings/quick/QuickPage.kt), the last page of the bottom pager (`CompanionPage.Quick`) |
 | Drawings | `ILLUSTRATIONS` and `Illustration(...)` (core/designsystem Illustrations.kt), 160 × 120 grid. Row icons are `TILE_ICON_PATHS` (Icons.kt). Both are mirrored in design/workbench.html |
@@ -84,7 +85,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 - Settings covers the whole top screen with the same background as Home.
 - Padding is `spacing.screenPadding`.
 - Header, 44 dp:
-  - Left: the breadcrumb (11–12 sp muted, e.g. "Settings › My Thor") above the title (display font, `wordmarkSize × 0.9`).
+  - Left: the breadcrumb (11–12 sp muted: "Settings" on a card's page, "Settings › My Thor › Screen" style on a deeper page) above the title (display font, `wordmarkSize × 0.9`).
   - Right: the status pill (time, Wi-Fi, battery), as on Home.
 - Footer, 32 dp: hints at the bottom right (`HintBar`): A OK, B Back, plus page buttons (Y Scan, L R Card).
 
@@ -155,7 +156,7 @@ Everything below is "Proposed". It reuses existing tokens wherever possible.
 
 **Look**
 - A glass panel 320 dp wide.
-- It is full height minus 16 dp margins, at the right edge, and balloons out of the status pill (see Animations); instant with Motion Off. Tapping the status pill opens it too.
+- It is full height minus 16 dp margins, at the right edge. At Motion Normal the status pill grows into it, the time and battery moving to the panel's header (see Animations); Calm balloons out of the pill; Off is instant. Tapping the status pill opens it too.
 - Home stays visible and dimmed 25% to the left of it.
 
 **Contents, top to bottom**
@@ -238,7 +239,7 @@ The UI never pretends to do these. Instead it offers the hand-off described:
 - the quick panel;
 - the bottom screen (landing, a card, a page, a choice popup, the keyboard; light and dark), with every touch target at least 44 dp;
 - the choices (Appearance with its swatches, Motion with its frames, a plain icon choice; light and dark);
-- settings-motion-*: a page slide (forward, back, between cards), the balloon in and out (and B during it), Settings growing out of the pill and back (frames at about 25%, 50% and 75% for Normal, Calm and Off, light and dark; Start during the opening turning it round), the quick panel from the pill, with the animation clock paused and stepped by hand; plus a test that tapping the status pill opens the quick panel;
+- settings-motion-*: a page slide (forward, back, between cards), the balloon in and out (and B during it), Settings stretching out of the pill and back (frames at about 25%, 50% and 75% for Normal, the corner pill's arrival, Calm and Off, light and dark; Start during the opening turning it round; from the quick panel), the quick panel growing from the pill and back (light, dark, large text), mid-slide edges, with the animation clock paused and stepped by hand; plus a test that tapping the status pill opens the quick panel;
 - the bottom Quick page;
 - light and dark for the landing page and a card.
 
@@ -259,11 +260,12 @@ The UI never pretends to do these. Instead it offers the hand-off described:
 
 ## Animations
 
-Revised 2026-12-16 (the owner's words: "Instead of flipping, find a better animation that's still within the motion and design docs"; the answer: grow out of the status pill). All values are proposals in DESIGN.md › Settings motion and › Settings feel (2026-12-16).
+Revised 2026-12-16 (the owner's words: "Instead of flipping, find a better animation that's still within the motion and design docs"; the answer: grow out of the status pill). All values are proposals in DESIGN.md › Settings motion, › Settings feel (2026-12-16) and › 0.9.1: the pill morph.
 
 **Where**
-- **Balloon:** the quick panel, choice popups, confirm popups and the password (text) popup inflate from the status pill (Wi-Fi, battery, clock) at the top right. They start as a speck at the pill (scale 0, transform origin at the pill's centre relative to the panel's own bounds), grow with a springy overshoot like a balloon inflating, and settle. Closing deflates back into the pill, quicker and without overshoot. The dim fades with them. Popups opened inside Settings inflate from the pill in Settings' header (each pill reports its bounds; with no pill, the top right corner).
-- **Settings grows out of the status pill (`RevealHost`):** opening Settings (Start tapped, the Select menu entry, the quick panel's rows and "All settings", the bottom Quick page's "All settings") reveals it through a rounded rectangle that grows from the status pill's bounds (and its corner radius) to the whole screen, 380 ms on `smooth()` (a critically damped spring, no overshoot). Settings is laid out at full size and only revealed, not scaled; Home stays under it, dimmed up to 25% (the quick panel's dim). The pills line up: Settings' header pill sits exactly where Home's does (`LocalHomePill`), so nothing jumps at the end. Closing (B on the landing page, Start, the bottom screen's Back or Done) shrinks the shape back into the pill and Home un-dims; closing from a deeper page first steps back page by page. Start or B mid-motion turns it round at once from where it is (one animation, retargeted: it never restarts or queues). Changing Motion mid-reveal: Off takes effect at once (the reveal snaps to where it is heading); Calm and Normal changes wait until the reveal is settled (fully open or closed), and reversing mid-motion keeps the level being drawn. The page that is leaving takes no focus, keys or taps; a tap on the pill works only on the page that is arriving. Opening Settings from the quick panel snaps the panel shut (no deflate), so the panel and the reveal never fight and there is no double dim. After closing, focus goes back to the Home element that opened it, as soon as the close starts (Home is already visible under the shrinking shape, and keys must work to turn it round).
+- **The pill becomes the quick panel (Normal, 0.9.1):** the pill's glass grows into the panel with the balloon's spring; the time, battery icon and percentage fly to the header and take its sizes; the Wi-Fi icon and a date in the pill fade where they are; the rest of the panel fades in late. Closing runs it back in 220 ms and turns round from where it is. They only fly while the panel is unscrolled and the date sits beside the battery; otherwise the header fades in with the contents. A theme with no status pill keeps the balloon.
+- **Balloon:** the quick panel at Calm (and at Normal with no status pill), choice popups, confirm popups and the password (text) popup inflate from the status pill (Wi-Fi, battery, clock) at the top right. They start as a speck at the pill (scale 0, transform origin at the pill's centre relative to the panel's own bounds), grow with a springy overshoot like a balloon inflating, and settle. Closing deflates back into the pill, quicker and without overshoot. The dim fades with them. Popups opened inside Settings inflate from the pill in Settings' header (each pill reports its bounds; with no pill, the top right corner).
+- **Settings grows out of the status pill (`RevealHost`):** opening Settings (Start tapped, the Select menu entry, the quick panel's rows and "All settings", the bottom Quick page's "All settings") at Motion Normal stretches the status pill itself (its glass, with its contents fading at the end edge) to the whole screen, 505 ms on `smooth()` (a critically damped spring, no overshoot), the page fading in inside it from 30% to 85%; at 93% a corner pill arrives from 1.7 times and settles on Settings' own. From the quick panel it stretches from the panel's rectangle instead, the panel's contents fading over it. Calm fades as before. Settings is laid out at full size and only revealed, not scaled; Home stays under it, dimmed up to 25% (the quick panel's dim). The pills line up: Settings' header pill sits exactly where Home's does (`LocalHomePill`), so nothing jumps at the end. Closing (B on the landing page, Start, the bottom screen's Back or Done) makes the corner pill swell and fade (120 ms), then shrinks the shape back into the pill (475 ms) and Home un-dims; closing from a deeper page first steps back page by page. Start or B mid-motion turns it round at once from where it is (one animation, retargeted: it never restarts or queues). Changing Motion mid-reveal: Off takes effect at once (the reveal snaps to where it is heading); Calm and Normal changes wait until the reveal is settled (fully open or closed), and reversing mid-motion keeps the level being drawn. The page that is leaving takes no focus, keys or taps; a tap on the pill works only on the page that is arriving. Opening Settings from the quick panel stretches from the panel itself at Normal (its contents fading over the growing page, taking no taps) and snaps it shut otherwise (no deflate), so the panel and the reveal never fight and there is no double dim. After closing, focus goes back to the Home element that opened it, as soon as the close starts (Home is already visible under the shrinking shape, and keys must work to turn it round).
 - **Slide:** inside Settings, going from the landing page into a card, moving between the three cards with L1/R1 and going to a deeper page and back slide horizontally (forward, deeper or next card, comes from the right; back from the left). No rotation. Only the page area moves: the header and the hint bar stay.
 - **Cross-fade, not a slide:** the detail pane changing as focus moves between rows.
 - **The status pill is a button:** tapping it on Home or in Settings' header opens the quick panel (same as holding Start). Its touch area is at least 44 dp tall, it has the label "Quick settings", and it is never reachable with the controller (the controller holds Start).
@@ -274,7 +276,7 @@ Revised 2026-12-16 (the owner's words: "Instead of flipping, find a better anima
 |---|---|
 | Off | No animation; everything is instant |
 | Calm | A quick fade with a small scale from the pill (no overshoot); Settings fades in over Home (220 ms); pages a short slide and fade. About 160 to 250 ms |
-| Normal | Balloon with overshoot, Settings growing out of the pill (380 ms) and the page slide, about 220 to 480 ms. The Motion row says: "Grows out of the status pill, pages slide" |
+| Normal | The pill growing into the quick panel, popups ballooning with overshoot, Settings stretching out of the pill (505 ms open, 475 ms close) and the page slide. The Motion row says: "Grows out of the status pill, pages slide" |
 
 - Stored with the device's other choices. The old Reduce motion switch's value keeps working: on is Calm, off is Normal.
 - Until you choose, Android's "remove animations" counts as Off, else the theme's own `reduceMotion` counts as Calm, else Normal.

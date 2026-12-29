@@ -267,7 +267,7 @@ class PolishTesterSettingsTest {
     }
 
     @Test fun `19 about, blank maker and blank patch date`() = about("blank", DeviceInfo(android = "13", sdk = 33)) {
-        has("on this Thor"); has("Wii-s 0.9.0"); gone("Security patch", "Chip", "Memory"); has("Android")
+        has("on this Thor"); has("Wii-s 0.9.1"); gone("Security patch", "Chip", "Memory"); has("Android")
     }
     @Test fun `19 about, a patch date that is not a date`() = about("badpatch", DeviceInfo(manufacturer = "AYN", model = "Thor", android = "13", securityPatch = "unknown")) {
         has("on AYN Thor"); has("Security patch"); has("unknown")

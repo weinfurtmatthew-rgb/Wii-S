@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.ConsoleGlyph
 import app.wiis.designsystem.ConsoleIcon
-import app.wiis.designsystem.tabInk
+import app.wiis.designsystem.tabFill
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.cssLinearGradient
 import app.wiis.designsystem.glass
@@ -97,14 +97,14 @@ internal fun BoxScope.ConsoleMark(systemId: String) {
     when (tile.consoleIcon) {
         "none" -> Unit
         "badge" -> SystemBadge(systemId, style, color, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
-        // iiSU-style: the frame's top-left corner grows into a tab holding the console in white (dark where white is too faint).
+        // iiSU-style: the frame's top-left corner grows into a tab holding the console in white (the tab a deeper shade where white would be faint).
         "tab" -> {
             val box = consoleTab(style)
             Box(
-                Modifier.align(Alignment.TopStart).size(box.dp).background(color, RoundedCornerShape(bottomEnd = (box * 0.42f).dp)),
+                Modifier.align(Alignment.TopStart).size(box.dp).background(tabFill(color), RoundedCornerShape(bottomEnd = (box * 0.42f).dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                ConsoleGlyph(systemId, (box * 0.64f).roundToInt().dp, tabInk(color, style.glassFill), strokeUnits = 2.4f)
+                ConsoleGlyph(systemId, (box * 0.64f).roundToInt().dp, Color.White, strokeUnits = 2.4f)
             }
         }
         else -> Box(

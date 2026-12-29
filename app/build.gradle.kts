@@ -15,8 +15,8 @@ android {
         applicationId = "app.wiis.launcher"
         minSdk = WiisSdk.MIN
         targetSdk = WiisSdk.TARGET
-        versionCode = 34
-        versionName = "0.9.0"
+        versionCode = 35
+        versionName = "0.9.1"
     }
 
     signingConfigs {

@@ -58,6 +58,8 @@ class BreakerR16EnterPaneTest {
 
     private fun settle(n: Int = 12) = repeat(n) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle(); Thread.sleep(3) }
 
+    private fun adv(ms: Int) { var l = ms; while (l > 0) { val s = minOf(l, 16); compose.mainClock.advanceTimeBy(s.toLong()); compose.waitForIdle(); l -= s } }
+
     private fun words(n: SemanticsNode): String = listOfNotNull(
         n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text },
         n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" "),
@@ -87,7 +89,7 @@ class BreakerR16EnterPaneTest {
         compose.waitForIdle()
     }
 
-    private fun show(scale: Float, controls: SystemControls = PreviewSystemControls(), rtl: Boolean = false) {
+    private fun show(scale: Float, controls: SystemControls = PreviewSystemControls(), motion: MotionLevel = MotionLevel.Off, rtl: Boolean = false) {
         RuntimeEnvironment.setFontScale(scale)
         graph.setAppearance("light")
         graph.shared.openSettings(SettingsRoute("thor", "wifi"))
@@ -99,7 +101,7 @@ class BreakerR16EnterPaneTest {
             if (ready) {
                 val spec by graph.themes.spec.collectAsState()
                 WiisTheme(spec = spec.resolve(false), fonts = settingsFonts(), feedback = UiFeedback.None) {
-                    CompositionLocalProvider(LocalSystemControls provides controls, LocalSettingsMotion provides MotionLevel.Off,
+                    CompositionLocalProvider(LocalSystemControls provides controls, LocalSettingsMotion provides motion,
                         LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         val r by graph.shared.settings.collectAsState()
                         r?.let { SettingsScreen(it, onClose = { graph.shared.closeSettings() }, onPickRomFolder = {}) }
@@ -128,6 +130,36 @@ class BreakerR16EnterPaneTest {
         val at = desc()
         key(Key.DirectionLeft); settle(6)
         check(on("Screen @")) { "Right landed on $at, and Left stays on ${desc()}" }
+    }
+
+    /** "Right from a row ... into the detail pane, on its first control", also after the pane was left scrolled down. */
+    @Test fun rightLandsOnTheFirstControlAfterThePaneWasScrolled() {
+        show(1f)
+        enter("controllers")
+        val first = desc().substringBefore(" @")
+        repeat(6) { key(Key.DirectionDown); settle(4) }
+        key(Key.DirectionLeft); settle(6)
+        check(on("Controllers @")) { "harness: Left went to ${desc()}" }
+        key(Key.DirectionRight); settle(8)
+        check(desc().substringBefore(" @") == first) { "Right landed on ${desc()}, the first control is $first" }
+    }
+
+    /** Down, then Right while the pane is still fading (50 ms): the press is not lost. */
+    @Test fun rightJustAfterDownStillEntersThePane() {
+        show(1f, motion = MotionLevel.Normal)
+        move(SettingsRoute("thor", "screen"))
+        key(Key.DirectionDown); adv(48)
+        key(Key.DirectionRight); settle(10)
+        check(!on("Sound @")) { "Right was swallowed: still on ${desc()}" }
+    }
+
+    /** The same in Calm, whose pane fades too. */
+    @Test fun rightJustAfterDownStillEntersThePaneInCalm() {
+        show(1f, motion = MotionLevel.Calm)
+        move(SettingsRoute("thor", "screen"))
+        key(Key.DirectionDown); adv(48)
+        key(Key.DirectionRight); settle(10)
+        check(!on("Sound @")) { "Right was swallowed: still on ${desc()}" }
     }
 
     /** Mirrored for a right-to-left system language: the pane is on the left, so Right from a row goes nowhere. */

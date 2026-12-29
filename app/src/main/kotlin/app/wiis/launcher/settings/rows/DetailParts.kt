@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +54,9 @@ internal object DetailSizes {
     @Composable fun gap(): Dp = if (LocalTouchScreen.current) 8.dp else 10.dp
 }
 
+/** Counts up each time the row list takes focus; a [DetailPane] under it then scrolls to its top at once. */
+val LocalPaneTop = compositionLocalOf { 0 }
+
 /**
  * A row's detail: [lead] (the one big value that says how things are: "76%", the network's name)
  * and, only when it says something the row's name does not, one or two lines of [explanation], with
@@ -71,6 +76,9 @@ fun DetailPane(
     val touch = LocalTouchScreen.current
     val pad = if (touch) 14.dp else 20.dp
     val scroll = rememberScrollState()
+    // The row beside the pane took focus again: the pane is back at its top, so going in lands on its first control.
+    val top = LocalPaneTop.current
+    LaunchedEffect(top) { if (top > 0) scroll.scrollTo(0) }
     Box(modifier.glassBox(style, RoundedCornerShape(if (touch) 20.dp else 24.dp)).clip(RoundedCornerShape(if (touch) 20.dp else 24.dp))) {
         Column(
             // Taller than the pane: it scrolls (a finger below, focus moving down on top) and fades out at the bottom.

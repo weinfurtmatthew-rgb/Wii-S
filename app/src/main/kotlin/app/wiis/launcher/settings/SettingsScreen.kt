@@ -92,13 +92,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.Illustration
 import app.wiis.designsystem.LocalUiFeedback
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.TileIcon
 import app.wiis.designsystem.UiEvent
-import app.wiis.designsystem.WifiIcon
 import app.wiis.designsystem.WiisTile
 import app.wiis.designsystem.glassBox
 import app.wiis.designsystem.wiisBackground
@@ -106,6 +104,7 @@ import app.wiis.launcher.graph
 import app.wiis.launcher.settings.controls.LocalTouchScreen
 import app.wiis.launcher.settings.rows.ControllerTestState
 import app.wiis.launcher.settings.rows.LocalItemFocus
+import app.wiis.launcher.settings.rows.LocalPaneTop
 import app.wiis.launcher.settings.rows.PAGE_TITLES
 import app.wiis.launcher.settings.rows.PagePane
 import app.wiis.launcher.settings.rows.RowDetail
@@ -115,12 +114,11 @@ import app.wiis.launcher.ui.ArtBackground
 import app.wiis.launcher.ui.BgSubject
 import app.wiis.launcher.ui.DotsBackground
 import app.wiis.launcher.ui.HintBar
-import app.wiis.launcher.ui.rememberClockText
+import app.wiis.launcher.ui.StatusPill
 import app.wiis.system.controls.ScanBlock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
  * Settings on the top screen, full screen over Home, drawn from [route] (shared with the bottom
@@ -183,8 +181,10 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         route.row?.let { session.lastRow[card] = it }
     }
 
-    // The status pill: popups balloon out of it, and tapping it opens the quick panel.
-    val pill = remember { PillAnchor() }
+    // The status pill: popups balloon out of it, and tapping it opens the quick panel. Over Home it is
+    // shared with the reveal, which puts its corner pill on it, and the panel, which grows out of it.
+    val morph = LocalPillMorph.current.takeIf { !embedded }
+    val pill = morph?.settings ?: remember { PillAnchor() }
     val quick = LocalQuickLink.current
     val covered = LocalUnderHomePopup.current
 
@@ -208,6 +208,8 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
         if (!hadPopup) return@LaunchedEffect
         hadPopup = false
         withFrameNanos { }
+        // Closing Settings takes its popup with it: focus belongs to what is underneath.
+        if (graph.shared.settings.value == null) return@LaunchedEffect
         // Only Home gives this screen a quick panel: without one there is nothing underneath.
         refocus(opener, orPage = quick != null)
     }
@@ -369,7 +371,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                     justScanned && scanState.blocked != ScanBlock.TooSoon -> "Updated just now"
                     else -> null
                 }
-                SettingsHeader(route, note, showStatus = !embedded, pill = pill)
+                SettingsHeader(route, note, showStatus = !embedded, pill = pill, pillHidden = { morph?.headerHidden == true })
                 // Larger text runs further below the header's 44 dp (where Home's pill is, so that stays): the page starts lower.
                 Spacer(Modifier.height(HEADER_GAP + 44.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)))
                 Box(
@@ -388,7 +390,8 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                     val routes = remember { mutableMapOf<PageKey, SettingsRoute>() }
                     routes[pageKey] = route
                     CompositionLocalProvider(LocalControlFocus provides controlFocus) {
-                        SlideHost(pageKey, forward, Modifier.fillMaxSize()) { k ->
+                        // Pages leave and arrive at the screen's edge (embedded: the area has no padding of ours to cross).
+                        SlideHost(pageKey, forward, Modifier.fillMaxSize(), bleed = if (embedded) 16.dp else pad.dp) { k ->
                             val r = if (k == pageKey) route else routes[k] ?: route
                             when {
                                 k.page != null -> PageView(r, focusFor(k), reportScroll)
@@ -412,7 +415,7 @@ fun SettingsScreen(route: SettingsRoute, onClose: () -> Unit, onPickRomFolder: (
                 )
             }
             // Popups balloon out of the status pill; one that is closing is drawn from what it was, and takes no input.
-            if (!embedded) PillTouchTarget(pill, enabled = quick != null && route.popup == null && !quick.isOpen && !covered) { quick?.open(pill.bounds) }
+            if (!embedded) PillTouchTarget(pill, enabled = quick != null && quick.live && route.popup == null && !quick.isOpen && !covered) { quick?.open(pill.bounds) }
             val lastPopup = remember { arrayOfNulls<SettingsPopup>(1) }
             if (route.popup != null) lastPopup[0] = route.popup
             val lastText = remember { arrayOfNulls<TextEntry>(1) }
@@ -505,7 +508,7 @@ private fun Modifier.overflowBelow(): Modifier = layout { measurable, constraint
 }
 
 @Composable
-private fun SettingsHeader(route: SettingsRoute, note: String?, showStatus: Boolean, pill: PillAnchor) {
+private fun SettingsHeader(route: SettingsRoute, note: String?, showStatus: Boolean, pill: PillAnchor, pillHidden: () -> Boolean) {
     val style = LocalWiis.current
     val (crumb, title) = breadcrumb(route)
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -531,7 +534,7 @@ private fun SettingsHeader(route: SettingsRoute, note: String?, showStatus: Bool
                 )
             }
         }
-        if (showStatus) SettingsStatus(Modifier.reportPill(pill))
+        if (showStatus) SettingsStatus(pill, pillHidden)
     }
 }
 
@@ -552,22 +555,11 @@ private const val JUST_SCANNED_MS = 60_000L
 
 /** Time, Wi-Fi and battery, as on Home's status pill (from the same device state as the rows). */
 @Composable
-private fun SettingsStatus(modifier: Modifier = Modifier) {
-    val style = LocalWiis.current
+private fun SettingsStatus(anchor: PillAnchor, hidden: () -> Boolean) {
     val controls = rememberSystemControls()
     val wifi by controls.wifi.collectAsStateWithLifecycle()
     val power by controls.power.collectAsStateWithLifecycle()
-    val text = style.clock.copy(fontSize = (style.spec.type.clockSize * 0.8f).roundToInt().sp, color = style.glassText)
-    Row(
-        modifier.glassBox(style, CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        WifiIcon(16.dp, style.glassText, connected = wifi.connection != null)
-        BatteryIcon(18.dp, style.glassText, power.percent)
-        power.percent?.let { Text("$it%", style = text, maxLines = 1) }
-        Text(rememberClockText(), style = text, maxLines = 1)
-    }
+    StatusPill(wifi.connection != null, power.percent, anchor = anchor, hidden = hidden)
 }
 
 /** Where focus is inside a card's page, and how to put it back on a row. */
@@ -705,6 +697,7 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
     val shortScreen = windowHeight < SHORT_SCREEN
     // Mirrored, the pane is on the left: Left goes to it, and Right from a row goes nowhere.
     val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var paneTop by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { withFrameNanos { }; focus.focusRow(rowId) }
     LaunchedEffect(route.row, route.by) {
         if (route.by == SettingsScreenSide.Bottom && route.popup == null) focus.focusRow(route.row)
@@ -738,7 +731,13 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
                             // On a short screen the volume slider stands above the Sound row, and the press toward the pane would pass it
                             // by for the button below: it goes to the slider, the pane's first control (never dimmed).
                             .then(if (row.id == "sound" && shortScreen) Modifier.focusProperties { if (mirrored) left = detail else right = detail } else Modifier)
-                            .onFocusChanged { if (it.isFocused && host.graph.shared.settings.value?.row != row.id) host.move { r -> r.copy(row = row.id) } },
+                            .onFocusChanged {
+                                if (!it.isFocused) return@onFocusChanged
+                                val now = host.graph.shared.settings.value
+                                // Not under a popup: the pane keeps its place behind it.
+                                if (now?.popup == null) paneTop++
+                                if (now?.row != row.id) host.move { r -> r.copy(row = row.id) }
+                            },
                     ) { runCatching { detail.requestFocus() } }
                 }
             }
@@ -748,11 +747,18 @@ private fun CardView(route: SettingsRoute, focus: SettingsFocus) {
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .focusRequester(detail)
                 .onFocusChanged { focus.inDetail = it.hasFocus }
                 .focusGroup(),
         ) {
-            FadeHost(rowId, Modifier.fillMaxSize()) { id -> RowDetail(id, Modifier.fillMaxSize()) }
+            CompositionLocalProvider(LocalPaneTop provides paneTop) {
+                FadeHost(rowId, Modifier.fillMaxSize()) { id ->
+                    // Only the shown row's page answers to [detail]: asked while the old one still fades, the press
+                    // would aim at that one, which lets nothing in, and be lost.
+                    Box(Modifier.fillMaxSize().then(if (id == rowId) Modifier.focusRequester(detail) else Modifier).focusGroup(), propagateMinConstraints = true) {
+                        RowDetail(id, Modifier.fillMaxSize())
+                    }
+                }
+            }
         }
     }
 }
@@ -857,6 +863,8 @@ private fun PageView(route: SettingsRoute, focus: SettingsFocus, reportScroll: a
         if (route.popup != null) { under = route.item; return@LaunchedEffect }
         val row = under ?: return@LaunchedEffect
         under = null
+        // Closing Settings takes its popup with it: nothing here takes the controller back.
+        if (host.graph.shared.settings.value == null) return@LaunchedEffect
         // After the screen's own return of focus to what opened the popup.
         withFrameNanos { }
         withFrameNanos { }

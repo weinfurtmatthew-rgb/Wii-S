@@ -244,6 +244,10 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 @keyframes dockFold { from { max-width: var(--w, 120px); margin-left: 7px; opacity: 1; } to { max-width: 0; margin-left: 0; opacity: 0; } }
 .dock-label.unfold { animation: dockUnfold var(--dock-ms) ease both; }
 .dock-label.fold { animation: dockFold var(--dock-ms) ease forwards; }
+/* A picture of a screen holds still: put back into the page, its one-shot animations would play again. */
+.rv [data-snap] * { animation: none !important; }
+/* What was on its way out has gone from it: still, it would cover what replaced it. */
+.rv [data-snap] .st-layer.old, .rv [data-snap] .fx.out { display: none; }
 @keyframes tabPadIn { from { padding-left: 10px; padding-right: 10px; } }
 @keyframes tabPadOut { from { padding-left: 14px; padding-right: 14px; } }
 .m-tab.pad-in { animation: tabPadIn var(--dock-ms) ease; }
@@ -290,12 +294,26 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 .rv.calm { background: var(--rv-under, #000); }
 .rv-layer { position: absolute; inset: 0; }
 .rv-set { will-change: clip-path, opacity; }
+/* Normal (0.9.1): the pill's own glass stretches, its contents ride the end edge, and a corner pill settles over the page. */
+.rv-glass, .rv-pillin, .rv-corner { position: absolute; pointer-events: none; box-sizing: border-box; }
+.rv-pillin > .status-pill { background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.rv.normal [data-pill] { visibility: hidden; }
+.rv.normal .rv-pillin [data-pill], .rv.normal .rv-corner [data-pill] { visibility: visible; }
+.rv-ghost { position: absolute; inset: 0; pointer-events: none; }
+.rv-ghost .m-scrim { background: none !important; }
+.rv-ghost .m-popup { background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* Quick settings growing out of the pill: the glass and the travelling time and battery are written by qmApply. */
+.qm-glass, .qm-fly { position: absolute; pointer-events: none; box-sizing: border-box; }
+.qm-fly { white-space: nowrap; transform-origin: 0 0; display: flex; }
+.m-popup.qm-bare { background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; position: relative; z-index: 2; }
+.fx.morph .m-scrim { animation: none; }
+.fx.morph.out, .fx.morph.out .m-scrim { pointer-events: none; }
 .rv-dim { position: absolute; inset: 0; background: #000; opacity: 0; }
 /* The page that arrives takes taps (the pill); the one that leaves, and everything outside the growing shape, does not. */
 .rv-live { pointer-events: auto; }
 /* The page area: the old page slides off sideways while the new one slides in; only this area moves. */
 .st-stage { position: relative; height: 100%; }
-.st-stage.moving { overflow: clip; overflow-clip-margin: 16px; }
+.st-stage.moving { overflow: clip; overflow-clip-margin: var(--bleed, 16px); }
 .st-layer { height: 100%; animation-duration: var(--fx-ms); animation-delay: var(--fx-delay); animation-timing-function: var(--fx-ease); animation-fill-mode: both; }
 .st-layer.old { position: absolute; inset: 0; pointer-events: none; }
 .st-layer.new.fwd { animation-name: fxSlideInF; }
@@ -2198,7 +2216,7 @@ function hintsHtml(list) {
 /** The error screen (CrashScreen.kt draws it with plain Android views, so it works when Wii-s doesn't). */
 function crashHtml() {
   const f = "font-family:Roboto,system-ui,sans-serif", pill = (label, primary, h = 48, w = "100%") => `<div style="${f};height:${h}px;width:${w};min-width:0;box-sizing:border-box;border-radius:${h / 2}px;display:flex;align-items:center;justify-content:center;font-size:${h > 40 ? 16 : 14}px;font-weight:600;${primary ? "background:#F4F2FA;color:#23212D" : "background:#34323F;color:#F4F2FA"};flex:${h > 40 ? "none" : "1"}${label === "Start Wii-s" ? ";outline:3px solid #3FD39A;outline-offset:1px" : ""}">${label}</div>`;
-  const log = `Wii-s 0.9.0 on AYN Thor, Android 13\n2026-12-24 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
+  const log = `Wii-s 0.9.1 on AYN Thor, Android 13\n2026-12-24 21:14:07, main\n\njava.lang.IllegalStateException:\n  Sample failure\n  at app.wiis.launcher.home.HomeActivity\n  at android.app.Activity.performCreate\n  at android.app.ActivityThread.main`;
   return `<div class="mock" style="background:#17151F;color:#F4F2FA;${f};padding:32px;box-sizing:border-box;display:flex;gap:28px;width:833px;height:468px"><div style="flex:1;display:flex;flex-direction:column"><div style="font-size:32px;font-weight:700;line-height:1.15">Wii-s stopped</div><div style="font-size:16px;line-height:1.5;color:#B9B6C6;margin-top:10px">Something went wrong last time. Start it again, and share the report if it keeps happening.</div><div style="flex:1"></div>${pill("Start Wii-s", true, 56)}<div style="height:12px"></div>${pill("Start with the top screen only")}<div style="font-size:13px;line-height:1.4;color:#B9B6C6;margin-top:10px;text-align:center">Leaves the bottom screen off until the next update.</div></div><div style="width:${Math.min(400, Math.floor(833 * 0.45))}px;flex:none;background:#211F2B;border-radius:24px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px"><div style="font-size:16px;font-weight:600;padding:0 4px">Report</div><pre style="flex:1;min-height:0;margin:0;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);font:12px/1.55 monospace;color:#B9B6C6;white-space:pre-wrap;padding:0 4px">${log}</pre><div style="display:flex;gap:8px">${pill("Share", false, 40)}${pill("Copy", false, 40)}${pill("Save", false, 40)}</div></div></div>`;
 }
 function renderTopInner() {
@@ -2864,8 +2882,8 @@ function clearOn(hex, surface, min = 3) {
   for (let l = lightnessOf(hex), c = hex; l > 0 && l < 1; l += step, c = atLightness(hex, l)) if (contrastOf(c, surface) >= min) return c;
   return step < 0 ? "#000000" : "#ffffff";
 }
-/** The corner tab's drawing: white, or the dark ink where white is too faint on that console's colour (light mode only; dark mode keeps white). */
-function tabInk(color) { return lum(theme.glass.fill) < 0.3 || contrastOf("#ffffff", color) >= 3 ? "#FFFFFF" : "#23212D"; }
+/** The corner tab's colour under its white drawing, light and dark: the console's own, or, where white is under 3:1 on it, the same hue deepened until it is not. */
+function tabFill(color) { return clearOn(color, "#ffffff"); }
 let gradSeq = 0;
 function consoleGlyph(sys, size, color, sw = 2, gradient = null) {
   const big = size >= 28 && CONSOLE_DETAIL[sys];
@@ -2922,7 +2940,7 @@ function consoleMark(sys) {
   if (t.tile.consoleIcon === "tab") {
     // iiSU-style: the frame's top-left corner grows into a tab holding the console drawing in white.
     const box = t.tile.consoleIconSize + 10;
-    return `<span class="c-tab" style="width:${box}px;height:${box}px;background:${css(sysColor(sys))};border-radius:0 0 ${Math.round(box * 0.42)}px 0">${consoleGlyph(sys, Math.round(box * 0.64), tabInk(sysColor(sys)), 2.4)}</span>`;
+    return `<span class="c-tab" style="width:${box}px;height:${box}px;background:${css(tabFill(sysColor(sys)))};border-radius:0 0 ${Math.round(box * 0.42)}px 0">${consoleGlyph(sys, Math.round(box * 0.64), "#FFFFFF", 2.4)}</span>`;
   }
   const s = t.tile.consoleIconSize;
   return `<span class="c-icon" style="width:${s + 8}px;height:${s + 8}px;${glassCss("border-radius:99px;", false)}">${consoleIcon(sys, s, mix(sysColor(sys), "#000000", 0.15))}</span>`;
@@ -3970,6 +3988,7 @@ function renderDockBottom() {
 }
 
 function renderAll() {
+  qmTrack();
   surfaceVars();
   if (typeof LaunchPreview !== "undefined" && LaunchPreview.active()) setTimeout(() => LaunchPreview.refresh(), 0);
   const anim = mock.animate;
@@ -3995,6 +4014,7 @@ function renderAll() {
   renderBottom();
   fitScreens();
   placeBalloons();
+  qmRun();
   placeDock();
   placeDockHighlight(true);
 }
@@ -4635,7 +4655,7 @@ function setAppearance(v) { PREF.appearance = v; const el = $("#previewDark"); i
 
 // ---- every row's value and detail ----
 // ---- Settings motion (the same three strengths as the app: Off, Calm, Normal) ----
-const MOTION_MS = { off: { reveal: 0, slide: 0, balloon: 0, deflate: 0, fade: 0 }, calm: { reveal: 220, slide: 220, balloon: 220, deflate: 160, fade: 120 }, normal: { reveal: 380, slide: 360, balloon: 480, deflate: 220, fade: 160 } };
+const MOTION_MS = { off: { reveal: 0, shrink: 0, slide: 0, balloon: 0, deflate: 0, fade: 0 }, calm: { reveal: 220, shrink: 220, slide: 220, balloon: 220, deflate: 160, fade: 120 }, normal: { reveal: 505, shrink: 475, slide: 360, balloon: 480, deflate: 220, fade: 160 } };
 const MOTION_EASE = "cubic-bezier(.4, 0, .2, 1)";
 function motionLevel() {
   if (!document.getElementById("previewMotion")?.checked) return "off";
@@ -4651,11 +4671,23 @@ const motionMs = (kind) => MOTION_MS[motionLevel()][kind];
 const MOT = { fold: {}, page: null, slide: null, detail: null };
 /**
  * The reveal. x is how far Settings has grown out of the pill (0 = Home alone, 1 = Settings alone);
- * target is where it is heading. Normal moves x on a critically damped spring (smooth(380)), Calm
- * moves it linearly over 220 ms and fades, Off jumps. Start or B mid-motion only changes the target:
- * the same x and speed carry on, nothing restarts or queues.
+ * target is where it is heading. Normal moves x on a critically damped spring (smooth(505) open,
+ * smooth(475) closed): the pill's glass stretches to the screen, the page fades in inside it and a
+ * corner pill (c: its alpha a, scale s) settles on Settings' own from 93%; closing, that pill leaves
+ * first (120 ms). Calm moves x linearly over 220 ms and fades, Off jumps. Start or B mid-motion only
+ * changes the target: the same x and speed carry on, nothing restarts or queues.
  */
-const RV = { drawn: null, x: 0, v: 0, target: 0, open: null, home: null, set: null, pill: null, homePill: null, raf: 0, last: 0 };
+const RV = { drawn: null, x: 0, v: 0, target: 0, open: null, home: null, set: null, pill: null, homePill: null, raf: 0, last: 0,
+  homePillHtml: "", setPillHtml: "", setPill: null, ghost: "", panel: null, share: 0, from: 0, c: { a: 0, s: 1, vs: 0, settled: false, on: false, leave: null } };
+const seg = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+const mix1 = (a, b, t) => a + (b - a) * t;
+/** The corner pill and the reveal at rest where Settings is heading. */
+function rvFinish() {
+  cancelAnimationFrame(RV.raf); RV.raf = 0; RV.last = 0; RV.x = RV.target; RV.v = 0; RV.panel = null; RV.ghost = "";
+  RV.c = { a: RV.target, s: 1, vs: 0, settled: RV.target === 1, on: RV.target === 1, leave: null };
+}
+/** How much of the shape still comes from the quick panel rather than the pill. */
+const rvShare = (x) => (!RV.panel ? 0 : RV.from > 0 ? RV.share * Math.min(1, x / RV.from) : RV.share);
 /**
  * The level that draws the reveal is latched, as in the app: Off applies at once (the reveal snaps to
  * its target, even mid-motion); Calm and Normal changes apply only once x is settled at 0 or 1
@@ -4663,8 +4695,8 @@ const RV = { drawn: null, x: 0, v: 0, target: 0, open: null, home: null, set: nu
  */
 function rvLevel() {
   const cur = motionLevel();
-  if (cur === "off") { RV.drawn = "off"; if (RV.open !== null && (RV.raf || RV.x !== RV.target)) { cancelAnimationFrame(RV.raf); RV.raf = 0; RV.last = 0; RV.x = RV.target; RV.v = 0; } }
-  else if (!RV.drawn || RV.x <= 0 || RV.x >= 1) RV.drawn = cur;
+  if (cur === "off") { RV.drawn = "off"; if (RV.open !== null && (RV.raf || RV.x !== RV.target)) rvFinish(); }
+  else if (!RV.drawn || (!RV.raf && (RV.x <= 0 || RV.x >= 1))) RV.drawn = cur;
   return RV.drawn;
 }
 /** Critically damped spring step (no overshoot): the same curve as the app's smooth(ms). */
@@ -4673,67 +4705,225 @@ function rvStep(dt, ms) {
   RV.x = RV.target + (e0 + (v0 + w * e0) * dt) * k;
   RV.v = (v0 - w * (v0 + w * e0) * dt) * k;
 }
-/** The clip and the dim for the current x, written straight to the layers (no re-render per frame). */
+/** The layers for the current x, written straight to them (no re-render per frame). */
 function rvApply() {
   const root = document.querySelector("#topScreen .rv"); if (!root) return;
   const set = root.querySelector(".rv-set"), dim = root.querySelector(".rv-dim"), x = Math.max(0, Math.min(1, RV.x)), lvl = RV.drawn || motionLevel();
-  dim.style.opacity = String(0.25 * x);
+  const share = lvl === "normal" ? rvShare(x) : 0;
+  dim.style.opacity = String(0.25 * mix1(x, 1, share));
   // Calm: Home fades out first and Settings fades in after, so the two never show as text on text.
   const home = root.querySelector(".rv-home");
-  if (lvl === "calm") { set.style.opacity = String(Math.max(0, Math.min(1, (x - 0.45) / 0.55))); set.style.clipPath = ""; if (home) home.style.opacity = String(1 - Math.min(1, x / 0.45)); return; }
+  if (lvl === "calm") { set.style.opacity = String(seg(x, 0.45, 1)); set.style.clipPath = ""; if (home) home.style.opacity = String(1 - Math.min(1, x / 0.45)); return; }
   if (home) home.style.opacity = "";
-  const p = RV.pill || { l: 833 - 140, t: 16, r: 833 - 28, b: 48 }, u = 1 - x;
-  set.style.opacity = "";
-  set.style.clipPath = `inset(${(p.t * u).toFixed(2)}px ${((833 - p.r) * u).toFixed(2)}px ${((468 - p.b) * u).toFixed(2)}px ${(p.l * u).toFixed(2)}px round ${(((p.b - p.t) / 2) * u).toFixed(2)}px)`;
+  if (lvl !== "normal") return;
+  const p = RV.pill || { l: 833 - 140, t: 16, r: 833 - 28, b: 48 };
+  const grow = (from) => ({ l: from.l * (1 - x), t: from.t * (1 - x), r: mix1(from.r, 833, x), b: mix1(from.b, 468, x) });
+  let rect = grow(p), rad = (Math.min(rect.r - rect.l, rect.b - rect.t) / 2) * (1 - x ** 3);
+  if (share > 0) { const q = grow(RV.panel); for (const k in rect) rect[k] = mix1(rect[k], q[k], share); rad = mix1(rad, 24 * (1 - x ** 3), share); }
+  const w = rect.r - rect.l, h = rect.b - rect.t, rim = seg(x, 0.85, 1), bw = theme.glass.borderWidth * (1 - rim);
+  const glass = root.querySelector(".rv-glass");
+  if (glass) { Object.assign(glass.style, { left: `${rect.l}px`, top: `${rect.t}px`, width: `${w}px`, height: `${h}px`, borderRadius: `${rad}px`, opacity: String(1 - rim), display: x >= 1 ? "none" : "" }); }
+  set.style.opacity = String(seg(x, 0.3, 0.85));
+  set.style.clipPath = x >= 1 ? "" : `inset(${rect.t + bw}px ${833 - rect.r + bw}px ${468 - rect.b + bw}px ${rect.l + bw}px round ${Math.max(0, rad - bw)}px)`;
+  const inside = root.querySelector(".rv-pillin");
+  // Going back from the panel they keep to the top, where the pill is, and show only as the shape becomes the pill.
+  if (inside) Object.assign(inside.style, { left: `${rect.r - (p.r - p.l)}px`, top: `${rect.t + ((h - (p.b - p.t)) / 2) * (1 - x) * (1 - share)}px`, width: `${p.r - p.l}px`, height: `${p.b - p.t}px`, opacity: String(RV.panel && RV.open ? 0 : (1 - seg(x, 0, 0.25)) * (1 - share)) });
+  const ghost = root.querySelector(".rv-ghost");
+  if (ghost) ghost.style.opacity = String(RV.open ? 1 - seg(x, 0, 0.25) : 0);
+  const corner = root.querySelector(".rv-corner"), sp = RV.setPill;
+  if (corner && sp) Object.assign(corner.style, { left: `${sp.l}px`, top: `${sp.t}px`, width: `${sp.r - sp.l}px`, height: `${sp.b - sp.t}px`, opacity: String(mock.quick ? 0 : RV.c.a), transform: `scale(${RV.c.s})`, transformOrigin: "100% 50%" });
 }
 const SettingsEase = (t) => { const a = Math.max(0, Math.min(1, t)); return a * a * (3 - 2 * a); };
+/** The corner pill's step: in from 1.7 on the balloon spring (0.6 / 200) once x passes 0.93, or out to 1.5. */
+function rvCorner(dt, now) {
+  const c = RV.c;
+  if (c.leave) {
+    const k = Math.min(1, (now - c.leave.at) / 120);
+    c.s = mix1(c.leave.s, 1.5, k); c.a = c.leave.a * (1 - k);
+    if (k >= 1) c.leave = null;
+    return;
+  }
+  if (!RV.open || c.settled || (!c.on && RV.x < 0.93)) return;
+  if (!c.on) { c.on = true; if (c.a <= 0) { c.s = 1.7; c.vs = 0; } }
+  c.a = Math.min(1, c.a + dt / 0.08);
+  for (let t = dt; t > 0; t -= 0.004) { const h = Math.min(0.004, t); c.vs += (200 * (1 - c.s) - 2 * 0.6 * Math.sqrt(200) * c.vs) * h; c.s += c.vs * h; }
+  if (c.a >= 1 && Math.abs(c.s - 1) < 0.002 && Math.abs(c.vs) < 0.02) { c.s = 1; c.settled = true; }
+}
 function rvLoop(now) {
-  const lv = rvLevel(), ms = MOTION_MS[lv].reveal, dt = Math.min(0.05, Math.max(0, (now - (RV.last || now)) / 1000));
+  const lv = rvLevel(), ms = MOTION_MS[lv][RV.target ? "reveal" : "shrink"], dt = Math.min(0.05, Math.max(0, (now - (RV.last || now)) / 1000));
+  if (!RV.raf) return;
   RV.last = now;
   if (lv === "off") { renderAll(); return; }
   if (lv === "calm") { const d = dt * 1000 / ms; RV.x = RV.target > RV.x ? Math.min(RV.target, RV.x + d) : Math.max(RV.target, RV.x - d); RV.v = 0; }
-  else rvStep(dt, Math.max(1, ms));
-  const done = lv === "calm" ? RV.x === RV.target : Math.abs(RV.x - RV.target) < 0.0015 && Math.abs(RV.v) < 0.02;
-  if (done) { RV.x = RV.target; RV.v = 0; RV.raf = 0; RV.last = 0; renderAll(); return; }
+  else {
+    rvCorner(dt, now);
+    // Closing waits for the corner pill to leave.
+    if (!(RV.target === 0 && RV.c.leave)) rvStep(dt, Math.max(1, ms));
+  }
+  const there = lv === "calm" ? RV.x === RV.target : Math.abs(RV.x - RV.target) < 0.001 && Math.abs(RV.v) < 0.02;
+  if (there) { RV.x = RV.target; RV.v = 0; }
+  if (there && (lv === "calm" || RV.target === 0 || RV.c.settled)) { rvFinish(); renderAll(); return; }
   rvApply(); RV.raf = requestAnimationFrame(rvLoop);
 }
-/** The top screen. Opening Settings grows it out of the status pill over Home; closing shrinks it back into the pill. */
+/** The top screen. Opening Settings stretches the status pill over Home; closing shrinks it back into the pill. */
 function renderTop() {
   const host = $("#topScreen"), open = !!mock.settings;
   const lvl = rvLevel(), ms = MOTION_MS[lvl].reveal;
   // What is on screen right now, with its painted background (an art background is filled in after a render, so a stored face lacks it).
-  const shown = host.querySelector(".rv") ? null : host.innerHTML;
+  // The quick panel (and what it grew) is not part of the page that stays under or leaves.
+  const bare = (from = host) => { const d = from.cloneNode(true); d.querySelectorAll("[data-qp]").forEach((e) => (e.closest(".fx") || e.closest(".m-scrim")).remove()); d.querySelectorAll("[data-pill]").forEach((e) => (e.style.visibility = ""));
+    // A label folding away has gone: held still (.rv [data-snap]), it would show at its full width.
+    d.querySelectorAll(".dock-label.fold").forEach((e) => e.remove()); return d.innerHTML; };
+  // Mid-close the live page is Home, painted, and it may have changed since (another tab).
+  const live = host.querySelector(".rv-home.rv-live");
+  const shown = live ? bare(live) : host.querySelector(".rv") ? null : bare();
   renderTopInner();
   // Where the pill is, in the screen's own pixels. Settings' header pill is lined up with Home's (the reveal grows out of one and ends on the other), as the app does.
   const sc = (host.getBoundingClientRect().width || 833) / 833;
   const measure = () => { const el = host.querySelector(".status-pill[data-pill]"); if (!el) return null; const hr = host.getBoundingClientRect(), pr = el.getBoundingClientRect(); return { l: (pr.left - hr.left) / sc, t: (pr.top - hr.top) / sc, r: (pr.right - hr.left) / sc, b: (pr.bottom - hr.top) / sc }; };
   let pill = measure();
-  if (!mock.settings && pill) RV.homePill = pill;
-  else if (mock.settings && pill && RV.homePill && Math.abs(RV.homePill.t - pill.t) > 0.25) {
-    const content = host.querySelector(".st-root .content");
-    if (content) { content.style.paddingTop = `${16 + RV.homePill.t - pill.t}px`; pill = measure() || pill; }
+  const pillHtml = () => host.querySelector(".status-pill[data-pill]")?.outerHTML || "";
+  if (!mock.settings && pill) { RV.homePill = pill; RV.homePillHtml = pillHtml(); }
+  else if (mock.settings && pill) {
+    if (RV.homePill && Math.abs(RV.homePill.t - pill.t) > 0.25) {
+      const content = host.querySelector(".st-root .content");
+      if (content) { content.style.paddingTop = `${16 + RV.homePill.t - pill.t}px`; pill = measure() || pill; }
+    }
+    RV.setPill = pill; RV.setPillHtml = pillHtml();
   }
-  if (pill) RV.pill = pill;
   const face = host.innerHTML;
-  if (RV.open === null) { RV.open = open; RV.x = RV.target = open ? 1 : 0; }
+  if (RV.open === null) { RV.open = open; RV.x = RV.target = open ? 1 : 0; RV.c = { a: RV.x, s: 1, vs: 0, settled: open, on: open, leave: null }; }
   else if (RV.open !== open) {
+    const x = RV.x;
     RV.open = open; RV.target = open ? 1 : 0;
+    // The pill it grows from is the one it opened from, kept while it shrinks back.
+    if (open) RV.pill = RV.homePill || pill;
+    // A close goes back into the pill, not the panel, with no jump on the way; opening again keeps the mix.
+    RV.share = rvShare(x); RV.from = open ? 0 : Math.max(0.001, x); if (RV.share <= 0 && !(open && x <= 0)) RV.panel = null;
+    if (open && x <= 0 && RV.panel) RV.share = 1;
+    if (!open) { RV.c.leave = RV.c.a > 0 ? { at: performance.now(), a: RV.c.a, s: RV.c.s } : null; RV.c.settled = false; RV.c.on = false; }
+    else { RV.c.leave = null; RV.c.on = false; }
     // The page that was on screen is the one that leaves (or stays under): kept as a picture.
     if (shown) RV[open ? "home" : "set"] = shown;
-    if (ms <= 0) { RV.x = RV.target; RV.v = 0; cancelAnimationFrame(RV.raf); RV.raf = 0; }
+    if (ms <= 0) rvFinish();
     else if (!RV.raf) { RV.last = 0; RV.raf = requestAnimationFrame(rvLoop); }
   }
-  RV[open ? "set" : "home"] = face;
-  if (ms <= 0 || RV.x === RV.target && !RV.raf) return;
+  // Home's picture is only ever taken from a painted screen (above): a face just rendered has no art background
+  // or hint bar yet, and kept as the page under a reopening Settings it showed black.
+  if (open) RV.set = face;
+  if (ms <= 0 || (RV.x === RV.target && !RV.raf)) return;
   // The page that is not live is a picture of what was there: no ids, no focus, nothing to press.
   // Its ids are renamed so they don't clash with the live page, and its SVG gradients follow the new names.
   const snap = (h) => h.replace(/\bid="([^"]+)"/g, 'id="rv-$1"').replace(/url\(#([^)]+)\)/g, "url(#rv-$1)").replace(/href="#([^"]+)"/g, 'href="#rv-$1"');
   const homeHtml = open ? snap(RV.home || face) : face, setHtml = open ? face : snap(RV.set || face);
-  host.innerHTML = `<div class="rv ${lvl}" style="--rv-under:${css(theme.colors.background)}"><div class="rv-layer rv-home${open ? "" : " rv-live"}"${open ? " data-snap" : ""}>${homeHtml}</div><div class="rv-dim"></div><div class="rv-layer rv-set${open ? " rv-live" : ""}"${open ? "" : " data-snap"}>${setHtml}</div></div>`;
+  const normal = RV.drawn === "normal", quiet = (h) => snap(h).replace("data-pill", "data-pill data-snap");
+  const glass = normal ? `<div class="rv-glass" style="${glassCss("")}background-color:${css(theme.colors.background)}"></div>` : "";
+  const over = normal ? `${RV.ghost && open ? `<div class="rv-ghost" data-snap>${snap(RV.ghost)}</div>` : ""}${mock.quick ? "" : `<div class="rv-pillin" data-snap>${quiet(RV.homePillHtml)}</div><div class="rv-corner" data-snap>${quiet(RV.setPillHtml)}</div>`}` : "";
+  host.innerHTML = `<div class="rv ${RV.drawn}" style="--rv-under:${css(theme.colors.background)}"><div class="rv-layer rv-home${open ? "" : " rv-live"}"${open ? " data-snap" : ""}>${homeHtml}</div><div class="rv-dim"></div>${glass}<div class="rv-layer rv-set${open ? " rv-live" : ""}"${open ? "" : " data-snap"}>${setHtml}</div>${over}</div>`;
   rvApply();
   // The reveal writes the face in again as text, which loses a choice popup's row scroll: it is put back (each copy of the row, the live one included).
   if (mock.chScroll !== undefined) for (const row of host.querySelectorAll(".ch-row")) { row.scrollTop = mock.chScroll; chFade(row); }
 }
+// ---- quick settings growing out of the pill (Normal) ----
+/** p: 0 the pill, 1 the panel. Opening is the balloon spring (0.6 / 200, from wherever p was), closing 220 ms fast-out. */
+const QM = { open: false, at: 0, from: 0, raf: 0, arrived: false };
+function qmProgress(now) {
+  const t = (now - QM.at) / 1000;
+  if (!QM.open) return QM.from * (1 - Math.min(1, t / 0.22) ** 1.7);
+  if (t > 1.2) return 1;
+  const w = Math.sqrt(200), z = 0.6, wd = w * Math.sqrt(1 - z * z);
+  return 1 - (1 - QM.from) * Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+}
+/** Which way the panel is going now; opening it mid-reveal finishes the reveal and the corner pill at once. */
+function qmTrack() {
+  const open = !!mock.quick;
+  if (open === QM.open) return;
+  const now = performance.now();
+  QM.from = QM.at ? Math.max(0, qmProgress(now)) : 0; QM.open = open; QM.at = now; QM.arrived = false;
+  if (open && RV.raf) rvFinish();
+}
+/** The glass, the clipped contents and the travelling time and battery for this moment, written over what was rendered. */
+function qmApply() {
+  const host = $("#topScreen"), fx = host.querySelector(".fx.morph");
+  host.querySelectorAll(".qm-glass, .qm-fly").forEach((e) => e.remove());
+  const pill = [...host.querySelectorAll(".status-pill[data-pill]")].find((e) => !e.closest("[data-snap]"));
+  const pop = (fx || host).querySelector(".m-popup[data-qp]");
+  const p = qmProgress(performance.now());
+  // The time and battery, once there, stay, while the glass's spring still swings (as in the app).
+  if (QM.open && p >= 1) QM.arrived = true;
+  const q = QM.arrived ? 1 : Math.max(0, Math.min(1, p));
+  if (pill) pill.style.visibility = "";
+  if (!pop || !pill || motionLevel() !== "normal" || (!QM.open && p <= 0)) return false;
+  const hr = host.getBoundingClientRect(), sc = (hr.width || 833) / 833;
+  const box = (el) => { const r = el.getBoundingClientRect(); return { l: (r.left - hr.left) / sc, t: (r.top - hr.top) / sc, w: r.width / sc, h: r.height / sc }; };
+  pop.style.clipPath = ""; pop.classList.remove("qm-bare"); pop.closest(".m-scrim").style.background = "rgba(0,0,0,.25)";
+  const kids = [...pop.children], head = pop.querySelector(".qh"), time = pop.querySelector(".qh-time"), icon = pop.querySelector(".qh-batt svg"), pct = pop.querySelector(".qh-pct");
+  [...kids, ...head.querySelectorAll("*")].forEach((e) => { e.style.opacity = ""; e.style.transform = ""; e.style.visibility = ""; });
+  if (p === 1 && QM.open) return false;
+  const a = box(pill), b = box(pop), r = { l: mix1(a.l, b.l, p), t: mix1(a.t, b.t, p), w: mix1(a.w, b.w, p), h: mix1(a.h, b.h, p) }, rad = mix1(a.h / 2, 24, Math.max(0, Math.min(1, p)));
+  const layer = pop.closest(".m-scrim");
+  layer.style.background = `rgba(0,0,0,${0.25 * q})`;
+  const add = (cls, style, html) => { const e = document.createElement("div"); e.className = cls; e.setAttribute("style", style); e.innerHTML = html; layer.appendChild(e); return e; };
+  const glass = document.createElement("div"); glass.className = "qm-glass"; // The panel's own glass, sized to the shape (its inline style carries the theme it was drawn in).
+  glass.setAttribute("style", `${pop.getAttribute("style")};padding:0;left:${r.l}px;top:${r.t}px;width:${r.w}px;height:${r.h}px;border-radius:${rad}px`);
+  layer.prepend(glass);
+  // The panel's own glass goes; its contents show only inside the growing shape.
+  pop.classList.add("qm-bare");
+  pop.style.clipPath = `inset(${r.t - b.t}px ${b.l + b.w - r.l - r.w}px ${b.t + b.h - r.t - r.h}px ${r.l - b.l}px round ${rad}px)`;
+  pill.style.visibility = "hidden";
+  const fade = seg(q, 0.55, 0.98), rise = (1 - seg(q, 0.55, 1)) * 8;
+  kids.filter((k) => k !== head).forEach((k) => { k.style.opacity = fade; k.style.transform = `translateY(${rise}px)`; });
+  const date = head.querySelector(".qh-date"), flies = head.dataset.beside !== "false" && pop.scrollTop === 0;
+  date.style.opacity = fade; date.style.transform = `translateY(${rise}px)`;
+  if (!flies) { [time, icon, pct].forEach((e) => (e.style.opacity = fade)); } else { [time, icon, pct].forEach((e) => (e.style.visibility = "hidden")); }
+  const [pwifi] = pill.querySelectorAll(":scope > svg:first-child"), pbatt = [...pill.querySelectorAll(":scope > svg")].pop(), ppct = pill.querySelector(":scope > span:not(.m-clock-text)"), pclock = pill.querySelector(".m-clock-text");
+  const ps = getComputedStyle(pill), z = 30;
+  const copy = (src, at, alpha, scale = 1, style = "") => { const s = getComputedStyle(src); add("qm-fly", `z-index:${z};left:${at.l}px;top:${at.t}px;opacity:${alpha};transform:scale(${scale});font-family:${s.fontFamily};font-size:${s.fontSize};font-weight:${s.fontWeight};color:${s.color};line-height:${s.lineHeight};${style}`, src.tagName === "svg" ? src.outerHTML : esc(src.textContent)).style.visibility = "visible"; };
+  const gone = 1 - seg(q, 0, 0.25);
+  const wifiShown = pill.querySelectorAll(":scope > svg").length > 1;
+  if (wifiShown) copy(pwifi, box(pwifi), gone);
+  const full = pclock.textContent, cut = full.lastIndexOf("  ");
+  if (cut > 0) {
+    const range = document.createRange(); range.setStart(pclock.firstChild, 0); range.setEnd(pclock.firstChild, cut);
+    copy(pclock, box(range), 1 - seg(q, 0, 0.15));
+    layer.lastElementChild.textContent = full.slice(0, cut);
+  }
+  // The pill's time alone, where it sits in its text.
+  const tr = document.createRange(); tr.setStart(pclock.firstChild, cut < 0 ? 0 : cut + 2); tr.setEnd(pclock.firstChild, full.length);
+  const from = box(tr), words = full.slice(cut < 0 ? 0 : cut + 2);
+  if (!flies) {
+    copy(pclock, from, gone); layer.lastElementChild.textContent = words;
+    copy(pbatt, box(pbatt), gone); copy(ppct, box(ppct), gone);
+    return true;
+  }
+  const to = box(time), across = seg(q, 0.15, 1), mid = (bx) => bx.t + bx.h / 2;
+  const pillA = q < 0.5 ? 1 : 0, headA = 1 - pillA; // a swap half way: two weights faded over each other look doubled
+  // Texts go by their left and baseline, both styles at one size (by their fonts, not their line boxes), so they are one text.
+  const baseline = (el) => { const mark = document.createElement("span"); mark.style.cssText = "display:inline-block;width:0;height:0"; el.appendChild(mark); const y = box(mark).t; mark.remove(); return y - box(el).t; };
+  const size = (el) => parseFloat(getComputedStyle(el).fontSize);
+  const text = (pillEl, headEl, f, g, x, y, words) => {
+    const fb = f.t + baseline(pillEl), gb = g.t + baseline(headEl), ratio = size(headEl) / size(pillEl), grow = mix1(1, ratio, q);
+    const l = mix1(f.l, g.l, x), base = mix1(fb, gb, y);
+    // Both styles are drawn to one width, so the swap between them does not jump.
+    const layers = [[pillEl, pillA, grow], [headEl, headA, grow / ratio]].map(([src, alpha, scale]) => {
+      copy(src, { l, t: base - scale * baseline(src) }, alpha, scale); const el = layer.lastElementChild; el.textContent = words; return [el, scale];
+    });
+    const [pw, hw] = layers.map(([el]) => el.offsetWidth), wide = grow * mix1(pw, hw / ratio, q); // the two natural widths blended, at the growth's size
+    layers.forEach(([el, scale], i) => { el.style.transform = `scale(${wide / [pw, hw][i]},${scale})`; });
+  };
+  text(pclock, time, from, to, across, q, words);
+  // The battery and percentage are across before the panel's date shows.
+  const down = Math.min(q / 0.2, 1), over = seg(q, 0.1, 0.55), ib = box(pbatt), ih = box(icon), iscale = mix1(1, ih.w / ib.w, q);
+  copy(pbatt, { l: mix1(ib.l, ih.l, over), t: mix1(mid(ib), mid(ih), down) - (ib.h * iscale) / 2 }, 1, iscale);
+  text(ppct, pct, box(ppct), box(pct), over, down, ppct.textContent);
+  return true;
+}
+function qmLoop() {
+  QM.raf = 0;
+  const moving = qmApply();
+  if (moving) QM.raf = requestAnimationFrame(qmLoop);
+}
+function qmRun() { if (!QM.raf && qmApply()) QM.raf = requestAnimationFrame(qmLoop); }
 /** Where each balloon grows from: the status pill's centre, in the popup's own pixels (its top right corner if there is no pill). */
 function placeBalloons() {
   const top = $("#topScreen"); if (!top) return;
@@ -4749,7 +4939,7 @@ function placeBalloons() {
 /** An overlay (a popup or the quick panel) that balloons out of the status pill when it appears and deflates back into it when it goes. html: the overlay now, "" when closed. */
 function balloonTrack(name, kind, html) {
   const m = (MOT.fold[name] = MOT.fold[name] || { open: false, at: 0, last: "" }), now = performance.now(), lvl = motionLevel();
-  const wrap = (h, dir, el) => { const ms = motionMs(dir === "in" ? "balloon" : "deflate"); return `<div class="fx ${kind} ${lvl} ${dir}" style="--fx-ms:${ms}ms;--fx-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}">${h}</div>`; };
+  const wrap = (h, dir, el) => { const ms = motionMs(dir === "in" ? "balloon" : "deflate"), how = name === "quick" && lvl === "normal" ? "morph" : lvl; return `<div class="fx ${kind} ${how} ${dir}" style="--fx-ms:${ms}ms;--fx-delay:${-Math.round(el)}ms;--fx-ease:${MOTION_EASE}">${h}</div>`; };
   if (html) {
     if (!m.open) { m.open = true; m.at = now; }
     m.last = html;
@@ -4817,7 +5007,7 @@ function stValue(id) {
     case "bottom": return PREF.bottom ? "On" : "Off";
     case "homeapp": return PREF.homeApp ? "Wii-s" : "Another app";
     case "ra": return PREF.ra ? PREF.ra.user : "Signed out";
-    case "about": return "Wii-s 0.9.0";
+    case "about": return "Wii-s 0.9.1";
     default: return "";
   }
 }
@@ -4965,7 +5155,7 @@ function stDetail(id) {
       return { title: "Report a problem", text: "It includes the displays, the bottom screen, emulators, the library and recent errors. No passwords or keys. Nothing is sent until you share it.",
         controls: [Btn("create", "Create the report", () => { mock.stReportSaid = null; stOpenPage("report"); })] };
     case "about":
-      return { title: "About", lead: { value: "Wii-s 0.9.0", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
+      return { title: "About", lead: { value: "Wii-s 0.9.1", caption: "on AYN Thor" }, facts: [["Android", "13"], ["Security patch", new Date(2025, 8, 5).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })], ["Chip", "Snapdragon 8 Gen 2"], ["Memory", "16 GB"]],
         controls: [Btn("update", "System update…", () => stAndroid("update"), { ext: true })] };
     case "android":
       return { title: "Android settings", text: "Language, accounts, apps, security and the rest.", controls: [Btn("open", "Open Android settings", () => stAndroid("android"), { ext: true })] };
@@ -5016,7 +5206,7 @@ function stPage(page) {
 function stSgdbKey() { stText("sources.sgdb.key", "SteamGridDB API key", true, "Save and test", () => { PREF.sgdb = "saved"; stNote("Key works: saved"); }); }
 // A sample of the app's report (rows/Report.kt): the same sections, lines and order.
 const REPORT = `Wii-s report — ${new Date().toISOString().slice(0, 19).replace("T", " ")}
-Launcher 0.9.0
+Launcher 0.9.1
 AYN Thor (kalama) Android 13 / API 33, build Thor_13.0_20251020
 
 == Displays ==
@@ -5437,9 +5627,10 @@ function ctlTopHtml(ctl, key, w, c, first, idx) {
   }
   return stFocusHtml({ key, w, h, rad, idx, fill, inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:${justify};gap:10px;padding:0 16px;z-index:3">${icon}${label}${ctl.ext ? extIcon(c) : ""}${right}</div>` });
 }
-function factsHtml(facts, c, cols = 2) {
+/** Facts, one line each as the app's SettingFact: the name left, the value right; a long value takes its own line, right-aligned. */
+function factsHtml(facts, c) {
   if (!facts || !facts.length) return "";
-  return `<div style="display:grid;grid-template-columns:repeat(${cols}, minmax(0,1fr));gap:8px 16px">${facts.map(([k, v]) => `<div style="min-width:0"><div style="${txt(11, 500, c.muted)}">${esc(k)}</div><div style="${txt(14, 600, c.text, "white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}">${esc(v)}</div></div>`).join("")}</div>`;
+  return `<div>${facts.map(([k, v]) => `<div style="display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;min-height:26px"><span style="${txt(13, 400, c.muted)}">${esc(k)}</span><span style="margin-left:auto;text-align:right;min-width:0;${txt(13, 500, c.text, "overflow-wrap:anywhere")}">${esc(v)}</span></div>`).join("")}</div>`;
 }
 /** The one big value a status pane leads with ("76%", a network's name), its small caption and an optional mark before it (signal bars). */
 function bigValueHtml(l, c) {
@@ -5480,8 +5671,10 @@ function renderSettingsTop() {
     }).join("")}</div>`;
   } else {
     const card = stCard(r.card);
-    crumb = `Settings › ${esc(card.title)}`; title = card.title;
+    crumb = "Settings"; title = card.title;
     if (!r.page) {
+      // Back on the rows, the pane is at its top again, so going in lands on its first control.
+      if (r.pane !== "detail" && !r.popup) mock.stScroll[`detail:${r.row}`] = 0;
       hints = [["A", "OK"], ["B", "Back"], ["L1/R1", "Card"]];
       const rows = card.rows.map((row) => {
         const active = r.pane === "detail" && row.id === r.row, fg = active ? c.pillText : c.text, mu = active ? `rgba(${rgb(t.colors.tabActiveText)},0.72)` : c.muted;
@@ -5522,7 +5715,7 @@ function renderSettingsTop() {
   const toastEl = mock.stToast ? `<div style="position:absolute;left:50%;bottom:46px;transform:translateX(-50%);z-index:30;${glassCss("border-radius:99px;")}padding:9px 18px;${txt(14, 600, c.text)}">${esc(mock.stToast)}</div>` : "";
   const bgSub = { kind: "system", id: stCard(r.card || r.row || "thor").colour };
   const bgLayer = ["art", "artLight", "dots"].includes(t.colors.backgroundStyle) ? `<div class="bg-layer">${artBgHtml(bgSub, 833, 468)}</div>` : `<div class="bg-layer" style="${backgroundCss(false)}"></div>`;
-  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 10px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0">${slideTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
+  $("#topScreen").innerHTML = `<div class="mock st-root" style="${vars()}">${bgLayer}<div class="content" style="padding:16px ${pad}px 10px">${header}<div style="height:12px;flex:none"></div><div style="position:relative;flex:1;min-height:0;--bleed:${pad}px">${slideTrack(r, body)}</div>${footer}</div>${toastEl}${balloonTrack("popup", "popup", stPopupTopHtml(c))}${quickPanelHtml()}${sheetHtml()}${frameGlowHtml()}</div>`;
   detailFade(r.card && !r.page ? r.row : null);
   chRowSettle();
 }
@@ -5625,7 +5818,7 @@ function stPopupTopHtml(c) {
   }
   if (p.kind === "info") {
     const btns = p.buttons.map((bt, i) => ctlTopHtml(bt, `pop:${bt.k}`, 392, c, i === 0, idx())).join("");
-    const facts = p.id.startsWith("sources.") ? p.facts.map(([k, v]) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:26px"><span style="${txt(13, 500, c.muted)}">${esc(k)}</span><span style="${txt(13, 500, c.text, "text-align:right;overflow-wrap:anywhere")}">${esc(v)}</span></div>`).join("") : factsHtml(p.facts, c);
+    const facts = factsHtml(p.facts, c);
     return box(440, `${head(p.title)}<div style="padding:0 ${p.id.startsWith("sources.") ? 6 : 4}px 14px">${facts}</div><div style="display:flex;flex-direction:column;gap:8px;padding:0 4px">${btns}</div>`);
   }
   if (p.kind === "text") {
@@ -5711,8 +5904,17 @@ function quickItems() {
   ];
 }
 function quickOpen(route, page) {
+  const stretch = !mock.settings && motionLevel() === "normal", pop = $("#topScreen").querySelector(".m-popup[data-qp]");
+  if (stretch && pop) {
+    const hr = $("#topScreen").getBoundingClientRect(), r = pop.getBoundingClientRect(), sc = (hr.width || 833) / 833;
+    RV.panel = { l: (r.left - hr.left) / sc, t: (r.top - hr.top) / sc, r: (r.right - hr.left) / sc, b: (r.bottom - hr.top) / sc };
+    RV.share = 1; RV.from = 0; RV.ghost = inView(quickPanelBody)();
+  }
   mock.quick = null;
   if (mock.settings && !route) { stGo(); return; }
+  // The panel goes at once: only one thing grows out of the pill.
+  if (MOT.fold.quick) { MOT.fold.quick.open = false; MOT.fold.quick.last = ""; }
+  QM.open = false; QM.at = 0;
   openSettings(true, route || undefined);
   if (page) stOpenPage(page);
 }
@@ -5736,8 +5938,8 @@ function quickPanelBody() {
     const right = it.kind === "switch" ? `<span style="margin-left:auto;display:flex;align-items:center;gap:8px"><span style="${txt(12, 500, c.muted)}">${it.on ? "On" : "Off"}</span>${switchPill(it.on, c)}</span>` : `<span style="margin-left:auto;display:flex;align-items:center;gap:2px;${txt(12, 500, c.muted, "white-space:nowrap")}">${esc(it.value)}${tileIcon("chevron", 15, c.muted, 2)}</span>`;
     return stFocusHtml({ key, w, h, idx: idx(), fill: c.soft, fillFocused: css(theme.colors.tileFocused), inner: `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:10px;padding:0 14px;z-index:3">${tileIcon(it.icon, 19, c.text)}<span style="${txt(14, 600, c.text, "white-space:nowrap")}">${esc(it.label)}</span>${right}</div>` });
   }).join("");
-  const head = `<div style="display:flex;align-items:flex-end;gap:10px;padding:0 4px 4px"><div style="display:flex;flex-direction:column"><span style="font-family:${c.display};font-weight:700;font-size:28px;line-height:1.05;color:${c.text}">${esc(stTime())}</span><span style="${txt(13, 500, c.muted, "line-height:18px")}">${esc(d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }))}</span></div><span style="margin-left:auto;display:flex;align-items:center;gap:6px;${txt(14, 600, c.text)}">${BATTERY(c.text)}${DEV.power.percent}%</span></div>`;
-  return `<div class="m-scrim" style="background:rgba(0,0,0,.25);justify-content:flex-end;align-items:stretch;padding:16px"><div class="m-popup" style="${glassCss("border-radius:24px;")}width:320px;padding:16px;gap:6px">${head}${rows}</div></div>`;
+  const head = `<div class="qh" style="display:flex;align-items:flex-end;gap:10px;padding:0 4px 4px"><div style="display:flex;flex-direction:column;align-items:flex-start"><span class="qh-time" style="font-family:${c.display};font-weight:700;font-size:28px;line-height:1.05;color:${c.text}">${esc(stTime())}</span><span class="qh-date" style="${txt(13, 500, c.muted, "line-height:18px")}">${esc(d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }))}</span></div><span class="qh-batt" style="margin-left:auto;display:flex;align-items:center;gap:6px;${txt(14, 600, c.text)}">${BATTERY(c.text)}<span class="qh-pct">${DEV.power.percent}%</span></span></div>`;
+  return `<div class="m-scrim" style="background:rgba(0,0,0,.25);justify-content:flex-end;align-items:stretch;padding:16px"><div class="m-popup" data-qp style="${glassCss("border-radius:24px;")}width:320px;padding:16px;gap:6px">${head}${rows}</div></div>`;
 }
 
 // ---- the bottom screen: Settings' touch twin, the keyboard and the Quick page ----

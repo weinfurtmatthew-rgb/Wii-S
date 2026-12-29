@@ -5,32 +5,33 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The clearer console colours: the values design/workbench.html's tabInk and clearOn give for the built-in theme. */
+/** The clearer console colours: the values design/workbench.html's tabFill and clearOn give for the built-in theme. */
 class ClearInkTest {
-    private class Inks(val tab: String, val title: String)
+    /** [tab] is the deeper tab colour, or null where the console's own colour already takes white. */
+    private class Inks(val tab: String?, val title: String)
 
     private val spec = ThemeSpec()
     private val glass = spec.glass.fill.toColorOr(androidx.compose.ui.graphics.Color.Black)
 
     private val workbench = mapOf(
-        "nes" to Inks("#FFFFFF", "#C23D33"),
-        "snes" to Inks("#FFFFFF", "#775CCC"),
-        "n64" to Inks("#23212D", "#289C5B"),
-        "gb" to Inks("#23212D", "#859C31"),
-        "gbc" to Inks("#FFFFFF", "#A847B8"),
-        "gba" to Inks("#FFFFFF", "#4D5CD9"),
-        "nds" to Inks("#23212D", "#368ED0"),
-        "n3ds" to Inks("#FFFFFF", "#C93F54"),
-        "gc" to Inks("#FFFFFF", "#694ED9"),
-        "wii" to Inks("#23212D", "#369EC8"),
-        "wiiu" to Inks("#23212D", "#1D8DAA"),
-        "switch" to Inks("#FFFFFF", "#D9404A"),
-        "genesis" to Inks("#FFFFFF", "#285EC2"),
-        "psx" to Inks("#23212D", "#9194A1"),
-        "ps2" to Inks("#FFFFFF", "#344DB8"),
-        "psp" to Inks("#FFFFFF", "#697380"),
-        "xbox360" to Inks("#23212D", "#69A339"),
-        "steam" to Inks("#FFFFFF", "#4D78CB"),
+        "nes" to Inks(null, "#C23D33"),
+        "snes" to Inks(null, "#775CCC"),
+        "n64" to Inks("#2BA862", "#289C5B"),
+        "gb" to Inks("#859D31", "#859C31"),
+        "gbc" to Inks(null, "#A847B8"),
+        "gba" to Inks(null, "#4D5CD9"),
+        "nds" to Inks("#229AF3", "#368ED0"),
+        "n3ds" to Inks(null, "#C93F54"),
+        "gc" to Inks(null, "#694ED9"),
+        "wii" to Inks("#119FD7", "#369EC8"),
+        "wiiu" to Inks("#219FBF", "#1D8DAA"),
+        "switch" to Inks(null, "#D9404A"),
+        "genesis" to Inks(null, "#285EC2"),
+        "psx" to Inks("#8E94A9", "#9194A1"),
+        "ps2" to Inks(null, "#344DB8"),
+        "psp" to Inks(null, "#697380"),
+        "xbox360" to Inks("#67A337", "#69A339"),
+        "steam" to Inks(null, "#4D78CB"),
     )
 
     private fun color(hex: String) = hex.toColorOr(androidx.compose.ui.graphics.Color.Unspecified)
@@ -38,7 +39,7 @@ class ClearInkTest {
     @Test fun `light mode colours match the workbench`() {
         for ((id, inks) in workbench) {
             val c = spec.systemColor(id)
-            assertEquals(id, color(inks.tab), tabInk(c, glass))
+            assertEquals(id, inks.tab?.let(::color) ?: c, tabFill(c))
             assertEquals(id, color(inks.title), clearOn(mix(c, androidx.compose.ui.graphics.Color.Black, 0.15f), glass))
         }
     }
@@ -75,8 +76,22 @@ class ClearInkTest {
         assertTrue("no drawing needed it", lightened > 0)
     }
 
-    @Test fun `dark glass keeps the white tab drawing`() {
+    @Test fun `a white drawing is 3 to 1 on every tab, and no tab is deepened further than it needs`() {
+        for ((id, inks) in workbench) {
+            val fill = tabFill(spec.systemColor(id))
+            val ratio = contrastOf(androidx.compose.ui.graphics.Color.White, fill)
+            assertTrue("$id $ratio", ratio >= 3.0)
+            if (inks.tab != null) assertTrue("$id is deeper than it needs: $ratio", ratio < 3.2)
+        }
+        assertEquals(setOf("nds", "gb", "n64", "wii", "wiiu", "psx", "xbox360"), workbench.filterValues { it.tab != null }.keys)
+    }
+
+    @Test fun `dark mode's tabs take the same deeper colours, white 3 to 1 on each`() {
         val dark = spec.resolve(true)
-        for (id in workbench.keys) assertEquals(androidx.compose.ui.graphics.Color.White, tabInk(dark.systemColor(id), dark.glass.fill.toColorOr(androidx.compose.ui.graphics.Color.White)))
+        for ((id, inks) in workbench) {
+            val fill = tabFill(dark.systemColor(id))
+            assertTrue(id, contrastOf(androidx.compose.ui.graphics.Color.White, fill) >= 3.0)
+            assertEquals(id, inks.tab?.let(::color) ?: dark.systemColor(id), fill)
+        }
     }
 }
