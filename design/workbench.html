@@ -244,6 +244,10 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 @keyframes dockFold { from { max-width: var(--w, 120px); margin-left: 7px; opacity: 1; } to { max-width: 0; margin-left: 0; opacity: 0; } }
 .dock-label.unfold { animation: dockUnfold var(--dock-ms) ease both; }
 .dock-label.fold { animation: dockFold var(--dock-ms) ease forwards; }
+/* A picture of a screen holds still: put back into the page, its one-shot animations would play again. */
+.rv [data-snap] * { animation: none !important; }
+/* What was on its way out has gone from it: still, it would cover what replaced it. */
+.rv [data-snap] .st-layer.old, .rv [data-snap] .fx.out { display: none; }
 @keyframes tabPadIn { from { padding-left: 10px; padding-right: 10px; } }
 @keyframes tabPadOut { from { padding-left: 14px; padding-right: 14px; } }
 .m-tab.pad-in { animation: tabPadIn var(--dock-ms) ease; }
@@ -4768,8 +4772,8 @@ function renderTop() {
   // What is on screen right now, with its painted background (an art background is filled in after a render, so a stored face lacks it).
   // The quick panel (and what it grew) is not part of the page that stays under or leaves.
   const bare = (from = host) => { const d = from.cloneNode(true); d.querySelectorAll("[data-qp]").forEach((e) => (e.closest(".fx") || e.closest(".m-scrim")).remove()); d.querySelectorAll("[data-pill]").forEach((e) => (e.style.visibility = ""));
-    // The dock's labels as they end up: put back into the page, a fold or unfold would start over.
-    d.querySelectorAll(".dock-label.fold").forEach((e) => e.remove()); d.querySelectorAll(".dock-label.unfold").forEach((e) => e.classList.remove("unfold")); return d.innerHTML; };
+    // A label folding away has gone: held still (.rv [data-snap]), it would show at its full width.
+    d.querySelectorAll(".dock-label.fold").forEach((e) => e.remove()); return d.innerHTML; };
   // Mid-close the live page is Home, painted, and it may have changed since (another tab).
   const live = host.querySelector(".rv-home.rv-live");
   const shown = live ? bare(live) : host.querySelector(".rv") ? null : bare();
@@ -4904,7 +4908,7 @@ function qmApply() {
     const layers = [[pillEl, pillA, grow], [headEl, headA, grow / ratio]].map(([src, alpha, scale]) => {
       copy(src, { l, t: base - scale * baseline(src) }, alpha, scale); const el = layer.lastElementChild; el.textContent = words; return [el, scale];
     });
-    const [pw, hw] = layers.map(([el]) => el.offsetWidth), wide = mix1(pw * grow, hw, q);
+    const [pw, hw] = layers.map(([el]) => el.offsetWidth), wide = grow * mix1(pw, hw / ratio, q); // the two natural widths blended, at the growth's size
     layers.forEach(([el, scale], i) => { el.style.transform = `scale(${wide / [pw, hw][i]},${scale})`; });
   };
   text(pclock, time, from, to, across, q, words);

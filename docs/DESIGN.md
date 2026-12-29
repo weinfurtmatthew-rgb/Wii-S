@@ -889,7 +889,7 @@ At Motion Normal the status pill becomes the quick panel, and stretches into Set
 | Travel: battery icon and percentage | down over `min(p / 0.2, 1)`, across over `(p - 0.1) / 0.45` held to 0..1 (not at once, so with the date shown the percentage does not run into it early; across before the panel's date shows, so it never crosses it) | **Proposed**, Lead's choice 2026-12-29 |
 | Travel: time | across over `(p - 0.15) / 0.85` (held to 0..1), down and size over p | **Proposed** |
 | Pill style to header style | time and percentage swap at p 0.5, no cross-fade: the pill's style below it, the header's from it | **Proposed**, Lead's choice 2026-12-29 |
-| Width across the swap | both styles of the time (and of the percentage) are drawn to one width, from the pill's (at the growth's size) to the header's over p | **Proposed** |
+| Width across the swap | both styles of the time (and of the percentage) are drawn to one width: the pill's and the header's natural widths blended over p, at the growth's size | **Proposed** |
 | Arrival | once the growth reaches p 1 the time and battery stay on their places; only the glass follows the spring | **Proposed** |
 | Wi-Fi icon | fades over p 0 to 0.25 where it is; the panel's Wi-Fi row keeps its own | **Proposed** |
 | Date in the pill | fades over p 0 to 0.15 where it is | **Proposed** |

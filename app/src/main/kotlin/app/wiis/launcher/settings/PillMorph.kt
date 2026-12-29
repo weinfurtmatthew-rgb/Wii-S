@@ -51,6 +51,13 @@ object QuickMorph {
     /** A travelling text swaps from the pill's style to the header's half way: two weights faded over each other look doubled. */
     fun pillStyleAlpha(p: Float): Float = if (travel(p) < 0.5f) 1f else 0f
     fun headerStyleAlpha(p: Float): Float = 1f - pillStyleAlpha(p)
+
+    /**
+     * The one width both styles of a travelling text are drawn to: their natural widths ([headerWidth]
+     * brought down from [growth] times the pill's size) blended over [p], at [grow] times the pill's size.
+     */
+    fun textWidth(pillWidth: Float, headerWidth: Float, growth: Float, grow: Float, p: Float): Float =
+        grow * lerp(pillWidth, headerWidth / growth, travel(p))
 }
 
 /** Settings stretching out of the pill: the values of the reveal [t] (0 to 1). */

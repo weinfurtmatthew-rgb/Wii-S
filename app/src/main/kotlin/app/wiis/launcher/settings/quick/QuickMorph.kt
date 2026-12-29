@@ -2,7 +2,6 @@ package app.wiis.launcher.settings.quick
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -38,7 +37,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.lerp
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.LocalWiis
 import app.wiis.designsystem.WifiIcon
@@ -128,7 +126,7 @@ internal fun Modifier.quickContents(morph: PillMorph, pill: PillAnchor, progress
 
 /**
  * What travels and what fades while the pill grows: the Wi-Fi icon and date fade where they are; the
- * time and battery go to their places in the header, pill-styled text crossing into header-styled.
+ * time and battery go to their places in the header, pill-styled text swapping to header-styled half way.
  * With nothing to travel to ([flies] false) they fade where they are too. Not read by a screen reader.
  */
 @Composable
@@ -143,11 +141,8 @@ internal fun QuickFlyers(morph: PillMorph, pill: PillAnchor, progress: () -> Flo
     val time = pill.clock.substringAfterLast("  ")
     val percentText = pill.percent?.let { "$it%" }.orEmpty()
     // The two styles of a travelling text are drawn to one width, so that the swap between them does not jump.
-    val measurer = rememberTextMeasurer()
-    val base = LocalTextStyle.current
-    fun width(text: String, style: TextStyle) = measurer.measure(text, base.merge(style), maxLines = 1, softWrap = false).size.width.toFloat().coerceAtLeast(1f)
-    val timeWidths = remember(time, style, base, density) { width(time, pillText) to width(time, panelTimeStyle(style)) }
-    val percentWidths = remember(percentText, style, base, density) { width(percentText, pillText) to width(percentText, panelBatteryStyle(style)) }
+    val timeWidths = rememberTextWidths(time, pillText, panelTimeStyle(style))
+    val percentWidths = rememberTextWidths(percentText, pillText, panelBatteryStyle(style))
     val spots = morph.header
     val q = { progress().coerceIn(0f, 1f) }
     val gone = { QuickMorph.wifiAlpha(q()) }
@@ -172,10 +167,10 @@ internal fun QuickFlyers(morph: PillMorph, pill: PillAnchor, progress: () -> Flo
             alpha = { if (flies()) 1f else gone() },
             scale = { if (flies()) small + (1f - small) * q() else small },
         ) { BatteryIcon(PanelBatterySize, style.glassText, pill.percent) }
-        /** A text in both styles, [grow] times the pill's height and between the two widths by then. */
+        /** A text in both styles, [grow] times the pill's height, both as wide as each other. */
         @Composable
         fun both(text: String, at: () -> Offset?, grow: () -> Float, growth: Float, widths: Pair<Float, Float>, header: TextStyle) {
-            fun wide() = if (flies()) lerp(widths.first * grow(), widths.second, q()) else widths.first
+            fun wide() = if (flies()) QuickMorph.textWidth(widths.first, widths.second, growth, grow(), q()) else widths.first
             Flyer(at, { pillAlpha() }, byBaseline = true, scale = grow, scaleX = { wide() / widths.first }) { Text(text, style = pillText, maxLines = 1, softWrap = false) }
             Flyer(at, { headerAlpha() }, byBaseline = true, scale = { grow() / growth }, scaleX = { wide() / widths.second }) { Text(text, style = header, maxLines = 1, softWrap = false) }
         }
@@ -185,6 +180,17 @@ internal fun QuickFlyers(morph: PillMorph, pill: PillAnchor, progress: () -> Flo
         }
         val at = travel(pill.timeSpot(), spots.time, QuickMorph::timeAcross, QuickMorph::travel)
         both(time, at, { if (flies()) 1f + (timeGrowth - 1f) * q() else 1f }, timeGrowth, timeWidths, panelTimeStyle(style))
+    }
+}
+
+/** The widths [text] is drawn at in the [pill]'s style and the [header]'s, each by its style alone, as the Text that draws it takes it. */
+@Composable
+internal fun rememberTextWidths(text: String, pill: TextStyle, header: TextStyle): Pair<Float, Float> {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(text, pill, header, density) {
+        fun width(style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toFloat().coerceAtLeast(1f)
+        width(pill) to width(header)
     }
 }
 
