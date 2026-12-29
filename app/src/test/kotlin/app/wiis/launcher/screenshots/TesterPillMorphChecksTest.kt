@@ -592,4 +592,82 @@ class TesterPillMorphChecksTest {
         TextEntry("wifi.password:Home", "Password for Home", masked = true, action = "Join"),
     )
     @Test fun closedUnderAChoice() = closedUnder(SettingsRoute("thor", "screen", popup = SettingsPopup.Choice("screen.timeout", null)))
+
+    /** Pixels plainly different on the panel's side of the screen (the focused Home card drifts on its own). */
+    private fun moved(a: Bitmap, b: Bitmap): Int {
+        var n = 0
+        for (y in 0 until 936) for (x in 866 until 1666) if (kotlin.math.abs((a.getPixel(x, y) and 255) - (b.getPixel(x, y) and 255)) > 48) n++
+        return n
+    }
+
+    /** The left edge of the large time's line, wherever it has got to (dark ink in the header's band). */
+    private fun timeLeft(a: Bitmap): Int = (866 until 1666).first { x -> (60 until 104).any { y -> (a.getPixel(x, y) and 255) < 110 } }
+
+    /** B after the time and battery have arrived: the close starts from the frame that was showing. */
+    private fun bAfterArrival(gap: Int) {
+        home()
+        tapPill(); advance(gap)
+        val before = shot("latch-b$gap-0")
+        press(Key.ButtonB)
+        val frames = mutableListOf(before, shot("latch-b$gap-1"))
+        for (i in 2..6) { advance(16); frames += shot("latch-b$gap-$i") }
+        val left = frames.map { timeLeft(it) }
+        println("LATCH B at $gap ms, time's left edge: $left")
+        val steps = left.zipWithNext { a, b -> b - a }
+        check(steps.all { it in 0..45 }) { "the time jumps as the panel closes from $gap ms: $left" }
+        check(left.first() == 1038 && left.last() > 1100) { "not from the header: $left" }
+    }
+
+    @Test fun latchBAt288() = bAfterArrival(288)
+    @Test fun latchBAt384() = bAfterArrival(384)
+    @Test fun latchBAt512() = bAfterArrival(512)
+    @Test fun latchBAt900() = bAfterArrival(900)
+
+    /** Opened again part way through closing an arrived panel: it turns round from where it is, and ends as it first did. */
+    private fun reopenAfterArrival(openFor: Int, closeFor: Int) {
+        home()
+        tapPill(); advance(900)
+        val rest = shot("latch-r$openFor-$closeFor-rest")
+        press(Key.ButtonB); advance(900)
+        tapPill(); advance(openFor)
+        press(Key.ButtonB); advance(closeFor)
+        val before = shot("latch-r$openFor-$closeFor-0")
+        tapPill()
+        val frames = mutableListOf(before, shot("latch-r$openFor-$closeFor-1"))
+        for (i in 2..6) { advance(16); frames += shot("latch-r$openFor-$closeFor-$i") }
+        val left = frames.map { timeLeft(it) }
+        advance(1_200)
+        val end = shot("latch-r$openFor-$closeFor-end")
+        val since = moved(rest, end)
+        println("LATCH reopen after $openFor/$closeFor ms: time's left edge $left, end against first rest $since")
+        // Closed all the way to the pill, the band holds the pill's Wi-Fi icon, not the time: only the end is judged.
+        if (closeFor < 150) check(left.zipWithNext { a, b -> b - a }.all { kotlin.math.abs(it) <= 60 }) { "the time jumps as it reopens: $left" }
+        check(since <= 600) { "it ends differently: $since" }
+    }
+
+    @Test fun latchReopenEarly() = reopenAfterArrival(900, 32)
+    @Test fun latchReopenMid() = reopenAfterArrival(900, 112)
+    @Test fun latchReopenLate() = reopenAfterArrival(900, 192)
+    @Test fun latchReopenFromOvershoot() = reopenAfterArrival(336, 96)
+    @Test fun latchReopenFromSwingBack() = reopenAfterArrival(512, 96)
+
+    /** Mirrored with the date, the time keeps its order in the frames on the way too, both directions. */
+    @Test fun mirroredFramesBothWays() {
+        home(rtl = true, date = true)
+        tapPill()
+        repeat(14) { advance(16); shot("latch-rtl-open-${"%02d".format(it)}") }
+        advance(700)
+        press(Key.ButtonB)
+        repeat(12) { advance(16); shot("latch-rtl-close-${"%02d".format(it)}") }
+    }
+
+    /** Large text with a date: the frames the battery's way across is judged from. */
+    @Test fun largeDateFramesBothWays() {
+        home(scale = 1.3f, date = true)
+        tapPill()
+        repeat(14) { advance(16); shot("latch-13x-open-${"%02d".format(it)}") }
+        advance(700)
+        press(Key.ButtonB)
+        repeat(12) { advance(16); shot("latch-13x-close-${"%02d".format(it)}") }
+    }
 }
