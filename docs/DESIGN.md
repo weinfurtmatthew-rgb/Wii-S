@@ -886,10 +886,10 @@ At Motion Normal the status pill becomes the quick panel, and stretches into Set
 | Quick panel's glass | pill bounds to panel bounds, radius from the pill's to 24 dp, with the spring's overshoot | **Proposed** |
 | Panel contents | fade over p 0.55 to 0.98, rising 8 dp over p 0.55 to 1 | **Proposed** |
 | Time and battery | text 13 to 28 sp (time) and 13 to 14 sp (percentage), icon 18 to 22 dp; scaled layers, anchored by left edge and baseline; the travel never overshoots (`min(p, 1)`) | **Proposed** |
-| Travel: battery icon and percentage | down over `min(p / 0.2, 1)`, across over `min(p / 0.55, 1)` (across before the panel's date shows, so it never crosses it) | **Proposed** |
+| Travel: battery icon and percentage | down over `min(p / 0.2, 1)`, across over `(p - 0.1) / 0.45` held to 0..1 (not at once, so with the date shown the percentage does not run into it early; across before the panel's date shows, so it never crosses it) | **Proposed**, Lead's choice 2026-12-29 |
 | Travel: time | across over `(p - 0.15) / 0.85` (held to 0..1), down and size over p | **Proposed** |
-| Pill style to header style | pill text alpha 1 to 0 over p 0.45 to 0.65, header text 0 to 1 over p 0.35 to 0.55 | **Proposed** |
-| Width while crossing | both styles of the time (and of the percentage) are drawn to one width, from the pill's (at the growth's size) to the header's over p | **Proposed** |
+| Pill style to header style | time and percentage swap at p 0.5, no cross-fade: the pill's style below it, the header's from it | **Proposed**, Lead's choice 2026-12-29 |
+| Width across the swap | both styles of the time (and of the percentage) are drawn to one width, from the pill's (at the growth's size) to the header's over p | **Proposed** |
 | Arrival | once the growth reaches p 1 the time and battery stay on their places; only the glass follows the spring | **Proposed** |
 | Wi-Fi icon | fades over p 0 to 0.25 where it is; the panel's Wi-Fi row keeps its own | **Proposed** |
 | Date in the pill | fades over p 0 to 0.15 where it is | **Proposed** |

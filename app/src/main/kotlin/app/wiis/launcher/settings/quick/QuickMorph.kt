@@ -142,7 +142,7 @@ internal fun QuickFlyers(morph: PillMorph, pill: PillAnchor, progress: () -> Flo
     val percentGrowth = with(density) { panelBatteryStyle(style).fontSize.toPx() / pillText.fontSize.toPx() }
     val time = pill.clock.substringAfterLast("  ")
     val percentText = pill.percent?.let { "$it%" }.orEmpty()
-    // The two styles of a travelling text are drawn to one width, so that crossing over they read as one text.
+    // The two styles of a travelling text are drawn to one width, so that the swap between them does not jump.
     val measurer = rememberTextMeasurer()
     val base = LocalTextStyle.current
     fun width(text: String, style: TextStyle) = measurer.measure(text, base.merge(style), maxLines = 1, softWrap = false).size.width.toFloat().coerceAtLeast(1f)

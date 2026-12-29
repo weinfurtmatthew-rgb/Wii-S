@@ -43,16 +43,16 @@ class PillMorphTest {
         near(0f, QuickMorph.timeAcross(0.15f)); near(1f, QuickMorph.timeAcross(1f))
         near(1f, QuickMorph.batteryDown(0.2f)); near(0.5f, QuickMorph.batteryDown(0.1f))
         // Across before the panel's date starts to show, so the battery never crosses it.
-        near(1f, QuickMorph.batteryAcross(0.55f)); near(0f, QuickMorph.contentAlpha(0.55f))
+        near(0f, QuickMorph.batteryAcross(0.1f)); near(1f, QuickMorph.batteryAcross(0.55f)); near(0f, QuickMorph.contentAlpha(0.55f))
     }
 
-    /** Either style, or the two together, is always strong enough to read. */
-    @Test fun theTextNeverThinsOut() {
-        near(1f, QuickMorph.pillStyleAlpha(0.45f)); near(0f, QuickMorph.pillStyleAlpha(0.65f))
-        near(0f, QuickMorph.headerStyleAlpha(0.35f)); near(1f, QuickMorph.headerStyleAlpha(0.55f))
-        for (i in 0..100) {
+    /** Exactly one style shows at any point, swapping half way, so the text is never doubled or faint. */
+    @Test fun theTextSwapsStyleHalfWay() {
+        near(1f, QuickMorph.pillStyleAlpha(0.49f)); near(0f, QuickMorph.pillStyleAlpha(0.5f))
+        near(0f, QuickMorph.headerStyleAlpha(0.49f)); near(1f, QuickMorph.headerStyleAlpha(0.5f))
+        for (i in 0..109) {
             val p = i / 100f
-            assertTrue("at $p", maxOf(QuickMorph.pillStyleAlpha(p), QuickMorph.headerStyleAlpha(p)) >= 0.5f)
+            near(1f, QuickMorph.pillStyleAlpha(p) + QuickMorph.headerStyleAlpha(p))
         }
     }
 

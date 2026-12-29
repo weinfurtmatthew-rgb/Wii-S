@@ -43,14 +43,14 @@ object QuickMorph {
     fun timeAcross(p: Float): Float = seg(travel(p), 0.15f, 1f)
 
     /** The battery and percentage are across before the panel's date shows ([contentAlpha]), so they never cross it. */
-    fun batteryAcross(p: Float): Float = min(travel(p) / 0.55f, 1f)
+    fun batteryAcross(p: Float): Float = seg(travel(p), 0.1f, 0.55f)
 
     /** The battery goes down out of the time's way at once. */
     fun batteryDown(p: Float): Float = min(travel(p) / 0.2f, 1f)
 
-    /** Pill-styled and header-styled text cross-fade where they travel, so the text never thins out. */
-    fun pillStyleAlpha(p: Float): Float = 1f - seg(p, 0.45f, 0.65f)
-    fun headerStyleAlpha(p: Float): Float = seg(p, 0.35f, 0.55f)
+    /** A travelling text swaps from the pill's style to the header's half way: two weights faded over each other look doubled. */
+    fun pillStyleAlpha(p: Float): Float = if (travel(p) < 0.5f) 1f else 0f
+    fun headerStyleAlpha(p: Float): Float = 1f - pillStyleAlpha(p)
 }
 
 /** Settings stretching out of the pill: the values of the reveal [t] (0 to 1). */

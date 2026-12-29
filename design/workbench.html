@@ -4893,14 +4893,14 @@ function qmApply() {
     return true;
   }
   const to = box(time), across = seg(q, 0.15, 1), mid = (bx) => bx.t + bx.h / 2;
-  const pillA = 1 - seg(q, 0.45, 0.65), headA = seg(q, 0.35, 0.55);
+  const pillA = q < 0.5 ? 1 : 0, headA = 1 - pillA; // a swap half way: two weights faded over each other look doubled
   // Texts go by their left and baseline, both styles at one size (by their fonts, not their line boxes), so they are one text.
   const baseline = (el) => { const mark = document.createElement("span"); mark.style.cssText = "display:inline-block;width:0;height:0"; el.appendChild(mark); const y = box(mark).t; mark.remove(); return y - box(el).t; };
   const size = (el) => parseFloat(getComputedStyle(el).fontSize);
   const text = (pillEl, headEl, f, g, x, y, words) => {
     const fb = f.t + baseline(pillEl), gb = g.t + baseline(headEl), ratio = size(headEl) / size(pillEl), grow = mix1(1, ratio, q);
     const l = mix1(f.l, g.l, x), base = mix1(fb, gb, y);
-    // Both styles are drawn to one width, so crossing over they read as one text.
+    // Both styles are drawn to one width, so the swap between them does not jump.
     const layers = [[pillEl, pillA, grow], [headEl, headA, grow / ratio]].map(([src, alpha, scale]) => {
       copy(src, { l, t: base - scale * baseline(src) }, alpha, scale); const el = layer.lastElementChild; el.textContent = words; return [el, scale];
     });
@@ -4909,7 +4909,7 @@ function qmApply() {
   };
   text(pclock, time, from, to, across, q, words);
   // The battery and percentage are across before the panel's date shows.
-  const down = Math.min(q / 0.2, 1), over = Math.min(q / 0.55, 1), ib = box(pbatt), ih = box(icon), iscale = mix1(1, ih.w / ib.w, q);
+  const down = Math.min(q / 0.2, 1), over = seg(q, 0.1, 0.55), ib = box(pbatt), ih = box(icon), iscale = mix1(1, ih.w / ib.w, q);
   copy(pbatt, { l: mix1(ib.l, ih.l, over), t: mix1(mid(ib), mid(ih), down) - (ib.h * iscale) / 2 }, 1, iscale);
   text(ppct, pct, box(ppct), box(pct), over, down, ppct.textContent);
   return true;
