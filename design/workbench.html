@@ -4767,8 +4767,10 @@ function renderTop() {
   const lvl = rvLevel(), ms = MOTION_MS[lvl].reveal;
   // What is on screen right now, with its painted background (an art background is filled in after a render, so a stored face lacks it).
   // The quick panel (and what it grew) is not part of the page that stays under or leaves.
-  const bare = () => { const d = host.cloneNode(true); d.querySelectorAll("[data-qp]").forEach((e) => (e.closest(".fx") || e.closest(".m-scrim")).remove()); d.querySelectorAll("[data-pill]").forEach((e) => (e.style.visibility = "")); return d.innerHTML; };
-  const shown = host.querySelector(".rv") ? null : bare();
+  const bare = (from = host) => { const d = from.cloneNode(true); d.querySelectorAll("[data-qp]").forEach((e) => (e.closest(".fx") || e.closest(".m-scrim")).remove()); d.querySelectorAll("[data-pill]").forEach((e) => (e.style.visibility = "")); return d.innerHTML; };
+  // Mid-close the live page is Home, painted, and it may have changed since (another tab).
+  const live = host.querySelector(".rv-home.rv-live");
+  const shown = live ? bare(live) : host.querySelector(".rv") ? null : bare();
   renderTopInner();
   // Where the pill is, in the screen's own pixels. Settings' header pill is lined up with Home's (the reveal grows out of one and ends on the other), as the app does.
   const sc = (host.getBoundingClientRect().width || 833) / 833;
