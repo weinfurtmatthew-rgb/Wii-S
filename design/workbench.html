@@ -5908,7 +5908,7 @@ function quickOpen(route, page) {
   if (stretch && pop) {
     const hr = $("#topScreen").getBoundingClientRect(), r = pop.getBoundingClientRect(), sc = (hr.width || 833) / 833;
     RV.panel = { l: (r.left - hr.left) / sc, t: (r.top - hr.top) / sc, r: (r.right - hr.left) / sc, b: (r.bottom - hr.top) / sc };
-    RV.share = 1; RV.from = 0; RV.ghost = quickPanelBody();
+    RV.share = 1; RV.from = 0; RV.ghost = inView(quickPanelBody)();
   }
   mock.quick = null;
   if (mock.settings && !route) { stGo(); return; }

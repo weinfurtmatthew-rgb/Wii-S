@@ -9,9 +9,7 @@ import app.wiis.designsystem.glassEdge
 import app.wiis.designsystem.glass
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.LinearEasing
@@ -510,7 +508,6 @@ fun RevealHost(
 @Composable
 private fun StretchGlass(morph: PillMorph, shapeAt: Density.(Size, Float) -> Pair<Rect, Float>) {
     val style = LocalWiis.current
-    var screen by remember { mutableStateOf(Size.Zero) }
     val radius = remember { FloatArray(1) }
     val shape = remember(radius) {
         object : Shape {
@@ -518,7 +515,7 @@ private fun StretchGlass(morph: PillMorph, shapeAt: Density.(Size, Float) -> Pai
                 Outline.Rounded(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius[0])))
         }
     }
-    Box(Modifier.fillMaxSize().onSizeChanged { screen = it.toSize() }) {
+    Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .layout { measurable, constraints ->
