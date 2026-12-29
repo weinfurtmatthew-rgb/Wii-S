@@ -13,9 +13,9 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,6 +48,7 @@ import app.wiis.launcher.theme.MotionLevel
 import app.wiis.system.DeviceStatus
 import app.wiis.system.controls.PreviewSystemControls
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -54,7 +56,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * The status pill growing into the quick panel and stretching into Settings (0.9.1), at fixed
@@ -182,6 +183,45 @@ class PillMorphScreenshots {
     @Test fun quickDate() = quick("date", date = true)
     @Test fun quickNoPercent() = quick("nopercent", percent = null)
     @Test fun quickMirrored() = quick("rtl", rtl = true)
+
+    /** The balloon's spring swings back under 1 at about 475 to 570 ms: the time, once there, stays. */
+    @Test fun theTimeStaysPutWhileTheGlassSettles() {
+        home()
+        val since = minute()
+        tapPill()
+        advance(464)
+        val settling = (0..7).map { advance(16); headerTime(shot("settings-motion-49-settling-$it")) }
+        advance(900)
+        val rest = headerTime(shot("settings-motion-49-settled"))
+        // Text pixels only: the glass under it still swings, which shades its gradient a touch differently.
+        val moved = settling.map { inked(it, rest) }
+        check(moved.all { it == 0 } || minute() != since) { "the time differs from rest, frame by frame: $moved" }
+    }
+
+    /** Pixels that differ plainly (by more than a shade) between two frames. */
+    private fun inked(a: Bitmap, b: Bitmap): Int = (0 until a.height).sumOf { y -> (0 until a.width).count { x -> kotlin.math.abs((a.getPixel(x, y) and 255) - (b.getPixel(x, y) and 255)) > 24 } }
+
+    /** Where the panel's large time rests. */
+    private fun headerTime(b: Bitmap) = Bitmap.createBitmap(b, 1036, 56, 230, 76)
+
+    /** Mirrored, "8:52 PM" still reads in that order, in the pill and in the panel's header. */
+    @Test fun mirroredTheTimeKeepsItsOrder() {
+        home(rtl = true, date = true)
+        tapPill(); advance(900)
+        val times = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .mapNotNull { node ->
+                val into = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(into)
+                into.firstOrNull()?.takeIf { it.layoutInput.text.text.endsWith("M") && ':' in it.layoutInput.text.text }
+            }
+        check(times.isNotEmpty()) { "no time found" }
+        for (layout in times) {
+            val text = layout.layoutInput.text.text
+            val colon = text.lastIndexOf(':')
+            check(layout.getBoundingBox(colon).left < layout.getBoundingBox(text.length - 1).left) { "AM/PM is before the digits in '$text'" }
+        }
+    }
 
     /** The first frame of the growth is the pill, as it was. */
     @Test fun quickStartsAsThePill() {

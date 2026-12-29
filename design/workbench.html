@@ -4767,7 +4767,9 @@ function renderTop() {
   const lvl = rvLevel(), ms = MOTION_MS[lvl].reveal;
   // What is on screen right now, with its painted background (an art background is filled in after a render, so a stored face lacks it).
   // The quick panel (and what it grew) is not part of the page that stays under or leaves.
-  const bare = (from = host) => { const d = from.cloneNode(true); d.querySelectorAll("[data-qp]").forEach((e) => (e.closest(".fx") || e.closest(".m-scrim")).remove()); d.querySelectorAll("[data-pill]").forEach((e) => (e.style.visibility = "")); return d.innerHTML; };
+  const bare = (from = host) => { const d = from.cloneNode(true); d.querySelectorAll("[data-qp]").forEach((e) => (e.closest(".fx") || e.closest(".m-scrim")).remove()); d.querySelectorAll("[data-pill]").forEach((e) => (e.style.visibility = ""));
+    // The dock's labels as they end up: put back into the page, a fold or unfold would start over.
+    d.querySelectorAll(".dock-label.fold").forEach((e) => e.remove()); d.querySelectorAll(".dock-label.unfold").forEach((e) => e.classList.remove("unfold")); return d.innerHTML; };
   // Mid-close the live page is Home, painted, and it may have changed since (another tab).
   const live = host.querySelector(".rv-home.rv-live");
   const shown = live ? bare(live) : host.querySelector(".rv") ? null : bare();
@@ -4820,7 +4822,7 @@ function renderTop() {
 }
 // ---- quick settings growing out of the pill (Normal) ----
 /** p: 0 the pill, 1 the panel. Opening is the balloon spring (0.6 / 200, from wherever p was), closing 220 ms fast-out. */
-const QM = { open: false, at: 0, from: 0, raf: 0 };
+const QM = { open: false, at: 0, from: 0, raf: 0, arrived: false };
 function qmProgress(now) {
   const t = (now - QM.at) / 1000;
   if (!QM.open) return QM.from * (1 - Math.min(1, t / 0.22) ** 1.7);
@@ -4833,7 +4835,7 @@ function qmTrack() {
   const open = !!mock.quick;
   if (open === QM.open) return;
   const now = performance.now();
-  QM.from = QM.at ? Math.max(0, qmProgress(now)) : 0; QM.open = open; QM.at = now;
+  QM.from = QM.at ? Math.max(0, qmProgress(now)) : 0; QM.open = open; QM.at = now; QM.arrived = false;
   if (open && RV.raf) rvFinish();
 }
 /** The glass, the clipped contents and the travelling time and battery for this moment, written over what was rendered. */
@@ -4842,7 +4844,10 @@ function qmApply() {
   host.querySelectorAll(".qm-glass, .qm-fly").forEach((e) => e.remove());
   const pill = [...host.querySelectorAll(".status-pill[data-pill]")].find((e) => !e.closest("[data-snap]"));
   const pop = (fx || host).querySelector(".m-popup[data-qp]");
-  const p = qmProgress(performance.now()), q = Math.max(0, Math.min(1, p));
+  const p = qmProgress(performance.now());
+  // The time and battery, once there, stay, while the glass's spring still swings (as in the app).
+  if (QM.open && p >= 1) QM.arrived = true;
+  const q = QM.arrived ? 1 : Math.max(0, Math.min(1, p));
   if (pill) pill.style.visibility = "";
   if (!pop || !pill || motionLevel() !== "normal" || (!QM.open && p <= 0)) return false;
   const hr = host.getBoundingClientRect(), sc = (hr.width || 833) / 833;
@@ -4851,7 +4856,7 @@ function qmApply() {
   const kids = [...pop.children], head = pop.querySelector(".qh"), time = pop.querySelector(".qh-time"), icon = pop.querySelector(".qh-batt svg"), pct = pop.querySelector(".qh-pct");
   [...kids, ...head.querySelectorAll("*")].forEach((e) => { e.style.opacity = ""; e.style.transform = ""; e.style.visibility = ""; });
   if (p === 1 && QM.open) return false;
-  const a = box(pill), b = box(pop), r = { l: mix1(a.l, b.l, p), t: mix1(a.t, b.t, p), w: mix1(a.w, b.w, p), h: mix1(a.h, b.h, p) }, rad = mix1(a.h / 2, 24, q);
+  const a = box(pill), b = box(pop), r = { l: mix1(a.l, b.l, p), t: mix1(a.t, b.t, p), w: mix1(a.w, b.w, p), h: mix1(a.h, b.h, p) }, rad = mix1(a.h / 2, 24, Math.max(0, Math.min(1, p)));
   const layer = pop.closest(".m-scrim");
   layer.style.background = `rgba(0,0,0,${0.25 * q})`;
   const add = (cls, style, html) => { const e = document.createElement("div"); e.className = cls; e.setAttribute("style", style); e.innerHTML = html; layer.appendChild(e); return e; };
@@ -4895,13 +4900,16 @@ function qmApply() {
   const text = (pillEl, headEl, f, g, x, y, words) => {
     const fb = f.t + baseline(pillEl), gb = g.t + baseline(headEl), ratio = size(headEl) / size(pillEl), grow = mix1(1, ratio, q);
     const l = mix1(f.l, g.l, x), base = mix1(fb, gb, y);
-    for (const [src, alpha, scale] of [[pillEl, pillA, grow], [headEl, headA, grow / ratio]]) {
-      copy(src, { l, t: base - scale * baseline(src) }, alpha, scale); layer.lastElementChild.textContent = words;
-    }
+    // Both styles are drawn to one width, so crossing over they read as one text.
+    const layers = [[pillEl, pillA, grow], [headEl, headA, grow / ratio]].map(([src, alpha, scale]) => {
+      copy(src, { l, t: base - scale * baseline(src) }, alpha, scale); const el = layer.lastElementChild; el.textContent = words; return [el, scale];
+    });
+    const [pw, hw] = layers.map(([el]) => el.offsetWidth), wide = mix1(pw * grow, hw, q);
+    layers.forEach(([el, scale], i) => { el.style.transform = `scale(${wide / [pw, hw][i]},${scale})`; });
   };
   text(pclock, time, from, to, across, q, words);
   // The battery and percentage are across before the panel's date shows.
-  const down = Math.min(q / 0.25, 1), over = Math.min(q / 0.55, 1), ib = box(pbatt), ih = box(icon), iscale = mix1(1, ih.w / ib.w, q);
+  const down = Math.min(q / 0.2, 1), over = Math.min(q / 0.55, 1), ib = box(pbatt), ih = box(icon), iscale = mix1(1, ih.w / ib.w, q);
   copy(pbatt, { l: mix1(ib.l, ih.l, over), t: mix1(mid(ib), mid(ih), down) - (ib.h * iscale) / 2 }, 1, iscale);
   text(ppct, pct, box(ppct), box(pct), over, down, ppct.textContent);
   return true;

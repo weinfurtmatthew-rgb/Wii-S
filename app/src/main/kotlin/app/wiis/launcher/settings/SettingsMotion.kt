@@ -90,9 +90,9 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /**
- * Settings' animations in one place. The small panels (the quick panel, popups) balloon out of the
- * status pill at the top right; Settings grows out of the same pill over Home; pages inside
- * Settings slide. Everything takes its durations and its look from the chosen [MotionLevel]: Off is
+ * Settings' animations in one place. Popups balloon out of the status pill at the top right; at
+ * Normal the pill itself grows into the quick panel and stretches into Settings over Home; pages
+ * inside Settings slide. Everything takes its durations and its look from the chosen [MotionLevel]: Off is
  * instant, Calm a short fade with a small scale or slide (no overshoot), Normal the balloon, the
  * reveal and the slide.
  *
@@ -118,6 +118,8 @@ object SettingsMotion {
     // The corner pill that settles over Settings: how long it fades in, the size it comes from, the
     // size it swells to as it leaves and how long that takes.
     const val CORNER_FADE_MS = 80
+    // The stretch runs to a thousandth of the way: a hundredth is a strip of Home at one end and a jump into the pill at the other.
+    const val STRETCH_THRESHOLD = 0.001f
     const val CORNER_FROM_SCALE = 1.7f
     const val CORNER_LEAVE_SCALE = 1.5f
     const val CORNER_LEAVE_MS = 120
@@ -153,19 +155,13 @@ object SettingsMotion {
     fun <T> spec(ms: Int) = if (ms <= 0) snap<T>() else tween<T>(ms, easing = ease)
 }
 
-/** Smooth, no bounce: a critically damped spring that settles in about [ms]. */
-fun smooth(ms: Int): AnimationSpec<Float> {
-    val w = 5.8f / (ms.coerceAtLeast(1) / 1000f)
-    return spring(dampingRatio = 1f, stiffness = w * w)
-}
-
 /**
- * The stretch's own [smooth]: it runs to a thousandth of the way, not the usual hundredth, which here is a
- * strip of Home at one end and a jump into the pill at the other.
+ * Smooth, no bounce: a critically damped spring that settles in about [ms]. It ends within
+ * [visibilityThreshold] of its target (null: Compose's hundredth).
  */
-private fun revealSpring(ms: Int): AnimationSpec<Float> {
+fun smooth(ms: Int, visibilityThreshold: Float? = null): AnimationSpec<Float> {
     val w = 5.8f / (ms.coerceAtLeast(1) / 1000f)
-    return spring(dampingRatio = 1f, stiffness = w * w, visibilityThreshold = 0.001f)
+    return spring(dampingRatio = 1f, stiffness = w * w, visibilityThreshold = visibilityThreshold)
 }
 
 /** Where a balloon grows from: the status pill's bounds in the root, and how far it has inflated. */
@@ -187,26 +183,37 @@ class PillAnchor {
     var clockAt: Offset? by mutableStateOf(null)
     var clockLayout: TextLayoutResult? by mutableStateOf(null)
 
-    /** Where the time starts inside the clock text (a date in front of it, when the pill shows one). */
-    private val timeStart: Int get() = clockLayout?.layoutInput?.text?.text?.let { t -> t.lastIndexOf("  ").let { if (it < 0) 0 else it + 2 } } ?: 0
+    /** The clock text's parts, worked out once per layout of it (they are read every frame of the growth). */
+    private class Parts(val date: String?, val dateLeft: Float, val timeLeft: Float)
+
+    private val parts: Parts? by derivedStateOf {
+        clockLayout?.let { l ->
+            val text = l.layoutInput.text.text
+            // A date stands in front of the time, when the pill shows one.
+            val gap = text.lastIndexOf("  ")
+            if (gap <= 0) Parts(null, 0f, l.getLineLeft(0))
+            else Parts(text.substring(0, gap), l.leftOf(0 until gap), l.leftOf(gap + 2 until text.length))
+        }
+    }
+    private val timeNow: Offset? by derivedStateOf {
+        val at = clockAt
+        val p = parts
+        val l = clockLayout
+        if (at == null || p == null || l == null) null else Offset(at.x + p.timeLeft, at.y + l.firstBaseline)
+    }
+    private val dateNow: Pair<String, Offset>? by derivedStateOf {
+        val at = clockAt
+        val p = parts
+        val l = clockLayout
+        val date = p?.date
+        if (at == null || l == null || date == null) null else date to Offset(at.x + p.dateLeft, at.y + l.firstBaseline)
+    }
 
     /** The time's left edge and baseline. */
-    fun timeSpot(): Offset? {
-        val at = clockAt ?: return null
-        val l = clockLayout ?: return null
-        val start = timeStart
-        val x = if (start == 0) l.getLineLeft(0) else l.leftOf(start until l.layoutInput.text.length)
-        return Offset(at.x + x, at.y + l.firstBaseline)
-    }
+    fun timeSpot(): Offset? = timeNow
 
     /** The date in front of the time, and its left edge and baseline; null when the pill has none. */
-    fun date(): Pair<String, Offset>? {
-        val at = clockAt ?: return null
-        val l = clockLayout ?: return null
-        val start = timeStart
-        if (start == 0) return null
-        return l.layoutInput.text.text.substring(0, start - 2) to Offset(at.x + l.leftOf(0 until start - 2), at.y + l.firstBaseline)
-    }
+    fun date(): Pair<String, Offset>? = dateNow
 
     /** The left edge of all of [range]: in right-to-left text its first character is at the right. */
     private fun TextLayoutResult.leftOf(range: IntRange): Float = range.minOf { getBoundingBox(it).left }
@@ -226,8 +233,10 @@ val LocalHomePill = compositionLocalOf<Rect?> { null }
  */
 val LocalUnderHomePopup = compositionLocalOf { false }
 
-/** Opens the quick panel from the status pill; [isOpen] is whether it shows now. Provided by Home. */
-/** [live]: Settings is open, not on its way out (its pill takes no taps then: Home's does). */
+/**
+ * Opens the quick panel from the status pill; [isOpen] is whether it shows now. Provided by Home.
+ * [live]: Settings is open, not on its way out (its pill takes no taps then: Home's does).
+ */
 class QuickLink(val open: (Rect?) -> Unit, val isOpen: Boolean, val live: Boolean = true)
 
 val LocalQuickLink = compositionLocalOf<QuickLink?> { null }
@@ -401,7 +410,7 @@ fun RevealHost(
                         morph.cornerScale.animateTo(1f, spring(SettingsMotion.BALLOON_DAMPING, SettingsMotion.BALLOON_STIFFNESS))
                         morph.settled = true
                     }
-                    t.animateTo(1f, revealSpring(ms))
+                    t.animateTo(1f, smooth(ms, SettingsMotion.STRETCH_THRESHOLD))
                 }
             }
             else -> {
@@ -412,7 +421,7 @@ fun RevealHost(
                     morph.cornerAlpha.animateTo(0f, tween(SettingsMotion.CORNER_LEAVE_MS, easing = LinearEasing))
                 }
                 morph.closing(t.value)
-                t.animateTo(0f, revealSpring(ms))
+                t.animateTo(0f, smooth(ms, SettingsMotion.STRETCH_THRESHOLD))
                 morph.forgetPanel()
             }
         }

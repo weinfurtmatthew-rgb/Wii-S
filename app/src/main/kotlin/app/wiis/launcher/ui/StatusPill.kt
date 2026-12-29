@@ -11,10 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.wiis.designsystem.BatteryIcon
@@ -30,9 +30,9 @@ import kotlin.math.roundToInt
 val PillWifiSize = 16.dp
 val PillBatterySize = 18.dp
 
-/** The pill's text: the clock's style at four fifths. */
+/** The pill's text: the clock's style at four fifths, in its own direction (mirrored, "8:52 PM" keeps its order). */
 fun statusPillText(style: WiisStyle): TextStyle =
-    style.clock.copy(fontSize = (style.spec.type.clockSize * 0.8f).roundToInt().sp, color = style.glassText)
+    style.clock.copy(fontSize = (style.spec.type.clockSize * 0.8f).roundToInt().sp, color = style.glassText, textDirection = TextDirection.Content)
 
 /**
  * The status pill on Home and in Settings' header: Wi-Fi, battery and the time. [anchor] is told

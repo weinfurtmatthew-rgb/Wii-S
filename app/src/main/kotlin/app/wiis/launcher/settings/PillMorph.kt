@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.util.lerp
 import kotlin.math.min
 
 /**
@@ -21,16 +23,10 @@ import kotlin.math.min
 /** How far [x] is through [a]..[b], 0 to 1. */
 fun seg(x: Float, a: Float, b: Float): Float = ((x - a) / (b - a)).coerceIn(0f, 1f)
 
-private fun lerpF(a: Float, b: Float, t: Float) = a + (b - a) * t
-
-/** Each edge from [a] to [b]; [p] is not held to 0..1, so a spring's overshoot shows. */
-fun lerpRect(a: Rect, b: Rect, p: Float): Rect =
-    Rect(lerpF(a.left, b.left, p), lerpF(a.top, b.top, p), lerpF(a.right, b.right, p), lerpF(a.bottom, b.bottom, p))
-
 /** Quick settings: the values of the growth [p] (the balloon's progress, which overshoots 1). */
 object QuickMorph {
     /** The corner: the pill's half height to the panel's. */
-    fun radius(pillHeight: Float, panelRadius: Float, p: Float): Float = lerpF(pillHeight / 2f, panelRadius, p.coerceIn(0f, 1f))
+    fun radius(pillHeight: Float, panelRadius: Float, p: Float): Float = lerp(pillHeight / 2f, panelRadius, p.coerceIn(0f, 1f))
 
     /** The panel's contents (not the time and battery): how strong, and how far below their place (1 is 8 dp). */
     fun contentAlpha(p: Float): Float = seg(p, 0.55f, 0.98f)
@@ -50,7 +46,7 @@ object QuickMorph {
     fun batteryAcross(p: Float): Float = min(travel(p) / 0.55f, 1f)
 
     /** The battery goes down out of the time's way at once. */
-    fun batteryDown(p: Float): Float = min(travel(p) / 0.25f, 1f)
+    fun batteryDown(p: Float): Float = min(travel(p) / 0.2f, 1f)
 
     /** Pill-styled and header-styled text cross-fade where they travel, so the text never thins out. */
     fun pillStyleAlpha(p: Float): Float = 1f - seg(p, 0.45f, 0.65f)
@@ -63,7 +59,7 @@ object Stretch {
     const val CORNER_AT = 0.93f
 
     /** The stretching shape: the start to the whole [screen]. */
-    fun rect(from: Rect, screen: Size, t: Float): Rect = lerpRect(from, Rect(0f, 0f, screen.width, screen.height), t)
+    fun rect(from: Rect, screen: Size, t: Float): Rect = lerp(from, Rect(0f, 0f, screen.width, screen.height), t)
 
     /** [start] (half the shape's shorter side, or the panel's corner) easing to none, as 1 - t cubed. */
     fun radius(start: Float, t: Float): Float = start * (1f - t * t * t)
@@ -171,14 +167,14 @@ class PillMorph(open: Boolean = false) {
         val w = panelShare(at)
         val panel = fromPanel
         if (w > 0f && panel != null) {
-            rect = lerpRect(rect, Stretch.rect(panel, screen, at), w)
-            radius = lerpF(radius, Stretch.radius(panelRadius, at), w)
+            rect = lerp(rect, Stretch.rect(panel, screen, at), w)
+            radius = lerp(radius, Stretch.radius(panelRadius, at), w)
         }
         return rect to radius.coerceIn(0f, (min(rect.width, rect.height) / 2f).coerceAtLeast(0f))
     }
 
     /** The dim on Home at [at]: from the panel it is already there. */
-    fun dim(at: Float): Float = 0.25f * lerpF(at.coerceIn(0f, 1f), 1f, panelShare(at))
+    fun dim(at: Float): Float = 0.25f * lerp(at.coerceIn(0f, 1f), 1f, panelShare(at))
 
     // ---- The quick panel's measured places (kept across its openings) --------------------------
 

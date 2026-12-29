@@ -29,6 +29,7 @@ The owner's answers (2026-12-14):
 | Quick panel (top) | `QuickPanel(onClose, onOpenSettings)` (settings/quick/QuickPanel.kt). HeroHome already opens it when Start is held for `motion.holdMs`; a short press opens Settings when Start is let go |
 | Bottom hints | `SettingsBottom(route)` (settings/SettingsBottom.kt). CompanionScreen shows it instead of everything else while `shared.settings != null` (the keyboard instead while a text popup is open) |
 | Motion | `SettingsMotion.kt`: `MotionLevel` (Off, Calm, Normal), `LocalSettingsMotion` (tests override it), `RevealHost` (Settings growing out of the pill), `smooth()`, `LocalHomePill`, `SlideHost`, `FadeHost`, `BalloonHost`, `balloonLayer`, `PillTouchTarget` (the status pill's button), `LocalQuickLink` |
+| The pill morph (Normal) | `PillMorph.kt` (the values as pure functions, and what Home, Settings and the panel share), `quick/QuickMorph.kt` (the growing glass and the travelling copies), `ui/StatusPill.kt` (the one status pill) |
 | Bottom keyboard | `BottomKeyboard(entry)` (settings/keyboard/BottomKeyboard.kt). CompanionScreen shows it while `shared.text != null` |
 | Bottom Quick page | `QuickPage()` (settings/quick/QuickPage.kt), the last page of the bottom pager (`CompanionPage.Quick`) |
 | Drawings | `ILLUSTRATIONS` and `Illustration(...)` (core/designsystem Illustrations.kt), 160 × 120 grid. Row icons are `TILE_ICON_PATHS` (Icons.kt). Both are mirrored in design/workbench.html |

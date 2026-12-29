@@ -502,7 +502,7 @@ fun HeroHomeScreen(
         else snapshotFlow { morph.t.value >= PANEL_GONE_AT || !morph.open }.first { it }
         quickSnap = true; quick = false; handover = false
     }
-    // Opening the quick panel from the status pill (Home's or Settings'): it balloons out of that pill.
+    // Opening the quick panel from the status pill (Home's or Settings'): it grows out of that pill.
     val quickAvailable = !quick && !homePopup && state.settings == null
     val quickLink = QuickLink(
         open = { from -> if (!quick || handover) { feedback.emit(UiEvent.Tab); openQuick(from) } },

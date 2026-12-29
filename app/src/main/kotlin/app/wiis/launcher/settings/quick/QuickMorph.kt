@@ -2,18 +2,20 @@ package app.wiis.launcher.settings.quick
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
@@ -22,29 +24,30 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import app.wiis.designsystem.BatteryIcon
 import app.wiis.designsystem.LocalWiis
-import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.WifiIcon
+import app.wiis.designsystem.WiisStyle
 import app.wiis.designsystem.glass
 import app.wiis.launcher.settings.PillAnchor
 import app.wiis.launcher.settings.PillMorph
 import app.wiis.launcher.settings.QuickMorph
 import app.wiis.launcher.settings.SettingsMotion
-import app.wiis.launcher.settings.lerpRect
 import app.wiis.launcher.ui.PillBatterySize
 import app.wiis.launcher.ui.PillWifiSize
 import app.wiis.launcher.ui.statusPillText
@@ -52,13 +55,15 @@ import kotlin.math.roundToInt
 
 /** The header's battery icon, and its time and percentage. */
 internal val PanelBatterySize = 22.dp
-internal fun panelTimeStyle(style: WiisStyle) = TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = style.glassText)
+// Its own direction: mirrored, "8:52 PM" keeps its order, as in the pill and while it travels.
+internal fun panelTimeStyle(style: WiisStyle) =
+    TextStyle(fontFamily = style.fonts.display, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = style.glassText, textDirection = TextDirection.Content)
 internal fun panelBatteryStyle(style: WiisStyle) = TextStyle(fontFamily = style.fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = style.glassText)
 
 /** The rectangle of the growing glass at [p], in the root: the pill's bounds to where the panel rests. */
 private fun grown(morph: PillMorph, pill: PillAnchor, p: Float): Rect {
     val from = pill.bounds ?: return morph.panelRect ?: Rect.Zero
-    return lerpRect(from, morph.panelRect ?: from, p)
+    return lerp(from, morph.panelRect ?: from, p)
 }
 
 private fun Density.grownRadius(pill: PillAnchor, p: Float): Float =
@@ -92,25 +97,31 @@ internal fun QuickGlass(morph: PillMorph, pill: PillAnchor, progress: () -> Floa
  * The panel's contents at their final size, showing only inside the growing glass, fading in late
  * and rising into place. At rest they are drawn as they are.
  */
-internal fun Modifier.quickContents(morph: PillMorph, pill: PillAnchor, progress: () -> Float): Modifier = drawWithContent {
-    val p = progress()
-    val panel = morph.panelRect
-    if (p == 1f || panel == null) {
-        if (p >= 1f) drawContent()
-        return@drawWithContent
-    }
-    val alpha = QuickMorph.contentAlpha(p)
-    if (alpha <= 0f) return@drawWithContent
-    val rect = grown(morph, pill, p).translate(-panel.topLeft)
-    val clip = Path().apply { addRoundRect(RoundRect(rect, CornerRadius(grownRadius(pill, p)))) }
-    clipPath(clip) {
-        val rise = QuickMorph.contentRise(p) * 8.dp.toPx()
-        drawIntoCanvas { canvas ->
-            // Faded as one, so nothing in it shows through anything else.
-            if (alpha < 1f) canvas.saveLayer(rect, Paint().apply { this.alpha = alpha }) else canvas.save()
-            canvas.translate(0f, rise)
-            this@drawWithContent.drawContent()
-            canvas.restore()
+internal fun Modifier.quickContents(morph: PillMorph, pill: PillAnchor, progress: () -> Float, flight: () -> Float): Modifier = drawWithCache {
+    val clip = Path()
+    val paint = Paint()
+    onDrawWithContent {
+        val p = progress()
+        val panel = morph.panelRect
+        if (p == 1f || panel == null) {
+            if (p >= 1f) drawContent()
+            return@onDrawWithContent
+        }
+        // Once arrived the contents hold still; only the glass they show through still swings.
+        val alpha = QuickMorph.contentAlpha(flight())
+        if (alpha <= 0f) return@onDrawWithContent
+        val rect = grown(morph, pill, p).translate(-panel.topLeft)
+        clip.reset()
+        clip.addRoundRect(RoundRect(rect, CornerRadius(grownRadius(pill, p))))
+        clipPath(clip) {
+            val rise = QuickMorph.contentRise(flight()) * 8.dp.toPx()
+            drawIntoCanvas { canvas ->
+                // Faded as one, so nothing in it shows through anything else.
+                if (alpha < 1f) canvas.saveLayer(rect, paint.also { it.alpha = alpha }) else canvas.save()
+                canvas.translate(0f, rise)
+                this@onDrawWithContent.drawContent()
+                canvas.restore()
+            }
         }
     }
 }
@@ -130,6 +141,13 @@ internal fun QuickFlyers(morph: PillMorph, pill: PillAnchor, progress: () -> Flo
     val timeGrowth = with(density) { panelTimeStyle(style).fontSize.toPx() / pillText.fontSize.toPx() }
     val percentGrowth = with(density) { panelBatteryStyle(style).fontSize.toPx() / pillText.fontSize.toPx() }
     val time = pill.clock.substringAfterLast("  ")
+    val percentText = pill.percent?.let { "$it%" }.orEmpty()
+    // The two styles of a travelling text are drawn to one width, so that crossing over they read as one text.
+    val measurer = rememberTextMeasurer()
+    val base = LocalTextStyle.current
+    fun width(text: String, style: TextStyle) = measurer.measure(text, base.merge(style), maxLines = 1, softWrap = false).size.width.toFloat().coerceAtLeast(1f)
+    val timeWidths = remember(time, style, base, density) { width(time, pillText) to width(time, panelTimeStyle(style)) }
+    val percentWidths = remember(percentText, style, base, density) { width(percentText, pillText) to width(percentText, panelBatteryStyle(style)) }
     val spots = morph.header
     val q = { progress().coerceIn(0f, 1f) }
     val gone = { QuickMorph.wifiAlpha(q()) }
@@ -154,16 +172,19 @@ internal fun QuickFlyers(morph: PillMorph, pill: PillAnchor, progress: () -> Flo
             alpha = { if (flies()) 1f else gone() },
             scale = { if (flies()) small + (1f - small) * q() else small },
         ) { BatteryIcon(PanelBatterySize, style.glassText, pill.percent) }
-        pill.percent?.let { percent ->
+        /** A text in both styles, [grow] times the pill's height and between the two widths by then. */
+        @Composable
+        fun both(text: String, at: () -> Offset?, grow: () -> Float, growth: Float, widths: Pair<Float, Float>, header: TextStyle) {
+            fun wide() = if (flies()) lerp(widths.first * grow(), widths.second, q()) else widths.first
+            Flyer(at, { pillAlpha() }, byBaseline = true, scale = grow, scaleX = { wide() / widths.first }) { Text(text, style = pillText, maxLines = 1, softWrap = false) }
+            Flyer(at, { headerAlpha() }, byBaseline = true, scale = { grow() / growth }, scaleX = { wide() / widths.second }) { Text(text, style = header, maxLines = 1, softWrap = false) }
+        }
+        if (pill.percent != null) {
             val at = travel(pill.percentSpot(), spots.percent, QuickMorph::batteryAcross, QuickMorph::batteryDown)
-            val grow = { if (flies()) 1f + (percentGrowth - 1f) * q() else 1f }
-            Flyer(at, { pillAlpha() }, byBaseline = true, scale = grow) { Text("$percent%", style = pillText, maxLines = 1, softWrap = false) }
-            Flyer(at, { headerAlpha() }, byBaseline = true, scale = { grow() / percentGrowth }) { Text("$percent%", style = panelBatteryStyle(style), maxLines = 1, softWrap = false) }
+            both(percentText, at, { if (flies()) 1f + (percentGrowth - 1f) * q() else 1f }, percentGrowth, percentWidths, panelBatteryStyle(style))
         }
         val at = travel(pill.timeSpot(), spots.time, QuickMorph::timeAcross, QuickMorph::travel)
-        val grow = { if (flies()) 1f + (timeGrowth - 1f) * q() else 1f }
-        Flyer(at, { pillAlpha() }, byBaseline = true, scale = grow) { Text(time, style = pillText, maxLines = 1, softWrap = false) }
-        Flyer(at, { headerAlpha() }, byBaseline = true, scale = { grow() / timeGrowth }) { Text(time, style = panelTimeStyle(style), maxLines = 1, softWrap = false) }
+        both(time, at, { if (flies()) 1f + (timeGrowth - 1f) * q() else 1f }, timeGrowth, timeWidths, panelTimeStyle(style))
     }
 }
 
@@ -177,6 +198,7 @@ private fun Flyer(
     alpha: () -> Float,
     byBaseline: Boolean = false,
     scale: () -> Float = { 1f },
+    scaleX: () -> Float = scale,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -190,7 +212,7 @@ private fun Flyer(
                     transformOrigin = TransformOrigin(0f, if (placed.height == 0) 0f else anchorY.toFloat() / placed.height)
                     translationX = to?.x ?: 0f
                     translationY = (to?.y ?: 0f) - anchorY
-                    scaleX = scale()
+                    this.scaleX = scaleX()
                     scaleY = scale()
                     this.alpha = if (to == null) 0f else alpha()
                 }

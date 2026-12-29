@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
@@ -113,8 +114,8 @@ private val PanelValueWidth = 34.dp
  * Quick settings on the top screen: hold Start. B, Back or Start closes it ([onClose]);
  * a row that needs the full Settings calls [onOpenSettings] with where to go.
  *
- * A glass panel at the right edge slides in over Home (dimmed 25%); focus stays inside it and
- * starts on Brightness.
+ * A glass panel at the right edge over Home (dimmed 25%): at Motion Normal the status pill grows
+ * into it, else it balloons out of the pill. Focus stays inside it and starts on Brightness.
  */
 @Composable
 fun QuickPanel(
@@ -172,6 +173,17 @@ fun QuickPanel(
     // The time and battery travel only while the header is where it was measured: unscrolled, its date beside the battery.
     val flies = { morph != null && morph.header.beside && scroll.value == 0 }
     var root by remember { mutableStateOf(Offset.Zero) }
+    // The growth as the time and battery see it: once there, they stay, while the glass's spring still swings.
+    // Each opening starts afresh (a close, or a new panel).
+    val closingNow by rememberUpdatedState(closing)
+    val arrived = remember { BooleanArray(1) }
+    val flight = remember(progress) {
+        {
+            val p = progress()
+            if (closingNow) arrived[0] = false else if (p >= 1f) arrived[0] = true
+            if (arrived[0]) 1f else p
+        }
+    }
 
     // Sliders and switches fill with the pill colour, whatever the theme's accent.
     CompositionLocalProvider(LocalCardColour provides style.tabActiveFill) {
@@ -199,7 +211,7 @@ fun QuickPanel(
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                             alpha = Stretch.contentsAlpha(morph?.t?.value ?: 1f)
                         }
-                        morphing -> Modifier.quickContents(morph!!, pill!!, progress)
+                        morphing -> Modifier.quickContents(morph!!, pill!!, progress, flight)
                         else -> Modifier.balloonLayer(progress, origin, level)
                     },
                 )
@@ -231,7 +243,7 @@ fun QuickPanel(
                 // Leaving, its rows are laid out aside: what was measured stands.
                 spots = if (closing) null else morph?.header,
                 // Drawn by the travelling copies meanwhile.
-                travelling = { morphing && flies() && progress() < 1f },
+                travelling = { morphing && flies() && flight() < 1f },
                 percentTravels = { pill?.percent != null },
             )
             if (access.writeSettings) {
@@ -262,7 +274,7 @@ fun QuickPanel(
             SettingSwitch("Menu sounds", soundsOn, { on -> host.setMenuSounds(on) }, icon = "music", height = PanelRow, tight = true)
             SettingButton("All settings", { onOpenSettings(SettingsRoute()) }, primary = true, modifier = Modifier.padding(top = 4.dp))
         }
-        if (morphing) QuickFlyers(morph!!, pill!!, progress, flies, { root })
+        if (morphing) QuickFlyers(morph!!, pill!!, flight, flies, { root })
     }
     }
 }
