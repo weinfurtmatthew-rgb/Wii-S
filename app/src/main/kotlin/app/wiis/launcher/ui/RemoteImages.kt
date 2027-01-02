@@ -48,7 +48,7 @@ class RemoteImages(private val dir: File) {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000
             readTimeout = 15_000
-            setRequestProperty("User-Agent", "Wii-S launcher")
+            setRequestProperty("User-Agent", "Kobii launcher")
         }
         try {
             return if (conn.responseCode == 200) conn.inputStream.use { it.readCapped(conn.contentLengthLong) } else null

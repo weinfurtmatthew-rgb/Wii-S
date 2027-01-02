@@ -624,7 +624,7 @@ class LocalArtFolder(private val resolver: ContentResolver, private val treeUri:
 }
 
 /** GET returning the body for 200, null for 404/410; throws on other failures so they're reported. */
-internal fun httpGet(url: String, userAgent: String = "Wii-S launcher"): ByteArray? {
+internal fun httpGet(url: String, userAgent: String = "Kobii launcher"): ByteArray? {
     val conn = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 8_000
         readTimeout = 15_000

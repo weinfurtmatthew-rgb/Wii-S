@@ -42,7 +42,7 @@ class HomeActivity : WiisActivity() {
         val report = CrashLog.pending(this)
         if (report != null || !(application as WiisApplication).isRunning) {
             reporting = true
-            CrashScreen.show(this, report ?: "Wii-s couldn't start. Close it and open it again.")
+            CrashScreen.show(this, report ?: "Kobii couldn't start. Close it and open it again.")
             return
         }
         // Games and apps started from Home open on this activity's screen (the bottom screen's Play button too).

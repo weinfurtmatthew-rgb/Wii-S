@@ -18,15 +18,15 @@ import kotlinx.serialization.json.jsonObject
 
 private val DRAFT_NAME = Regex("^Draft \\d")
 
-/** The app's name, and how themes made before the new spelling stored it (shown as the new one). */
-private const val APP_NAME = "Wii-s"
-private const val OLD_APP_NAME = "Wii-S"
+/** The app's name, and the names it had before (a theme that stored one shows the new one). */
+const val APP_NAME = "Kobii"
+private val OLD_APP_NAMES = setOf("Wii-s", "Wii-S")
 
-/** The theme's name as it is shown: the built-in proposal and themes exported from its drafts read "Wii-s". */
-val ThemeSpec.title: String get() = if (name == OLD_APP_NAME || DRAFT_NAME.containsMatchIn(name)) APP_NAME else name
+/** The theme's name as it is shown: the built-in proposal and themes exported from its drafts read "Kobii". */
+val ThemeSpec.title: String get() = if (name in OLD_APP_NAMES || DRAFT_NAME.containsMatchIn(name)) APP_NAME else name
 
 /** The wordmark as it is drawn; any other text of your own is kept as it is. */
-val HeaderTokens.shownWordmark: String get() = if (wordmark == OLD_APP_NAME) APP_NAME else wordmark
+val HeaderTokens.shownWordmark: String get() = if (wordmark in OLD_APP_NAMES) APP_NAME else wordmark
 
 /** The prefix that asks for a system colour kept readable on the glass (see [ThemeSpec.systemColor]). */
 const val CARD_COLOUR_PREFIX = "card:"
@@ -44,7 +44,7 @@ const val CARD_COLOUR_PREFIX = "card:"
 @Serializable
 data class ThemeSpec(
     val schema: Int = 4,
-    val name: String = "Wii-s",
+    val name: String = APP_NAME,
     /** "system" follows Android's dark theme; "light" or "dark" fixes one. The Thor can override it. */
     val appearance: String = "system",
     val layout: LayoutTokens = LayoutTokens(),
@@ -528,7 +528,7 @@ data class MotionTokens(
 @Immutable @Serializable
 data class HeaderTokens(
     val showWordmark: Boolean = true,
-    val wordmark: String = "Wii-s",
+    val wordmark: String = APP_NAME,
     val clock24h: Boolean = false,
     val showDate: Boolean = false,
     val tabGames: String = "Home",

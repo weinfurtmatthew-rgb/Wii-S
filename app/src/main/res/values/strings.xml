@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Wii-s</string>
+    <string name="app_name">Kobii</string>
     <!-- The controller Home button service, as Android's Accessibility settings show it. -->
-    <string name="home_button_service_label">Wii-s Home button</string>
-    <string name="home_button_service_summary">Home/Guide button goes to Wii-s</string>
-    <string name="home_button_service_description">Press or hold a controller\'s Home or Guide button to go to Wii-s. Android shows Wii-s every button press. Wii-s only looks for that one button. Nothing is kept or sent.</string>
+    <string name="home_button_service_label">Kobii Home button</string>
+    <string name="home_button_service_summary">Home/Guide button goes to Kobii</string>
+    <string name="home_button_service_description">Press or hold a controller\'s Home or Guide button to go to Kobii. Android shows Kobii every button press. Kobii only looks for that one button. Nothing is kept or sent.</string>
 </resources>

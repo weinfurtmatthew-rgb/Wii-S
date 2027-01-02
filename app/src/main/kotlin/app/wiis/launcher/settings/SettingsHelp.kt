@@ -3,7 +3,7 @@ package app.wiis.launcher.settings
 /** One line about each Settings card and row, shown under its drawing on the bottom screen; the workbench's ST_HELP, word for word. */
 internal val SETTINGS_HELP: Map<String, String> = mapOf(
     "thor" to "Wi-Fi, Bluetooth, controllers, screen, sound, battery and storage.",
-    "wiis" to "How Wii-s looks, sounds and finds your games.",
+    "wiis" to "How Kobii looks, sounds and finds your games.",
     "help" to "RetroAchievements, problem reports and Android's own settings.",
     "wifi" to "Join a network. You can type passwords down here.",
     "bluetooth" to "Pair controllers, headphones and speakers.",
@@ -11,7 +11,7 @@ internal val SETTINGS_HELP: Map<String, String> = mapOf(
     "screen" to "Brightness, and how long before the screens turn off.",
     "sound" to "Volume for games, music and videos.",
     "battery" to "How it's doing, and Android's battery saver.",
-    "storage" to "Space left, and the box art Wii-s has saved.",
+    "storage" to "Space left, and the box art Kobii has saved.",
     "time" to "Opens Android's date and time page.",
     "theme" to "Bring in a theme file, or switch between light and dark.",
     "clock" to "The clock, button hints and how much things move.",
@@ -24,5 +24,5 @@ internal val SETTINGS_HELP: Map<String, String> = mapOf(
     "ra" to "Sign in to see your achievements down here.",
     "report" to "Makes a file you can read before you share it.",
     "about" to "Versions, and Android's system update.",
-    "android" to "Everything Wii-s doesn't cover.",
+    "android" to "Everything Kobii doesn't cover.",
 )

@@ -143,7 +143,7 @@ internal fun steamGridGet(url: String, key: String?): ByteArray? {
     val conn = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 8_000
         readTimeout = 20_000
-        setRequestProperty("User-Agent", "Wii-S launcher")
+        setRequestProperty("User-Agent", "Kobii launcher")
         // A request with the key never follows a redirect (it could point anywhere); images may.
         if (key != null) { instanceFollowRedirects = false; setRequestProperty("Authorization", "Bearer $key") }
     }

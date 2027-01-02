@@ -657,7 +657,7 @@ private fun RecentSessions(recent: List<Played>, color: Color, modifier: Modifie
     val style = LocalWiis.current
     WholeRowsColumn(modifier.glassBox(style, cardShape(style)).padding(horizontal = 14.dp, vertical = 12.dp), spacing = 11.dp) {
         CardTitle(title)
-        if (recent.isEmpty()) Text("Sessions are counted from Wii-s 0.4.0 on.", style = style.label.copy(color = style.glassTextMuted))
+        if (recent.isEmpty()) Text("Sessions are counted from Kobii 0.4.0 on.", style = style.label.copy(color = style.glassTextMuted))
         val max = recent.maxOfOrNull { it.millis }?.coerceAtLeast(1) ?: 1
         recent.forEach { s ->
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {

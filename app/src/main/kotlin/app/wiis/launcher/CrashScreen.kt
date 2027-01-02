@@ -108,17 +108,17 @@ object CrashScreen {
             }
         }
 
-        val start = button("Start Wii-s", 56, 16f, main = true) { restart(activity) }
+        val start = button("Start Kobii", 56, 16f, main = true) { restart(activity) }
         val topOnly = button("Start with the top screen only", 48, 16f) { CrashLog.pauseBottomScreen(activity); restart(activity) }
         val share = button("Share", 40, 14f) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_SUBJECT, "Wii-s crash report")
+                .putExtra(Intent.EXTRA_SUBJECT, "Kobii crash report")
                 .putExtra(Intent.EXTRA_TEXT, report)
             runCatching { activity.startActivity(Intent.createChooser(send, "Send the report")) }
                 .onFailure { toast(activity, "No app here can share text. Try Copy or Save instead.") }
         }
         val copy = button("Copy", 40, 14f) {
-            activity.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Wii-s crash report", report))
+            activity.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Kobii crash report", report))
             toast(activity, "Copied")
         }
         val save = button("Save", 40, 14f) {
@@ -149,7 +149,7 @@ object CrashScreen {
         }
 
         val head = column {
-            addView(words("Wii-s stopped", 32f, TEXT, 700, lines = 1.15f))
+            addView(words("Kobii stopped", 32f, TEXT, 700, lines = 1.15f))
             addView(words("Something went wrong last time. Start it again, and share the report if it keeps happening.", 16f, MUTED, lines = 1.5f).apply { setPadding(0, px(10), 0, 0) })
         }
         fun LinearLayout.add(view: View, height: Int = LinearLayout.LayoutParams.WRAP_CONTENT, weight: Float = 0f, top: Int = 0) =
@@ -285,7 +285,7 @@ object CrashScreen {
     fun showOnBottom(activity: Activity) {
         val dp = activity.resources.displayMetrics.density
         activity.setContentView(TextView(activity).apply {
-            text = "Wii-s stopped last time.\nThe details are on the top screen."
+            text = "Kobii stopped last time.\nThe details are on the top screen."
             setTextColor(BOTTOM_MUTED)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             gravity = Gravity.CENTER

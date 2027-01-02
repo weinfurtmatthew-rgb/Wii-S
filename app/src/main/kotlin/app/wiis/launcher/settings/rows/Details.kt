@@ -114,7 +114,7 @@ private val DETAIL_TEXT: Map<String, Pair<String?, String>> = mapOf(
     "sound" to (null to "sound"),
     "battery" to (null to "battery"),
     "storage" to (null to "storage"),
-    "time" to ("Android sets the time from the network. Wii-s chooses how its clock looks." to "time"),
+    "time" to ("Android sets the time from the network. Kobii chooses how its clock looks." to "time"),
     "theme" to ("Colours, fonts and sounds come from the theme." to "theme"),
     "clock" to ("These win over the theme on this Thor; the theme itself stays as it is." to "hints"),
     "sounds" to (null to "sounds"),
@@ -180,10 +180,10 @@ private fun WifiDetail() {
     // The network and its signal are the lead; what is left is the detail.
     when {
         wifi.enabled == null || wifi.airplane -> Unit
-        wifi.enabled == false -> Note("Android turns it on: Wi-Fi on/off… opens its panel over Wii-s.")
+        wifi.enabled == false -> Note("Android turns it on: Wi-Fi on/off… opens its panel over Kobii.")
         c == null -> Unit
         else -> {
-            if (c.ssid == null) Note("Android shows the name once Wii-s may see Nearby devices and Location.")
+            if (c.ssid == null) Note("Android shows the name once Kobii may see Nearby devices and Location.")
             c.linkMbps?.let { SettingFact("Speed", "$it Mbps" + (c.band?.let { b -> " · ${b.label}" } ?: "")) }
             c.ip?.let { SettingFact("IP address", it) }
             SettingFact("Internet", if (c.internet) "Works" else "Not checked yet")
@@ -234,7 +234,7 @@ private fun BluetoothDetail() {
     when {
         !bt.available || !bt.on -> Unit
         needsAllow -> {
-            Note("Wii-s needs \"Nearby devices\" to list your Bluetooth devices.")
+            Note("Kobii needs \"Nearby devices\" to list your Bluetooth devices.")
             SettingButton("Allow", onClick = { host.command(SettingsCommand.AskNearby) }, primary = true)
         }
         bt.paired.isEmpty() -> Unit
@@ -329,8 +329,8 @@ private fun HomeButtonSection() {
         }
         else -> {
             BigValue("Off")
-            Note("Takes you to Wii-s from a game or app with a controller's Home or Guide button.")
-            Note("Android sends Wii-s every button press to do this. Wii-s only looks for that one button, and keeps and sends nothing.")
+            Note("Takes you to Kobii from a game or app with a controller's Home or Guide button.")
+            Note("Android sends Kobii every button press to do this. Kobii only looks for that one button, and keeps and sends nothing.")
             SettingButton("Turn on in Android…", onClick = { open(AndroidScreen.Accessibility) }, modifier = forgetOnLeave.focusRequester(first), handsOff = true)
             Note("If Android says Restricted setting: open App info, choose ⋮, then Allow restricted settings, and try again.")
             SettingButton("App info…", onClick = { open(AndroidScreen.AppDetails) }, modifier = forgetOnLeave, handsOff = true)
@@ -357,7 +357,7 @@ private fun ScreenDetail() {
     val screen by host.controls.screen.collectAsStateWithLifecycle()
     val access by host.controls.access.collectAsStateWithLifecycle()
     if (!access.writeSettings) {
-        Note("Wii-s needs \"Modify system settings\" to change the brightness and when the screen turns off.")
+        Note("Kobii needs \"Modify system settings\" to change the brightness and when the screen turns off.")
         SettingButton("Allow", onClick = { host.android(AndroidScreen.WriteSettings) }, primary = true, handsOff = true)
     }
     SettingSlider(
@@ -393,7 +393,7 @@ private fun SoundDetail() {
     )
     if (sound.muted) Note("The Thor is set to silent or vibrate.")
     SettingButton("More volume…", onClick = { host.android(AndroidScreen.VolumePanel) }, handsOff = true)
-    Note("Menu sounds are in Wii-s › Menu sounds.")
+    Note("Menu sounds are in Kobii › Menu sounds.")
 }
 
 @Composable
@@ -450,7 +450,7 @@ private fun AboutLead() {
     val host = LocalSettingsHost.current
     val d = host.controls.device
     val name = listOf(d.manufacturer, d.model).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "this Thor" }
-    BigValue("Wii-s " + BuildConfigInfo.versionName(LocalContext.current), "on $name")
+    BigValue("Kobii " + BuildConfigInfo.versionName(LocalContext.current), "on $name")
 }
 
 @Composable
@@ -474,7 +474,7 @@ private fun StorageDetail() {
         }
     }
     sizes?.let { (art, remote) ->
-        SubHeading("Wii-s data")
+        SubHeading("Kobii data")
         SettingFact("Box art", formatBytes(art))
         SettingFact("Pictures from the web", formatBytes(remote))
     }
@@ -499,7 +499,7 @@ private fun TimeDetail() {
     val spec by host.graph.themes.spec.collectAsStateWithLifecycle()
     Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), style = strong(14, FontWeight.Medium))
     SettingFact("Time zone", TimeZone.getDefault().getDisplayName(false, TimeZone.LONG))
-    ChoiceControl("time.clock", "Wii-s clock")
+    ChoiceControl("time.clock", "Kobii clock")
     SettingButton("Date, time & time zone…", onClick = { host.android(AndroidScreen.DateTime) }, handsOff = true)
 }
 
@@ -728,7 +728,7 @@ private fun BottomDetail() {
     val method by graph.bottomMethod.collectAsStateWithLifecycle()
     SettingSwitch("Show the bottom screen", shown, onChange = {
         graph.setBottomShown(it, from = context)
-        host.say("bottom", if (it) "The bottom screen is on." else "The bottom screen goes off the next time Wii-s starts.")
+        host.say("bottom", if (it) "The bottom screen is on." else "The bottom screen goes off the next time Kobii starts.")
     })
     ChoiceControl("bottom.method", "Drawn by")
     if (method == "app") SettingButton("Re-place it", onClick = { graph.companionPlacer.ensurePlaced(force = true, from = context); host.say("bottom", "Placed again.") })
@@ -737,10 +737,10 @@ private fun BottomDetail() {
 @Composable
 private fun HomeAppLead() {
     val access by LocalSettingsHost.current.controls.access.collectAsStateWithLifecycle()
-    if (access.home) BigValue("Wii-s", "is the home app")
+    if (access.home) BigValue("Kobii", "is the home app")
     else {
         BigValue("Another app", "is the home app now")
-        Note("Wii-s opens when you press Home once it is Android's home app.")
+        Note("Kobii opens when you press Home once it is Android's home app.")
     }
 }
 
@@ -748,7 +748,7 @@ private fun HomeAppLead() {
 private fun HomeAppDetail() {
     val host = LocalSettingsHost.current
     val access by host.controls.access.collectAsStateWithLifecycle()
-    if (!access.home) SettingButton("Make Wii-s the home app", onClick = { host.android(AndroidScreen.HomeRole) }, primary = true, handsOff = true)
+    if (!access.home) SettingButton("Make Kobii the home app", onClick = { host.android(AndroidScreen.HomeRole) }, primary = true, handsOff = true)
     else Note("To use another home app, choose it in Android's settings.")
 }
 

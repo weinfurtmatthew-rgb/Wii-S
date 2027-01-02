@@ -876,7 +876,7 @@ private fun menuTitle(f: Focused, state: HomeUiState): Pair<String, String> {
         is Focused.AppTile -> f.app.label to "App"
         is Focused.Tile -> f.title.ifEmpty { tileKindName(f.tile) } to "Below Home"
         is Focused.Cell -> "Empty space" to "Below Home"
-        else -> "Wii-s" to ""
+        else -> "Kobii" to ""
     }
 }
 
@@ -944,7 +944,7 @@ internal fun menuFor(
             else -> Unit
         }
     }
-    return items + MenuEntry("Wii-s settings", "settings", "Start", lineAbove = items.isNotEmpty()) { close(); actions.openSettings(null) }
+    return items + MenuEntry("Kobii settings", "settings", "Start", lineAbove = items.isNotEmpty()) { close(); actions.openSettings(null) }
 }
 
 /**

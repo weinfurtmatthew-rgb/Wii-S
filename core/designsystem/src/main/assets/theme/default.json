@@ -1,6 +1,6 @@
 {
   "schema": 4,
-  "name": "Wii-s",
+  "name": "Kobii",
   "appearance": "system",
   "layout": {
     "games": "hero",
@@ -274,7 +274,7 @@
   },
   "header": {
     "showWordmark": true,
-    "wordmark": "Wii-s",
+    "wordmark": "Kobii",
     "clock24h": false,
     "showDate": false,
     "tabGames": "Home",

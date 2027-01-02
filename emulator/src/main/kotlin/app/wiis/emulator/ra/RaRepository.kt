@@ -247,7 +247,7 @@ fun httpText(url: String): String {
         connectTimeout = 8_000
         readTimeout = 20_000
         instanceFollowRedirects = false
-        setRequestProperty("User-Agent", "Wii-S launcher")
+        setRequestProperty("User-Agent", "Kobii launcher")
     }
     try {
         val code = conn.responseCode

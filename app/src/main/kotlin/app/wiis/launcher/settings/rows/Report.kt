@@ -30,7 +30,7 @@ private fun providerLabel(id: String) = when (id) {
 
 fun buildReport(context: Context, g: AppGraph): String = buildString {
     val probe = g.displayProbe
-    appendLine("Wii-s report — ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
+    appendLine("Kobii report — ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
     appendLine("Launcher ${BuildConfigInfo.versionName(context)}")
     appendLine(probe.deviceSummary())
     appendLine()
@@ -81,5 +81,5 @@ fun buildReport(context: Context, g: AppGraph): String = buildString {
 
 fun saveReport(context: Context, report: String): String? = runCatching {
     val dir = context.getExternalFilesDir(null) ?: return null
-    File(dir, "wii-s-report.txt").apply { writeText(report) }.absolutePath
+    File(dir, "kobii-report.txt").apply { writeText(report) }.absolutePath
 }.getOrNull()

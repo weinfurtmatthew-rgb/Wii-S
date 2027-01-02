@@ -1,9 +1,13 @@
 package app.wiis.launcher.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import app.wiis.designsystem.APP_NAME
 import app.wiis.designsystem.shownWordmark
 import app.wiis.designsystem.lineBox
 import app.wiis.designsystem.glassBox
@@ -156,38 +160,65 @@ fun rememberClockForms(): List<String> {
 }
 
 /**
- * The wordmark with the blue curve under it. [lineHeight] is the box it takes (the header keeps its height; the larger
- * letters and the curve just spill out of it). [under]: what it stands on when that isn't the theme's background.
+ * The wordmark with the blue curve under it: the app's name smiles under its "ob", any other wordmark keeps a long
+ * shallow curve. [lineHeight] is the box it takes (the header keeps its height; the larger letters and the curve just
+ * spill out of it). [under]: what it stands on when that isn't the theme's background.
  */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier, lineHeight: TextUnit = TextUnit.Unspecified, under: Color? = null) {
     val style = LocalWiis.current
-    var baseline by remember { mutableFloatStateOf(0f) }
+    val text = style.spec.header.shownWordmark
+    var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
     val box = if (lineHeight.isSpecified) modifier.lineBox(lineHeight) else modifier
     Text(
-        style.spec.header.shownWordmark,
+        text,
         style = style.logo.copy(color = style.logoColor(under ?: style.background)),
         maxLines = 1,
         softWrap = false,
-        onTextLayout = { baseline = it.firstBaseline },
-        modifier = box.drawWithCache {
-            val top = baseline + CURVE_BELOW.toPx()
-            val curve = Path().apply {
-                moveTo(size.width * CURVE_FROM, top)
-                quadraticTo(size.width * (CURVE_FROM + CURVE_TO) / 2, top + CURVE_DIP.toPx() * 2, size.width * CURVE_TO, top)
-            }
+        onTextLayout = { laid = it },
+        modifier = box.testTag(WORDMARK_TAG).drawWithCache {
+            val curve = laid?.takeIf { it.layoutInput.text.text == text }?.let { wordmarkCurve(it, size.width) }
             val line = Stroke(CURVE_WIDTH.toPx(), cap = StrokeCap.Round)
-            onDrawBehind { drawPath(curve, style.logoCurve, style = line) }
+            val path = curve?.let {
+                Path().apply {
+                    moveTo(it.from, it.ends)
+                    quadraticTo((it.from + it.to) / 2, it.ends + it.dip * 2, it.to, it.ends)
+                }
+            }
+            onDrawBehind { path?.let { drawPath(it, style.logoCurve, style = line) } }
         },
     )
 }
 
-// The curve: its ends this far under the baseline and this far across the word, dipping by CURVE_DIP in the middle.
+/** Where the curve under a wordmark runs, in pixels: across from [from] to [to], its ends at [ends], [dip] deeper midway. */
+class WordmarkCurve(val from: Float, val to: Float, val ends: Float, val dip: Float)
+
+fun Density.wordmarkCurve(laid: TextLayoutResult, width: Float): WordmarkCurve {
+    if (laid.layoutInput.text.text != APP_NAME) {
+        return WordmarkCurve(width * CURVE_FROM, width * CURVE_TO, laid.firstBaseline + CURVE_BELOW.toPx(), CURVE_DIP.toPx())
+    }
+    val o = laid.getBoundingBox(APP_NAME.indexOf('o'))
+    val b = laid.getBoundingBox(APP_NAME.indexOf('b'))
+    return WordmarkCurve(o.left + o.width * SMILE_FROM, b.left + b.width * SMILE_TO, laid.firstBaseline + SMILE_BELOW.toPx(), SMILE_DIP.toPx())
+}
+
+const val WORDMARK_TAG = "wordmark"
+
+// The smile under "ob": from this far into the o to this far into the b, its ends under the baseline, dipping midway.
+private const val SMILE_FROM = 0.32f
+private const val SMILE_TO = 0.68f
+private val SMILE_BELOW = 4.dp
+private val SMILE_DIP = 6.5.dp
+private val CURVE_WIDTH = 3.dp
+
+// A wordmark of your own: ends this far under the baseline and this far across the word, dipping by CURVE_DIP.
 private val CURVE_BELOW = 5.dp
 private val CURVE_DIP = 3.dp
-private val CURVE_WIDTH = 3.dp
 private const val CURVE_FROM = 0.095f
 private const val CURVE_TO = 0.765f
+
+/** Extra room under the wordmark where a line of text follows it (the idle bottom screen): the smile hangs there. */
+val SMILE_ROOM = 12.dp
 
 /** How far the hint pill runs past its hints: before the first badge, after the last word, and above and below. */
 val HINT_PILL_START = 6.dp

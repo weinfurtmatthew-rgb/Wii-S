@@ -936,7 +936,7 @@ private fun AchievementsFace(state: RecentUnlocks, p: PlacedTile) {
                         }
                     } else {
                         WholeText("Sign in to RetroAchievements", titleStyle(style, 14), maxLines = 2)
-                        WholeText("Press A to set it up in Wii-s settings.", muted, maxLines = 2)
+                        WholeText("Press A to set it up in Kobii settings.", muted, maxLines = 2)
                     }
                 }
                 is RecentUnlocks.Failed -> FirstWhole(state.message, ACHIEVEMENTS_FAILED, muted, maxLines = if (big) 4 else 2)
@@ -1076,7 +1076,7 @@ internal fun AddTilePicker(state: HomeUiState, actions: HeroActions, onPick: (ki
             AddEntry(Board.RANDOM, "", "Random game", "Y for another", icon = { TileIcon("dice", 22.dp, style.glassText) }),
         )
         "html" -> if (!state.widgetsFolderSet) {
-            listOf(AddEntry(SETTINGS_ENTRY, "widgets", "Choose your widgets folder", "Wii-s settings", icon = { TileIcon("settings", 22.dp, style.glassText) }))
+            listOf(AddEntry(SETTINGS_ENTRY, "widgets", "Choose your widgets folder", "Kobii settings", icon = { TileIcon("settings", 22.dp, style.glassText) }))
         } else {
             state.htmlWidgets.map { w -> AddEntry(Board.HTML, w.ref, w.name, w.ref.substringBeforeLast('/', "").ifEmpty { "HTML" }, icon = { TileIcon("code", 22.dp, style.glassText) }) }
         }

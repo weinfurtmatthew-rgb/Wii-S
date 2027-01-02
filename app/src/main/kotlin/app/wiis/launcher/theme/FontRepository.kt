@@ -145,7 +145,7 @@ class FontRepository(context: Context, private val scope: CoroutineScope, initia
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000
             readTimeout = 20_000
-            setRequestProperty("User-Agent", "Wii-S launcher")
+            setRequestProperty("User-Agent", "Kobii launcher")
         }
         try {
             return if (conn.responseCode == 200) conn.inputStream.use { it.readCapped(conn.contentLengthLong) } else null

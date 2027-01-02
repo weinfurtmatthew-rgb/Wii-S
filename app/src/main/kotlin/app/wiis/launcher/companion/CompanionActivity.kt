@@ -93,6 +93,7 @@ import app.wiis.launcher.graph
 import app.wiis.launcher.ui.AppIcon
 import app.wiis.launcher.ui.ClockText
 import app.wiis.launcher.ui.HintBar
+import app.wiis.launcher.ui.SMILE_ROOM
 import app.wiis.launcher.ui.Wordmark
 import app.wiis.launcher.ui.SystemBadge
 import app.wiis.launcher.ui.WiisRoot
@@ -265,6 +266,7 @@ private fun NothingHighlighted(focus: Focus, style: app.wiis.designsystem.WiisSt
                         }
                         else -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                             Wordmark(under = if (style.spec.companion.background == "color") style.companionBackground else null)
+                            Spacer(Modifier.height(SMILE_ROOM))
                             Text("Highlight a game on the top screen to see it here.", style = style.label)
                         }
                     }

@@ -148,7 +148,7 @@ object SettingsTree {
             ),
         ),
         SettingsCard(
-            "wiis", "Wii-s", art = "wiis", colour = "card:snes",
+            "wiis", "Kobii", art = "wiis", colour = "card:snes",
             rows = listOf(
                 SettingsRow("theme", "Theme", "palette"),
                 SettingsRow("clock", "Clock, hints & motion", "clock"),

@@ -59,7 +59,7 @@ fun rememberChoice(id: String): Choice? {
             val look by graph.themes.look.collectAsStateWithLifecycle()
             val android = if (graph.themes.androidUses24Hour()) "Now 24-hour" else "Now 12-hour"
             Choice(
-                "Wii-s clock",
+                "Kobii clock",
                 listOf(
                     ChoiceOption(DeviceLook.CLOCK_ANDROID, "Follow Android", android, "settings", short = "Android"),
                     ChoiceOption("12", "12-hour", "9:41 PM", "clock"),
@@ -102,7 +102,7 @@ fun rememberChoice(id: String): Choice? {
                 options.map { ChoiceOption(it.toString(), timeoutLabel(it)) },
                 options.minByOrNull { kotlin.math.abs(it - screen.timeoutMillis) }?.toString(),
             ) { v ->
-                if (!host.controls.setScreenTimeout(v.toLong())) host.say("screen", "Allow Wii-s to change system settings first.")
+                if (!host.controls.setScreenTimeout(v.toLong())) host.say("screen", "Allow Kobii to change system settings first.")
             }
         }
         "bottom.method" -> {
@@ -110,7 +110,7 @@ fun rememberChoice(id: String): Choice? {
             Choice(
                 "Drawn by",
                 listOf(
-                    ChoiceOption("window", "Wii-s", "Recommended", "screens"),
+                    ChoiceOption("window", "Kobii", "Recommended", "screens"),
                     ChoiceOption("app", "A separate app", "Try this if the bottom screen stays empty", "external"),
                 ),
                 method,
@@ -148,7 +148,7 @@ fun rememberConfirm(id: String): Confirm? {
     val key = id.substringBefore(':')
     val arg = id.substringAfter(':', "")
     return when (key) {
-        "storage.clearArt" -> Confirm("Clear box art?", "Every cover Wii-s has saved is deleted. They're fetched again as you need them.", "Clear box art") {
+        "storage.clearArt" -> Confirm("Clear box art?", "Every cover Kobii has saved is deleted. They're fetched again as you need them.", "Clear box art") {
             graph.art.clearAll()
             graph.art.refreshSummary(graph.currentGames())
             host.say("storage", "Box art cleared.")
@@ -165,7 +165,7 @@ fun rememberConfirm(id: String): Confirm? {
             graph.steamGridKey = null
             host.say("art", "Key removed. Art already fetched stays.")
         }
-        "art.removeFolder" -> Confirm("Remove the art folder?", "Wii-s stops looking for covers in it. Your files stay where they are.", "Remove folder") {
+        "art.removeFolder" -> Confirm("Remove the art folder?", "Kobii stops looking for covers in it. Your files stay where they are.", "Remove folder") {
             graph.artFolder = null
             host.say("art", "Art folder removed.")
         }
