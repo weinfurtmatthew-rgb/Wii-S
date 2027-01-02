@@ -222,7 +222,10 @@ fun QuickPanel(
                     if (!closing && e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onClose(); true } else false
                 }
                 // Focus never leaves the panel while it is open; closing, it lets go to whoever had it before.
-                .focusProperties { onExit = { if (!closing) cancelFocusChange() } }
+                .focusProperties {
+                    onExit = { if (!closing) cancelFocusChange() }
+                    onEnter = { if (closing) cancelFocusChange() }
+                }
                 .focusGroup()
                 .semantics {
                     paneTitle = "Quick settings"

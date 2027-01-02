@@ -113,8 +113,12 @@ fun PopupLayer(onDismiss: () -> Unit, width: Dp, title: String, modifier: Modifi
                     if (e.type == KeyEventType.KeyDown && (e.key == Key.ButtonB || e.key == Key.Back || e.key == Key.Escape)) { onDismiss(); true } else false
                 }
                 // Focus doesn't leave the popup: moving past its edge stays on the last item. One that is
-                // deflating lets go, so focus can return at once to where it was; so does one with a picker over it.
-                .focusProperties { onExit = { if (!closing && !under) cancelFocusChange() } }
+                // deflating lets go, so focus can return at once to where it was, and nothing comes back into it;
+                // so does one with a picker over it.
+                .focusProperties {
+                    onExit = { if (!closing && !under) cancelFocusChange() }
+                    onEnter = { if (closing) cancelFocusChange() }
+                }
                 .focusGroup()
                 .glassBox(style, RoundedCornerShape(style.spec.shape.dialogRadius.coerceAtMost(28).dp))
                 .padding(padding),

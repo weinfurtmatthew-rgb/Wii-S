@@ -58,6 +58,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -170,8 +172,11 @@ private fun ClassicHome(vm: HomeViewModel, onPickFolder: () -> Unit) {
         ) {
             Header(state.section, onSelect = vm::selectSection)
             Spacer(Modifier.height(style.spec.spacing.headerGap.dp))
-            SectionContent(state, vm, onPickFolder = onPickFolder, modifier = Modifier.weight(1f))
-            state.message?.let { MessageBar(it, Modifier.padding(top = 10.dp)) }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                SectionContent(state, vm, onPickFolder = onPickFolder, modifier = Modifier.fillMaxSize())
+                // Drawn over the foot of the page, so nothing moves for it. A tap on it stops there.
+                state.message?.let { MessageBar(it, Modifier.align(Alignment.BottomCenter).pointerInput(Unit) { detectTapGestures { } }) }
+            }
             if (!inSettings) HintBar(hintsFor(state.section), Modifier.padding(top = 10.dp), pill = true)
         }
         }

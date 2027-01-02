@@ -111,6 +111,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -715,19 +716,22 @@ fun HeroHomeScreen(
             // and lift, then 12 dp clear.
             val ringReach = spec.shape.focusRingWidth + spec.shape.focusRingGap + spec.motion.focusGrowMax + spec.motion.focusLift
             Spacer(Modifier.height(max((spec.spacing.headerGap * 0.75f).roundToInt(), ringReach + 12).dp))
-            HeroBody(
-                state, actions, onFocused,
-                onAdd = { target -> openPopup { adding = target } },
-                onSettings = { page -> openPopup { actions.openSettings(page) } },
-                onOpenHtml = { ref -> feedback.emit(UiEvent.Select); openPopup { htmlOpen = ref } },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            state.message?.let { text ->
-                Text(
-                    text,
-                    style = style.body.copy(color = style.glassText),
-                    modifier = Modifier.padding(top = 10.dp).fillMaxWidth().glassBox(style).padding(14.dp),
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                HeroBody(
+                    state, actions, onFocused,
+                    onAdd = { target -> openPopup { adding = target } },
+                    onSettings = { page -> openPopup { actions.openSettings(page) } },
+                    onOpenHtml = { ref -> feedback.emit(UiEvent.Select); openPopup { htmlOpen = ref } },
+                    modifier = Modifier.fillMaxSize(),
                 )
+                // Drawn over the foot of the page, so nothing moves for it. A tap on it stops there.
+                state.message?.let { text ->
+                    Text(
+                        text,
+                        style = style.body.copy(color = style.glassText),
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }.glassBox(style).padding(14.dp),
+                    )
+                }
             }
             if (!captionInHeader && !nameplate) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 26.dp).padding(top = 6.dp), contentAlignment = Alignment.CenterStart) {
@@ -1540,8 +1544,9 @@ private fun HomePage(hero: Game, state: HomeUiState, actions: HeroActions, onFoc
         val innerW = floor(maxWidth.value).toInt()
         val rows = max(1, l.systemRows)
         val cols = max(1, l.systemColumns)
-        // Large text makes the page shorter. The pinned tiles stay whole: the card and the consoles give up the height.
-        val pins = l.showRecent && state.pinned.isNotEmpty() && LocalDensity.current.fontScale > 1f
+        // The pinned tiles stay whole: the card and the consoles give up the height. At normal text that holds with nothing
+        // pinned too, so the first pin resizes nothing; with large text only once something is pinned.
+        val pins = l.showRecent && (state.pinned.isNotEmpty() || LocalDensity.current.fontScale <= 1f)
         val sysH = if (pins) min(l.systemTileHeight, floor((maxHeight.value - gap - l.recentTileSize - (rows - 1) * gap) / rows).toInt().coerceAtLeast(MIN_SYSTEM_HEIGHT)) else l.systemTileHeight
         val blockH = rows * sysH + (rows - 1) * gap
         val heroW = min(l.heroWidth, innerW - 160).coerceAtLeast(120)
@@ -2427,6 +2432,20 @@ private fun <T> WholeRowsGrid(
         val edge = remember(padPx) { EdgeSpec(padPx.toFloat()) }
         val pad = with(density) { padPx.toDp() }
         val viewport = rememberInstantViewport()
+        // A press can come before the glide has laid out the next row, and focus would then leave the grid. This scrolls
+        // there first: the pressed tile's row goes to the far edge of the window, so the next one is laid out.
+        fun reach(index: Int, down: Boolean) {
+            val info = state.layoutInfo
+            val seen = info.visibleItemsInfo.firstOrNull() ?: return
+            val perRow = info.maxSpan.coerceAtLeast(1)
+            val row = index / perRow
+            val next = row + if (down) 1 else -1
+            if (next < 0 || next > (info.totalItemsCount - 1) / perRow) return
+            if (state.cellOf(min(next * perRow + index % perRow, info.totalItemsCount - 1)) != null) return
+            val top = seen.offset.y + (row - seen.row) * (tilePx + gapPx)
+            val want = if (down) info.viewportEndOffset - info.afterContentPadding - tilePx else 0
+            state.dispatchRawDelta((top - want).toFloat())
+        }
         CompositionLocalProvider(LocalBringIntoViewSpec provides edge) {
             LazyVerticalGrid(
                 state = state,
@@ -2449,7 +2468,7 @@ private fun <T> WholeRowsGrid(
                         Modifier
                             .instantItem(viewport, state, edge)
                             .graphicsLayer { alpha = if (state.rowShown(i)) 1f else 0f }
-                            .navSpot(key(item), group, enabled) { state.cellOf(i) },
+                            .navSpot(key(item), group, enabled, reach = { down -> reach(i, down) }) { state.cellOf(i) },
                     )
                 }
             }
@@ -2585,7 +2604,8 @@ internal val LocalVerticalNav = staticCompositionLocalOf<VerticalNav?> { null }
  * Joins [VerticalNav] as [key] in [group]. [enabled]: may focus come here from another group (a
  * hidden row may not); [page]: the page of Home it is on (-1: every page); [within]: the element
  * next to it in a direction inside its own layout (the page below Home lays out its tiles itself),
- * null at the layout's edge; [cell]: (row, column) inside a grid.
+ * null at the layout's edge; [reach]: run before Up or Down is searched, to lay out where it leads;
+ * [cell]: (row, column) inside a grid.
  */
 @Composable
 internal fun Modifier.navSpot(
@@ -2594,6 +2614,7 @@ internal fun Modifier.navSpot(
     enabled: () -> Boolean = { true },
     page: Int = -1,
     within: ((FocusDirection) -> FocusRequester?)? = null,
+    reach: (down: Boolean) -> Unit = {},
     cell: () -> Pair<Int, Int>? = { null },
 ): Modifier {
     val nav = LocalVerticalNav.current ?: return this
@@ -2614,6 +2635,7 @@ internal fun Modifier.navSpot(
         .onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown || (e.key != Key.DirectionDown && e.key != Key.DirectionUp)) return@onPreviewKeyEvent false
             val down = e.key == Key.DirectionDown
+            reach(down)
             if (within?.invoke(if (down) FocusDirection.Down else FocusDirection.Up) != null) return@onPreviewKeyEvent false
             val to = nav.across(spot, down) ?: return@onPreviewKeyEvent false
             nav.pages?.page = to.page

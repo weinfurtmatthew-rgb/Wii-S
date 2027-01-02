@@ -25,13 +25,25 @@ import app.wiis.launcher.ui.textCapped
  */
 class CompanionPresentation(private val owner: ComponentActivity, display: Display) : Presentation(owner, display), LifecycleOwner {
 
-    // This window stays on screen while a game covers the top one: it lives and stops with itself, not with Home.
+    // This window stays on screen while a game covers the top one: its lifecycle is its own, not Home's, and follows
+    // whether it is shown and its display is on.
     private val registry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = registry
 
     override fun onStart() {
         super.onStart()
-        registry.currentState = Lifecycle.State.RESUMED
+        follow()
+    }
+
+    override fun onDisplayChanged() {
+        super.onDisplayChanged()
+        follow()
+    }
+
+    /** Resumed while its display is on; only created while it is off (the device asleep), so nothing is drawn or collected. */
+    private fun follow() {
+        if (registry.currentState == Lifecycle.State.DESTROYED) return
+        registry.currentState = if (display.state == Display.STATE_OFF) Lifecycle.State.CREATED else Lifecycle.State.RESUMED
     }
 
     override fun onStop() {

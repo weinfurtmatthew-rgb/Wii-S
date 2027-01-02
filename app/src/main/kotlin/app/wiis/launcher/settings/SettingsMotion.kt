@@ -491,7 +491,8 @@ fun RevealHost(
                         }
                     }
                     // Settings going away (or not shown yet) takes no focus.
-                    .then(if (open) Modifier else Modifier.focusProperties { canFocus = false }),
+                    .focusProperties { onEnter = { if (!openNow) cancelFocusChange() } }
+                    .focusGroup(),
             ) {
                 key(opening[0]) { back() }
                 // While it shrinks, a layer over it that takes every tap, so nothing in it reacts.
