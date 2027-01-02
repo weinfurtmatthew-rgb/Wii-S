@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -882,7 +883,9 @@ private fun PageView(route: SettingsRoute, focus: SettingsFocus, reportScroll: a
                 .fillMaxSize()
                 .focusRequester(container)
                 .onFocusChanged { hasFocus = it.hasFocus }
-                .focusGroup(),
+                .focusGroup()
+                // The controller test has no rows: the page itself holds the controller.
+                .then(if (page == "test") Modifier.focusable() else Modifier),
         ) {
             SettingsPage(page, Modifier.fillMaxSize(), reportScroll, focus.pane)
         }

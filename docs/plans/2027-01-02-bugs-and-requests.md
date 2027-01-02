@@ -15,3 +15,12 @@
 - "An animation play when opening the app options (move, size, remove menu)"
 - "Mock up of docked mode"
 - "Also add sound bites to apps when hovering over them" / "The sound bites are per app"
+
+## Added later the same day
+
+- "There's also another bug where when in a game, the bottom screen doesn't respond"
+
+## Cause found for the freeze (both also happen on 0.9.0 and 0.8.8)
+
+1. Leaving a page inside Settings hands the controller to Home, hidden behind Settings.
+2. The bottom screen stops updating and turning pages while a game runs on the top screen.

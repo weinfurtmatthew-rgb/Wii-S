@@ -445,8 +445,9 @@ fun RevealHost(
         Box(
             Modifier
                 .fillMaxSize()
-                // Home is the leaving page while Settings opens: no focus.
-                .then(if (open) Modifier.focusProperties { canFocus = false } else Modifier)
+                // Home is the leaving page while Settings opens, and stays under it: nothing enters it.
+                .focusProperties { onEnter = { if (openNow) cancelFocusChange() } }
+                .focusGroup()
                 // Calm: Home fades out first and Settings fades in after, so the two never show as text on text.
                 .then(if (drawn == MotionLevel.Calm) Modifier.graphicsLayer { alpha = 1f - (t.value / CALM_SPLIT).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha } else Modifier),
         ) { front() }
@@ -676,11 +677,15 @@ fun <K> SlideHost(
                 when (s) { EnterExitState.PreEnter -> 1f; EnterExitState.Visible -> 0f; EnterExitState.PostExit -> -1f }
             }
             val leaving = transition.targetState == EnterExitState.PostExit
+            // canFocus does not reach past a page's own focus groups: nothing enters the old page at all as it goes.
+            val gone by rememberUpdatedState(leaving)
             Box(
                 Modifier
                     .fillMaxSize()
                     .slideLayer({ phase.value * dir.value }, level)
-                    .then(if (leaving) Modifier.focusProperties { canFocus = false } else Modifier),
+                    .focusProperties { onEnter = { if (gone) cancelFocusChange() } }
+                    .focusGroup(),
+                propagateMinConstraints = true,
             ) { content(k) }
         }
     }
