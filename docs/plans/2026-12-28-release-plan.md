@@ -1,5 +1,7 @@
 # Release plan: the road to 1.0
 
+> 2027-01-02: 0.9.2 became a fix release (2027-01-02-v0.9.2-fixes.md). The 0.9.2 work described here, including the Kobii rename, moves to a later number.
+
 Asked by the owner on 2026-12-28. **1.0 is not released until everything here is set and the owner says so.**
 
 ## Order

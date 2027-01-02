@@ -653,3 +653,13 @@ I will not start Milestone 0 until you answer these.
 | Launch animation (3D cartridge on both screens, OpenGL ES, sounds, Settings › Clock, hints & motion; round 2) | Built; needs a check on the Thor (GL on the Presentation window, frame times) |
 | Play and Pin on the bottom screen | Built |
 | Left for later | One focus ring everywhere, release signing key, baseline profile |
+
+### 0.9.2 fixes
+
+| Piece | State |
+|---|---|
+| Settings keeps the controller: a leaving page, Home under Settings, closing popups and the quick panel cannot be entered; the controller test page holds focus | Built |
+| Bottom screen window has its own lifecycle (shown and display on), so it stays live during a game | Built; needs a check on the Thor (sleep and wake) |
+| Home message drawn over the page; whole 96 dp pin row at normal text | Built; values Proposed (DESIGN.md) |
+| Up and Down in grids move one row a press, however fast | Built; judge the glide on a device |
+

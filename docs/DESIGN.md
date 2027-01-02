@@ -682,7 +682,7 @@ From the second review (quick panel, Quick page, grids, empty pages, keyboard, b
 | Cover names with no art, no room | Where not one whole line fits (a tile too small for the tab's inset and a line), no name is drawn; a screen reader still gets it | **Lead's choice** 2026-12-24 |
 | Cover names with no art, collection covers | The whole name (smaller if need be, down to 11 sp) or none: a cell never shows a cut name | **Lead's choice** 2026-12-24 |
 | Jump back card, large text | When the "Played" line, or the name's first word, would not fit beside the chip, the chip goes on its own line 8 dp below; the name is cut after a word. Where the card is too short for all three (a top screen narrower than the Thor), the "Played" line is left out | **Proposed** |
-| Home, large text with pinned games | The pinned tiles stay their full size; the Jump back in card and the console tiles give up height (console tiles never under 56 dp) | **Proposed** |
+| Home, large text with pinned games | The pinned tiles stay their full size; the Jump back in card and the console tiles give up height (console tiles never under 56 dp). At normal text, see "0.9.2 fixes" | **Proposed** |
 | Wide game tiles below Home, little room | The name comes first. At every text size, 1x included, a name that does not fit is set smaller, down to 12 dp, until it is whole in two lines, and only then ends in "…" (wide collection tiles too); "Played …" and then the label show only where each fits whole | **Lead's choice** 2026-12-24 |
 | Week card (2x1) and wide collection tile, large text | The week's total is whole, set smaller if need be (down to 12 dp); "This week" and "Collection" show only where each fits above without cutting the rest | **Proposed** |
 | "Random" chip on a small tile, large text | Where the dice and the word don't both fit, the word alone (1.15x and 1.3x on the Thor); where the word doesn't fit either, the dice alone | **Proposed** |
@@ -916,3 +916,10 @@ Behaviour with no visual value: a detail pane returns to its top when focus is b
 | Xbox 360 | #7BC043 | #67A337 | 3.1:1 (was 2.2) | **Proposed** |
 
 A console colour an imported theme sets is deepened by the same rule.
+
+### 0.9.2 fixes (2027-01-02)
+
+| Detail | Value | Why | Status |
+|---|---|---|---|
+| Home message placement (both layouts) | Drawn over the bottom of the page for its 5 s, same place and look; nothing moves; it takes no focus and a tap on it does nothing | It squished the games and removed a row. It covers part of the pin row or the last grid row while shown | **Proposed** |
+| Home heights on the Thor at normal text | Console tiles 92 dp (was 96), card 202 dp (was 210), pinned tiles 96 x 96 (were 96 x 88). Also with nothing pinned. The height is what the page leaves, so it can differ by 1 dp with font metrics | The page was 8 dp short. Other choices: 88 dp square pins with consoles kept, or an 8 dp smaller gap under the header | **Proposed** |

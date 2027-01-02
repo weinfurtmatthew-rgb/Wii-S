@@ -215,7 +215,9 @@ textarea.notes { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px s
 /* Words in a pill are on glass, not on the background: the glass's text colour, as the app. */
 .screen .dock-hints .m-hint, .screen .st-foot .m-hint, .screen .content > .m-hints .m-hint { color: var(--g-text) !important; }
 .m-hint i { font-style: normal; height: 22px; min-width: 22px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; }
-.m-msg { margin-top: 10px; padding: 14px; flex: none; }
+/* The Home message lies over the foot of the page (outside .m-body, so its clip does not cut it): nothing moves for it. */
+.m-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.m-msg { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 14px; }
 .anim-slide-fwd { animation: slideFwd var(--t-tabms) ease-out; }
 .anim-slide-back { animation: slideBack var(--t-tabms) ease-out; }
 .anim-fade { animation: fadeIn var(--t-tabms) ease-out; }
@@ -2268,7 +2270,7 @@ function renderTopInner() {
   mock.animate = false;
   $("#topScreen").innerHTML = `<div class="mock" style="${vars()}"><div class="bg-layer" style="${backgroundCss(false)}"></div>
     <div class="content" style="padding:${Math.round(pad * 0.6)}px ${pad}px">${header}<div style="height:${t.spacing.headerGap}px;flex:none"></div>
-      <div class="m-body ${anim}">${body}</div>${msg}${hintsHtml(hints)}</div></div>`;
+      <div class="m-wrap"><div class="m-body ${anim}">${body}</div>${msg}</div>${hintsHtml(hints)}</div></div>`;
 }
 
 function vars() {
@@ -3786,7 +3788,9 @@ function renderHeroTop() {
   let body = "", visible = false;
   if (mock.section === "games" && mock.view === "home") {
     visible = true;
-    const rows = Math.max(1, L.systemRows), cols = Math.max(1, L.systemColumns), sysH = L.systemTileHeight;
+    const rows = Math.max(1, L.systemRows), cols = Math.max(1, L.systemColumns);
+    // As in the app: with the pin row on, the pins stay whole and the card and the consoles give up the height (never under 56).
+    const sysH = L.showRecent ? Math.min(L.systemTileHeight, Math.max(56, Math.floor(((mock.bodyH || 330) - gap - L.recentTileSize - (rows - 1) * gap) / rows))) : L.systemTileHeight;
     const blockH = rows * sysH + (rows - 1) * gap;
     const heroW = Math.min(L.heroWidth, innerW - 160);
     const rS = room(Math.max(140, sysH));
@@ -3835,7 +3839,7 @@ function renderHeroTop() {
   const top = Math.round(pad * 0.6), bottom = dockNav ? 10 : top;
   const clip = dockNav && t.nav.captionPlace === "aboveDock" ? "overflow:hidden" : visible ? "overflow:visible" : "";
   $("#topScreen").innerHTML = `<div class="mock" style="${vars()}">${bgLayer}<div class="content" style="padding:${top}px ${pad}px ${bottom}px">${header}<div style="height:${Math.max(Math.round(t.spacing.headerGap * 0.75), t.shape.focusRingWidth + t.shape.focusRingGap + (t.motion.focusGrowMax ?? 8) + t.motion.focusLift + 12)}px;flex:none"></div>
-    <div class="m-body ${anim}" style="${clip}">${body}</div>${msg}${captionRow}${dockRow}</div>${popupHtml()}${frameGlowHtml()}</div>`;
+    <div class="m-wrap"><div class="m-body ${anim}" style="${clip}">${body}</div>${msg}</div>${captionRow}${dockRow}</div>${popupHtml()}${frameGlowHtml()}</div>`;
 }
 // ---- Popups: the Select menu and the settings (0.6.0) ----
 const SETTINGS_PAGES = [["theme", "Theme"], ["sounds", "Sounds"], ["art", "Box art"], ["widgets", "Widgets"], ["ra", "RetroAchievements"], ["report", "Report"]];
